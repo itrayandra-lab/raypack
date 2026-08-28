@@ -487,6 +487,9 @@ class PpicMaterialCheckController extends Controller
                                 'stok_tersedia'    => $childStock,
                                 'status'           => $status,
                                 'kekurangan'       => $kekurangan,
+                                'pr_submitted'     => false,
+                                'pr_item_id'       => null,
+                                'po_sent'          => false,
                             ];
                         }),
                     ];
@@ -1411,10 +1414,10 @@ class PpicMaterialCheckController extends Controller
 
         $actionRequests = collect();
         if ($request->check_id) {
-            $actionRequests = ChatActionRequest::where('context_type', PpicMaterialCheck::class)
+            $allActionRequests = ChatActionRequest::where('context_type', PpicMaterialCheck::class)
                 ->where('context_id', $request->check_id)
-                ->get()
-                ->groupBy(fn($a) => $a->payload['detail_id'] ?? null);
+                ->get();
+            $actionRequests = $allActionRequests->groupBy(fn($a) => $a->payload['detail_id'] ?? null);
         }
 
         $details = $materialNeeds->map(function ($need) use ($poItem, $existingDetails, $unlimitedIds, $sampleIds, $bookedIngredientIds, $consumedIngredientIds, $bookedPendingDetails, $bookedConsumedDetails, $actionRequests, $today, $breakdownsByMasterId, $childStockMap, $unlimitedChildIds) {
@@ -1484,7 +1487,11 @@ class PpicMaterialCheckController extends Controller
                     $items = $actionRequests->get($need['formula_detail_id'], collect());
                     return ['total' => $items->count()];
                 })(),
-                'breakdown' => (function () use ($breakdownsByMasterId, $childStockMap, $unlimitedChildIds, $need, $status, $kekurangan, $pendingQty, $consumedQty, $totalBooked, $isBooked, $isPartiallyBooked, $existing, $poSent, $isUnlimited) {
+                'pr_count' => (function () use ($existing) {
+                    if (!$existing) return 0;
+                    return PurchaseRequestItem::where('id', $existing->pr_item_id)->count();
+                })(),
+                'breakdown' => (function () use ($breakdownsByMasterId, $childStockMap, $unlimitedChildIds, $need, $status, $kekurangan, $pendingQty, $consumedQty, $totalBooked, $isBooked, $isPartiallyBooked, $existing, $poSent, $isUnlimited, $actionRequests) {
                     $ingredientBreakdowns = $breakdownsByMasterId[$need['ingredient_master_id']] ?? null;
                     if (!$ingredientBreakdowns || $ingredientBreakdowns->isEmpty()) {
                         return null;
@@ -1510,7 +1517,7 @@ class PpicMaterialCheckController extends Controller
                             'pr_item_id' => $existing?->pr_item_id,
                             'po_sent' => $poSent,
                         ],
-                        'children' => $ingredientBreakdowns->map(function ($bd) use ($childStockMap, $unlimitedChildIds, $need) {
+                        'children' => $ingredientBreakdowns->map(function ($bd) use ($childStockMap, $unlimitedChildIds, $need, $actionRequests) {
                             $childIngId = $bd->child_ingredient_id;
                             $childStock = (float) ($childStockMap[$childIngId] ?? 0);
                             $isChildUnlimited = in_array($childIngId, $unlimitedChildIds);
@@ -1526,6 +1533,7 @@ class PpicMaterialCheckController extends Controller
                                 $childStatus = 'KURANG';
                                 $childKekurangan = round($childKebutuhan - $childStock, 3);
                             }
+                            $childActionRequests = $actionRequests->get(-$childIngId, collect());
                             return [
                                 'child_ingredient_id' => $childIngId,
                                 'child_name' => optional($bd->childIngredient)->ingredient_name ?? '-',
@@ -1539,6 +1547,11 @@ class PpicMaterialCheckController extends Controller
                                 'kekurangan' => $childKekurangan,
                                 'kekurangan_formatted' => QuantityFormatter::formatGoogleSheet($childKekurangan),
                                 'is_unlimited' => $isChildUnlimited,
+                                'action_requests' => ['total' => $childActionRequests->count()],
+                                'pr_count' => 0,
+                                'pr_submitted' => false,
+                                'pr_item_id' => null,
+                                'po_sent' => false,
                             ];
                         }),
                     ];

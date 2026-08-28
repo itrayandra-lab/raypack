@@ -317,7 +317,44 @@
                                                                 -
                                                             @endif
                                                         </td>
-                                                        <td class="col-aksi">-</td>
+                                                        <td class="col-aksi">
+                                                            @if($bd['status'] === 'KURANG' && $bd['kekurangan'] > 0)
+                                                                <div style="display:flex;gap:3px;align-items:center;">
+                                                                    @if($bd['pr_submitted'])
+                                                                        <button type="button" class="btn btn-info btn-xs btn-pr-progress"
+                                                                            data-pr-item-id="{{ $bd['pr_item_id'] }}"
+                                                                            data-nama="{{ strtoupper($bd['child_name']) }}"
+                                                                            title="Lihat Progress"><i class="fa fa-history"></i> Progress</button>
+                                                                        @if(!$bd['po_sent'])
+                                                                            <button type="button" class="btn btn-danger btn-xs btn-batalkan"
+                                                                                data-detail-id="{{ -$bd['child_id'] }}"><i class="fa fa-times"></i> Batalkan</button>
+                                                                        @endif
+                                                                        <button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang"
+                                                                            data-detail-id="{{ -$bd['child_id'] }}"
+                                                                            data-nama="{{ strtoupper($bd['child_name']) }}"
+                                                                            data-qty="{{ $bd['kekurangan'] }}"
+                                                                            data-qty-kebutuhan="{{ $bd['kebutuhan'] }}"
+                                                                            data-stok-tersedia="{{ $bd['stok_tersedia'] ?? 0 }}"
+                                                                            data-supplier="{{ $bd['child_supplier'] }}"
+                                                                            title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> Konfirmasi Gudang</button>
+                                                                    @else
+                                                                        <button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang"
+                                                                            data-detail-id="{{ -$bd['child_id'] }}"
+                                                                            data-nama="{{ strtoupper($bd['child_name']) }}"
+                                                                            data-qty="{{ $bd['kekurangan'] }}"
+                                                                            data-qty-kebutuhan="{{ $bd['kebutuhan'] }}"
+                                                                            data-stok-tersedia="{{ $bd['stok_tersedia'] ?? 0 }}"
+                                                                            data-supplier="{{ $bd['child_supplier'] }}"
+                                                                            title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> Konfirmasi Gudang</button>
+                                                                        <button type="button" class="btn btn-warning btn-xs btn-ajukan"
+                                                                            data-detail-id="{{ -$bd['child_id'] }}"
+                                                                            data-supplier-id=""
+                                                                            data-qty="{{ $bd['kekurangan'] }}"
+                                                                            data-nama="{{ strtoupper($bd['child_name']) }}"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>
+                                                                    @endif
+                                                                </div>
+                                                            @endif
+                                                        </td>
                                                     </tr>
                                                         @endforeach
                                                     @endforeach
@@ -575,6 +612,7 @@
 
                         var suppIdPartial = $(this).data('supplier-id');
                         var namaPartial = $(this).find('strong').first().text().trim();
+                        var suppNamePartial = detail.supplier || '-';
                         var maxTopUp = detail.sisa_kebutuhan !== null && detail.sisa_kebutuhan !== undefined ? detail.sisa_kebutuhan : detail.selisih_kekurangan;
                         if (detail.stok_gudang !== null && detail.stok_gudang !== undefined) {
                             maxTopUp = Math.min(maxTopUp, detail.stok_gudang);
@@ -585,7 +623,10 @@
                             aksiHtml += '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + id + '" data-max="' + maxTopUp + '" data-stok="' + (detail.stok_gudang || 0) + '" title="Booking semua stok yang tersedia"><i class="fa fa-bookmark"></i> Booking</button>';
                         }
                         if (!detail.pr_submitted && detail.selisih_kekurangan > 0) {
-                            aksiHtml += '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppIdPartial + '" data-qty="' + detail.selisih_kekurangan + '" data-nama="' + namaPartial + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>';
+                            aksiHtml += '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppIdPartial + '" data-qty="' + detail.selisih_kekurangan + '" data-nama="' + namaPartial + '"><i class="fa fa-shopping-cart"></i> ' + (detail.pr_count > 0 ? '<span class="badge">' + detail.pr_count + '</span> ' : '') + 'Ajukan Pembelian</button>';
+                        }
+                        if (detail.selisih_kekurangan > 0) {
+                            aksiHtml += '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + id + '" data-nama="' + namaPartial + '" data-qty="' + detail.selisih_kekurangan + '" data-qty-kebutuhan="' + detail.qty_kebutuhan + '" data-stok-tersedia="' + (detail.stok_gudang || 0) + '" data-supplier="' + suppNamePartial + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>';
                         }
                         if (detail.pr_submitted) {
                             aksiHtml += '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + detail.pr_item_id + '" data-nama="' + namaPartial + '" title="Lihat Progress"><i class="fa fa-history"></i> Progress</button>';
@@ -605,16 +646,20 @@
                         $(this).find('.col-status').html('<span class="label label-warning">DIAJUKAN</span>');
                         $(this).find('.col-kekurangan').html('<span class="text-danger">' + detail.selisih_kekurangan_formatted + '</span>');
                         var namaPr = $(this).find('strong').first().text().trim();
+                        var suppNamePr = detail.supplier || '-';
                         var btnBatalkan = detail.po_sent ? '' :
                             '<button type="button" class="btn btn-danger btn-xs btn-batalkan" data-detail-id="' + id + '"><i class="fa fa-times"></i> Batalkan</button>';
                         var maxBookingSebagian = Math.min(detail.qty_kebutuhan || 0, detail.stok_gudang || 0);
                         var btnBookingSebagian = (detail.stok_gudang > 0 && !detail.is_unlimited) ?
                             '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + id + '" data-max="' + maxBookingSebagian + '" data-stok="' + detail.stok_gudang + '" title="Booking semua stok yang tersedia"><i class="fa fa-bookmark"></i> Booking Sebagian</button>' : '';
+                        var btnKonfirmasi = detail.selisih_kekurangan > 0 ?
+                            '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + id + '" data-nama="' + namaPr + '" data-qty="' + detail.selisih_kekurangan + '" data-qty-kebutuhan="' + detail.qty_kebutuhan + '" data-stok-tersedia="' + (detail.stok_gudang || 0) + '" data-supplier="' + suppNamePr + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>' : '';
                         $(this).find('.col-aksi').html(
                             '<div style="display:flex;gap:3px;align-items:center;">' +
                             '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + detail.pr_item_id + '" data-nama="' + namaPr + '" title="Lihat Progress"><i class="fa fa-history"></i> Progress</button>' +
                             btnBatalkan +
                             btnBookingSebagian +
+                            btnKonfirmasi +
                             '</div>'
                         );
                     } else if (detail.is_unlimited || detail.status_ketersediaan === 'CUKUP') {
@@ -643,7 +688,7 @@
                             '<div style="display:flex;gap:3px;align-items:center;">' +
                             '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + id + '" data-nama="' + nama + '" data-qty="' + qtyKek + '" data-qty-kebutuhan="' + detail.qty_kebutuhan + '" data-stok-tersedia="' + detail.stok_gudang + '" data-supplier="' + suppName + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>' +
                             (detail.stok_gudang > 0 ? '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + id + '" data-max="' + maxBookingSebagian + '" data-stok="' + detail.stok_gudang + '" title="Booking semua stok yang tersedia"><i class="fa fa-bookmark"></i> Booking Sebagian</button>' : '') +
-                            '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppId + '" data-qty="' + qtyKek + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>' +
+                            '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + id + '" data-supplier-id="' + suppId + '" data-qty="' + qtyKek + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> ' + (detail.pr_count > 0 ? '<span class="badge">' + detail.pr_count + '</span> ' : '') + 'Ajukan Pembelian</button>' +
                             '</div>'
                         );
                     }
@@ -675,8 +720,8 @@
                     var aksiHtml = '';
                     if (bp.status_ketersediaan === 'KURANG') {
                         aksiHtml = '<div style="display:flex;gap:3px;align-items:center;">' +
-                            '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + detailId + '" data-nama="' + nama + '" data-qty="' + bp.selisih_kekurangan + '" data-qty-kebutuhan="' + bp.qty_kebutuhan + '" data-stok-tersedia="' + (bp.stok_gudang || 0) + '" data-supplier="' + (detail.supplier || '-') + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> Konfirmasi Gudang</button>' +
-                            '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + detailId + '" data-supplier-id="' + suppId + '" data-qty="' + bp.selisih_kekurangan + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>' +
+                            '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + detailId + '" data-nama="' + nama + '" data-qty="' + bp.selisih_kekurangan + '" data-qty-kebutuhan="' + bp.qty_kebutuhan + '" data-stok-tersedia="' + (bp.stok_gudang || 0) + '" data-supplier="' + (detail.supplier || '-') + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>' +
+                            '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + detailId + '" data-supplier-id="' + suppId + '" data-qty="' + bp.selisih_kekurangan + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> ' + (detail.pr_count > 0 ? '<span class="badge">' + detail.pr_count + '</span> ' : '') + 'Ajukan Pembelian</button>' +
                             '</div>';
                     } else if (bp.is_booked) {
                         if (bp.booked_consumed_qty > 0) {
@@ -691,18 +736,23 @@
                             aksiHtml += '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + detailId + '" title="Booking stok tersedia"><i class="fa fa-bookmark"></i> Booking</button>';
                         }
                         if (!bp.pr_submitted && bp.selisih_kekurangan > 0) {
-                            aksiHtml += '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + detailId + '" data-supplier-id="' + suppId + '" data-qty="' + bp.selisih_kekurangan + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button>';
+                            aksiHtml += '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + detailId + '" data-supplier-id="' + suppId + '" data-qty="' + bp.selisih_kekurangan + '" data-nama="' + nama + '"><i class="fa fa-shopping-cart"></i> ' + (detail.pr_count > 0 ? '<span class="badge">' + detail.pr_count + '</span> ' : '') + 'Ajukan Pembelian</button>';
+                        }
+                        if (bp.selisih_kekurangan > 0) {
+                            aksiHtml += '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + detailId + '" data-nama="' + nama + '" data-qty="' + bp.selisih_kekurangan + '" data-qty-kebutuhan="' + bp.qty_kebutuhan + '" data-stok-tersedia="' + (bp.stok_gudang || 0) + '" data-supplier="' + (detail.supplier || '-') + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>';
                         }
                         aksiHtml += '</div>';
                     } else if (bp.pr_submitted && bp.status_ketersediaan === 'CUKUP') {
                         aksiHtml = '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + detailId + '" title="Bahan sudah ready di gudang, silakan booking"><i class="fa fa-bookmark"></i> Ajukan Booking</button>';
                     } else if (bp.pr_submitted) {
+                        var btnKonfirmasiPr = bp.selisih_kekurangan > 0 ?
+                            '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + detailId + '" data-nama="' + nama + '" data-qty="' + bp.selisih_kekurangan + '" data-qty-kebutuhan="' + bp.qty_kebutuhan + '" data-stok-tersedia="' + (bp.stok_gudang || 0) + '" data-supplier="' + (detail.supplier || '-') + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + (detail.action_requests && detail.action_requests.total ? '<span class="badge">' + detail.action_requests.total + '</span> ' : '') + 'Konfirmasi Gudang</button>' : '';
                         aksiHtml = '<div style="display:flex;gap:3px;align-items:center;">' +
                             '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + bp.pr_item_id + '" data-nama="' + nama + '" title="Lihat Progress"><i class="fa fa-history"></i> Progress</button>';
                         if (!bp.po_sent) {
                             aksiHtml += '<button type="button" class="btn btn-danger btn-xs btn-batalkan" data-detail-id="' + detailId + '"><i class="fa fa-times"></i> Batalkan</button>';
                         }
-                        aksiHtml += '</div>';
+                        aksiHtml += btnKonfirmasiPr + '</div>';
                     } else if (bp.status_ketersediaan === 'CUKUP') {
                         aksiHtml = '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' + detailId + '"><i class="fa fa-bookmark"></i> Booking</button>';
                     }
@@ -719,6 +769,27 @@
                         var stokDisplay = bd.is_unlimited
                             ? '<span class="text-primary"><i class="fa fa-infinity"></i> Unlimited</span>'
                             : (bd.stock > 0 ? '<span class="text-success">' + bd.stock_formatted + ' gr</span>' : '<span class="text-muted">0</span>');
+                        var childDetailId = -bd.child_ingredient_id;
+                        var childAksi = '';
+                        if (bd.status === 'KURANG' && bd.kekurangan > 0) {
+                            if (bd.pr_submitted) {
+                                var badgeHtml = bd.action_requests && bd.action_requests.total ? '<span class="badge">' + bd.action_requests.total + '</span> ' : '';
+                                childAksi = '<div style="display:flex;gap:3px;align-items:center;">' +
+                                    '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' + bd.pr_item_id + '" data-nama="' + bd.child_name.toUpperCase() + '" title="Lihat Progress"><i class="fa fa-history"></i> Progress</button>';
+                                if (!bd.po_sent) {
+                                    childAksi += '<button type="button" class="btn btn-danger btn-xs btn-batalkan" data-detail-id="' + childDetailId + '"><i class="fa fa-times"></i> Batalkan</button>';
+                                }
+                                childAksi += '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + childDetailId + '" data-nama="' + bd.child_name.toUpperCase() + '" data-qty="' + bd.kekurangan + '" data-qty-kebutuhan="' + bd.kebutuhan + '" data-stok-tersedia="' + (bd.stock || 0) + '" data-supplier="' + bd.child_supplier + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + badgeHtml + 'Konfirmasi Gudang</button>' +
+                                    '</div>';
+                            } else {
+                                var badgeHtml = bd.action_requests && bd.action_requests.total ? '<span class="badge">' + bd.action_requests.total + '</span> ' : '';
+                                var prBadgeHtml = bd.pr_count > 0 ? '<span class="badge">' + bd.pr_count + '</span> ' : '';
+                                childAksi = '<div style="display:flex;gap:3px;align-items:center;">' +
+                                    '<button type="button" class="btn btn-info btn-xs btn-konfirmasi-gudang" data-detail-id="' + childDetailId + '" data-nama="' + bd.child_name.toUpperCase() + '" data-qty="' + bd.kekurangan + '" data-qty-kebutuhan="' + bd.kebutuhan + '" data-stok-tersedia="' + (bd.stock || 0) + '" data-supplier="' + bd.child_supplier + '" title="Konfirmasi ke Gudang"><i class="fa fa-comments"></i> ' + badgeHtml + 'Konfirmasi Gudang</button>' +
+                                    '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' + childDetailId + '" data-supplier-id="" data-qty="' + bd.kekurangan + '" data-nama="' + bd.child_name.toUpperCase() + '"><i class="fa fa-shopping-cart"></i> ' + prBadgeHtml + 'Ajukan Pembelian</button>' +
+                                    '</div>';
+                            }
+                        }
                         var subRow = $(
                             '<tr class="breakdown-sub-row" data-master-id="' + masterId + '" style="background:#f9f5ff;' + (isOpen ? '' : 'display:none;') + '">' +
                                 '<td></td>' +
@@ -732,7 +803,7 @@
                                 '<td class="col-stok">' + stokDisplay + '</td>' +
                                 '<td class="col-status"><span class="label label-' + statusClass + '">' + bd.status + '</span></td>' +
                                 '<td class="col-kekurangan">' + (bd.kekurangan > 0 ? '<span class="text-danger">' + bd.kekurangan_formatted + ' gr</span>' : '<span class="text-muted">-</span>') + '</td>' +
-                                '<td></td>' +
+                                '<td class="col-aksi">' + childAksi + '</td>' +
                             '</tr>'
                         );
                         insertAfter.after(subRow);

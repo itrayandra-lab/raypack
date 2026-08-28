@@ -115,12 +115,15 @@ class CatatanInspeksiJalurPengemasanFpdf extends Fpdf
     {
         $kop = $this->kop;
 
-        $kopNumber = $kop->number ?? 'Lamp.PD.145.1.R3';
-        $kopEffectiveDate = $kop ? \Carbon\Carbon::parse($kop->effective_date)->locale('id')->isoFormat('D MMMM YYYY') : '10 Oktober 2024';
+        // $kopNumber = $kop->number ?? 'Lamp.PD.145.1.R3';
+        $kopNumber = 'Lamp.PD.148.1.R3';
+        // $kopEffectiveDate = $kop ? \Carbon\Carbon::parse($kop->effective_date)->locale('id')->isoFormat('D MMMM YYYY') : '10 Oktober 2024';
+        $kopEffectiveDate = '11 Maret 2025';
         $kopPreparedBy = $kop->preparedBy?->name ?? '-';
         $kopReviewedBy = $kop->reviewedBy?->name ?? '-';
         $kopApprovedBy = $kop->approvedBy?->name ?? '-';
-        $kopReplacesNumber = $kop->replaces->number ?? 'Lamp.PD.145.1.R2';
+        // $kopReplacesNumber = $kop->replaces->number ?? 'Lamp.PD.145.1.R2';
+        $kopReplacesNumber = 'Lamp.PD.148.1.R2';
         $preparedBySignature = $this->preparedBySignature;
         $reviewedBySignature = $this->reviewedBySignature;
         $approvedBySignature = $this->approvedBySignature;
