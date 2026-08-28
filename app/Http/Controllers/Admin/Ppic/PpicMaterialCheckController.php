@@ -791,6 +791,7 @@ class PpicMaterialCheckController extends Controller
 
         $request->validate([
             'detail_id' => 'required|integer|exists:t_formula_detail,id',
+            'child_ingredient_id' => 'nullable|integer',
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'qty' => 'required|numeric|min:0.001',
             'required_date' => 'required|date',
@@ -802,18 +803,42 @@ class PpicMaterialCheckController extends Controller
             $formulaDetail = FormulaDetail::with('ingredientMaster')->findOrFail($request->detail_id);
             $checkData = PpicMaterialCheck::with(['purchaseOrder', 'poItem.product.brand'])->findOrFail($check);
 
-            if (!$formulaDetail->ingredientMaster) {
+            // Determine which ingredient to use (child or parent)
+            $ingredientMaster = null;
+            $ingredientName = '';
+            $ingTechForPr = null;
+            $childIngMasterId = null;
+            if ($request->child_ingredient_id) {
+                $childIngTech = IngredientsTechnical::with('ingredientMaster', 'supplier')
+                    ->where('id', $request->child_ingredient_id)
+                    ->first();
+                if ($childIngTech) {
+                    $ingredientName = $childIngTech->ingredient_name ?? '-';
+                    $ingTechForPr = $childIngTech;
+                    $ingredientMaster = $childIngTech->ingredientMaster;
+                    $childIngMasterId = $childIngTech->ingredient_master_id;
+                } else {
+                    $ingredientMaster = $formulaDetail->ingredientMaster;
+                    $ingredientName = $ingredientMaster?->name ?? '-';
+                }
+            } else {
+                $ingredientMaster = $formulaDetail->ingredientMaster;
+                $ingredientName = $ingredientMaster?->name ?? '-';
+            }
+
+            if (!$ingredientMaster) {
                 return response()->json(['success' => false, 'message' => 'Bahan baku tidak ditemukan.'], 404);
             }
 
             $detail = PpicMaterialCheckDetail::firstOrNew([
                 'check_id' => $checkData->id,
                 'formula_detail_id' => $formulaDetail->id,
+                'ingredient_master_id' => $childIngMasterId ?? $formulaDetail->ingredient_master_id,
             ]);
             if (!$detail->exists) {
                 $detail
                     ->fill([
-                        'ingredient_master_id' => $formulaDetail->ingredient_master_id,
+                        'ingredient_master_id' => $childIngMasterId ?? $formulaDetail->ingredient_master_id,
                         'original_ingredient_master_id' => $formulaDetail->ingredient_master_id,
                         'supplier_id' => $formulaDetail->supplier_id,
                         'percentage' => $formulaDetail->percentage,
@@ -832,7 +857,7 @@ class PpicMaterialCheckController extends Controller
             $brandName = $checkData->poItem?->product?->brand?->brand_name;
             $prodDisplay = $prodName . ($brandName ? ' (' . $brandName . ')' : '');
 
-            DB::transaction(function () use ($request, $formulaDetail, $detail, &$prItem, &$prNumber) {
+            DB::transaction(function () use ($request, $formulaDetail, $detail, $ingredientMaster, $ingredientName, $ingTechForPr, &$prItem, &$prNumber) {
                 $prefix = 'PR/' . date('Y/m');
                 $last = PurchaseRequest::where('request_number', 'like', $prefix . '/%')
                     ->orderBy('id', 'desc')
@@ -849,18 +874,20 @@ class PpicMaterialCheckController extends Controller
                 ]);
 
                 $ingTechId = null;
-                if ($formulaDetail->ingredientMaster) {
-                    $ingTech = $formulaDetail->ingredientMaster->technicalIngredients()
+                if ($ingTechForPr) {
+                    $ingTechId = $ingTechForPr->id;
+                } elseif ($ingredientMaster) {
+                    $ingTech = $ingredientMaster->technicalIngredients()
                         ->when($formulaDetail->supplier_id, fn($q) => $q->where('supplier_id', $formulaDetail->supplier_id))
                         ->first();
-                    $ingTechId = $ingTech?->id ?? $formulaDetail->ingredient_master_id;
+                    $ingTechId = $ingTech?->id ?? $ingredientMaster->id;
                 }
 
                 $prItem = $pr->items()->create([
                     'item_type'      => 'INGREDIENT',
                     'item_model'     => 'IngredientsTechnical',
                     'item_id'        => $ingTechId,
-                    'item_name'      => $formulaDetail->ingredientMaster?->name ?? '-',
+                    'item_name'      => $ingredientName,
                     'supplier_id'    => $request->supplier_id,
                     'quantity'       => $request->qty,
                     'uom_id'         => 1,
@@ -874,7 +901,7 @@ class PpicMaterialCheckController extends Controller
 
             // Notify divisi terkait
             $notifTitle = 'PR Baru dari PPIC — Perlu Review Purchasing';
-            $notifMsg = Auth::user()->name . ' mengajukan pembelian <strong>' . ($formulaDetail->ingredientMaster?->name ?? '-') . '</strong> untuk Produk ' . $prodDisplay . ' (PO: ' . $checkData->purchaseOrder->po_number . ', No. PR: ' . ($prNumber ?? '-') . '). Silakan proses pembelian.';
+            $notifMsg = Auth::user()->name . ' mengajukan pembelian <strong>' . $ingredientName . '</strong> untuk Produk ' . $prodDisplay . ' (PO: ' . $checkData->purchaseOrder->po_number . ', No. PR: ' . ($prNumber ?? '-') . '). Silakan proses pembelian.';
             $targetDivs = Division::whereIn('code_div', ['PUR', 'BLS'])->get();
             foreach ($targetDivs as $targetDiv) {
                 Notification::create([
@@ -1574,12 +1601,25 @@ class PpicMaterialCheckController extends Controller
 
         $request->validate([
             'detail_id' => 'required|integer|exists:t_formula_detail,id',
+            'child_ingredient_id' => 'nullable|integer',
         ]);
 
         try {
             $formulaDetail = FormulaDetail::findOrFail($request->detail_id);
 
-            $detail = PpicMaterialCheckDetail::where('check_id', $check)->where('formula_detail_id', $formulaDetail->id)->whereNotNull('pr_item_id')->first();
+            $ingMasterId = $formulaDetail->ingredient_master_id;
+            if ($request->child_ingredient_id) {
+                $childIngTech = IngredientsTechnical::where('id', $request->child_ingredient_id)->first();
+                if ($childIngTech) {
+                    $ingMasterId = $childIngTech->ingredient_master_id;
+                }
+            }
+
+            $detail = PpicMaterialCheckDetail::where('check_id', $check)
+                ->where('formula_detail_id', $formulaDetail->id)
+                ->where('ingredient_master_id', $ingMasterId)
+                ->whereNotNull('pr_item_id')
+                ->first();
 
             if (!$detail) {
                 return response()->json(['success' => false, 'message' => 'Tidak ada pengajuan yang bisa dibatalkan.'], 422);
@@ -1603,7 +1643,7 @@ class PpicMaterialCheckController extends Controller
             foreach ($targetDivs as $targetDiv) {
                 Notification::create([
                     'title' => 'PR Dibatalkan — ' . ($prNumber ?? '-'),
-                    'message' => Auth::user()->name . ' membatalkan pengajuan pembelian <strong>' . ($formulaDetail->ingredientMaster?->name ?? '-') . '</strong>. PR ' . ($prNumber ?? '-') . ' telah dihapus.',
+                    'message' => Auth::user()->name . ' membatalkan pengajuan pembelian <strong>' . ($detail->ingredientMaster?->name ?? '-') . '</strong>. PR ' . ($prNumber ?? '-') . ' telah dihapus.',
                     'type' => 'warning',
                     'redirect_url' => route('purchase-requests.index'),
                     'from_user_id' => Auth::id(),
