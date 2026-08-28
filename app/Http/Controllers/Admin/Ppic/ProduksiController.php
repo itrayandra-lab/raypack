@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Formula;
 use App\Models\FormulaSpecification;
 use App\Models\IngredientsTechnical;
+use App\Models\IngredientBreakdown;
+use App\Models\IngredientMaster;
 use App\Models\KopBatchRecord;
 use App\Models\PackagingType;
 use App\Models\PpicMaterialCheck;
@@ -2167,5 +2169,145 @@ class ProduksiController extends Controller
         ]);
     }
 
+    public function calculateIngredientAntara()
+    {
+        $page = 'PPIC - Kalkulator Ingredient Antara';
+
+        $ingredients = IngredientsTechnical::with('ingredientMaster', 'supplier')
+            ->whereHas('breakdowns')
+            ->orderBy('ingredient_name')
+            ->get();
+
+        return view('pages.admin.ppic.produksi.calculate-ingredient-antara', compact('page', 'ingredients'));
+    }
+
+    public function apiCalculateIngredientAntara(Request $request)
+    {
+        $request->validate([
+            'ingredient_technical_id' => 'required|exists:m_ingredients_technical,id',
+            'qty_total' => 'required|numeric|min:0.001',
+        ]);
+
+        $parentIng = IngredientsTechnical::with('ingredientMaster', 'supplier')->findOrFail($request->ingredient_technical_id);
+
+        $breakdowns = IngredientBreakdown::with('childIngredient.supplier')
+            ->where('parent_ingredient_id', $parentIng->id)
+            ->get();
+
+        if ($breakdowns->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Bahan ini tidak memiliki breakdown (anak bahan).',
+            ], 422);
+        }
+
+        $qtyTotal = (float) $request->qty_total;
+        $children = $breakdowns->map(function ($bd) use ($qtyTotal) {
+            $childIng = $bd->childIngredient;
+            $percentage = $bd->percentage;
+            $qtyChild = round($qtyTotal * $percentage / 100, 3);
+
+            $isUnlimited = $childIng && $childIng->is_unlimited;
+
+            $stock = 0;
+            if (!$isUnlimited && $childIng) {
+                $stock = Stock::where('item_type', 'IngredientsTechnical')
+                    ->where('item_id', $childIng->id)
+                    ->where('status_qc', 'Release')
+                    ->sum('qty_available');
+            }
+
+            return [
+                'child_ingredient_id' => $childIng->id ?? null,
+                'child_name' => $childIng->ingredient_name ?? '-',
+                'child_supplier' => optional(optional($childIng)->supplier)->full_name ?? '-',
+                'percentage' => $percentage,
+                'qty_needed' => $qtyChild,
+                'qty_needed_formatted' => number_format($qtyChild, 2, ',', '.'),
+                'stock' => $isUnlimited ? null : round($stock, 3),
+                'stock_formatted' => $isUnlimited ? 'Unlimited' : number_format($stock, 2, ',', '.'),
+                'status' => $isUnlimited ? 'CUKUP' : ($qtyChild <= $stock ? 'CUKUP' : 'KURANG'),
+                'selisih' => $isUnlimited ? 0 : max(0, round($qtyChild - $stock, 3)),
+                'selisih_formatted' => $isUnlimited ? '0' : number_format(max(0, round($qtyChild - $stock, 3)), 2, ',', '.'),
+                'is_unlimited' => $isUnlimited,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'parent' => [
+                'id' => $parentIng->id,
+                'name' => $parentIng->ingredient_name ?? '-',
+                'master_name' => optional($parentIng->ingredientMaster)->name ?? '-',
+                'supplier' => optional($parentIng->supplier)->full_name ?? '-',
+            ],
+            'qty_total' => $qtyTotal,
+            'qty_total_formatted' => number_format($qtyTotal, 2, ',', '.'),
+            'children' => $children,
+        ]);
+    }
+
+    public function printIngredientAntara(Request $request)
+    {
+        $request->validate([
+            'ingredient_technical_id' => 'required|exists:m_ingredients_technical,id',
+            'qty_total' => 'required|numeric|min:0.001',
+            'product' => 'nullable|string|max:255',
+            'po' => 'nullable|string|max:255',
+        ]);
+
+        $parentIng = IngredientsTechnical::with('ingredientMaster', 'supplier')->findOrFail($request->ingredient_technical_id);
+
+        $breakdowns = IngredientBreakdown::with('childIngredient.supplier')
+            ->where('parent_ingredient_id', $parentIng->id)
+            ->get();
+
+        if ($breakdowns->isEmpty()) {
+            return redirect()->back()->with('error', 'Bahan ini tidak memiliki breakdown.');
+        }
+
+        $qtyTotal = (float) $request->qty_total;
+        $children = $breakdowns->map(function ($bd) use ($qtyTotal) {
+            $childIng = $bd->childIngredient;
+            $percentage = $bd->percentage;
+            $qtyChild = round($qtyTotal * $percentage / 100, 3);
+            $isUnlimited = $childIng && $childIng->is_unlimited;
+
+            $stock = 0;
+            if (!$isUnlimited && $childIng) {
+                $stock = Stock::where('item_type', 'IngredientsTechnical')
+                    ->where('item_id', $childIng->id)
+                    ->where('status_qc', 'Release')
+                    ->sum('qty_available');
+            }
+
+            return [
+                'child_name' => $childIng->ingredient_name ?? '-',
+                'child_supplier' => optional(optional($childIng)->supplier)->full_name ?? '-',
+                'percentage' => $percentage,
+                'qty_needed' => $qtyChild,
+                'stock' => $isUnlimited ? null : round($stock, 3),
+                'status' => $isUnlimited ? 'CUKUP' : ($qtyChild <= $stock ? 'CUKUP' : 'KURANG'),
+                'selisih' => $isUnlimited ? 0 : max(0, round($qtyChild - $stock, 3)),
+                'is_unlimited' => $isUnlimited,
+            ];
+        });
+
+        $pdf = new \App\Fpdf\IngredientAntaraPrintFpdf(
+            $parentIng->ingredient_name ?? '-',
+            optional($parentIng->ingredientMaster)->name ?? '-',
+            optional($parentIng->supplier)->full_name ?? '-',
+            $qtyTotal,
+            $children->toArray(),
+            $request->product ?? '',
+            $request->po ?? ''
+        );
+        $output = $pdf->build();
+        $filename = $pdf->getFilename();
+
+        return response($output)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+    }
     
 }

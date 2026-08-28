@@ -26,6 +26,18 @@
             border-bottom: 1px solid #e8daf5 !important;
         }
 
+        .ingredient-link {
+            color: #333;
+            text-decoration: none;
+            border-bottom: 1px dashed #337ab7;
+            transition: all .2s;
+        }
+        .ingredient-link:hover {
+            color: #23527c;
+            background-color: #e8f4fd;
+            border-bottom-color: #23527c;
+        }
+
         .breakdown-sub-row td {
             border-bottom: 1px solid #f0e6f9 !important;
         }
@@ -164,7 +176,24 @@
                                                         @endif
                                                     </td>
                                                     <td class="col-nama">
-                                                        <strong>{{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}</strong>
+                                                        @php
+                                                            $calcIngId = '';
+                                                            $calcQty = 0;
+                                                            if ($hasBreakdown && isset($breakdownMap[$masterId])) {
+                                                                $calcIngId = $breakdownMap[$masterId][0]['technical_id'] ?? '';
+                                                                $calcQty = \App\Helpers\QuantityFormatter::roundToTwoDecimals($data->total_produksi * $detail->percentage / 100);
+                                                            }
+                                                            $calcUrl = ($hasBreakdown && $calcIngId)
+                                                                ? route('ppic.produksi.calculate-ingredient-antara') . '?ig=' . $calcIngId . '&qty=' . $calcQty . '&product=' . urlencode($mcProduk ?? '') . '&po=' . urlencode($mcPo ?? '')
+                                                                : '#';
+                                                        @endphp
+                                                        @if ($hasBreakdown)
+                                                            <a href="{{ $calcUrl }}" target="_blank" class="ingredient-link" title="Buka Kalkulator Ingredient">
+                                                                <strong>{{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}</strong>
+                                                            </a>
+                                                        @else
+                                                            <strong>{{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}</strong>
+                                                        @endif
                                                         @if ($detail->supplier)
                                                             <br><small class="text-muted"><i class="fa fa-building"></i>
                                                                 {{ $detail->supplier->full_name }}</small>
@@ -881,12 +910,6 @@
                             childAksi += '</div>';
                         } else if (bd.status === 'CUKUP' || bd.is_unlimited) {
                             childAksi = '<div style="display:flex;gap:3px;align-items:center;">';
-                            if (!bd.is_unlimited && (bd.stock || 0) > 0) {
-                                childAksi +=
-                                    '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' +
-                                    detailId + '" data-child-ingredient-id="' + bd.child_ingredient_id +
-                                    '"><i class="fa fa-bookmark"></i> Booking</button>';
-                            }
                             childAksi += '</div>';
                         } else {
                             childAksi = '<div style="display:flex;gap:3px;align-items:center;">';
@@ -902,24 +925,6 @@
                                     (bd.action_requests && bd.action_requests.total ?
                                         '<span class="badge">' + bd.action_requests.total + '</span> ' : ''
                                     ) + 'Konfirmasi Gudang</button>';
-                            }
-                            if (!bd.is_unlimited && (bd.stock || 0) > 0) {
-                                var maxBookingChild = Math.min(bd.kebutuhan || 0, bd.stock || 0);
-                                childAksi +=
-                                    '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' +
-                                    detailId + '" data-child-ingredient-id="' + bd.child_ingredient_id +
-                                    '" data-max="' + maxBookingChild + '" data-stok="' + (bd.stock || 0) +
-                                    '" title="Booking stok tersedia"><i class="fa fa-bookmark"></i> Booking Sebagian</button>';
-                            }
-                            if (!bd.pr_submitted && bd.kekurangan > 0) {
-                                childAksi +=
-                                    '<button type="button" class="btn btn-warning btn-xs btn-ajukan" data-detail-id="' +
-                                    detailId + '" data-child-ingredient-id="' + bd.child_ingredient_id +
-                                    '" data-supplier-id="" data-qty="' + (bd.kekurangan || 0) +
-                                    '" data-nama="' + bd.child_name.toUpperCase() +
-                                    '"><i class="fa fa-shopping-cart"></i> ' +
-                                    (bd.pr_count > 0 ? '<span class="badge">' + bd.pr_count + '</span> ' : '') +
-                                    'Ajukan Pembelian</button>';
                             }
                             childAksi += '</div>';
                         }

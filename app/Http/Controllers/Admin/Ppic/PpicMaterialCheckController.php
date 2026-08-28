@@ -467,6 +467,7 @@ class PpicMaterialCheckController extends Controller
                     $parentKebutuhanRounded = \App\Helpers\QuantityFormatter::roundToTwoDecimals($parentKebutuhan);
 
                     $breakdownMap[$masterId][] = [
+                        'technical_id'     => $tech->id,
                         'technical_name' => $tech->ingredient_name,
                         'supplier_name' => optional($tech->supplier)->full_name ?? '-',
                         'parent_kebutuhan' => $parentKebutuhan,
