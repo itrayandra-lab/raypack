@@ -28,6 +28,10 @@
                                 <td><span class="badge badge-primary">{{ $ingredientsTechnical->ingredient_code }}</span></td>
                             </tr>
                             <tr>
+                                <td><strong>NOI / NO:</strong></td>
+                                <td>{{ $ingredientsTechnical->noi ?: '-' }}</td>
+                            </tr>
+                            <tr>
                                 <td><strong>Master Bahan Global:</strong></td>
                                 <td>{{ $ingredientsTechnical->ingredientMaster ? $ingredientsTechnical->ingredientMaster->name : '-' }}</td>
                             </tr>

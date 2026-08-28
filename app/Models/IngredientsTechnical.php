@@ -13,6 +13,7 @@ class IngredientsTechnical extends Model
 
     protected $fillable = [
         'ingredient_code',
+        'noi',
         'ingredient_master_id',
         'ingredient_name',
         'supplier_id',

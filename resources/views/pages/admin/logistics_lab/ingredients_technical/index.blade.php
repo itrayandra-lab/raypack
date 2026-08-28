@@ -59,6 +59,7 @@
                         <tr>
                             <th>No</th>
                             <th>Kode Bahan</th>
+                            <th>NOI / NO</th>
                             <th>Master Bahan / Supplier</th>
                             <th>Fungsi</th>
                             <th>Negara / Produsen</th>
@@ -99,6 +100,7 @@ $(document).ready(function() {
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'ingredient_code', name: 'ingredient_code' },
+            { data: 'noi', name: 'noi', orderable: false },
             { data: 'master_supplier', name: 'master_supplier', orderable: false },
             { data: 'function_names', name: 'function_names', orderable: false },
             { data: 'country_manufacturer', name: 'country_manufacturer', orderable: false },

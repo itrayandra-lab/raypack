@@ -109,12 +109,24 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>NOI / NO</label>
+                                    <input type="text" name="noi" class="form-control" placeholder="Nomor / NO" value="{{ old('noi', $ingredient->noi) }}">
+                                    @error('noi')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
 
                     <div class="form-section">
                         <h4 class="section-title"><i class="fa fa-truck"></i> Informasi Supplier</h4>
                         <hr class="section-divider">
-
+                        
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group">

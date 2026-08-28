@@ -48,6 +48,9 @@ class IngredientsTechnicalController extends Controller
                 ->addColumn('ingredient_code', function($row) {
                     return $row->ingredient_code;
                 })
+                ->addColumn('noi', function($row) {
+                    return $row->noi ?: '-';
+                })
                 ->addColumn('master_supplier', function($row) {
                     $masterName = $row->ingredientMaster ? $row->ingredientMaster->name : '-';
                     $supplierName = $row->supplier ? $row->supplier->getFullNameAttribute() : '-';
@@ -172,6 +175,7 @@ class IngredientsTechnicalController extends Controller
         $request->validate([
             'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
             'ingredient_name' => 'required|string|max:255',
+            'noi' => 'nullable|string|max:255',
             'supplier_id' => 'required|exists:m_supplier,id',
             'appearance' => 'nullable|string|max:255',
             'odor' => 'nullable|string|max:255',
@@ -275,6 +279,7 @@ class IngredientsTechnicalController extends Controller
         $request->validate([
             'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
             'ingredient_name' => 'required|string|max:255',
+            'noi' => 'nullable|string|max:255',
             'supplier_id' => 'required|exists:m_supplier,id',
             'appearance' => 'nullable|string|max:255',
             'odor' => 'nullable|string|max:255',

@@ -72,7 +72,7 @@
                 <div class="panel-heading"
                     style="display:flex;justify-content:space-between;align-items:center;">
                     <h3 class="panel-title"><i class="fa fa-list"></i> Hasil Breakdown</h3>
-                    <a href="#" id="btn-print" target="_blank" class="btn btn-default btn-sm">
+                    <a href="#" id="btn-print" target="_blank" class="btn btn-danger btn-sm">
                         <i class="fa fa-print"></i> Print PDF
                     </a>
                 </div>
