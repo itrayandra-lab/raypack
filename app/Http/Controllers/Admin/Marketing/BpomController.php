@@ -156,10 +156,7 @@ class BpomController extends Controller
 
         DB::beginTransaction();
         try {
-            $code = Bpom::generateCode($request->brand_id);
-            
-            $bpom = Bpom::create([
-                'code' => $code,
+            $bpom = Bpom::createWithUniqueCode([
                 'brand_id' => $request->brand_id,
                 'request_date' => $request->request_date,
                 'status' => 'submission',
@@ -332,13 +329,23 @@ class BpomController extends Controller
 
         DB::beginTransaction();
         try {
-            $code = Bpom::generateCode($request->brand_id);
-            
-            $bpom->update([
-                'code' => $code,
-                'brand_id' => $request->brand_id,
-                'request_date' => $request->request_date,
-            ]);
+            $sameBrand = $bpom->brand_id == $request->brand_id;
+            $sameYear = $bpom->request_date
+                && $request->request_date
+                && $bpom->request_date->format('Y') === \Carbon\Carbon::parse($request->request_date)->format('Y');
+
+            if ($sameBrand && $sameYear) {
+                $bpom->update([
+                    'brand_id' => $request->brand_id,
+                    'request_date' => $request->request_date,
+                ]);
+            } else {
+                $bpom->update([
+                    'code' => Bpom::generateCode($request->brand_id, \Carbon\Carbon::parse($request->request_date)->year),
+                    'brand_id' => $request->brand_id,
+                    'request_date' => $request->request_date,
+                ]);
+            }
 
             $bpom->products()->delete();
 
@@ -514,10 +521,7 @@ class BpomController extends Controller
                 $bpomQuery = $this->applyCompanyFilter($bpomQuery);
                 $bpom = $bpomQuery->findOrFail($request->bpom_id);
             } else {
-                $code = Bpom::generateCode($request->brand_id);
-                
-                $bpom = Bpom::create([
-                    'code' => $code,
+                $bpom = Bpom::createWithUniqueCode([
                     'brand_id' => $request->brand_id,
                     'request_date' => $request->request_date,
                     'created_by' => auth()->id()
