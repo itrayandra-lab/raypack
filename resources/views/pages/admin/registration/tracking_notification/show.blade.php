@@ -232,9 +232,9 @@
                                     @csrf
                                     
                                     <div class="form-group">
-                                        <label>Notif Akun</label>
+                                        <label>Pabrik/Manufactured</label>
                                         <select name="manufacture_id" id="manufacture_id" class="form-control">
-                                            <option value="">-- Pilih Notif Akun (Opsional) --</option>
+                                            <option value="">-- Pilih Pabrik/Manufactured (Opsional) --</option>
                                             @foreach($companies as $company)
                                                 <option value="{{ $company->id }}" {{ $item->manufacture_id == $company->id ? 'selected' : '' }}>
                                                     {{ $company->code }} - {{ $company->nama }}
