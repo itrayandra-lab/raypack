@@ -252,6 +252,7 @@ class DeliveryNoteController extends Controller
             'items' => 'required|array|min:1',
             'items.*.formula_id' => 'required|exists:t_formula,id',
             'items.*.unit_id' => 'required|exists:m_uom,id',
+            'items.*.date' => 'nullable|date',
             'items.*.netto_custom' => 'required|numeric|min:0.01',
             'items.*.qty_send' => 'required|integer|min:1',
             'items.*.remark_item' => 'nullable|string'
