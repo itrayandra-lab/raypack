@@ -777,7 +777,6 @@ class ProcurementOrderController extends Controller
     public function edit(ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('edit procurement orders'), 403);
-        abort_unless(in_array($procurementOrder->status, ['Draft', 'Received']), 403);
 
         $procurementOrder->load(['items.uom', 'items.converter.fromCurrency', 'additionalCosts', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
 
