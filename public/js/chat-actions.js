@@ -160,6 +160,10 @@ window.ChatActionResolve = (function () {
         if (resp === 'belum') return { label: '❌ Belum', color: '#e74c3c', bg: '#fdedec' };
         return { label: '✅ Sudah', color: '#27ae60', bg: '#eafaf1' };
       }
+      if (at === 'formulation_verification_message') {
+        if (resp === 'received') return { label: '✅ Oke, Sudah Saya Konfirmasi', color: '#27ae60', bg: '#eafaf1' };
+        return { label: '⏳ Menunggu Konfirmasi', color: '#f39c12', bg: '#fef9e7' };
+      }
       if (resp === 'unavailable') return { label: '❌ Tidak Ada', color: '#e74c3c', bg: '#fdedec' };
       if (resp === 'available') return { label: '✅ Ada', color: '#27ae60', bg: '#eafaf1' };
       if (actionRequest && actionRequest.status === 'approved') return { label: '✅ Ada', color: '#27ae60', bg: '#eafaf1' };
@@ -186,6 +190,32 @@ window.ChatActionResolve = (function () {
       $('#keterangan-response-label').text(MOD.label({ action_type: actionType, payload: { response: response } }).label);
       $('#keterangan-textarea').val('');
       $('#modal-keterangan-konfirmasi').modal('show');
+    },
+
+    // Resolve langsung tanpa modal keterangan (untuk aksi konfirmasi sederhana)
+    resolveDirect: function (actionId, actionType, response, callback, $btn) {
+      var formUrl = $('#form-keterangan-konfirmasi').data('url');
+      var btnHtml = ($btn && $btn.length) ? $btn.html() : '';
+      if ($btn && $btn.length) {
+        $btn.closest('.msg, .chat-popup').find('.btn-resolve-action, .btn-resolve-popup').prop('disabled', true);
+        $btn.html('<i class="fa fa-spinner fa-pulse"></i> Mengirim...');
+      }
+      $.post(formUrl, {
+        _token: $('meta[name="csrf-token"]').attr('content'),
+        action_id: actionId,
+        response: response,
+        keterangan: ''
+      }).done(function (res) {
+        if (typeof callback === 'function') callback(actionId, response, '', res);
+      }).fail(function (xhr) {
+        var msg = 'Gagal mengirim konfirmasi';
+        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+        if (window.Swal) Swal.fire('Info', msg, 'warning'); else alert(msg);
+      }).always(function () {
+        if ($btn && $btn.length) {
+          $btn.prop('disabled', false).html(btnHtml);
+        }
+      });
     },
 
     // Block aksi untuk bubble chat popup (global chat)
@@ -354,7 +384,7 @@ window.ChatActionResolve = (function () {
         var convId = $btn.closest('.chat-popup').data('conv');
         var resolverName = $('meta[name="user-name"]').attr('content') || '';
 
-        MOD.openKeterangan(actionId, response, actionType, function (resActionId, resResponse, keterangan) {
+        var afterResolve = function (resActionId, resResponse, keterangan) {
           var lbl = MOD.label({ action_type: actionType, payload: { response: resResponse } });
           var ketHtml = (keterangan && keterangan !== '')
             ? '<div style="font-size:9px;color:#555;margin-top:2px;white-space:normal;"><b>Keterangan:</b> ' + MOD.esc(keterangan) + '</div>'
@@ -367,7 +397,13 @@ window.ChatActionResolve = (function () {
             $('#chat-bubbles .floating-bubble[data-conv="' + convId + '"]').remove();
             $('.chat-popup[data-conv="' + convId + '"]').remove();
           }, 1500);
-        });
+        };
+
+        if (actionType === 'formulation_verification_message') {
+          MOD.resolveDirect(actionId, actionType, response, afterResolve, $btn);
+          return;
+        }
+        MOD.openKeterangan(actionId, response, actionType, afterResolve);
       });
 
       // Resolve dari halaman discussion
@@ -383,12 +419,14 @@ window.ChatActionResolve = (function () {
         var resolverName = $('meta[name="user-name"]').attr('content') || '';
         var resolverId = $('meta[name="user-id"]').attr('content') || '';
 
-        MOD.openKeterangan(actionId, response, actionType, function (resActionId, resResponse, keterangan) {
+        var afterResolve = function (resActionId, resResponse, keterangan) {
           btn.closest('.msg').find('.btn-resolve-action').remove();
 
           var lbl = MOD.label({ action_type: actionType, payload: { response: resResponse } });
           var nowStr = MOD.formatDate(new Date());
-          var body = 'Status: ' + lbl.label + '\nDikonfirmasi oleh: ' + resolverName;
+          var body = (actionType === 'formulation_verification_message' && resResponse === 'received')
+            ? 'Oke, sudah saya konfirmasi.\nDikonfirmasi oleh: ' + resolverName
+            : 'Status: ' + lbl.label + '\nDikonfirmasi oleh: ' + resolverName;
           if (keterangan && keterangan !== '') {
             body += '\nKeterangan: ' + keterangan;
           }
@@ -429,7 +467,13 @@ window.ChatActionResolve = (function () {
               '</div>';
             $actionBlock.replaceWith(newBlock);
           }
-        });
+        };
+
+        if (actionType === 'formulation_verification_message') {
+          MOD.resolveDirect(actionId, actionType, response, afterResolve, btn);
+          return;
+        }
+        MOD.openKeterangan(actionId, response, actionType, afterResolve);
       });
     },
   };

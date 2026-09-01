@@ -47,6 +47,7 @@ class FormulationVerificationController extends Controller
                 'product' => function($q) {
                     $q->select('id', 'name');
                 },
+                'uom',
                 'statusVerifAttribute' => function($q) {
                     $q->select('id', 'code', 'name');
                 }
@@ -223,7 +224,54 @@ class FormulationVerificationController extends Controller
                     $html = '<a href="' . route('formulation-verification.show', $row->id) . '" class="btn btn-primary btn-xs">
                                 <i class="fa fa-eye"></i> Detail
                               </a>';
-                    
+
+                    $produk = $row->product->name ?? '-';
+                    $brand  = $row->purchaseOrder && $row->purchaseOrder->brand ? $row->purchaseOrder->brand->brand_name : '';
+                    $poNo   = $row->purchaseOrder ? $row->purchaseOrder->po_number : '-';
+                    $formulaNo = $row->formula ? $row->formula->formula_no : '-';
+                    $netto = $row->netto !== null ? (float) $row->netto : null;
+                    $nettoFmt = $netto === null ? '' : ($netto == floor($netto) ? number_format($netto, 0, '.', '') : rtrim(rtrim(number_format($netto, 3, '.', ''), '0'), '.'));
+                    $uomSym = $row->uom ? $row->uom->symbol : '';
+
+                    $statusLabel = 'Tertunda';
+                    if ($row->status_verif == 'VERIFIED_FORM') $statusLabel = 'Terverifikasi';
+                    elseif ($row->status_verif == 'CANCELED_FORM') $statusLabel = 'Dibatalkan';
+                    elseif ($row->status_verif == 'PENDING_FORM') $statusLabel = 'Tertunda';
+
+                    $pendingCount = \App\Models\ChatActionRequest::where('context_type', \App\Models\PurchaseOrderItem::class)
+                        ->where('context_id', $row->id)
+                        ->where('action_type', 'formulation_verification_message')
+                        ->where('status', 'pending')
+                        ->count();
+                    $confirmedCount = \App\Models\ChatActionRequest::where('context_type', \App\Models\PurchaseOrderItem::class)
+                        ->where('context_id', $row->id)
+                        ->where('action_type', 'formulation_verification_message')
+                        ->where('status', 'approved')
+                        ->count();
+
+                    $badge = '';
+                    if ($pendingCount > 0) {
+                        $badge .= '<span class="label label-warning" style="margin-left:4px;" title="' . $pendingCount . ' pesan belum dikonfirmasi">' . $pendingCount . '</span>';
+                    }
+                    if ($confirmedCount > 0) {
+                        $badge .= '<span class="label label-success" style="margin-left:4px;" title="' . $confirmedCount . ' pesan sudah dikonfirmasi"><i class="fa fa-check"></i> ' . $confirmedCount . '</span>';
+                    }
+
+                    $dataAttrs = ' data-item-id="' . e($row->id) . '"'
+                        . ' data-produk="' . e($produk) . '"'
+                        . ' data-brand="' . e($brand) . '"'
+                        . ' data-po="' . e($poNo) . '"'
+                        . ' data-formula="' . e($formulaNo) . '"'
+                        . ' data-qty="' . e($row->qty) . '"'
+                        . ' data-netto="' . e($nettoFmt) . '"'
+                        . ' data-uom="' . e($uomSym) . '"'
+                        . ' data-status="' . e($statusLabel) . '"'
+                        . ' data-notes="' . e($row->notes ?? '') . '"';
+
+                    $html .= ' <button type="button" class="btn btn-info btn-xs btn-kirim-pesan"' . $dataAttrs . '>
+                                <i class="fa fa-comments"></i> Kirim Pesan' . $badge . '
+                              </button>';
+
                     return $html;
                 })
                 ->rawColumns(['item_info', 'status_info', 'notes_info', 'action'])

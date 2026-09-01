@@ -177,7 +177,7 @@ class DiscussionController extends Controller
     {
         $request->validate([
             'action_id' => 'required|integer|exists:t_chat_action_requests,id',
-            'response'  => 'required|string|in:available,unavailable,sudah,progress,belum',
+            'response'  => 'required|string|in:available,unavailable,sudah,progress,belum,received',
             'keterangan' => 'nullable|string|max:1000',
         ]);
 
@@ -199,6 +199,7 @@ class DiscussionController extends Controller
             'available'   => 'approved',
             'sudah'       => 'approved',
             'progress'    => 'approved',
+            'received'    => 'approved',
             'unavailable' => 'rejected',
             'belum'       => 'rejected',
         ];
@@ -222,16 +223,23 @@ class DiscussionController extends Controller
 
         $cancelQuery->update(['status' => 'cancelled', 'resolved_at' => now()]);
 
+        $isFvKonfirmasi = $action->action_type === 'formulation_verification_message';
         $label = match ($request->response) {
             'available'   => '✅ Ada',
             'unavailable' => '❌ Tidak Ada',
             'sudah'       => '✅ Sudah',
             'progress'    => '⏳ Progress',
             'belum'       => '❌ Belum',
+            'received'    => $isFvKonfirmasi ? '✅ Oke, Sudah Saya Konfirmasi' : '✅ Oke, Terima Kasih',
             default       => '✅ Sudah',
         };
-        $body = "Status: {$label}\n"
-              . "Dikonfirmasi oleh: " . Auth::user()->name;
+        if ($isFvKonfirmasi && $request->response === 'received') {
+            $body = "Oke, sudah saya konfirmasi.\n"
+                  . "Dikonfirmasi oleh: " . Auth::user()->name;
+        } else {
+            $body = "Status: {$label}\n"
+                  . "Dikonfirmasi oleh: " . Auth::user()->name;
+        }
 
         if ($request->filled('keterangan') && trim((string) $request->keterangan) !== '') {
             $body .= "\nKeterangan: " . trim((string) $request->keterangan);
@@ -264,6 +272,7 @@ class DiscussionController extends Controller
             'sudah'       => 'Permintaan prototype sudah dicek',
             'progress'    => 'Permintaan prototype masih dalam progress',
             'belum'       => 'Permintaan prototype belum dicek',
+            'received'    => $isFvKonfirmasi ? 'Oke, sudah saya konfirmasi' : 'Pesan sudah diterima',
             default       => 'Konfirmasi diterima',
         };
 
@@ -760,6 +769,9 @@ class DiscussionController extends Controller
                 ['key' => 'sudah', 'label' => 'Sudah', 'style' => 'success'],
                 ['key' => 'progress', 'label' => 'Progress', 'style' => 'info'],
                 ['key' => 'belum', 'label' => 'Belum', 'style' => 'danger'],
+            ],
+            'formulation_verification_message' => [
+                ['key' => 'received', 'label' => 'Oke, Terima Kasih', 'style' => 'success'],
             ],
             default => [],
         };
