@@ -17,12 +17,18 @@ class ProcedureController extends Controller
         abort_unless(auth()->user()->can('view procedures'), 403);
         
         if ($request->ajax()) {
-            $formulas = Formula::with(['procedures' => function($query) {
-                $query->orderBy('step_no');
-            }, 'customer', 'sampleRequest'])
-            ->whereHas('procedures')
-            ->get();
-            
+            $lastLoggedAtSub = FormulaProcedure::selectRaw('MAX(logged_at)')
+                ->whereColumn('formula_id', 't_formula.id');
+
+            $formulas = Formula::query()
+                ->with(['customer'])
+                ->select('t_formula.*')
+                ->addSelect([
+                    'last_logged_at' => $lastLoggedAtSub,
+                ])
+                ->whereHas('procedures')
+                ->withCount('procedures');
+
             return DataTables::of($formulas)
                 ->addIndexColumn()
                 ->addColumn('formula_info', function($row) {
@@ -39,12 +45,11 @@ class ProcedureController extends Controller
                     return $row->customer ? $row->customer->nama_customer : '-';
                 })
                 ->addColumn('procedure_count', function($row) {
-                    $count = $row->procedures->count();
+                    $count = $row->procedures_count;
                     return '<span class="badge badge-info">' . $count . ' Step</span>';
                 })
                 ->addColumn('last_updated', function($row) {
-                    $lastProcedure = $row->procedures->sortByDesc('logged_at')->first();
-                    return $lastProcedure ? $lastProcedure->logged_at->format('d/m/Y H:i') : '-';
+                    return $row->last_logged_at ? \Carbon\Carbon::parse($row->last_logged_at)->format('d/m/Y H:i') : '-';
                 })
                 ->addColumn('action', function($row) {
                     $actions = '<div style="display:flex;gap:4px;flex-wrap:wrap;">';
@@ -74,6 +79,17 @@ class ProcedureController extends Controller
                     }
                     
                     return $actions;
+                })
+                ->filterColumn('formula_info', function($query, $keyword) {
+                    $query->where(function($q) use ($keyword) {
+                        $q->where('formula_no', 'like', "%{$keyword}%")
+                          ->orWhere('product_name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('customer_info', function($query, $keyword) {
+                    $query->whereHas('customer', function($q) use ($keyword) {
+                        $q->where('nama_customer', 'like', "%{$keyword}%");
+                    });
                 })
                 ->rawColumns(['formula_info', 'procedure_count', 'status_info', 'action'])
                 ->make(true);

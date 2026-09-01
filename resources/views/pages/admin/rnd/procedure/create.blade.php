@@ -346,12 +346,27 @@
     .panel-title a.collapsed .fa-angle-down {
         transform: rotate(-90deg);
     }
+    .sortable-ghost {
+        background-color: #e0e8ff !important;
+        opacity: 0.7;
+    }
+    #procedures-tbody tr {
+        cursor: default;
+    }
+    #procedures-tbody .cell-phase {
+        min-width: 80px;
+    }
+    #procedures-tbody .cell-desc {
+        resize: vertical;
+        min-width: 200px;
+    }
 </style>
 @endpush
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script>
 $(document).ready(function() {
     let procedures = [];
@@ -563,10 +578,10 @@ $(document).ready(function() {
 
         procedures.forEach((proc, index) => {
             const row = `
-                <tr>
-                    <td>${index + 1}</td>
-                    <td><span class="phase-badge">${proc.phase}</span></td>
-                    <td>${proc.description}</td>
+                <tr data-index="${index}">
+                    <td><i class="fa fa-arrows drag-handle" style="cursor:move;color:#999;"></i> ${index + 1}</td>
+                    <td><input type="text" class="form-control input-sm cell-phase" data-index="${index}" value="${escapeHtml(proc.phase)}"></td>
+                    <td><textarea class="form-control input-sm cell-desc" data-index="${index}" rows="2">${escapeHtml(proc.description)}</textarea></td>
                     <td>
                         <button type="button" class="btn btn-danger btn-xs btn-remove" data-index="${index}">
                             <i class="fa fa-trash"></i>
@@ -576,16 +591,73 @@ $(document).ready(function() {
             `;
             tbody.append(row);
 
-            // Add hidden inputs for form submission
+            // Add hidden inputs for form submission (kept updated on input)
             container.append(`
-                <input type="hidden" name="procedures[${index}][phase]" value="${proc.phase}">
-                <input type="hidden" name="procedures[${index}][description]" value="${proc.description}">
+                <input type="hidden" name="procedures[${index}][phase]" value="${escapeHtml(proc.phase)}">
+                <input type="hidden" name="procedures[${index}][description]" value="${escapeHtml(proc.description)}">
             `);
         });
     }
 
+    // Sync typed values directly back to the procedures array + hidden inputs
+    $(document).on('input', '#procedures-tbody .cell-phase, #procedures-tbody .cell-desc', function() {
+        const $row = $(this).closest('tr');
+        const index = getRowIndex($row);
+        if (procedures[index] === undefined) return;
+
+        if ($(this).hasClass('cell-phase')) {
+            procedures[index].phase = $(this).val();
+        } else {
+            procedures[index].description = $(this).val();
+        }
+        rebuildHiddenInputs();
+    });
+
+    function getRowIndex($row) {
+        return $('#procedures-tbody tr[data-index]').index($row[0]);
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    // Regenerate hidden inputs from the updated array
+    function rebuildHiddenInputs() {
+        const container = $('#hidden-inputs-container');
+        container.empty();
+        procedures.forEach(function(proc, index) {
+            container.append(`
+                <input type="hidden" name="procedures[${index}][phase]" value="${escapeHtml(proc.phase)}">
+                <input type="hidden" name="procedures[${index}][description]" value="${escapeHtml(proc.description)}">
+            `);
+        });
+    }
+
+    // Initialize drag & drop reordering
+    if (typeof Sortable !== 'undefined') {
+        new Sortable(document.getElementById('procedures-tbody'), {
+            handle: '.drag-handle',
+            animation: 150,
+            ghostClass: 'sortable-ghost',
+            onEnd: function() {
+                const tbody = document.getElementById('procedures-tbody');
+                const newOrder = [];
+                tbody.querySelectorAll('tr[data-index]').forEach(function(row) {
+                    const idx = parseInt(row.getAttribute('data-index'), 10);
+                    newOrder.push(procedures[idx]);
+                });
+                procedures = newOrder;
+                renderTable();
+            }
+        });
+    }
+
     $(document).on('click', '.btn-remove', function() {
-        const index = $(this).data('index');
+        const index = $('.btn-remove').index(this);
         procedures.splice(index, 1);
         renderTable();
     });

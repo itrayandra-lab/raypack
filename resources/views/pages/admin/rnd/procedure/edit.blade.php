@@ -175,6 +175,10 @@
                         </div>
                     </div>
 
+                    <button type="button" class="btn btn-info" id="btn-import-prosedur" style="margin-bottom:8px;">
+                        <i class="fa fa-copy"></i> Import Prosedur
+                    </button>
+
                     <div class="table-responsive">
                         <table class="table table-striped table-bordered" id="procedures-table">
                             <thead>
@@ -210,6 +214,52 @@
         </div>
     </div>
 </div>
+{{-- Modal Import Prosedur --}}
+<div class="modal fade" id="modal-import-prosedur" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-copy"></i> Import Prosedur</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Cari Formulasi (No. Formulasi / Nama Produk)</label>
+                    <select id="select-formula-import" class="form-control" style="width:100%;"></select>
+                </div>
+                <div id="import-preview" style="display:none;margin-top:12px;">
+                    <div class="panel panel-default">
+                        <div class="panel-heading">
+                            <h5 class="panel-title">
+                                Prosedur dari <strong id="import-formula-no-label">-</strong>
+                                <span class="badge pull-right" id="import-step-count">0 step</span>
+                            </h5>
+                        </div>
+                        <div class="panel-body" style="padding:0;">
+                            <table class="table table-bordered" style="margin-bottom:0;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:10%;">Step</th>
+                                        <th>Prosedur</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="import-prosedur-tbody">
+                                    <tr><td colspan="2" class="text-center text-muted">Memuat...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btn-confirm-import" disabled>
+                    <i class="fa fa-import"></i> Import Prosedur
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('styles')
@@ -228,12 +278,27 @@
         color: white;
         font-weight: bold;
     }
+    .sortable-ghost {
+        background-color: #e0e8ff !important;
+        opacity: 0.7;
+    }
+    #procedures-tbody tr {
+        cursor: default;
+    }
+    #procedures-tbody .cell-phase {
+        min-width: 80px;
+    }
+    #procedures-tbody .cell-desc {
+        resize: vertical;
+        min-width: 200px;
+    }
 </style>
 @endpush
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script>
 $(document).ready(function() {
     // Load existing procedures
@@ -326,10 +391,10 @@ $(document).ready(function() {
 
         procedures.forEach((proc, index) => {
             const row = `
-                <tr>
-                    <td>${index + 1}</td>
-                    <td><span class="phase-badge">${proc.phase || '-'}</span></td>
-                    <td>${proc.description}</td>
+                <tr data-index="${index}">
+                    <td><i class="fa fa-arrows drag-handle" style="cursor:move;color:#999;"></i> ${index + 1}</td>
+                    <td><input type="text" class="form-control input-sm cell-phase" data-index="${index}" value="${escapeHtml(proc.phase || '')}"></td>
+                    <td><textarea class="form-control input-sm cell-desc" data-index="${index}" rows="2">${escapeHtml(proc.description || '')}</textarea></td>
                     <td>
                         <button type="button" class="btn btn-danger btn-xs btn-remove" data-index="${index}">
                             <i class="fa fa-trash"></i>
@@ -339,16 +404,138 @@ $(document).ready(function() {
             `;
             tbody.append(row);
 
-            // Add hidden inputs for form submission
+            // Add hidden inputs for form submission (kept updated on input)
             container.append(`
-                <input type="hidden" name="procedures[${index}][phase]" value="${proc.phase || ''}">
-                <input type="hidden" name="procedures[${index}][description]" value="${proc.description}">
+                <input type="hidden" name="procedures[${index}][phase]" value="${escapeHtml(proc.phase || '')}">
+                <input type="hidden" name="procedures[${index}][description]" value="${escapeHtml(proc.description || '')}">
+            `);
+        });
+    }
+
+    function getRowIndex($row) {
+        return $('#procedures-tbody tr[data-index]').index($row[0]);
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    // Sync typed values directly back to the procedures array + hidden inputs
+    $(document).on('input', '#procedures-tbody .cell-phase, #procedures-tbody .cell-desc', function() {
+        const $row = $(this).closest('tr');
+        const index = getRowIndex($row);
+        if (procedures[index] === undefined) return;
+
+        if ($(this).hasClass('cell-phase')) {
+            procedures[index].phase = $(this).val();
+        } else {
+            procedures[index].description = $(this).val();
+        }
+        rebuildHiddenInputs();
+    });
+
+    function rebuildHiddenInputs() {
+        const container = $('#hidden-inputs-container');
+        container.empty();
+        procedures.forEach(function(proc, index) {
+            container.append(`
+                <input type="hidden" name="procedures[${index}][phase]" value="${escapeHtml(proc.phase || '')}">
+                <input type="hidden" name="procedures[${index}][description]" value="${escapeHtml(proc.description || '')}">
             `);
         });
     }
 
     // Initial render
     renderTable();
+
+    // === Modal Import Prosedur ===
+    $('#select-formula-import').select2({
+        dropdownParent: $('#modal-import-prosedur'),
+        ajax: {
+            url: '{{ route("formulation-verification.search-formulas") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return { q: params.term, page: params.page || 1 };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more },
+                };
+            },
+            cache: true
+        },
+        placeholder: 'Ketik no. formulasi atau nama produk...',
+        minimumInputLength: 1,
+        allowClear: true,
+        width: '100%',
+    });
+
+    var importProcedures = [];
+
+    $('#select-formula-import').on('change', function() {
+        var data = $(this).select2('data');
+        if (!data || !data[0] || !data[0].id) {
+            $('#import-preview').hide();
+            $('#btn-confirm-import').prop('disabled', true);
+            return;
+        }
+        var id = data[0].id;
+        $('#import-prosedur-tbody').html('<tr><td colspan="2" class="text-center"><i class="fa fa-spinner fa-spin"></i> Memuat...</td></tr>');
+        $('#import-preview').show();
+        $('#btn-confirm-import').prop('disabled', true);
+
+        $.get("{{ route('procedures.get-by-formula', ':id') }}".replace(':id', id))
+            .done(function(res) {
+                importProcedures = res.procedures || [];
+                $('#import-formula-no-label').text(res.formula_no);
+                $('#import-step-count').text(importProcedures.length + ' step');
+
+                var tbody = $('#import-prosedur-tbody');
+                tbody.empty();
+                if (importProcedures.length === 0) {
+                    tbody.append('<tr><td colspan="2" class="text-center text-muted">Formulasi ini belum memiliki prosedur</td></tr>');
+                } else {
+                    importProcedures.forEach(function(p, i) {
+                        tbody.append('<tr><td class="text-center"><span class="phase-badge">' + $('<span>').text(p.phase).html() + '</span></td><td>' + $('<span>').text(p.description).html() + '</td></tr>');
+                    });
+                    $('#btn-confirm-import').prop('disabled', false);
+                }
+            })
+            .fail(function() {
+                $('#import-prosedur-tbody').html('<tr><td colspan="2" class="text-center text-danger">Gagal memuat prosedur</td></tr>');
+            });
+    });
+
+    $('#btn-import-prosedur').on('click', function() {
+        importProcedures = [];
+        $('#select-formula-import').val(null).trigger('change');
+        $('#import-preview').hide();
+        $('#btn-confirm-import').prop('disabled', true);
+        $('#modal-import-prosedur').modal('show');
+    });
+
+    $('#btn-confirm-import').on('click', function() {
+        if (importProcedures.length === 0) return;
+
+        importProcedures.forEach(function(p) {
+            procedures.push({ phase: p.phase, description: p.description });
+        });
+        renderTable();
+        $('#modal-import-prosedur').modal('hide');
+        Swal.fire('Sukses', importProcedures.length + ' step prosedur berhasil diimport.', 'success');
+    });
+
+    $('#modal-import-prosedur').on('hidden.bs.modal', function() {
+        $('#select-formula-import').val(null).trigger('change');
+        $('#import-preview').hide();
+        $('#btn-confirm-import').prop('disabled', true);
+    });
 
     $('#btn-add-step').on('click', function() {
         const phase = $('#input-phase').val().trim();
@@ -371,8 +558,27 @@ $(document).ready(function() {
         $('#input-phase').val('');
     });
 
+    // Initialize drag & drop reordering
+    if (typeof Sortable !== 'undefined') {
+        new Sortable(document.getElementById('procedures-tbody'), {
+            handle: '.drag-handle',
+            animation: 150,
+            ghostClass: 'sortable-ghost',
+            onEnd: function() {
+                const tbody = document.getElementById('procedures-tbody');
+                const newOrder = [];
+                tbody.querySelectorAll('tr[data-index]').forEach(function(row) {
+                    const idx = parseInt(row.getAttribute('data-index'), 10);
+                    newOrder.push(procedures[idx]);
+                });
+                procedures = newOrder;
+                renderTable();
+            }
+        });
+    }
+
     $(document).on('click', '.btn-remove', function() {
-        const index = $(this).data('index');
+        const index = $('.btn-remove').index(this);
         procedures.splice(index, 1);
         renderTable();
     });
