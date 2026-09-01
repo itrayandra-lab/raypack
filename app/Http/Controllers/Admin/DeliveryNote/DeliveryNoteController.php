@@ -275,6 +275,7 @@ class DeliveryNoteController extends Controller
                     'delivery_id' => $delivery->id,
                     'formula_id' => $item['formula_id'],
                     'unit_id' => $item['unit_id'],
+                    'date' => $item['date'] ?? null,
                     'netto_custom' => $item['netto_custom'],
                     'qty_send' => $item['qty_send'],
                     'remark_item' => $item['remark_item']
@@ -346,6 +347,7 @@ class DeliveryNoteController extends Controller
             'items' => 'required|array|min:1',
             'items.*.formula_id' => 'required|exists:t_formula,id',
             'items.*.unit_id' => 'required|exists:m_uom,id',
+            'items.*.date' => 'nullable|date',
             'items.*.netto_custom' => 'required|numeric|min:0.01',
             'items.*.qty_send' => 'required|integer|min:1',
             'items.*.remark_item' => 'nullable|string'
@@ -368,6 +370,7 @@ class DeliveryNoteController extends Controller
                     'delivery_id' => $delivery->id,
                     'formula_id' => $item['formula_id'],
                     'unit_id' => $item['unit_id'],
+                    'date' => $item['date'] ?? null,
                     'netto_custom' => $item['netto_custom'],
                     'qty_send' => $item['qty_send'],
                     'remark_item' => $item['remark_item']
@@ -440,6 +443,7 @@ class DeliveryNoteController extends Controller
                 'formula_no' => $formula->formula_no,
                 'product_name' => $formula->product_name,
                 'formula_date' => $formula->created_at->format('d/m/Y'), 
+                'formula_date_formatted' => $formula->created_at->format('Y-m-d'), 
                 'unit' => $uom ? ($uom->symbol ? $uom->symbol . ' - ' . $uom->name : $uom->name) : $formula->unit,
                 'unit_id' => $uom ? $uom->id : null,
                 'unit_name' => $uom ? $uom->name : $formula->unit,

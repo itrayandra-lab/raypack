@@ -96,8 +96,8 @@
                                                 </select>
                                             </td>
                                             <td>
-                                                <input type="date" class="form-control" name="items[{{ $index }}][date]" 
-                                                       value="{{ $item->date ? $item->date->format('Y-m-d') : '' }}">
+                                                <input type="date" class="form-control item-date" name="items[{{ $index }}][date]" 
+                                                       value="{{ $item->date ? $item->date->format('Y-m-d') : $item->formula->created_at->format('Y-m-d') }}">
                                             </td>
                                             <td>
                                                 <input type="text" class="form-control product-name" 
@@ -317,7 +317,7 @@ $(document).ready(function() {
                     '</select>',
                 '</td>',
                 '<td>',
-                    '<input type="date" class="form-control" name="items[' + (itemCounter-1) + '][date]">',
+                    '<input type="date" class="form-control item-date" name="items[' + (itemCounter-1) + '][date]">',
                 '</td>',
                 '<td>',
                     '<input type="text" class="form-control product-name" readonly>',
@@ -379,6 +379,7 @@ $(document).ready(function() {
             const row = $(this).closest('tr');
             
             row.find('.product-name').val(data.product_name);
+            row.find('.item-date').val(data.formula_date_formatted);
             
             // Auto-select unit if available
             if (data.unit_id) {
