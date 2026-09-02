@@ -19,11 +19,16 @@ class IngredientsTechnicalController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $ingredients = IngredientsTechnical::with(['ingredientMaster.functions', 'supplier'])
+            $ingredients = IngredientsTechnical::with(['ingredientMaster.functions', 'ingredientMaster.inciMaps', 'supplier'])
                 ->withCount('breakdowns');
             
             return DataTables::of($ingredients)
                 ->addIndexColumn()
+                ->filterColumn('inci_names', function($query, $keyword) {
+                    $query->whereHas('ingredientMaster.inciMaps', function($q) use ($keyword) {
+                        $q->where('inci_name', 'like', "%{$keyword}%");
+                    });
+                })
                 ->filterColumn('master_supplier', function($query, $keyword) {
                     $query->where(function($q) use ($keyword) {
                         $q->whereHas('ingredientMaster', function($subQ) use ($keyword) {
@@ -39,17 +44,28 @@ class IngredientsTechnicalController extends Controller
                         $q->where('function_name', 'like', "%{$keyword}%");
                     });
                 })
-                ->filterColumn('country_manufacturer', function($query, $keyword) {
-                    $query->where(function($q) use ($keyword) {
-                        $q->where('producer_country', 'like', "%{$keyword}%")
-                          ->orWhere('manufacturer', 'like', "%{$keyword}%");
-                    });
-                })
-                ->addColumn('ingredient_code', function($row) {
-                    return $row->ingredient_code;
-                })
-                ->addColumn('noi', function($row) {
-                    return $row->noi ?: '-';
+                ->addColumn('inci_names', function($row) {
+                    $names = $row->ingredientMaster && $row->ingredientMaster->inciMaps
+                        ? $row->ingredientMaster->inciMaps->unique('inci_name')
+                        : collect();
+
+                    if ($names->isEmpty()) {
+                        return '-';
+                    }
+
+                    $list = '<table class="func-names-table" style="font-size:12px;width:100%;">';
+                    foreach ($names as $inci) {
+                        $pct = $inci->percentage_breakdown;
+                        $pctLabel = is_null($pct) ? '' : ' ' . rtrim(rtrim(number_format((float)$pct, 12, '.', ''), '0'), '.') . '%';
+                        $list .= '<tr><td class="func-name-cell" style="white-space:nowrap;">';
+                        $list .= '<span class="func-name">' . e($inci->inci_name) . '</span><span class="func-pct">' . $pctLabel . '</span>';
+                        $list .= '<a href="javascript:void(0)" class="copy-func" data-func="' . e($inci->inci_name) . '" title="Salin nama INCI">';
+                        $list .= '<i class="fa fa-copy"></i>';
+                        $list .= '</a>';
+                        $list .= '</td></tr>';
+                    }
+                    $list .= '</table>';
+                    return $list;
                 })
                 ->addColumn('master_supplier', function($row) {
                     $masterName = $row->ingredientMaster ? $row->ingredientMaster->name : '-';
@@ -57,34 +73,16 @@ class IngredientsTechnicalController extends Controller
                     $antaraBadge = ($row->breakdowns_count ?? 0) > 0
                         ? ' <span class="badge" style="background:#6f42c1;color:#fff;"><i class="fa fa-flask"></i> Antara</span>'
                         : '';
+                    $code = $row->ingredient_code ? '<small class="text-muted"><i class="fa fa-barcode"></i> ' . e($row->ingredient_code) . '</small><br>' : '';
                     return '<div style="line-height: 1.4;">
                                 <strong>' . $masterName . '</strong>' . $antaraBadge . '<br>
+                                ' . $code . '
                                 <small class="text-muted"><i class="fa fa-truck"></i> ' . $supplierName . '</small>
                             </div>';
                 })
                 ->addColumn('function_names', function($row) {
                     return $row->ingredientMaster && $row->ingredientMaster->functions ? 
                            $row->ingredientMaster->functions->pluck('function_name')->implode(', ') : '-';
-                })
-                ->addColumn('country_manufacturer', function($row) {
-                    // Get country full name from code
-                    $countryCode = $row->producer_country;
-                    $countryName = '-';
-                    if ($countryCode) {
-                        $countries = \App\Models\IngredientsTechnical::getAsianCountries();
-                        $countryName = $countries[$countryCode] ?? $countryCode;
-                    }
-                    
-                    $manufacturer = $row->manufacturer ?: '-';
-                    
-                    if ($countryName === '-' && $manufacturer === '-') {
-                        return '-';
-                    }
-                    
-                    return '<div style="line-height: 1.4;">
-                                <span><i class="fa fa-globe"></i> ' . $countryName . '</span><br>
-                                <small class="text-muted"><i class="fa fa-industry"></i> ' . $manufacturer . '</small>
-                            </div>';
                 })
                 ->addColumn('halal_status', function($row) {
                     return $row->halal_status == 'Halal' ? '<span class="badge badge-success">Halal</span>' : '<span class="badge badge-warning">Belum</span>';
@@ -146,7 +144,7 @@ class IngredientsTechnicalController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['master_supplier', 'country_manufacturer', 'halal_status', 'type_stock', 'status', 'action'])
+                ->rawColumns(['inci_names', 'master_supplier', 'halal_status', 'type_stock', 'status', 'action'])
                 ->make(true);
         }
 
