@@ -204,7 +204,9 @@
                             <th width="22%">Info Formulasi</th>
                             <th width="25%">Produk & Status</th>
                             <th width="20%">Bahan Baku</th>
+                            @can('view formulas percentage')
                             <th width="12%">Persen</th>
+                            @endcan
                             <th width="18%">Supplier</th>
                         </tr>
                     </thead>
@@ -309,7 +311,9 @@ $(document).ready(function() {
             { data: 'formula_info', name: 'formula.formula_no' },
             { data: 'product_info', name: 'formula.product_name' },
             { data: 'ingredient_info', name: 'ingredientMaster.name' },
+            @can('view formulas percentage')
             { data: 'percentage_info', name: 'percentage' },
+            @endcan
             { data: 'supplier_info', name: 'supplier.supplier_name' }
         ],
         order: [[1, 'desc']],

@@ -389,12 +389,16 @@
                                                     <tr>
                                                         <td><strong>Total Persentase</strong></td>
                                                         <td>
+                                                            @can('view formulas percentage')
                                                             <span class="{{ $formula->total_percentage == 100 ? 'text-success' : 'text-warning' }}">
                                                                 <strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</strong>
                                                             </span>
                                                             @if($formula->total_percentage != 100)
                                                                 <small class="text-muted">(Belum 100%)</small>
                                                             @endif
+                                                            @else
+                                                                -
+                                                            @endcan
                                                         </td>
                                                     </tr>
                                                     <tr>
@@ -474,8 +478,10 @@
                                                                 $highestIngredient = $formula->details->sortByDesc('percentage')->first();
                                                             @endphp
                                                             @if($highestIngredient)
-                                                                {{ $highestIngredient->ingredientMaster->name ?? '-' }} 
+                                                                {{ $highestIngredient->ingredientMaster->name ?? '-' }}
+                                                                @can('view formulas percentage')
                                                                 ({{ rtrim(rtrim(number_format($highestIngredient->percentage, 2, ',', '.'), '0'), ',') }}%)
+                                                                @endcan
                                                             @else
                                                                 -
                                                             @endif
@@ -484,11 +490,15 @@
                                                     <tr>
                                                         <td><strong>Rata-rata %</strong></td>
                                                         <td>
+                                                            @can('view formulas percentage')
                                                             @if($formula->details->count() > 0)
                                                                 {{ rtrim(rtrim(number_format($formula->details->avg('percentage'), 2, ',', '.'), '0'), ',') }}%
                                                             @else
                                                                 -
                                                             @endif
+                                                            @else
+                                                                -
+                                                            @endcan
                                                         </td>
                                                     </tr>
                                                     <tr>
@@ -568,9 +578,13 @@
                                                                 <th width="8%">Fase</th>
                                                                 <th width="40%">Bahan Baku</th>
                                                                 <th width="15%">Fungsi</th>
+                                                                @can('view formulas percentage')
                                                                 <th width="10%">%</th>
+                                                                @endcan
                                                                 <th width="10%">Inci</th>
+                                                                @can('view breakdown inciname percentages')
                                                                 <th width="12%">Detail</th>
+                                                                @endcan
                                                             </tr>
                                                         </thead>
                                                         <tbody>
@@ -591,7 +605,9 @@
                                                                         <small class="text-muted"><i class="fa fa-building-o"></i> {{ $detail->supplier->supplier_name ?? '-' }}</small>
                                                                     </td>
                                                                     <td><small>{{ $detail->function->function_name ?? '-' }}</small></td>
+                                                                    @can('view formulas percentage')
                                                                     <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}%</td>
+                                                                    @endcan
                                                                     <td class="text-center">
                                                                         @if($hasInciname)
                                                                             <a href="#" 
@@ -641,6 +657,7 @@
                                                                             <i class="fa fa-times-circle text-danger" style="font-size: 16px;"></i>
                                                                         @endif
                                                                     </td>
+                                                                    @can('view breakdown inciname percentages')
                                                                     <td class="text-center">
                                                                         <button type="button" class="btn btn-info btn-xs btn-ingredient-detail" 
                                                                                 data-ingredient-id="{{ $detail->ingredient_master_id }}"
@@ -648,18 +665,31 @@
                                                                             <i class="fa fa-info-circle"></i>
                                                                         </button>
                                                                     </td>
+                                                                    @endcan
                                                                 </tr>
                                                             @empty
                                                                 <tr>
-                                                                    <td colspan="7" class="text-center text-muted">Tidak ada data bahan baku</td>
+                                                                    <td colspan="{{ collect([auth()->user()->can('view formulas percentage') ?: 0, auth()->user()->can('view breakdown inciname percentages') ?: 0])->sum() + 5 }}" class="text-center text-muted">Tidak ada data bahan baku</td>
                                                                 </tr>
                                                             @endforelse
                                                         </tbody>
                                                         <tfoot>
                                                             <tr class="bg-light">
+                                                                @php $hasPct = auth()->user()->can('view formulas percentage'); $hasDetail = auth()->user()->can('view breakdown inciname percentages'); @endphp
+                                                                @if($hasPct)
                                                                 <td colspan="4" class="text-right"><strong>TOTAL</strong></td>
                                                                 <td class="text-right"><strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</strong></td>
+                                                                @if($hasDetail)
                                                                 <td colspan="2"></td>
+                                                                @else
+                                                                <td></td>
+                                                                @endif
+                                                                @else
+                                                                <td colspan="4" class="text-right"><strong>TOTAL</strong></td>
+                                                                @if($hasDetail)
+                                                                <td colspan="2"></td>
+                                                                @endif
+                                                                @endif
                                                             </tr>
                                                         </tfoot>
                                                     </table>

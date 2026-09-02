@@ -77,6 +77,16 @@
 </div>
 @endsection
 
+@push('styles')
+<style>
+#products-table td:nth-child(2) {
+    white-space: normal !important;
+    word-break: break-word;
+    min-width: 180px;
+}
+</style>
+@endpush
+
 @push('scripts')
 <script>
 $(document).ready(function() {

@@ -164,6 +164,9 @@ class MonitoringRnDController extends Controller
                     return $html;
                 })
                 ->addColumn('percentage_info', function ($row) {
+                    if (!Auth::user()->can('view formulas percentage')) {
+                        return '-';
+                    }
                     return '<strong>' . rtrim(rtrim(number_format($row->percentage, 3), '0'), '.') . '%</strong>';
                 })
                 ->addColumn('supplier_info', function ($row) {

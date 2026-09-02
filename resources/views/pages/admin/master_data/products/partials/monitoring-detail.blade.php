@@ -70,7 +70,7 @@
         @if($data->details->count() > 0)
         <h6 style="margin-top:12px;font-weight:bold;">Bahan Baku</h6>
         <table class="table table-bordered table-sm">
-            <thead><tr><th>No</th><th>Fase</th><th>Bahan</th><th>Fungsi</th><th>%</th></tr></thead>
+            <thead><tr><th>No</th><th>Fase</th><th>Bahan</th><th>Fungsi</th></tr></thead>
             <tbody>
                 @foreach($data->details->sortBy('phase') as $i => $d)
                 <tr>
@@ -78,7 +78,6 @@
                     <td><span class="badge badge-info">{{ $d->phase }}</span></td>
                     <td>{{ $d->ingredientMaster->name ?? '-' }}</td>
                     <td>{{ $d->function->function_name ?? '-' }}</td>
-                    <td class="text-right">{{ rtrim(rtrim(number_format($d->percentage, 3, ',', '.'), '0'), ',') }}%</td>
                 </tr>
                 @endforeach
             </tbody>
