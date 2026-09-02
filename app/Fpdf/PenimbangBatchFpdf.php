@@ -443,7 +443,8 @@ class PenimbangBatchFpdf extends Fpdf
             $batchRows    = $detailBatchRows[$fd->id] ?? [];
             $totalSubRows = max(1, count($batchRows));
             $namaBahan    = $fd->ingredientMaster?->name ?? '-';
-            $satuan       = $fd->formula->unit ?? $uom;
+            // $satuan       = $fd->formula->unit ?? $uom;
+            $satuan       = 'gr';
             $fase         = $fd->phase ?? '-';
             $sup          = $fd->supplier;
             $supplierName = $sup ? trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? '')) : '-';
