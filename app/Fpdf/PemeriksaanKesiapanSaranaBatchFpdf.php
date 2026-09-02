@@ -240,7 +240,7 @@ class PemeriksaanKesiapanSaranaBatchFpdf extends Fpdf
         $item = $this->item;
         $m = $this->margin;
 
-        $brandName = $item?->production?->product?->brand?->brand_name ?? '';
+        $brandName = mb_strtoupper($item?->production?->product?->brand?->brand_name ?? '');
         $productName = $item?->production?->product?->name ?? '';
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';

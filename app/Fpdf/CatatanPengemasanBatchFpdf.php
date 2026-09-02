@@ -221,7 +221,7 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $m = $this->margin;
 
         $productName = $item?->production?->product?->name ?? '';
-        $brandName = $item?->production?->product?->brand?->brand_name ?? '';
+        $brandName = mb_strtoupper($item?->production?->product?->brand?->brand_name ?? '');
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';
         $batchSize = '';

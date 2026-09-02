@@ -153,7 +153,7 @@ class ProduksiRencanaPrintFpdf extends Fpdf
 
             $uom = $pi->uom_symbol ?? 'gr';
             $kgFactor = in_array($uom, ['kg', 'L']) ? 1 : 0.001;
-            $product = trim(($pi->brand_name ?? '') . ' ' . ($pi->product_name ?? '-'));
+            $product = trim((mb_strtoupper($pi->brand_name ?? '')) . ' ' . ($pi->product_name ?? '-'));
             $qtyInUom = (float)($pi->production_total_production ?? 0) > 0
                 ? (float) $pi->production_total_production
                 : ((float)$pi->qty / $kgFactor);

@@ -268,7 +268,7 @@ class PenimbangBatchFpdf extends Fpdf
         $prod = $pi->production;
 
         $productName        = $pi->product_name ?? '';
-        $brandName          = $pi->brand_name ?? '';
+        $brandName          = mb_strtoupper($pi->brand_name ?? '');
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo            = $pi->batch_no ?? '';
         $batchSizeVal       = $prod?->total_production ?: ($pi->qty ?: 0);
