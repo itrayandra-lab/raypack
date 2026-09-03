@@ -1007,14 +1007,14 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $this->Rect($xPck, $yPenyerahan, $mutuCols[1], $rowPenyerahanH);
         $this->SetFont('Arial', 'I', 7);
         $this->SetXY($xPck + 1, $yPenyerahan + ($rowPenyerahanH - 4) / 2);
-        $this->Cell($mutuCols[1] - 2, 4, '- Diluluskan, diserahkan ke gudang ruahan.', 0, 0, 'L');
+        $this->Cell($mutuCols[1] - 2, 4, '- Diluluskan, diserahkan ke produk jadi', 0, 0, 'L');
 
-        // Kolom Standar — "Penyerahan ke gudang ruahan"
+        // Kolom Standar — "Penyerahan ke produk jadi"
         $xStd = $xPck + $mutuCols[1];
         $this->Rect($xStd, $yPenyerahan, $mutuCols[2], $rowPenyerahanH);
         $this->SetFont('Arial', '', 8);
         $this->SetXY($xStd + 1, $yPenyerahan + ($rowPenyerahanH - 5) / 2);
-        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke gudang ruahan', 0, 0, 'L');
+        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke produk jadi', 0, 0, 'L');
 
         // Kolom Hasil — kosong
         $xHasil = $xStd + $mutuCols[2];
