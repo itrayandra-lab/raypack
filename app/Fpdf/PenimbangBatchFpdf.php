@@ -569,7 +569,7 @@ class PenimbangBatchFpdf extends Fpdf
         $xh += $cw[5];
         $this->Rect($xh, $yr, $cw[6], $totalRowH);
         $this->SetXY($xh, $yr + 2);
-        $this->Cell($cw[6], 4, $uom, 0, 0, 'C');
+        $this->Cell($cw[6], 4, 'gr', 0, 0, 'C');
         $xh += $cw[6];
         $this->Rect($xh, $yr, $cw[7], $totalRowH);
         $this->SetY($yr + $totalRowH);
