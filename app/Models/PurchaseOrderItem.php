@@ -35,6 +35,7 @@ class PurchaseOrderItem extends Model
         'status_harga',
         'status_po_ingredient',
         'status_po_packaging',
+        'is_scaleup',
     ];
 
     protected $casts = [

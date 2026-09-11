@@ -179,10 +179,11 @@ class PpicMaterialCheckController extends Controller
                     $formulaNo = $item->formula ? $item->formula->formula_no : '-';
                     $isVerified = $item->status_verif === 'VERIFIED_FORM';
                     $badge = $isVerified ? '<span class="label label-success">Terverifikasi</span>' : '<span class="label label-warning">Verifikasi RND</span>';
+                    $scaleUpBadge = !empty($item->is_scaleup) ? ' <span class="label label-info">Scale Up</span>' : '';
                     $noteHtml = !empty($item->notes)
                         ? '<div style="margin-top:4px;font-size:10px;font-style:italic;color:#3c763d;background:#f0f9ec;border-left:3px solid #5cb85c;padding:3px 8px;border-radius:0 3px 3px 0;"><i class="fa fa-quote-left" style="margin-right:4px;opacity:.6;"></i>' . e($item->notes) . '</div>'
                         : '';
-                    return '<small class="text-muted">' . e($formulaNo) . '</small><br>' . $badge . $noteHtml;
+                    return '<small class="text-muted">' . e($formulaNo) . '</small><br>' . $badge . $scaleUpBadge . $noteHtml;
                 })
                 ->addColumn('progress', function ($item) {
                     $checks = $item->materialChecks;

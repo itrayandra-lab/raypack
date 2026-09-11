@@ -456,6 +456,7 @@ class FormulationVerificationController extends Controller
             'status_verif' => 'required|string',
             'notes'        => 'nullable|string',
             'formula_id'   => 'nullable|exists:t_formula,id',
+            'is_scaleup'   => 'required|boolean',
         ]);
 
         $item = PurchaseOrderItem::with(['product', 'formula'])->findOrFail($id);
@@ -467,6 +468,7 @@ class FormulationVerificationController extends Controller
                 'status_verif' => $request->status_verif,
                 'notes'        => $request->notes,
                 'formula_id'   => $newFormulaId,
+                'is_scaleup'   => $request->boolean('is_scaleup'),
             ]);
 
             $productId = $item->product_id;

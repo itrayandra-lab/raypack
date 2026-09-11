@@ -182,6 +182,14 @@
                                                       placeholder="Catatan atau keterangan tambahan...">{{ $item->notes }}</textarea>
                                         </div>
 
+                                        <div class="form-group">
+                                            <label>Scale Up <span class="text-danger">*</span></label>
+                                            <select name="is_scaleup" id="is_scaleup" class="form-control" required>
+                                                <option value="0" {{ !$item->is_scaleup ? 'selected' : '' }}>Tidak</option>
+                                                <option value="1" {{ $item->is_scaleup ? 'selected' : '' }}>Ya</option>
+                                            </select>
+                                        </div>
+
                                         <div class="form-group" style="margin-top: 20px;">
                                             <button type="submit" class="btn btn-primary btn-block">
                                                 <i class="fa fa-save"></i> Simpan Verifikasi
@@ -391,6 +399,7 @@ $(document).ready(function() {
         var statusVerif = $('#status_verif').val();
         var notes = $('#notes').val();
         var formulaId = $('#formula_id').val();
+        var isScaleup = $('#is_scaleup').val();
 
         if (!statusVerif) {
             Swal.fire({
@@ -434,6 +443,7 @@ $(document).ready(function() {
                         status_verif: statusVerif,
                         notes: notes,
                         formula_id: formulaId || '',
+                        is_scaleup: isScaleup,
                     },
                     success: function(response) {
                         if (response.success) {
