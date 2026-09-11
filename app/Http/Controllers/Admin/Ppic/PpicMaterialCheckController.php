@@ -192,11 +192,11 @@ class PpicMaterialCheckController extends Controller
                     $selisih = $poQty - $checked;
 
                     if ($selisih > 0) {
-                        return '<span style="color:#856404;">Sisa ' . number_format($selisih, 0, ',', '.') . ' gr</span>';
+                        return '<span style="color:#856404;">Sisa ' . number_format($selisih, 0, ',', '.') . ' pcs</span>';
                     } elseif ($selisih == 0) {
                         return '<span style="color:#28a745;">Pas</span>';
                     } else {
-                        return '<span style="color:#d9534f;">Lebih ' . number_format(abs($selisih), 0, ',', '.') . ' gr</span>';
+                        return '<span style="color:#d9534f;">Lebih ' . number_format(abs($selisih), 0, ',', '.') . ' pcs</span>';
                     }
                 })
                 ->addColumn('cek_bahan', function ($item) {
