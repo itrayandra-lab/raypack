@@ -354,6 +354,8 @@ $(document).ready(function () {
             { data: 'action', orderable: false, searchable: false },
         ],
         order: [[0, 'asc']],
+        pageLength: 20,
+        lengthMenu: [[10, 20, 25, 50, 100, -1], [10, 20, 25, 50, 100, "Semua"]],
         language: {
             processing: "Memproses...",
             lengthMenu: "Tampilkan _MENU_ data",
