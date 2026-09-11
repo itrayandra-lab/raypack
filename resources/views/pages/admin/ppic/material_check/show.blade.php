@@ -625,7 +625,7 @@
                                 '<button type="button" class="btn btn-info btn-xs btn-pr-progress" data-pr-item-id="' +
                                 detail.pr_item_id + '" data-nama="' + namaPartial +
                                 '" title="Lihat Progress"><i class="fa fa-history"></i> Progress</button>';
-                            if (!detail.po_sent) {
+                            if (!detail.po_sent && detail.status_ketersediaan !== 'CUKUP') {
                                 aksiHtml +=
                                     '<button type="button" class="btn btn-danger btn-xs btn-batalkan" data-detail-id="' +
                                     id + '"><i class="fa fa-times"></i> Batalkan</button>';
@@ -635,7 +635,7 @@
                         $(this).find('.col-aksi').html(aksiHtml);
                     } else if (detail.pr_submitted && detail.status_ketersediaan === 'CUKUP') {
                         $(this).find('.col-status').html(
-                            '<span class="label label-warning">DIAJUKAN</span>');
+                            '<span class="label label-success">CUKUP</span>');
                         $(this).find('.col-kekurangan').html('<span class="text-muted">-</span>');
                         $(this).find('.col-aksi').html(
                             '<button type="button" class="btn btn-success btn-xs btn-booking" data-detail-id="' +
@@ -1048,49 +1048,8 @@
 
         // =====================================================================
         // DELETE CHECK
-        // Hapus material check (only if no active PR / no Gudang confirmation)
         // =====================================================================
         $('#btn-delete-show').on('click', function() {
-            if (!lastPreviewData || !lastPreviewData.details) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Data Belum Siap',
-                    text: 'Tunggu data selesai dimuat, lalu coba lagi.',
-                    confirmButtonText: 'OK'
-                });
-                return;
-            }
-
-            var hasPr = lastPreviewData.details.some(function(d) {
-                return d.pr_submitted;
-            });
-            var hasBooking = lastPreviewData.details.some(function(d) {
-                return d.is_booked || d.booked_pending_qty > 0;
-            });
-            var hasConsumed = lastPreviewData.details.some(function(d) {
-                return d.booked_consumed_qty > 0;
-            });
-
-            if (hasPr || hasBooking || hasConsumed) {
-                var reasons = [];
-                if (hasPr) reasons.push('pengajuan pembelian aktif');
-                if (hasBooking) reasons.push('booking stok aktif');
-                if (hasConsumed) reasons.push('bahan sudah diturunkan');
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Tidak Dapat Dihapus',
-                    html: 'Cek ini tidak bisa dihapus karena masih memiliki:<br><br>' +
-                        '<div style="text-align:left;display:inline-block;">' +
-                        reasons.map(function(r) {
-                            return '<i class="fa fa-times text-danger"></i> ' + r;
-                        }).join('<br>') +
-                        '</div><br><br>' +
-                        'Batalkan semua pengajuan/booking terlebih dahulu.',
-                    confirmButtonText: 'OK'
-                });
-                return;
-            }
-
             Swal.fire({
                 title: 'Hapus Pengecekan?',
                 text: 'Data pengecekan ini akan dihapus permanent.',
@@ -1109,31 +1068,14 @@
         });
 
         // =====================================================================
-        // EDIT / SAVE / CANCEL QTY & OVERHEAD
-        // hasActiveConstraints() cek apakah ada PR/booking aktif
         // btn-edit: toggle view/edit mode
         // btn-save: simpan perubahan, trigger calculatePreview()
         // btn-cancel: kembali ke view mode
         // Input change handlers: auto-update total + recalculate preview
         // Dependency: lastPreviewData, calculatePreview(), calcTotal(), formatNum()
         // =====================================================================
-        function hasActiveConstraints() {
-            if (!lastPreviewData || !lastPreviewData.details) return false;
-            return lastPreviewData.details.some(function(d) {
-                return d.pr_submitted || d.is_booked || d.booked_pending_qty > 0 || d.booked_consumed_qty > 0;
-            });
-        }
 
         $('#btn-edit-show').on('click', function() {
-            if (hasActiveConstraints()) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Tidak Dapat Diedit',
-                    text: 'Tidak bisa mengubah qty produksi karena masih ada booking aktif atau pengajuan pembelian. Batalkan terlebih dahulu.',
-                    confirmButtonText: 'OK'
-                });
-                return;
-            }
             $('#view-qty, #view-overhead').hide();
             $('#edit-qty, #edit-overhead').show();
             $('#btn-edit-show').hide();

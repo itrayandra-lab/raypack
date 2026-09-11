@@ -759,23 +759,6 @@ class PpicMaterialCheckController extends Controller
 
         $data = PpicMaterialCheck::findOrFail($check);
 
-        $hasPending = $data->reserves()->where('status', 'Pending')->exists();
-        $hasConsumed = $data->reserves()->where('status', 'Consumed')->exists();
-        $hasPr = PpicMaterialCheckDetail::where('check_id', $data->id)
-            ->whereNotNull('pr_item_id')
-            ->exists();
-
-        if ($hasPending || $hasConsumed || $hasPr) {
-            $reasons = [];
-            if ($hasPending) $reasons[] = 'booking stok aktif';
-            if ($hasConsumed) $reasons[] = 'bahan sudah diturunkan';
-            if ($hasPr) $reasons[] = 'pengajuan pembelian aktif';
-            return response()->json([
-                'success' => false,
-                'message' => 'Tidak dapat mengubah qty produksi karena masih memiliki ' . implode(' dan ', $reasons) . '. Batalkan terlebih dahulu.'
-            ], 422);
-        }
-
         $data->update([
             'qty_produksi' => $request->qty_produksi,
             'netto_produk' => $request->netto_produk,
@@ -956,20 +939,6 @@ class PpicMaterialCheckController extends Controller
         abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
 
         $data = PpicMaterialCheck::findOrFail($check);
-
-        $hasPending = $data->reserves()->where('status', 'Pending')->exists();
-        $hasConsumed = $data->reserves()->where('status', 'Consumed')->exists();
-        $hasPr = PpicMaterialCheckDetail::where('check_id', $data->id)
-            ->whereNotNull('pr_item_id')
-            ->exists();
-
-        if ($hasPending || $hasConsumed || $hasPr) {
-            $reasons = [];
-            if ($hasPending) $reasons[] = 'booking stok aktif';
-            if ($hasConsumed) $reasons[] = 'bahan sudah diturunkan';
-            if ($hasPr) $reasons[] = 'pengajuan pembelian aktif';
-            return redirect()->back()->with('error', 'Tidak dapat menghapus karena masih memiliki ' . implode(' dan ', $reasons) . '. Batalkan terlebih dahulu.');
-        }
 
         $data->delete();
 
