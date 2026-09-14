@@ -291,7 +291,16 @@ class IngredientMasterController extends Controller
         }
 
         $ingredient = IngredientMaster::findOrFail($id);
-        
+
+        $usages = $ingredient->usageList();
+        if (!empty($usages)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Master bahan tidak dapat dihapus karena masih digunakan di data lain.',
+                'usages'  => $usages,
+            ], 422);
+        }
+
         if ($ingredient->cir_file_path) {
             FileHelper::deleteFile($ingredient->cir_file_path);
         }

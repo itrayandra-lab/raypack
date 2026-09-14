@@ -62,6 +62,43 @@ class IngredientsTechnical extends Model
         return $this->breakdowns()->exists();
     }
 
+    public function usageList(): array
+    {
+        $usages = [];
+
+        $asParent = IngredientBreakdown::where('parent_ingredient_id', $this->id)->count();
+        if ($asParent > 0) {
+            $usages[] = "Bahan antara (memiliki {$asParent} komponen breakdown)";
+        }
+
+        $asChild = IngredientBreakdown::where('child_ingredient_id', $this->id)->count();
+        if ($asChild > 0) {
+            $usages[] = "Komponen bahan antara lain ({$asChild} data)";
+        }
+
+        $stockCount = Stock::where('item_type', 'IngredientsTechnical')->where('item_id', $this->id)->count();
+        if ($stockCount > 0) {
+            $usages[] = "Stok di gudang ({$stockCount} batch)";
+        }
+
+        $prCount = PurchaseRequestItem::where('item_model', 'IngredientsTechnical')->where('item_id', $this->id)->count();
+        if ($prCount > 0) {
+            $usages[] = "Purchase Request ({$prCount} item)";
+        }
+
+        $poCount = PurchaseOrderItem::where('item_type', 'INGREDIENT')->where('item_id', $this->id)->count();
+        if ($poCount > 0) {
+            $usages[] = "Purchase Order ({$poCount} item)";
+        }
+
+        $procCount = ProcurementOrderItem::where('item_type', 'INGREDIENT')->where('item_id', $this->id)->count();
+        if ($procCount > 0) {
+            $usages[] = "Procurement Order ({$procCount} item)";
+        }
+
+        return $usages;
+    }
+
     public function getHalalStatusLabelAttribute()
     {
         return $this->halal_status === 'Halal' ? 'Halal' : 'Belum Halal';

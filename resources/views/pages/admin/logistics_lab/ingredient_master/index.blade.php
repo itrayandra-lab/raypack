@@ -452,10 +452,19 @@ $(document).ready(function() {
                         });
                     },
                     error: function(xhr) {
+                        const res = xhr.responseJSON || {};
+                        const msg = res.message || 'Gagal menghapus data';
+                        let html = msg;
+                        if (res.usages && res.usages.length) {
+                            html = msg +
+                                '<ul class="text-left" style="margin-top:10px;padding-left:20px;">' +
+                                res.usages.map(u => '<li>' + u + '</li>').join('') +
+                                '</ul>';
+                        }
                         Swal.fire({
                             icon: 'error',
-                            title: 'Error',
-                            text: xhr.responseJSON?.message || 'Gagal menghapus data'
+                            title: 'Gagal menghapus',
+                            html: html
                         });
                     }
                 });

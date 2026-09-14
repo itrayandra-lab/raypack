@@ -495,6 +495,15 @@ class IngredientsTechnicalController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        $usages = $ingredientsTechnical->usageList();
+        if (!empty($usages)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Bahan teknis tidak dapat dihapus karena masih digunakan di data lain.',
+                'usages'  => $usages,
+            ], 422);
+        }
+
         if ($ingredientsTechnical->msds_file_path) {
             Storage::disk('public')->delete($ingredientsTechnical->msds_file_path);
         }
