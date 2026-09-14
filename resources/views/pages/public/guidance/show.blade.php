@@ -13,6 +13,11 @@
         .header-kop { text-align: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 3px double #333; }
         .header-kop h2 { margin: 5px 0; font-weight: bold; }
         .form-section-title { font-size: 16px; font-weight: bold; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e0e0e0; color: #333; }
+        .btn-help { padding: 0 4px; margin-left: 6px; color: #337ab7; font-size: 15px; }
+        .btn-help:hover, .btn-help:focus { color: #23527c; text-decoration: none; }
+        #helpModal .help-desc { margin: 0; padding-left: 18px; }
+        #helpModal .help-desc li { margin-bottom: 6px; }
+        #helpModal img { max-width: 100%; border: 1px solid #ddd; border-radius: 4px; margin-top: 15px; }
         .packaging-block { border: 2px solid #333; margin-bottom: 10px; }
         .packaging-block td { padding: 15px; vertical-align: top; }
         .img-preview-area { min-height: 200px; border: 2px dashed #ccc; display: flex; align-items: center; justify-content: center; background: #fafafa; margin-bottom: 10px; overflow: hidden; position: relative; }
@@ -108,7 +113,7 @@
         <div class="row">
             <div class="col-md-10 col-md-offset-1">
                 <div class="panel panel-default">
-                    <div class="panel-body">
+                    <div class="panel-body" style="position:relative;">
                         <div class="header-kop">
                             <h2>GUIDANCE KEMASAN</h2>
                             <small>Doc No: {{ $guidance->doc_number }} | Tgl Berlaku: {{ $guidance->effective_date?->translatedFormat('j F Y') ?? '-' }}</small>
@@ -131,29 +136,29 @@
                     @csrf
 
                     <!-- Primary Packaging -->
-                    <div class="form-section-title"><i class="fa fa-cube"></i> 1. PRIMARY PACKAGING / KEMASAN PRIMER</div>
+                    <div class="form-section-title"><i class="fa fa-cube"></i> 1. PRIMARY PACKAGING / KEMASAN PRIMER <button type="button" class="btn-help" onclick="openHelp('primary')" title="Cara pengisian"><i class="fa fa-question-circle"></i></button></div>
                     <div id="primary-packaging-rows"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addPackagingBlock('primary')">
                         <i class="fa fa-plus"></i> Tambah Baris Primary Packaging
                     </button>
 
-                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-cubes"></i> 2. SECONDARY PACKAGING / KEMASAN LUAR</div>
+                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-cubes"></i> 2. SECONDARY PACKAGING / KEMASAN LUAR <button type="button" class="btn-help" onclick="openHelp('secondary')" title="Cara pengisian"><i class="fa fa-question-circle"></i></button></div>
                     <div id="secondary-packaging-rows"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addPackagingBlock('secondary')">
                         <i class="fa fa-plus"></i> Tambah Baris Secondary Packaging
                     </button>
 
-                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-paint-brush"></i> 3. MARKING DESIGN / DESAIN PENANDAAN KEMASAN</div>
+                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-paint-brush"></i> 3. MARKING DESIGN / DESAIN PENANDAAN KEMASAN <button type="button" class="btn-help" onclick="openHelp('marking')" title="Cara pengisian"><i class="fa fa-question-circle"></i></button></div>
                     <div id="marking-design-container" style="margin-bottom:20px;"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addMarkingSection()">
                         <i class="fa fa-plus"></i> Tambah Bagian Marking Design
                     </button>
 
-                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-sticky-note-o"></i> 4. ADDITIONAL NOTES / KETERANGAN</div>
+                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-sticky-note-o"></i> 4. ADDITIONAL NOTES / KETERANGAN <button type="button" class="btn-help" onclick="openHelp('notes')" title="Cara pengisian"><i class="fa fa-question-circle"></i></button></div>
                     <div id="additional-notes-container"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addNoteSection()"><i class="fa fa-plus"></i> Tambah Catatan</button>
 
-                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-pencil-square-o"></i> 5. SIGNATURES / TANDA TANGAN</div>
+                    <div class="form-section-title" style="margin-top:30px;"><i class="fa fa-pencil-square-o"></i> 5. SIGNATURES / TANDA TANGAN <button type="button" class="btn-help" onclick="openHelp('signatures')" title="Cara pengisian"><i class="fa fa-question-circle"></i></button></div>
                     <div id="signatures-container" class="row"></div>
                     <button type="button" class="btn btn-success btn-sm" onclick="addSignature()"><i class="fa fa-plus"></i> Tambah Tanda Tangan</button>
 
@@ -170,11 +175,95 @@
         </div>
     </div>
 
+    <!-- Help Modal -->
+    <div class="modal fade" id="helpModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                    <h4 class="modal-title" id="helpModalTitle">Cara Pengisian</h4>
+                </div>
+                <div class="modal-body">
+                    <ol class="help-desc" id="helpModalDesc"></ol>
+                    <div id="helpModalImage"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
     <script>
     const uploadUrl = '{{ route("public.guidance.upload-image", $guidance->token) }}';
     const updateUrl = '{{ route("public.guidance.update", $guidance->token) }}';
+
+    // ====== HELP / CARA PENGISIAN ======
+    const helpContent = {
+        primary: {
+            title: 'Cara Pengisian: Primary Packaging / Kemasan Primer',
+            image: '{{ asset("assets/gd-1.png") }}',
+            steps: [
+                'Klik tombol <strong>Tambah Baris Primary Packaging</strong> untuk menambah baris kemasan primer.',
+                'Upload gambar kemasan melalui tombol <strong>Upload Gambar</strong>.',
+                'Isi kolom keterangan (Jenis Kemasan, Bahan, Ukuran, Bagian Kemasan) pada bagian kanan. Bisa ditambah dengan tombol <strong>Tambah Keterangan</strong>.',
+                'Klik tombol <i class="fa fa-trash"></i> pada pojok kiri atas gambar untuk menghapus baris ini.'
+            ]
+        },
+        secondary: {
+            title: 'Cara Pengisian: Secondary Packaging / Kemasan Luar',
+            image: '{{ asset("assets/gd-2.png") }}',
+            steps: [
+                'Klik tombol <strong>Tambah Baris Secondary Packaging</strong> untuk menambah baris kemasan luar.',
+                'Upload gambar kemasan luar melalui tombol <strong>Upload Gambar</strong>.',
+                'Isi kolom keterangan (Tipe, Bahan, Ukuran p\u00d7l, Warna, Posisi) pada bagian kanan.',
+                'Gunakan tombol <strong>Tambah Keterangan</strong> bila perlu menambah baris keterangan.'
+            ]
+        },
+        marking: {
+            title: 'Cara Pengisian: Marking Design / Desain Penandaan Kemasan',
+            image: '{{ asset("assets/gd-3.png") }}',
+            steps: [
+                'Klik tombol <strong>Tambah Bagian Marking Design</strong> untuk menambah bagian (contoh: Untuk Depan, Untuk Belakang).',
+                'Isi <strong>Nama Bagian</strong> pada kolom paling atas, lalu klik <strong>Tambah Gambar</strong> untuk upload desain penandaan.',
+                'Pada bagian Keterangan, tambahkan baris label dan isian (contoh: Tipe, Finishing) dengan tombol <strong>Tambah Keterangan</strong>.',
+                'Hapus satu bagian menggunakan tombol <strong>Hapus Section</strong>.'
+            ]
+        },
+        notes: {
+            title: 'Cara Pengisian: Additional Notes / Keterangan',
+            image: '{{ asset("assets/gd-4.png") }}',
+            steps: [
+                'Klik tombol <strong>Tambah Catatan</strong> untuk menambah kartu keterangan.',
+                'Isi <strong>Judul Catatan</strong>, lalu tambahkan poin-poin dengan tombol <strong>Poin</strong>.',
+                'Hapus kartu catatan menggunakan tombol <i class="fa fa-trash"></i> di pojok kanan atas.'
+            ]
+        },
+        signatures: {
+            title: 'Cara Pengisian: Signatures / Tanda Tangan',
+            image: '{{ asset("assets/gd-5.png") }}',
+            steps: [
+                'Klik tombol <strong>Tambah Tanda Tangan</strong> untuk menambah blok penandatangan.',
+                'Isi kolom Peran/Jabatan, upload tanda tangan, nama lengkap, jabatan, dan tanggal.',
+                'Satu blok tanda tangan dapat dihapus dengan tombol <i class="fa fa-times"></i>.'
+            ]
+        }
+    };
+
+    function openHelp(key) {
+        var content = helpContent[key];
+        if (!content) return;
+        $('#helpModalTitle').text(content.title);
+        var list = '';
+        content.steps.forEach(function(step, index) {
+            list += '<li>' + step + '</li>';
+        });
+        $('#helpModalDesc').html(list);
+        $('#helpModalImage').html('<img src="' + content.image + '" alt="Contoh pengisian">');
+        $('#helpModal').modal('show');
+    }
 
     let primaryBlockCounter = 0;
     let secondaryBlockCounter = 0;
