@@ -11,7 +11,6 @@
         body { background: #f5f5f5; padding: 20px; }
         .panel { margin-bottom: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
         .header-kop { text-align: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 3px double #333; }
-        .header-kop img { max-height: 60px; margin-bottom: 10px; }
         .header-kop h2 { margin: 5px 0; font-weight: bold; }
         .form-section-title { font-size: 16px; font-weight: bold; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e0e0e0; color: #333; }
         .packaging-block { border: 2px solid #333; margin-bottom: 10px; }
@@ -27,8 +26,10 @@
         .marking-image-item .thumb .upload-progress .progress-bar { height: 100%; background: #3498db; border-radius: 3px; transition: width .3s; width: 0%; }
         .marking-image-item .thumb .upload-progress .status-text { font-size: 10px; color: #555; }
         .marking-image-item .thumb { position: relative; }
-        .sig-img-area { width:80px; height:40px; border:1px dashed #ccc; display:flex; align-items:center; justify-content:center; cursor:pointer; background:#fafafa; border-radius:3px; margin-bottom:6px; overflow:hidden; }
+        .sig-img-area { width:80px; height:40px; border:1px dashed #ccc; display:flex; align-items:center; justify-content:center; cursor:pointer; background:#fafafa; border-radius:3px; margin:0 auto 6px; overflow:hidden; }
         .sig-img-area:hover { border-color:#337ab7; background:#f0f7ff; }
+        .sig-img-area.sig-maker { cursor: default !important; }
+        .sig-img-area.sig-maker:hover { border-color:#ccc; background:#fafafa; }
         .sig-img-area img { max-width:100%; max-height:100%; object-fit:contain; }
         .sig-img-area .upload-progress { position:absolute; inset:0; background:rgba(255,255,255,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:5; border-radius:2px; }
         .sig-img-area .upload-progress .progress { width:80%; height:4px; margin:4px 0 2px; background:#e9ecef; border-radius:2px; overflow:hidden; }
@@ -53,6 +54,52 @@
         #toast-container .toast .toast-close:hover { opacity: 1; }
         @keyframes toast-in { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
         @keyframes toast-out { from { transform: translateX(0); opacity: 1; } to { transform: translateX(120%); opacity: 0; } }
+
+        /* ====== RESPONSIVE ====== */
+        .packaging-block { overflow-x: auto; }
+        .table-responsive-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        @media (max-width: 767px) {
+            body { padding: 8px; }
+            .header-kop h2 { font-size: 20px; }
+            .header-kop small { display: block; white-space: normal; }
+            .form-section-title { font-size: 14px; }
+            .panel-body { padding: 12px; }
+            .packaging-block td { padding: 10px; }
+            .packaging-block table, .packaging-block tbody, .packaging-block tr { display: block; width: 100%; }
+            .packaging-block td { display: block; width: 100% !important; border-right: none !important; box-sizing: border-box; }
+            .packaging-block td:first-child { border-bottom: 2px solid #333; }
+            .img-preview-area { min-height: 150px; }
+            .marking-image-item { width: 100% !important; margin-right: 0; margin-left: 0; }
+            .marking-image-item .thumb { width: 100% !important; height: 180px; }
+            .marking-section-header .row > div { margin-bottom: 8px; }
+            .btn-lg { font-size: 14px; }
+
+            .info-table { display: block; }
+            .info-table tbody { display: block; }
+            .info-table tr { display: block; }
+            .info-table th { display: block; width: 100% !important; border-right: none; border-bottom: 1px dashed #ddd; padding: 8px 8px 2px 8px; }
+            .info-table td { display: block; width: 100%; border-top: none; padding: 0 8px 8px 8px; }
+
+            .packaging-detail-row .col-md-4, .packaging-detail-row .col-md-6,
+            .marking-detail-row .col-md-4, .marking-detail-row .col-md-6 {
+                float: none;
+                width: 100%;
+                padding-left: 0;
+                padding-right: 0;
+            }
+            .packaging-detail-row .detail-colon, .marking-detail-row .marking-colon { display: none !important; }
+            .packaging-detail-row .col-md-1:not(.detail-colon),
+            .marking-detail-row .col-md-1:not(.marking-colon) {
+                float: right;
+                width: auto;
+                padding-top: 4px;
+                padding-left: 0;
+                padding-right: 0;
+            }
+        }
+        @media (max-width: 991px) {
+            .marking-image-item { width: 160px; margin-right: 10px; margin-bottom: 10px; }
+        }
     </style>
 </head>
 <body>
@@ -63,15 +110,15 @@
                 <div class="panel panel-default">
                     <div class="panel-body">
                         <div class="header-kop">
-                            <img src="{{ asset('assets/logo.png') }}" alt="Logo" onerror="this.style.display='none'">
                             <h2>GUIDANCE KEMASAN</h2>
                             <small>Doc No: {{ $guidance->doc_number }} | Tgl Berlaku: {{ $guidance->effective_date?->translatedFormat('j F Y') ?? '-' }}</small>
                         </div>
 
                         <div class="row">
                             <div class="col-md-12">
-                                <table class="table table-bordered">
+                                <table class="table table-bordered info-table">
                                     <tr><th style="width:150px;">Nama Merk</th><td><strong>{{ $guidance->brand->brand_name ?? '-' }}</strong></td></tr>
+                                    <tr><th>Customer</th><td><strong>{{ $guidance->customer?->full_name ?? '-' }}</strong></td></tr>
                                     <tr><th>Nama Produk</th><td><strong>{{ $guidance->product->name ?? '-' }}</strong></td></tr>
                                     <tr><th>No BPOM</th><td><strong>{{ $guidance->bpom_number ?? '-' }}</strong></td></tr>
                                 </table>
@@ -326,11 +373,11 @@
                     <div class="col-md-4">
                         <input type="text" class="form-control input-sm pkg-label" placeholder="Label" style="font-weight:600;">
                     </div>
-                    <div class="col-md-1" style="text-align:center; padding-top:6px;">
+                    <div class="col-md-1 detail-colon" style="text-align:center; padding-top:6px;">
                         <strong>:</strong>
                     </div>
                     <div class="col-md-6">
-                        <textarea class="form-control input-sm pkg-value" placeholder="Value" rows="2"></textarea>
+                        <textarea class="form-control input-sm pkg-value" placeholder="Diisi disini..." rows="2"></textarea>
                     </div>
                     <div class="col-md-1">
                         <button type="button" class="btn btn-danger btn-xs" onclick="$(this).closest('.packaging-detail-row').remove()" title="Hapus">
@@ -527,11 +574,11 @@
                 <div class="col-md-4">
                     <input type="text" class="form-control input-sm marking-detail-label" placeholder="Label (contoh: Tipe, Finishing)" value="${label || ''}" style="font-weight:600;">
                 </div>
-                <div class="col-md-1" style="text-align:center; padding-top:6px;">
+                <div class="col-md-1 marking-colon" style="text-align:center; padding-top:6px;">
                     <strong>:</strong>
                 </div>
                 <div class="col-md-6">
-                    <textarea class="form-control input-sm marking-detail-value" placeholder="Value" rows="2">${value || ''}</textarea>
+                    <textarea class="form-control input-sm marking-detail-value" placeholder="Diisi disini..." rows="2">${value || ''}</textarea>
                 </div>
                 <div class="col-md-1">
                     <button type="button" class="btn btn-danger btn-xs" onclick="$(this).closest('.marking-detail-row').remove()" title="Hapus">
@@ -592,51 +639,74 @@
     function addSignature(role, name, position, date, locked, signatureImage) {
         const container = $('#signatures-container');
         const sigId = ++sigBlockCounter;
+        const isMaker = (role || '').trim() === 'Dibuat Oleh';
         function ro(v) { return locked && v && v.trim() ? ' readonly' : ''; }
         function bg(v) { return locked && v && v.trim() ? ' style="background:#f9f9f9;"' : ''; }
 
         const removeBtn = locked ? '' : '<button type="button" class="btn btn-danger btn-xs pull-right" onclick="$(this).closest(\'.sig-block\').remove()" title="Hapus"><i class="fa fa-times"></i></button>';
-        const lockedBadge = locked ? '<span class="label label-default pull-right" style="margin-right:5px;">admin</span>' : '';
+        const lockedBadge = '';
 
         var sigPreviewHtml = '<span style="color:#999;font-size:10px;">Tanda Tangan</span>';
         var sigVal = '';
         if (signatureImage && signatureImage.trim()) {
-            sigPreviewHtml = '<img src="{{ asset('storage') }}/' + signatureImage + '">';
+            sigPreviewHtml = '<img src="{{ asset('storage') }}/' + signatureImage + '" style="max-height:60px; max-width:100%;">';
             sigVal = signatureImage;
         }
 
-        const html = `
-            <div class="col-md-6 sig-block" data-sig-id="${sigId}" style="margin-bottom:20px;">
-                <div style="border:1px solid #ddd; border-radius:4px; padding:15px; background:#fff; height:100%;">
-                    <div style="min-height:40px;">
-                        <input type="text" class="form-control input-sm sig-role" placeholder="Peran / Jabatan" value="${role || ''}"${ro(role)}${bg(role)} style="font-weight:700; font-size:13px; border:none; background:transparent; padding:0;">
+        let html;
+        if (isMaker) {
+            html = `
+                <div class="col-md-6 sig-block" data-sig-id="${sigId}" data-fixed="1" data-role="${role || ''}" data-name="${name || ''}" data-position="${position || ''}" data-date="${date || ''}" data-sig-image="${sigVal}" style="margin-bottom:20px;">
+                    <div style="border:1px solid #ddd; border-radius:4px; padding:15px; background:#fff; height:100%;">
+                        <div style="min-height:40px; font-weight:700; font-size:13px;">${role || 'Peran / Jabatan'}</div>
+                        <div style="margin:15px 0; min-height:40px; text-align:center;">${sigVal ? sigPreviewHtml : ''}</div>
+                        <div style="font-weight:600; border-bottom:1px solid #bbb; padding-bottom:2px; margin-bottom:6px;">${name || '&nbsp;'}</div>
+                        <div style="border-bottom:1px solid #bbb; padding-bottom:2px; margin-bottom:6px;">${position || '&nbsp;'}</div>
+                        <div style="border-bottom:1px solid #bbb; padding-bottom:2px; margin-bottom:6px;">${date || '&nbsp;'}</div>
                     </div>
-                    <div style="margin:15px 0;">
-                        <div id="sig-preview-${sigId}" class="sig-img-area" onclick="document.getElementById('sig-input-${sigId}').click()">${sigPreviewHtml}</div>
-                        <input type="file" id="sig-input-${sigId}" accept="image/*" style="display:none;">
-                        <input type="hidden" class="sig-image-path" value="${sigVal}">
-                    </div>
-                    <div style="margin-bottom:6px;">
-                        <small style="color:#999;">Nama</small>
-                        <input type="text" class="form-control input-sm sig-name" placeholder="Nama lengkap" value="${name || ''}"${ro(name)}${bg(name)} style="border:none; background:transparent; padding:0; font-weight:600;">
-                    </div>
-                    <div style="margin-bottom:6px;">
-                        <small style="color:#999;">Jabatan</small>
-                        <input type="text" class="form-control input-sm sig-position" placeholder="Jabatan" value="${position || ''}"${ro(position)}${bg(position)} style="border:none; background:transparent; padding:0;">
-                    </div>
-                    <div style="margin-bottom:6px;">
-                        <small style="color:#999;">Tanggal</small>
-                        <input type="date" class="form-control input-sm sig-date" value="${date || ''}"${ro(date)}${bg(date)} style="border:none; background:transparent; padding:0;">
+                    <div style="margin-top:4px; min-height:20px;">
+                        ${lockedBadge}
                     </div>
                 </div>
-                <div style="margin-top:4px; min-height:20px;">
-                    ${lockedBadge}
-                    ${removeBtn}
+            `;
+        } else {
+            html = `
+                <div class="col-md-6 sig-block" data-sig-id="${sigId}" style="margin-bottom:20px;">
+                    <div style="border:1px solid #ddd; border-radius:4px; padding:15px; background:#fff; height:100%;">
+                        <div style="min-height:40px;">
+                            <input type="text" class="form-control input-sm sig-role" placeholder="Peran / Jabatan" value="${role || ''}" style="font-weight:700; font-size:13px; border:none; border-bottom:1px solid #bbb; border-radius:0; background:transparent; padding:0;" readonly>
+                        </div>
+                        <div style="margin:15px 0;">
+                            <div id="sig-preview-${sigId}" class="sig-img-area">${sigPreviewHtml}</div>
+                            <div style="text-align:center; margin-top:6px;">
+                                <button type="button" class="btn btn-xs btn-default" onclick="document.getElementById('sig-input-${sigId}').click()">
+                                    <i class="fa fa-upload"></i> ${sigVal ? 'Ganti Tanda Tangan' : 'Upload Tanda Tangan'}
+                                </button>
+                            </div>
+                            <input type="file" id="sig-input-${sigId}" accept="image/*" style="display:none;">
+                            <input type="hidden" class="sig-image-path" value="${sigVal}">
+                        </div>
+                        <div style="margin-bottom:6px;">
+                            <input type="text" class="form-control input-sm sig-name" placeholder="Nama lengkap" value="${name || ''}" style="border:none; border-bottom:1px solid #bbb; border-radius:0; background:transparent; padding:0; font-weight:600;">
+                        </div>
+                        <div style="margin-bottom:6px;">
+                            <input type="text" class="form-control input-sm sig-position" placeholder="Jabatan" value="${position || ''}" style="border:none; border-bottom:1px solid #bbb; border-radius:0; background:transparent; padding:0;">
+                        </div>
+                        <div style="margin-bottom:6px;">
+                            <input type="date" class="form-control input-sm sig-date" value="${date || ''}" style="border:none; border-bottom:1px solid #bbb; border-radius:0; background:transparent; padding:0;">
+                        </div>
+                    </div>
+                    <div style="margin-top:4px; min-height:20px;">
+                        ${lockedBadge}
+                        ${removeBtn}
+                    </div>
                 </div>
-            </div>
-        `;
+            `;
+        }
 
         container.append(html);
+
+        if (isMaker) return;
 
         // Image upload handler
         $('#' + 'sig-input-' + sigId).on('change', function() {
@@ -761,13 +831,24 @@
     function buildSignaturesData() {
         const result = [];
         $('.sig-block').each(function() {
-            result.push({
-                role: $(this).find('.sig-role').val() || '',
-                name: $(this).find('.sig-name').val() || '',
-                position: $(this).find('.sig-position').val() || '',
-                date: $(this).find('.sig-date').val() || '',
-                signature_image: $(this).find('.sig-image-path').val() || ''
-            });
+            var $block = $(this);
+            if ($block.find('.sig-role').length) {
+                result.push({
+                    role: $block.find('.sig-role').val() || '',
+                    name: $block.find('.sig-name').val() || '',
+                    position: $block.find('.sig-position').val() || '',
+                    date: $block.find('.sig-date').val() || '',
+                    signature_image: $block.find('.sig-image-path').val() || ''
+                });
+            } else {
+                result.push({
+                    role: $block.data('role') || '',
+                    name: $block.data('name') || '',
+                    position: $block.data('position') || '',
+                    date: $block.data('date') || '',
+                    signature_image: $block.data('sig-image') || ''
+                });
+            }
         });
         return result;
     }

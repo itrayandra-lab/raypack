@@ -14,6 +14,7 @@ class Guidance extends Model
         'effective_date',
         'brand_id',
         'product_id',
+        'customer_id',
         'no_bpom',
         'primary_packaging',
         'secondary_packaging',
@@ -42,6 +43,11 @@ class Guidance extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     public function creator()
@@ -125,7 +131,14 @@ class Guidance extends Model
             ],
             'signatures' => [
                 [
-                    'role' => '',
+                    'role' => 'Dibuat Oleh',
+                    'name' => '',
+                    'position' => '',
+                    'date' => '',
+                    'signature_image' => '',
+                ],
+                [
+                    'role' => 'Customer',
                     'name' => '',
                     'position' => '',
                     'date' => '',

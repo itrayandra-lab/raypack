@@ -47,6 +47,9 @@ class FormulationVerificationController extends Controller
                 'product' => function($q) {
                     $q->select('id', 'name');
                 },
+                'product.brand' => function($q) {
+                    $q->select('id', 'brand_name');
+                },
                 'uom',
                 'statusVerifAttribute' => function($q) {
                     $q->select('id', 'code', 'name');
@@ -118,17 +121,6 @@ class FormulationVerificationController extends Controller
                                 $fromRnd = true;
                             }
                         }
-
-                        $bpomProduct = DB::table('t_bpom_product')
-                            ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
-                            ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
-                            ->where('t_bpom_product.formula_id', $row->formula_id)
-                            ->select('t_bpom_product.product_name as bpom_product_name', 'm_brand.brand_name')
-                            ->first();
-
-                        if ($bpomProduct) {
-                            $brandName = $bpomProduct->brand_name;
-                        }
                     }
 
                     // Priority 3: description
@@ -136,9 +128,12 @@ class FormulationVerificationController extends Controller
                         $productName = $row->description;
                     }
 
-                    // PO brand — berlaku untuk semua item (dengan atau tanpa formula)
-                    if (!$brandName && $row->purchaseOrder && $row->purchaseOrder->brand) {
+                    // Brand — PO terlebih dahulu, fallback brand pada produk (m_products)
+                    if ($row->purchaseOrder && $row->purchaseOrder->brand) {
                         $brandName = $row->purchaseOrder->brand->brand_name;
+                    }
+                    if (!$brandName && $row->product && $row->product->brand) {
+                        $brandName = $row->product->brand->brand_name;
                     }
 
                     if ($row->purchaseOrder && $row->purchaseOrder->customer) {
@@ -226,7 +221,9 @@ class FormulationVerificationController extends Controller
                               </a>';
 
                     $produk = $row->product->name ?? '-';
-                    $brand  = $row->purchaseOrder && $row->purchaseOrder->brand ? $row->purchaseOrder->brand->brand_name : '';
+                    $brand  = ($row->purchaseOrder && $row->purchaseOrder->brand)
+                        ? $row->purchaseOrder->brand->brand_name
+                        : ($row->product && $row->product->brand ? $row->product->brand->brand_name : '');
                     $poNo   = $row->purchaseOrder ? $row->purchaseOrder->po_number : '-';
                     $formulaNo = $row->formula ? $row->formula->formula_no : '-';
                     $netto = $row->netto !== null ? (float) $row->netto : null;
@@ -362,6 +359,7 @@ class FormulationVerificationController extends Controller
             'purchaseOrder.brand',
             'formula',
             'product',
+            'product.brand',
             'uom',
             'statusVerifAttribute',
             'verificationLogs.oldFormula',

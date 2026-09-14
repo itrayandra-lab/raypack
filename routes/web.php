@@ -716,6 +716,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::put('guidance/{guidance}',                   [GuidanceController::class, 'update'])->name('guidance.update')->middleware('permission:edit guidance');
         Route::delete('guidance/{guidance}',                [GuidanceController::class, 'destroy'])->name('guidance.destroy')->middleware('permission:delete guidance');
         Route::get('guidance/products-by-brand/{brandId}',  [GuidanceController::class, 'getProductsByBrand'])->name('guidance.products-by-brand');
+        Route::get('guidance/customers-by-brand/{brandId}', [GuidanceController::class, 'getCustomersByBrand'])->name('guidance.customers-by-brand');
         Route::get('guidance/doc-number/{brandId}',         [GuidanceController::class, 'getDocNumber'])->name('guidance.doc-number');
         Route::post('guidance/{guidance}/share',            [GuidanceController::class, 'share'])->name('guidance.share')->middleware('permission:view guidance');
     });

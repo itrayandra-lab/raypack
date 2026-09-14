@@ -177,11 +177,13 @@ class ProduksiRencanaPrintFpdf extends Fpdf
 
             $rowY = $this->GetY();
 
-            // Pre-calculate actual row height using MultiCell
-            $this->SetXY($this->colX[7] + 1, $rowY + 0.5);
-            $this->MultiCell($this->colW[7] - 2, 4.5, $rowData[7], 0, 'L', false);
-            $actualEndY = max($this->GetY(), $rowY + $rowH);
-            $actualRowH = $actualEndY - $rowY;
+            // Pre-calculate actual row height based on multi-line columns (Nama Produk & Keterangan)
+            $this->SetFont('Arial', '', 7.5);
+            $productLines = $this->countCellLines($this->colW[2] - 2, $rowData[2]);
+            $notesLines   = $this->countCellLines($this->colW[7] - 2, $rowData[7]);
+            $textRowH     = max($productLines, $notesLines) * 4.5 + 1;
+            $actualRowH   = max($rowH, $textRowH);
+            $actualEndY   = $rowY + $actualRowH;
 
             // Draw fills for all columns, covering full actualRowH
             $this->SetFillColor($fill[0], $fill[1], $fill[2]);
@@ -189,20 +191,24 @@ class ProduksiRencanaPrintFpdf extends Fpdf
                 $this->Rect($this->colX[$j], $rowY, $this->colW[$j], $actualRowH, 'F');
             }
 
-            // Draw text for columns 0-6 on top of fill
-            $this->SetFont('Arial', '', 7.5);
             $this->SetTextColor(0, 0, 0);
+
+            // Nama Produk (multi-line, col 2)
+            $this->SetXY($this->colX[2] + 1, $rowY + 0.5);
+            $this->MultiCell($this->colW[2] - 2, 4.5, $rowData[2], 0, 'L', false);
+
+            // Single-line columns 0, 1, 3, 4, 5, 6
             for ($j = 0; $j <= 6; $j++) {
+                if ($j == 2) continue;
                 $align = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
                 $pad = ($align === 'L' && $j !== 0) ? '  ' : '';
                 $this->SetXY($this->colX[$j], $rowY + ($actualRowH - 5) / 2);
                 $this->Cell($this->colW[$j], 5, $pad . $rowData[$j], 0, 0, $align, false);
             }
 
-            // Redraw Column 7 (Keterangan) MultiCell on top of fill
+            // Keterangan (multi-line, col 7)
             $this->SetXY($this->colX[7] + 1, $rowY + 0.5);
             $this->MultiCell($this->colW[7] - 2, 4.5, $rowData[7], 0, 'L', false);
-            $actualEndY = max($this->GetY(), $rowY + $rowH);
 
             // Left vertical line
             $this->SetDrawColor(180, 180, 180);
@@ -253,6 +259,31 @@ class ProduksiRencanaPrintFpdf extends Fpdf
         $this->SetX($signX);
         $this->SetFont('Arial', 'I', 9);
         $this->Cell(80, 5, $divisi, 0, 1, 'C');
+    }
+
+    protected function countCellLines($w, $text)
+    {
+        $text = str_replace("\r", '', (string)$text);
+        $cw = $this->CurrentFont['cw'];
+        $wmax = ($w - 2 * $this->cMargin) * 1000 / $this->FontSize;
+        $nb = strlen($text);
+        if ($nb > 0 && $text[$nb - 1] === "\n") $nb--;
+        $l = 0;
+        $nl = 1;
+        for ($i = 0; $i < $nb; $i++) {
+            $c = $text[$i];
+            if ($c === "\n") {
+                $l = 0;
+                $nl++;
+                continue;
+            }
+            $l += $cw[$c];
+            if ($l > $wmax) {
+                $l = 0;
+                $nl++;
+            }
+        }
+        return $nl;
     }
 
     protected function fmtDateId($date)

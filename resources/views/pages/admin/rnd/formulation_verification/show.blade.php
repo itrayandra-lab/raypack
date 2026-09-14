@@ -95,21 +95,11 @@
                                 <td>
                                     @php
                                         $brandName = '-';
-                                        if ($item->formula_id && $item->formula) {
-                                            $bpomProduct = DB::table('t_bpom_product')
-                                                ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
-                                                ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
-                                                ->where('t_bpom_product.formula_id', $item->formula_id)
-                                                ->select('m_brand.brand_name')
-                                                ->first();
-
-                                            if ($bpomProduct) {
-                                                $brandName = $bpomProduct->brand_name;
-                                            }
-                                        }
-
-                                        if ($brandName === '-' && $item->purchaseOrder && $item->purchaseOrder->brand) {
+                                        if ($item->purchaseOrder && $item->purchaseOrder->brand) {
                                             $brandName = $item->purchaseOrder->brand->brand_name;
+                                        }
+                                        if ($brandName === '-' && $item->product && $item->product->brand) {
+                                            $brandName = $item->product->brand->brand_name;
                                         }
                                     @endphp
                                     {{ $brandName }}

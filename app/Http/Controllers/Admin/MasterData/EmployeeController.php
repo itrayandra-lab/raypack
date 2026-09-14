@@ -7,8 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\Division;
 use App\Models\Company;
+use App\Models\BankAccount;
 use App\Services\EmployeeImportService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class EmployeeController extends Controller
@@ -52,7 +54,7 @@ class EmployeeController extends Controller
             }
             
             $user = auth()->user();
-            $employees = Employee::with(['division', 'company', 'bankAccounts.bank:id,bank_name,bank_code'])
+            $employees = Employee::with(['division', 'company'])
                 ->select('m_employee.*');
             
             $activeCompanyId = session('active_company_id');
@@ -70,22 +72,10 @@ class EmployeeController extends Controller
                     $actions = '<div class="btn-group">';
                     
                     if (auth()->user()->can('edit employees')) {
-                        $signatureUrl = $row->signature ? getFile($row->signature) : '';
                         $actions .= '
-                            <button class="btn btn-warning btn-xs edit-employee" 
-                                data-id="'.$row->id.'" 
-                                data-salutation="'.$row->salutation.'" 
-                                data-employee_id="'.$row->employee_id.'" 
-                                data-name="'.$row->name.'" 
-                                data-division_id="'.$row->division_id.'" 
-                                data-company_id="'.$row->company_id.'" 
-                                data-phone="'.$row->phone.'" 
-                                data-email="'.$row->email.'" 
-                                data-join_date="'.($row->join_date ? $row->join_date->format('Y-m-d') : '').'" 
-                                data-status="'.$row->status.'"
-                                data-signature="'.$signatureUrl.'">
+                            <a href="'.route('employees.edit', $row->id).'" class="btn btn-warning btn-xs" title="Edit">
                                 <i class="fa fa-edit"></i>
-                            </button>';
+                            </a>';
                     }
                     
                     if (auth()->user()->can('delete employees')) {
@@ -113,28 +103,26 @@ class EmployeeController extends Controller
                 ->editColumn('company_id', function($row) {
                     return $row->company ? $row->company->nama : '-';
                 })
-                ->editColumn('join_date', function($row) {
-                    return $row->join_date ? $row->join_date->format('d/m/Y') : '-';
-                })
-                ->editColumn('phone', function($row) {
-                    return $row->phone ?? '-';
-                })
-                ->editColumn('email', function($row) {
-                    return $row->email ?? '-';
-                })
-                ->addColumn('bank_preview', function($row) {
-                    $accounts = $row->bankAccounts;
-                    if ($accounts->isEmpty()) return '<span class="text-muted">-</span>';
-
-                    $primary = $accounts->firstWhere('is_primary', true) ?? $accounts->first();
-                    $bankName = $primary->bank ? $primary->bank->bank_code . ' - ' . $primary->bank->bank_name : '-';
-                    $html = '<small><strong>' . e($bankName) . '</strong><br>' . e($primary->account_number) . '</small>';
-
-                    $remaining = $accounts->count() - 1;
-                    if ($remaining > 0) {
-                        $html .= ' <span class="badge badge-default">+' . $remaining . '</span>';
+                ->editColumn('end_date', function($row) {
+                    if (!$row->end_date) {
+                        return '-';
                     }
-                    return $html;
+                    $formatted = $row->end_date->format('d/m/Y');
+                    $daysLeft = $row->end_date->diffInDays(\Carbon\Carbon::today(), false);
+
+                    if ($daysLeft < 0 && $row->status === 'Active') {
+                        return $formatted . ' <span class="label label-danger">Terlambat ' . abs($daysLeft) . ' hari</span>';
+                    }
+
+                    if ($daysLeft <= 7 && $row->status === 'Active') {
+                        return $formatted . ' <span class="label label-danger">' . $daysLeft . ' hari lagi</span>';
+                    }
+
+                    if ($daysLeft <= 30 && $row->status === 'Active') {
+                        return $formatted . ' <span class="label label-warning">' . $daysLeft . ' hari lagi</span>';
+                    }
+
+                    return $formatted;
                 })
                 ->editColumn('status', function($row) {
                     $class = $row->status === 'Active' ? 'success' : ($row->status === 'Resigned' ? 'warning' : 'danger');
@@ -156,7 +144,7 @@ class EmployeeController extends Controller
                         $q->where('nama', 'like', "%{$keyword}%");
                     });
                 })
-                ->rawColumns(['action', 'status', 'bank_preview'])
+                ->rawColumns(['action', 'status', 'end_date'])
                 ->make(true);
         }
 
@@ -164,6 +152,22 @@ class EmployeeController extends Controller
         $divisions = Division::all();
         $companies = Company::all();
         return view('pages.admin.master_data.employee.index', compact('page', 'divisions', 'companies'));
+    }
+
+    public function create()
+    {
+        $page = 'Tambah Karyawan';
+        $divisions = Division::all();
+        $companies = Company::all();
+        return view('pages.admin.master_data.employee.create', compact('page', 'divisions', 'companies'));
+    }
+
+    public function edit(Employee $employee)
+    {
+        $page = 'Edit Karyawan';
+        $divisions = Division::all();
+        $companies = Company::all();
+        return view('pages.admin.master_data.employee.edit', compact('page', 'divisions', 'companies', 'employee'));
     }
 
     public function show(Employee $employee)
@@ -183,19 +187,78 @@ class EmployeeController extends Controller
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'join_date' => 'nullable|date',
+            'end_date' => 'nullable|date',
             'status' => 'required|in:Active,Resigned,Terminated',
-            'signature' => 'nullable|image|mimes:jpeg,png,jpg|max:10240'
+            'no_ktp' => 'nullable|string|max:255',
+            'npwp' => 'nullable|string|max:255',
+            'bpjs_tk' => 'nullable|string|max:255',
+            'bpjs_kes' => 'nullable|string|max:255',
+            'gender' => 'nullable|in:L,P',
+            'religion' => 'nullable|string|max:255',
+            'birth_place' => 'nullable|string|max:255',
+            'birth_date' => 'nullable|date',
+            'address' => 'nullable|string',
+            'education' => 'nullable|string|max:255',
+            'signature' => 'nullable|image|mimes:jpeg,png,jpg|max:10240',
+            'banks' => 'nullable|array',
+            'banks.*.bank_id' => 'required|exists:m_bank,id',
+            'banks.*.account_number' => 'required|string|max:50',
+            'banks.*.account_name' => 'required|string|max:255',
+            'banks.*.branch' => 'nullable|string|max:255',
+            'banks.*.notes' => 'nullable|string'
         ]);
 
-        $data = $request->except('signature');
-        if ($request->hasFile('signature')) {
-            $path = FileHelper::saveFile($request->file('signature'), 'signatures', 'signature_' . $request->employee_id);
-            $data['signature'] = 'storage/' . $path;
+        $banks = collect($request->input('banks', []))
+            ->filter(function ($b) {
+                return !empty($b['bank_id']) || !empty($b['account_number']) || !empty($b['account_name']);
+            })
+            ->map(function ($b) {
+                $b['is_primary'] = !empty($b['is_primary']) ? 1 : 0;
+                return $b;
+            })
+            ->values()
+            ->all();
+
+        try {
+            $employee = DB::transaction(function () use ($request, $banks) {
+                $data = $request->except(['signature', 'banks']);
+                if ($request->hasFile('signature')) {
+                    $path = FileHelper::saveFile($request->file('signature'), 'signatures', 'signature_' . $request->employee_id);
+                    $data['signature'] = 'storage/' . $path;
+                }
+
+                $employee = Employee::create($data);
+
+                $primarySet = false;
+                foreach ($banks as $bank) {
+                    $isPrimary = !empty($bank['is_primary']) && !$primarySet;
+                    if ($isPrimary) {
+                        $primarySet = true;
+                    }
+                    BankAccount::create([
+                        'bank_id'          => $bank['bank_id'],
+                        'accountable_type' => Employee::class,
+                        'accountable_id'   => $employee->id,
+                        'account_number'   => $bank['account_number'],
+                        'account_name'     => $bank['account_name'],
+                        'branch'           => $bank['branch'] ?? null,
+                        'is_primary'       => $isPrimary,
+                        'notes'            => $bank['notes'] ?? null
+                    ]);
+                }
+
+                return $employee;
+            });
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal menyimpan data: ' . $e->getMessage()
+            ], 422);
         }
 
-        Employee::create($data);
-
-        return response()->json(['message' => 'Karyawan berhasil ditambahkan']);
+        return response()->json([
+            'message' => 'Karyawan berhasil ditambahkan',
+            'redirect' => route('employees.index')
+        ]);
     }
 
     public function update(Request $request, Employee $employee)
@@ -209,7 +272,18 @@ class EmployeeController extends Controller
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'join_date' => 'nullable|date',
+            'end_date' => 'nullable|date',
             'status' => 'required|in:Active,Resigned,Terminated',
+            'no_ktp' => 'nullable|string|max:255',
+            'npwp' => 'nullable|string|max:255',
+            'bpjs_tk' => 'nullable|string|max:255',
+            'bpjs_kes' => 'nullable|string|max:255',
+            'gender' => 'nullable|in:L,P',
+            'religion' => 'nullable|string|max:255',
+            'birth_place' => 'nullable|string|max:255',
+            'birth_date' => 'nullable|date',
+            'address' => 'nullable|string',
+            'education' => 'nullable|string|max:255',
             'signature' => 'nullable|image|mimes:jpeg,png,jpg|max:10240'
         ]);
 
@@ -224,7 +298,10 @@ class EmployeeController extends Controller
 
         $employee->update($data);
 
-        return response()->json(['message' => 'Karyawan berhasil diperbarui']);
+        return response()->json([
+            'message' => 'Karyawan berhasil diperbarui',
+            'redirect' => route('employees.index')
+        ]);
     }
 
     public function destroy(Employee $employee)

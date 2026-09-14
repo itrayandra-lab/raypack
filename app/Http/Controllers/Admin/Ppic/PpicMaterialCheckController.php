@@ -62,7 +62,15 @@ class PpicMaterialCheckController extends Controller
                 ->whereHas('purchaseOrder.statusOrder', function ($q) {
                     $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
                 });
-            $query->orderByRaw("CASE WHEN status_po_ingredient IN ('process', 'pending') THEN 0 ELSE 1 END");
+            $query->orderByRaw("
+                CASE
+                    WHEN status_po_ingredient IN ('process', 'pending')
+                         AND NOT EXISTS (SELECT 1 FROM t_ppic_material_check mc WHERE mc.po_item_id = t_purchase_orders_items.id)
+                    THEN 0
+                    WHEN status_po_ingredient IN ('process', 'pending') THEN 1
+                    ELSE 2
+                END
+            ");
             $orderDir = $request->input('sort_order') === 'terlama' ? 'asc' : 'desc';
             $query->orderBy(PurchaseOrder::select('po_date')->whereColumn('id', 't_purchase_orders_items.purchase_orders_id')->limit(1), $orderDir);
 

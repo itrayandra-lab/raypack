@@ -365,11 +365,34 @@ class GuidancePrintFpdf extends Fpdf
 
             // Details
             foreach ($section['details'] ?? [] as $d) {
+                $label = $d['label'] ?? '';
+                $value = str_replace('\\n', "\n", $d['value'] ?? '');
+
+                $labelW = 45;
+                $sepW   = 3;
+                $valueW = $this->printW - $labelW - $sepW;
+                $lineH  = 6;
+
+                $curX = $this->lm;
+                $curY = $this->GetY();
+
+                // Label — MultiCell agar wrap otomatis
                 $this->SetFont('Arial', 'B', 9);
-                $this->Cell(38, 6, $d['label'] ?? '', 0, 0);
+                $this->SetXY($curX, $curY);
+                $this->MultiCell($labelW, $lineH, $label, 0, 'L');
+                $afterLabelY = $this->GetY();
+
+                // Separator ":"
                 $this->SetFont('Arial', '', 9);
-                $this->Cell(3, 6, ':', 0, 0);
-                $this->MultiCell(0, 6, $d['value'] ?? '', 0, 'L');
+                $this->SetXY($curX + $labelW, $curY);
+                $this->Cell($sepW, $lineH, ':', 0, 0);
+
+                // Value — MultiCell agar wrap otomatis
+                $this->SetXY($curX + $labelW + $sepW, $curY);
+                $this->MultiCell($valueW, $lineH, $value, 0, 'L');
+                $afterValueY = $this->GetY();
+
+                $this->SetY(max($afterLabelY, $afterValueY));
             }
 
             $this->Ln(3);
