@@ -445,5 +445,41 @@
     @include('components.chat-action-modal-pr')
     @include('components.chat-action-keterangan')
 
+    <!-- Fitur Baru: Guidance -->
+    @if(auth()->user()->can('view guidance'))
+    <div class="modal fade" id="modal-feature-guidance" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content" style="border-radius:10px; overflow:hidden;">
+                <div class="modal-body text-center" style="padding:35px 30px 40px;">
+                    <div style="font-size:60px; color:#f0ad4e; margin-bottom:10px;">
+                        <i class="fa fa-clipboard" style="border:3px solid #f0ad4e; border-radius:50%; padding:15px; width:90px; height:90px; line-height:56px;"></i>
+                    </div>
+                    <h4 style="font-weight:800; margin:10px 0 5px;">Fitur Baru: Guidance</h4>
+                    <p class="text-muted" style="font-size:13px; line-height:1.6;">
+                        Sekarang kamu bisa mengelola data guidance kemasan secara mudah dan cepat langsung dari ERP. Klik tombol di bawah untuk mulai.
+                    </p>
+                    <div style="margin-top:25px;">
+                        <a href="{{ route('marketing.guidance.index') }}" class="btn btn-warning" style="min-width:160px; border-radius:30px;">
+                            <i class="fa fa-arrow-right"></i> Mulai Sekarang
+                        </a>
+                    </div>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" style="position:absolute; top:10px; right:14px; opacity:.5; font-size:22px;" aria-label="Tutup">
+                    <span>&times;</span>
+                </button>
+            </div>
+        </div>
+    </div>
+    <script>
+    $(function() {
+        var key = 'erp_feature_banner_guidance_v1';
+        if (!localStorage.getItem(key)) {
+            $('#modal-feature-guidance').modal('show');
+            localStorage.setItem(key, '1');
+        }
+    });
+    </script>
+    @endif
+
 </body>
 </html>
