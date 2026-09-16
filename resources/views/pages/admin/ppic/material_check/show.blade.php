@@ -366,6 +366,76 @@
 
     @include('pages.admin.ppic.material_check.partials._capture_modal')
 
+    {{-- ===== MODAL SYNC STOK ===== --}}
+    <div class="modal fade" id="modal-sync-stok" tabindex="-1" role="dialog" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog modal-lg" role="document" style="width:1100px;max-width:96%;">
+            <div class="modal-content">
+                <div class="modal-header" style="background:#fff;border-bottom:2px solid #17a2b8;padding:12px 20px;">
+                    <h4 class="modal-title" style="margin:0;color:#17a2b8;font-weight:700;"><i class="fa fa-refresh"></i> Sync Stok — Material Check <span id="sync-check-id"></span></h4>
+                    <button type="button" class="close" data-dismiss="modal" style="margin-top:-18px;font-size:22px;">&times;</button>
+                </div>
+                <div class="modal-body" style="padding:0;">
+                    <div id="sync-loading" class="text-center" style="padding:40px;">
+                        <i class="fa fa-spinner fa-spin fa-2x"></i>
+                        <p style="margin-top:8px;">Memuat data...</p>
+                    </div>
+                    <div id="sync-content" style="display:none;">
+                        <div style="padding:12px 20px;background:#fafcff;border-bottom:1px solid #e0e8f0;font-size:13px;">
+                            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                                <tr>
+                                    <td style="padding:4px 10px 4px 0;vertical-align:top;color:#555;font-weight:700;white-space:nowrap;width:160px;">Nomor PO</td>
+                                    <td style="padding:4px 20px 4px 0;vertical-align:top;color:#222;white-space:nowrap;">: <span id="sync-po"></span></td>
+                                    <td style="padding:4px 10px 4px 0;vertical-align:top;color:#555;font-weight:700;white-space:nowrap;width:160px;">Produk</td>
+                                    <td style="padding:4px 0;vertical-align:top;color:#222;">: <span id="sync-produk"></span></td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:4px 10px 4px 0;vertical-align:top;color:#555;font-weight:700;white-space:nowrap;">Qty Produksi</td>
+                                    <td style="padding:4px 20px 4px 0;vertical-align:top;color:#222;white-space:nowrap;">: <span id="sync-qty"></span></td>
+                                    <td style="padding:4px 10px 4px 0;vertical-align:top;color:#555;font-weight:700;white-space:nowrap;">Total Produksi</td>
+                                    <td style="padding:4px 0;vertical-align:top;color:#222;white-space:nowrap;">: <span id="sync-total"></span></td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:4px 10px 4px 0;vertical-align:top;color:#555;font-weight:700;white-space:nowrap;">Overhead</td>
+                                    <td style="padding:4px 20px 4px 0;vertical-align:top;color:#222;white-space:nowrap;">: <span id="sync-overhead"></span></td>
+                                    <td style="padding:4px 10px 4px 0;vertical-align:top;color:#555;font-weight:700;white-space:nowrap;">Formula</td>
+                                    <td style="padding:4px 0;vertical-align:top;color:#222;white-space:nowrap;">: <span id="sync-formula"></span></td>
+                                </tr>
+                            </table>
+                            <div id="sync-merge-info" style="margin-top:6px;padding:6px 10px;background:#fff3cd;border-left:3px solid #f0ad4e;color:#856404;font-weight:600;font-size:12px;display:none;border-radius:0 4px 4px 0;">
+                                <i class="fa fa-link"></i> Merge Production — Batch: <span id="sync-batch"></span> |
+                                Prod Total: <span id="sync-prod-total"></span> | Ratio: <span id="sync-ratio"></span>
+                            </div>
+                            <div id="sync-rekap" style="margin-top:8px;padding-top:8px;border-top:1px solid #e0e8f0;font-weight:700;color:#333;font-size:13px;"></div>
+                        </div>
+                        <div style="overflow-x:auto;overflow-y:auto;max-height:58vh;padding:0 10px 10px 10px;">
+                            <table class="table table-bordered table-condensed table-hover" style="margin:0;font-size:12px;border-collapse:collapse;">
+                                <thead>
+                                    <tr style="background:#17a2b8;">
+                                        <th style="width:38px;text-align:center;padding:7px 5px;border:1px solid #1492ad;color:#fff;">No</th>
+                                        <th style="padding:7px 8px;border:1px solid #1492ad;color:#fff;">Bahan Baku</th>
+                                        <th style="width:65px;text-align:center;padding:7px 5px;border:1px solid #1492ad;color:#fff;">%</th>
+                                        <th style="width:100px;text-align:right;padding:7px 5px;border:1px solid #1492ad;color:#fff;">Kebutuhan</th>
+                                        <th style="width:155px;text-align:left;padding:7px 8px;border:1px solid #1492ad;color:#fff;">Status</th>
+                                        <th style="width:100px;text-align:right;padding:7px 5px;border:1px solid #1492ad;color:#fff;">Turun</th>
+                                        <th style="padding:7px 8px;border:1px solid #1492ad;color:#fff;">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sync-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer" style="padding:10px 20px;border-top:1px solid #e0e8f0;background:#fafcff;">
+                    <div id="sync-result" style="text-align:left;margin-bottom:8px;display:none;"></div>
+                    <button type="button" class="btn btn-success btn-sm" id="btn-sync-eksekusi" style="display:none;">
+                        <i class="fa fa-refresh"></i> Sync Sekarang
+                    </button>
+                    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal"><i class="fa fa-times"></i> Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 @endsection
 
 @push('scripts')
@@ -1157,6 +1227,138 @@
             calcTotal();
             var qty = parseFloat($('#input-qty').val()) || 0;
             if (qty > 0) calculatePreview();
+        });
+
+        // =================================================================
+        // SYNC STOK — modal popup
+        // =================================================================
+        $('#btn-sync-stok').on('click', function() {
+            var checkId = $(this).data('check-id');
+            $('#modal-sync-stok').modal('show');
+            $('#sync-result').hide().empty();
+            loadSyncData(checkId);
+        });
+
+        function loadSyncData(checkId) {
+            $('#sync-loading').show();
+            $('#sync-content').hide();
+            $('#btn-sync-eksekusi').hide();
+            $('#sync-tbody').empty();
+            $('#sync-check-id').text('#' + checkId);
+
+            $.ajax({
+                url: '{{ route("ppic.material-check.sync-stock-data", $data->id) }}',
+                method: 'GET',
+                success: function(data) {
+                    $('#sync-po').text(data.po_number);
+                    $('#sync-produk').text(data.product_name);
+                    $('#sync-qty').text(formatNum(data.qty_produksi) + ' pcs');
+                    $('#sync-total').text(formatNum(data.total_produksi) + ' ' + data.uom);
+                    $('#sync-overhead').text(data.overhead);
+                    $('#sync-formula').text(data.formula_no);
+
+                    if (data.merge) {
+                        $('#sync-merge-info').show();
+                        $('#sync-batch').text(data.batch);
+                        $('#sync-prod-total').text(formatNum(data.prod_total) + ' ' + data.uom);
+                        $('#sync-ratio').text(data.split_ratio + '%');
+                    } else {
+                        $('#sync-merge-info').hide();
+                    }
+
+                    var manual = 0, booking = 0, dibooking = 0, belum = 0;
+                    var tbody = '';
+                    data.rows.forEach(function(r) {
+                        if (r.status === 'DITURUNKAN MANUAL') manual++;
+                        else if (r.status === 'DITURUNKAN') booking++;
+                        else if (r.status === 'DIBOOKING') dibooking++;
+                        else belum++;
+
+                        var rowClass = '';
+                        if (r.status === 'DITURUNKAN MANUAL') rowClass = 'style="background:#e8f5e9;"';
+                        else if (r.status === 'BELUM') rowClass = 'style="background:#ffebee;"';
+                        else if (r.status === 'DIBOOKING') rowClass = 'style="background:#fffde7;"';
+                        else rowClass = 'style="background:#ffffff;"';
+
+                        tbody += '<tr ' + rowClass + '>'
+                            + '<td style="text-align:center;padding:6px 5px;border:1px solid #e3e8ef;">' + r.no + '</td>'
+                            + '<td style="padding:6px 8px;border:1px solid #e3e8ef;"><strong>' + r.bahan + '</strong></td>'
+                            + '<td style="text-align:center;padding:6px 5px;border:1px solid #e3e8ef;">' + formatNum(r.pct) + '%</td>'
+                            + '<td style="text-align:right;padding:6px 5px;font-family:Consolas,monospace;border:1px solid #e3e8ef;">' + formatNum(r.kebutuhan) + '</td>'
+                            + '<td style="text-align:left;padding:6px 8px;border:1px solid #e3e8ef;"><span class="label '
+                            + (r.status === 'DITURUNKAN MANUAL' ? 'label-success'
+                                : r.status === 'DITURUNKAN' ? 'label-info'
+                                : r.status === 'DIBOOKING' ? 'label-warning'
+                                : 'label-danger') + '">' + r.status + '</span></td>'
+                            + '<td style="text-align:right;padding:6px 5px;font-family:Consolas,monospace;font-weight:600;border:1px solid #e3e8ef;">' + (r.turun > 0 ? formatNum(r.turun) : '-') + '</td>'
+                            + '<td style="padding:6px 8px;font-family:Consolas,monospace;font-size:11px;border:1px solid #e3e8ef;">' + (r.keterangan || '-') + '</td>'
+                            + '</tr>';
+                    });
+                    $('#sync-tbody').html(tbody);
+
+                    $('#sync-rekap').html(
+                        'Rekap: ' + data.rows.length + ' bahan'
+                        + ' | <span style="color:#2e7d32;">Manual: ' + manual + '</span>'
+                        + ' | <span style="color:#0288d1;">Booking(diturunkan): ' + booking + '</span>'
+                        + ' | <span style="color:#f57f17;">Dibooking(belum turun): ' + dibooking + '</span>'
+                        + ' | <span style="color:#c62828;">Belum: ' + belum + '</span>'
+                    );
+
+                    if (manual > 0) {
+                        $('#btn-sync-eksekusi').show();
+                    }
+
+                    $('#sync-loading').hide();
+                    $('#sync-content').show();
+                },
+                error: function() {
+                    $('#sync-loading').html('<p class="text-danger"><i class="fa fa-exclamation-triangle"></i> Gagal memuat data.</p>');
+                }
+            });
+        }
+
+        $('#btn-sync-eksekusi').on('click', function() {
+            var btn = $(this);
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyinkron...');
+
+            var url = '{{ route("ppic.material-check.sync-stock", $data->id) }}';
+            var token = $('meta[name="csrf-token"]').attr('content');
+
+            $.ajax({
+                url: url,
+                method: 'POST',
+                data: {_token: token},
+                success: function(res) {
+                    var html = '<div style="padding:10px 12px;' +
+                        'background:' + (res.success ? '#e8f5e9' : '#ffebee') + ';' +
+                        'border-left:3px solid ' + (res.success ? '#2e7d32' : '#c62828') + ';' +
+                        'border-radius:0 4px 4px 0;font-size:13px;color:#333;">';
+                    html += '<i class="fa ' + (res.success ? 'fa-check-circle' : 'fa-exclamation-triangle') + '"></i> ';
+                    html += res.message;
+
+                    if (res.created && res.created.length) {
+                        html += '<ul style="margin:6px 0 0 18px;padding:0;font-size:12px;line-height:1.7;">';
+                        res.created.forEach(function(c) {
+                            html += '<li>#R' + c.reserve_id + ' — ' + c.batch + ' (' + formatNum(c.qty) + ')</li>';
+                        });
+                        html += '</ul>';
+                    }
+                    html += '</div>';
+                    $('#sync-result').html(html).show();
+
+                    btn.prop('disabled', false)
+                        .html('<i class="fa fa-refresh"></i> Sync Sekarang')
+                        .hide();
+
+                    loadSyncData('{{ $data->id }}');
+                },
+                error: function(xhr) {
+                    var msg = 'Gagal melakukan sync.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    $('#sync-result').html('<div style="padding:10px 12px;background:#ffebee;border-left:3px solid #c62828;border-radius:0 4px 4px 0;font-size:13px;color:#333;"><i class="fa fa-exclamation-triangle"></i> ' + msg + '</div>').show();
+                    btn.prop('disabled', false).html('<i class="fa fa-refresh"></i> Sync Sekarang');
+                }
+            });
         });
     </script>
 @endpush

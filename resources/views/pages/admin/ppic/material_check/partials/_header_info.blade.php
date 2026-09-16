@@ -19,6 +19,11 @@
                 style="box-shadow:0 1px 3px rgba(0,0,0,.12);">
                 <i class="fa fa-print"></i> Print PDF
             </button>
+            <button type="button" class="btn btn-info btn-sm" id="btn-sync-stok"
+                data-check-id="{{ $data->id }}"
+                style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;">
+                <i class="fa fa-refresh"></i> Sync Stok
+            </button>
             <button type="button" class="btn btn-default btn-sm" id="btn-lihat-riwayat"
                 style="box-shadow:0 1px 3px rgba(0,0,0,.12);transition:all .15s;"
                 onmouseover="this.style.boxShadow='0 2px 6px rgba(0,0,0,.2)';this.style.marginTop='-1px'"

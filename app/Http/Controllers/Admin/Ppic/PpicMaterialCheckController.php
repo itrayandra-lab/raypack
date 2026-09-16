@@ -2850,4 +2850,302 @@ class PpicMaterialCheckController extends Controller
             'selesai'     => $selesai,
         ]);
     }
+
+    public function syncStockData($checkId)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
+
+        $check = PpicMaterialCheck::with(['purchaseOrder', 'poItem.product.brand', 'formula', 'uom'])->find($checkId);
+        if (!$check) return response()->json(['error' => 'Material check tidak ditemukan'], 404);
+
+        $poItem = $check->poItem;
+        $formula = $poItem->formula ?? $check->formula;
+        $formulaDetails = $formula ? $formula->details()->with('ingredientMaster')->get() : collect();
+        $totalProduksi = (float) $check->total_produksi;
+        $uomSymbol = $check->uom->symbol ?? 'gr';
+
+        // Find production & batch number
+        $production = \App\Models\Production::whereHas('poItems', function ($q) use ($check) {
+            $q->where('po_item_id', $check->po_item_id);
+        })->first();
+        $batchNo = null;
+        $prodTotal = 0;
+        $splitRatio = 1;
+        if ($production) {
+            $prodItem = \App\Models\ProductionItem::where('production_id', $production->id)->orderBy('id')->first();
+            $batchNo = $prodItem?->batch_no;
+            $prodTotal = (float) $production->total_production;
+            $splitRatio = $prodTotal > 0 ? $totalProduksi / $prodTotal : 1;
+        }
+
+        // Reserves for this check
+        $reserves = StockReserve::whereIn('status', ['Pending', 'Consumed'])
+            ->where('ppic_material_check_id', $checkId)
+            ->with('stock.ingredientTechnical.ingredientMaster')
+            ->get();
+
+        $reserveByIng = [];
+        foreach ($reserves as $r) {
+            $master = $r->stock?->ingredientTechnical?->ingredientMaster;
+            if ($master) {
+                $reserveByIng[$master->id][] = [
+                    'status'  => $r->status,
+                    'qty'     => (float) $r->converted_qty,
+                    'batch'   => $r->stock?->batch_number ?? '-',
+                ];
+            }
+        }
+
+        // Manual movements (Keluar, no reserve, reference = batch)
+        $manualByIng = [];
+        if ($batchNo) {
+            $movements = \DB::table('t_stock_movement as m')
+                ->join('t_stock as s', 's.id', '=', 'm.stock_id')
+                ->leftJoin('m_ingredients_technical as it', 'it.id', '=', 's.item_id')
+                ->leftJoin('m_ingredient_master as im', 'im.id', '=', 'it.ingredient_master_id')
+                ->where('m.movement_type', 'Keluar')
+                ->where('m.reference_no', $batchNo)
+                ->whereNull('m.stock_reserve_id')
+                ->whereNotNull('im.id')
+                ->select(['im.id as ingredient_master_id', 'm.converted_qty as qty', 's.batch_number as batch'])
+                ->get();
+
+            foreach ($movements as $m) {
+                $manualByIng[$m->ingredient_master_id][] = [
+                    'qty'   => (float) $m->qty,
+                    'batch' => $m->batch ?? '-',
+                ];
+            }
+        }
+
+        // Build rows
+        $rows = [];
+        $no = 0;
+        foreach ($formulaDetails as $fd) {
+            $no++;
+            $mid = $fd->ingredient_master_id;
+            $need = (float) $fd->percentage / 100 * $totalProduksi;
+
+            $resArr = $reserveByIng[$mid] ?? [];
+            $mnlArr = $manualByIng[$mid] ?? [];
+
+            $consumedRes = array_filter($resArr, fn($r) => $r['status'] === 'Consumed');
+            $pendingRes  = array_filter($resArr, fn($r) => $r['status'] === 'Pending');
+
+            $releasedQty = 0;
+            $infoParts = [];
+            foreach ($consumedRes as $r) {
+                $releasedQty += $r['qty'];
+                $infoParts[] = 'B:' . $r['batch'];
+            }
+            foreach ($mnlArr as $m) {
+                $releasedQty += $m['qty'] * $splitRatio;
+                $infoParts[] = 'M:' . $m['batch'];
+            }
+
+            if (count($mnlArr) > 0) {
+                $status = 'DITURUNKAN MANUAL';
+            } elseif (count($consumedRes) > 0) {
+                $status = 'DITURUNKAN';
+            } elseif (count($pendingRes) > 0) {
+                $status = 'DIBOOKING';
+            } else {
+                $status = 'BELUM';
+            }
+
+            $rows[] = [
+                'no'           => $no,
+                'bahan'        => $fd->ingredientMaster->name ?? '-',
+                'pct'          => (float) $fd->percentage,
+                'kebutuhan'    => $need,
+                'status'       => $status,
+                'turun'        => $releasedQty,
+                'keterangan'   => implode('; ', $infoParts),
+            ];
+        }
+
+        $po = $check->purchaseOrder;
+        $product = $poItem->product ?? null;
+        $brand = $product?->brand;
+        $productName = trim(($brand->brand_name ?? '') . ' ' . ($product->name ?? '-'));
+
+        return response()->json([
+            'check_id'     => $check->id,
+            'po_number'    => $po->po_number ?? '-',
+            'product_name' => $productName,
+            'qty_produksi' => $check->qty_produksi,
+            'total_produksi' => $totalProduksi,
+            'uom'          => $uomSymbol,
+            'overhead'     => $check->overhead_type . ($check->overhead_value ? ' ' . $check->overhead_value . '%' : ''),
+            'batch'        => $batchNo ?? '-',
+            'merge'        => $prodTotal != $totalProduksi,
+            'prod_total'   => $prodTotal,
+            'split_ratio'  => round($splitRatio * 100, 0),
+            'formula_no'   => $formula->formula_no ?? '-',
+            'rows'         => $rows,
+        ]);
+    }
+
+    /**
+     * SYNC STOK — tentukan penurunan manual menjadi booking (Consumed reserve).
+     *
+     * Logika identik dengan skrip olahdata/link_stok_check_76.php:
+     *  1. Ingredient yang punya movement manual (Keluar, reference_no=batch,
+     *     stock_reserve_id NULL) dan belum punya reserve Consumed utk check ini,
+     *     dibuatkan reserve 'Consumed' (qty alokasi = kebutuhan check, dipecah per
+     *     batch sesuai rasio qty fisik × split ratio).
+     *  2. Reserve dibuat lengkap spt booking normal (reference_no=PO,
+     *     referensi_product, product_id, ppic_material_check_id, requester, keterangan).
+     *  3. Movement manual di-LINK ke reserve (stock_reserve_id = reserve.id)
+     *     sehingga halaman show menghitung status dari reserve (SUDAH DIBOOKING).
+     *  Stok TIDAK diubah karena fisik sudah keluar duluan via movement manual.
+     */
+    public function syncStock(Request $request, $check)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
+
+        $check = PpicMaterialCheck::with(['purchaseOrder', 'poItem.product', 'formula', 'uom'])->find($check);
+        if (!$check) return response()->json(['success' => false, 'message' => 'Material check tidak ditemukan'], 404);
+
+        $poItem = $check->poItem;
+        $formula = $poItem->formula ?? $check->formula;
+        $formulaDetails = $formula ? $formula->details()->with('ingredientMaster')->get() : collect();
+        $totalProduksi = (float) $check->total_produksi;
+        $checkId = $check->id;
+
+        // Production & batch (sama spt syncStockData)
+        $production = \App\Models\Production::whereHas('poItems', function ($q) use ($check) {
+            $q->where('po_item_id', $check->po_item_id);
+        })->first();
+        $batchNo = null;
+        $prodTotal = 0;
+        if ($production) {
+            $prodItem = \App\Models\ProductionItem::where('production_id', $production->id)->orderBy('id')->first();
+            $batchNo = $prodItem?->batch_no;
+            $prodTotal = (float) $production->total_production;
+        }
+
+        if (!$batchNo) {
+            return response()->json(['success' => false, 'message' => 'Batch produksi tidak ditemukan, sync tidak bisa dilakukan.'], 422);
+        }
+
+        // Kebutuhan per ingredient = % x total_produksi
+        $needByMid = [];
+        foreach ($formulaDetails as $fd) {
+            $needByMid[(int) $fd->ingredient_master_id] = round((float) $fd->percentage / 100 * $totalProduksi, 3);
+        }
+
+        // Movement manual masih tanpa reserve (Keluar, ref=batch)
+        $movements = DB::table('t_stock_movement as m')
+            ->join('t_stock as s', 's.id', '=', 'm.stock_id')
+            ->leftJoin('m_ingredients_technical as it', 'it.id', '=', 's.item_id')
+            ->where('m.movement_type', 'Keluar')
+            ->where('m.reference_no', $batchNo)
+            ->whereNull('m.stock_reserve_id')
+            ->whereNotNull('it.ingredient_master_id')
+            ->select('m.id as movement_id', 'm.stock_id', 'm.converted_qty', 'm.converted_uom_id',
+                'it.ingredient_master_id as mid', 's.batch_number')
+            ->orderBy('m.id')
+            ->get();
+
+        $byMid = [];
+        foreach ($movements as $m) {
+            $byMid[(int) $m->mid][] = $m;
+        }
+
+        if (!$byMid) {
+            return response()->json(['success' => false, 'message' => 'Tidak ada penurunan manual (tanpa booking) yang perlu disinkron.'], 422);
+        }
+
+        $product = $poItem?->product;
+        $productName = $product?->name ?? '-';
+        $productFullName = trim(($product?->brand?->brand_name ?? '') . ' ' . $productName);
+        $poNumber = $check->purchaseOrder?->po_number ?? '-';
+        $requesterId = auth()->id();
+
+        $created = [];
+        $skipped = [];
+
+        DB::transaction(function () use ($byMid, $needByMid, $checkId, $product, $productName, $productFullName, $poNumber, $requesterId, &$created, &$skipped) {
+            foreach ($byMid as $mid => $rows) {
+                $need = $needByMid[$mid] ?? null;
+                if (!$need || $need <= 0) {
+                    $skipped[] = $mid;
+                    continue;
+                }
+
+                // Sudah ada reserve Consumed utk ingredient ini? -> skip
+                $exists = StockReserve::query()
+                    ->join('t_stock as s', 's.id', '=', 't_stock_reserve.stock_id')
+                    ->join('m_ingredients_technical as it', 'it.id', '=', 's.item_id')
+                    ->where('t_stock_reserve.ppic_material_check_id', $checkId)
+                    ->where('t_stock_reserve.status', 'Consumed')
+                    ->where('it.ingredient_master_id', $mid)
+                    ->exists();
+                if ($exists) {
+                    $skipped[] = $mid;
+                    continue;
+                }
+
+                $manualTotal = 0.0;
+                foreach ($rows as $r) {
+                    $manualTotal += (float) $r->converted_qty;
+                }
+                $allocated = 0.0;
+                $count = count($rows);
+                foreach ($rows as $i => $r) {
+                    $qty = ($i === $count - 1)
+                        ? round($need - $allocated, 3)
+                        : round(((float) $r->converted_qty) / $manualTotal * $need, 3);
+                    $allocated += $qty;
+                    if ($qty <= 0) continue;
+
+                    $reserve = StockReserve::create([
+                        'stock_id'                => $r->stock_id,
+                        'qty_number'              => $qty,
+                        'original_uom_id'         => $r->converted_uom_id,
+                        'converted_uom_id'        => $r->converted_uom_id,
+                        'original_qty'            => $qty,
+                        'converted_qty'           => $qty,
+                        'requester_id'            => $requesterId,
+                        'status'                  => 'Consumed',
+                        'reference_no'            => $poNumber,
+                        'referensi_product'       => $productName,
+                        'product_id'              => $product?->id,
+                        'ppic_material_check_id'  => $checkId,
+                        'keterangan'              => 'Booking dari PPIC untuk ' . $productFullName,
+                    ]);
+
+                    // Link movement manual -> reserve
+                    DB::table('t_stock_movement')
+                        ->where('id', $r->movement_id)
+                        ->update(['stock_reserve_id' => $reserve->id, 'updated_at' => now()]);
+
+                    $created[] = [
+                        'mid'        => $mid,
+                        'reserve_id' => $reserve->id,
+                        'stock_id'   => $r->stock_id,
+                        'batch'      => $r->batch_number ?? '-',
+                        'qty'        => $qty,
+                        'movement_id'=> $r->movement_id,
+                    ];
+                }
+            }
+        });
+
+        $countCreated = count($created);
+        $countSkipped = count($skipped);
+        $message = $countCreated > 0
+            ? "<strong>{$countCreated} reserve</strong> dibuat dan di-link ke penurunan manual berhasil."
+            : 'Tidak ada data baru yang disinkron.';
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'created' => $created,
+            'skipped' => $skipped,
+            'total_created' => $countCreated,
+            'total_skipped' => $countSkipped,
+        ]);
+    }
 }
