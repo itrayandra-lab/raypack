@@ -2081,20 +2081,23 @@ class ProduksiController extends Controller
         foreach ($items->groupBy('production_id') as $productionId => $group) {
             $first = $group->first();
 
-            $formulaId = $first->resolved_formula_id ?? $first->production_formula_id;
-            if (!$formulaId) continue;
+            $prod = Production::with(['check', 'poItems.check'])->find($productionId);
+            if (!$prod) continue;
 
-            $formula = Formula::with([
+            $check = $prod->check ?? $prod->poItems->first()?->check;
+            $formula = $check?->formula ?? $prod->formula;
+            if (!$formula) continue;
+
+            $formula->loadMissing([
                 'specification.packagingType',
                 'details.ingredientMaster',
                 'procedures',
-            ])->find($formulaId);
-            if (!$formula) continue;
+            ]);
 
-            $nettoProduk = (float) ($first->production_netto ?? 0);
-            $qtyProduksi = (float) ($first->production_qty_production ?? 0);
-            $overheadType = $first->overhead_type ?? 'None';
-            $overheadValue = (float) ($first->overhead_value ?? 0);
+            $nettoProduk = (float) ($prod->netto ?? $first->production_netto ?? 0);
+            $qtyProduksi = (float) ($prod->qty_production ?? $first->production_qty_production ?? 0);
+            $overheadType = $check?->overhead_type ?? 'None';
+            $overheadValue = (float) ($check?->overhead_value ?? 0);
 
             $totalProduksi = $this->service->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
             $materialNeeds = $this->service->checkStockAvailability($this->service->calculateMaterialNeeds($formula->details, $totalProduksi));
