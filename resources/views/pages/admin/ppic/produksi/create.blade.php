@@ -121,6 +121,9 @@
                     <input type="hidden" name="total_lot" id="total_lot_hidden" value="0">
                     <input type="hidden" id="overhead_type_hidden" value="">
                     <input type="hidden" id="overhead_value_display" value="0">
+                    @if(isset($isSample) && $isSample)
+                        <input type="hidden" name="category" value="{{ \App\Enums\ProductionCategory::Sample->value }}">
+                    @endif
 
                     <hr>
                     <div class="row">
@@ -617,6 +620,18 @@ $(document).ready(function () {
             btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
             return;
         }
+        var batchEmptyNo = false;
+        $('#batch-body input[name$="[batch_no]"]').each(function () {
+            if (!$.trim($(this).val())) {
+                $(this).addClass('is-invalid');
+                batchEmptyNo = true;
+            }
+        });
+        if (batchEmptyNo) {
+            btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+            Swal.fire({ icon: 'warning', title: 'No Batch Kosong', text: 'Isi No Batch pada setiap baris terlebih dahulu.', confirmButtonText: 'OK' });
+            return;
+        }
 
         form.find('.is-invalid').removeClass('is-invalid');
         form.find('.invalid-feedback').remove();
@@ -635,19 +650,29 @@ $(document).ready(function () {
                     var errors = xhr.responseJSON.errors;
                     form.find('.is-invalid').removeClass('is-invalid');
                     form.find('.invalid-feedback').remove();
+                    var msgHtml = '';
                     $.each(errors, function (field, messages) {
+                        msgHtml += '<p style="margin:0 0 4px">' + messages[0] + '</p>';
                         var input = form.find('[name="' + field + '"]');
                         if (input.length) {
                             input.addClass('is-invalid');
-                            input.after('<div class="invalid-feedback">' + messages[0] + '</div>');
+                            input.after('<div class="invalid-feedback" style="display:block">' + messages[0] + '</div>');
                         } else {
                             var m = field.match(/items\.(\d+)\.(.+)/);
-                            if (m) form.find('[name="items[' + m[1] + '][' + m[2] + ']"]').addClass('is-invalid');
-                            else alert(messages[0]);
+                            if (m) {
+                                var el = form.find('[name="items[' + m[1] + '][' + m[2] + ']"]');
+                                if (el.length) {
+                                    el.addClass('is-invalid');
+                                    el.after('<div class="invalid-feedback" style="display:block">' + messages[0] + '</div>');
+                                }
+                            }
                         }
                     });
+                    if (msgHtml) {
+                        Swal.fire({ icon: 'error', title: 'Kesalahan Validasi', html: msgHtml, confirmButtonText: 'OK' });
+                    }
                 } else {
-                    alert('Terjadi kesalahan. Silakan coba lagi.');
+                    Swal.fire({ icon: 'error', title: 'Terjadi Kesalahan', text: 'Terjadi kesalahan server. Silakan coba lagi.', confirmButtonText: 'OK' });
                 }
             }
         });
@@ -727,6 +752,8 @@ $(document).ready(function () {
         }
     }
 
+    var IS_SAMPLE = @json(isset($isSample) && $isSample);
+
     function renderBatches(items, defaultMachineId) {
         if (!items || items.length === 0) { $('#calc-loading').hide(); $('#batch-section').hide(); return; }
         $('#batch-section').show();
@@ -745,9 +772,10 @@ $(document).ready(function () {
                 machineOptions.replace('value="' + defaultMachineId + '"', 'value="' + defaultMachineId + '"' + selectedAttr) +
                 '</select>';
 
+            var batchNo = IS_SAMPLE ? '' : item.batch_no;
             var row = '<tr>' +
                 '<td class="text-center">' + item.index + '</td>' +
-                '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm" value="' + item.batch_no + '"></td>' +
+                '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm" value="' + batchNo + '"></td>' +
                 '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0" style="width:90px"></td>' +
                 '<td><input type="text" class="form-control input-sm batch-unit" value="' + fmt(qtyUnit) + '" readonly style="width:80px"></td>' +
                 '<td>' + machineSelect + '</td>' +

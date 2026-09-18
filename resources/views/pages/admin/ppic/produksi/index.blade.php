@@ -50,6 +50,7 @@
                                     <button type="button" class="print-item" id="print-rencana"><i class="fa fa-print"></i> Rencana Produksi</button>
                                     <button type="button" class="print-item" id="print-batch"><i class="fa fa-print"></i> Penimbangan Batch</button>
                                     <button type="button" class="print-item" id="print-catatan-pengolahan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Batch</button>
+                                    <button type="button" class="print-item" id="print-catatan-pengolahan-sample"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Sample</button>
                                     <button type="button" class="print-item" id="print-catatan-pengemasan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengemasan Batch</button>
                                 </div>
                             </div>
@@ -91,6 +92,7 @@
 
                 <div style="margin-bottom:15px;">
                     <a href="{{ route('ppic.produksi.create') }}" class="btn btn-primary" style="margin-bottom:10px;"><i class="fa fa-plus"></i> Tambah Produksi</a>
+                    <a href="{{ route('ppic.produksi.sample-create') }}" class="btn btn-success" style="margin-bottom:10px;"><i class="fa fa-plus"></i> Tambah Produksi Sample</a>
                     <div class="status-nav-wrapper">
                         <ul class="status-nav">
                             <li class="status-item">
@@ -403,6 +405,7 @@ td.td-status-rejected { background: #f2dede !important; }
 <script>
 $(document).ready(function () {
     let currentStatus = 'all';
+    let filteredSampleOnly = false;
 
     $('#print_batch').select2({
         placeholder: 'Cari batch...',
@@ -483,6 +486,16 @@ $(document).ready(function () {
                 next: "Selanjutnya",
                 previous: "Sebelumnya"
             }
+        },
+        xhr: function () {
+            var rows = (table.ajax.json() && table.ajax.json().data) || [];
+            var cats = [];
+            $.each(rows, function (i, r) {
+                var c = r.category || 'finished_goods';
+                if (cats.indexOf(c) === -1) cats.push(c);
+            });
+            filteredSampleOnly = cats.length === 1 && cats[0] === 'sample';
+            enablePrintBtn();
         }
     });
 
@@ -686,13 +699,16 @@ $(document).ready(function () {
         var batchVal = $('#print_batch').val() || '';
         var hasFilter = $('#print_date_start').val() || $('#print_date_end').val() || $('#print_status').val() || batchVal;
         var hasBatch  = batchVal.trim() !== '';
+        var block = filteredSampleOnly;
         $('#btn-print-pdf').prop('disabled', !hasFilter);
-        $('#print-batch').toggleClass('disabled', !hasBatch);
-        $('#print-catatan-pengolahan-batch').toggleClass('disabled', !hasBatch);
-        $('#print-pemeriksaan-kesiapan-sarana').toggleClass('disabled', !hasBatch);
-        $('#print-catatan-pengkajian-batch').toggleClass('disabled', !hasBatch);
-        $('#print-catatan-inspeksi-jalur-pengemasan').toggleClass('disabled', !hasBatch);
-        $('#print-catatan-pengemasan-batch').toggleClass('disabled', !hasBatch);
+        $('#print-batch').toggleClass('disabled', !hasBatch || block);
+        $('#print-catatan-pengolahan-batch').toggleClass('disabled', !hasBatch || block);
+        $('#print-pemeriksaan-kesiapan-sarana').toggleClass('disabled', !hasBatch || block);
+        $('#print-catatan-pengkajian-batch').toggleClass('disabled', !hasBatch || block);
+        $('#print-catatan-inspeksi-jalur-pengemasan').toggleClass('disabled', !hasBatch || block);
+        $('#print-catatan-pengemasan-batch').toggleClass('disabled', !hasBatch || block);
+        $('#print-rencana').toggleClass('disabled', !hasFilter);
+        $('#print-catatan-pengolahan-sample').toggleClass('disabled', !hasFilter);
     }
     $('#print_date_start, #print_date_end, #print_status, #print_batch').on('change', enablePrintBtn);
     $('#print_batch').on('select2:select select2:clear', enablePrintBtn);
@@ -801,6 +817,15 @@ $(document).ready(function () {
     $('#print-catatan-pengolahan-batch').on('click', function () {
         if (!$('#print_batch').val().trim()) { alert('Batch harus diisi untuk mencetak Catatan Pengolahan Batch.'); return; }
         var url = '{{ route("ppic.produksi.print-catatan-pengolahan-batch-v2") }}'
+            + '?date_start=' + encodeURIComponent($('#print_date_start').val())
+            + '&date_end=' + encodeURIComponent($('#print_date_end').val())
+            + '&status=' + encodeURIComponent($('#print_status').val())
+            + '&batch=' + encodeURIComponent($('#print_batch').val());
+        window.open(url, '_blank');
+    });
+
+    $('#print-catatan-pengolahan-sample').on('click', function () {
+        var url = '{{ route("ppic.produksi.print-catatan-pengolahan-sample") }}'
             + '?date_start=' + encodeURIComponent($('#print_date_start').val())
             + '&date_end=' + encodeURIComponent($('#print_date_end').val())
             + '&status=' + encodeURIComponent($('#print_status').val())

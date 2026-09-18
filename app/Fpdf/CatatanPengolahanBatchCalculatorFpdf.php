@@ -231,7 +231,9 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
         $m = $this->margin;
 
         $formula = $data['formula'];
-        $productName = $formula?->product_name ?? '';
+        $productName = $data['product_name'] ?? $formula?->product_name ?? '';
+        $productBrand = $data['product_brand'] ?? '';
+        $brandText = $productBrand !== '' ? mb_strtoupper($productBrand) : '';
         $displayProductName = $productName;
         $batchNo = $data['batch_no'] ?? '';
         $totalProduksiGram = (float) ($data['total_produksi'] ?? 0);
@@ -262,8 +264,15 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
 
         $this->SetFont('Arial', '', 7);
         $nameW = $colP[1] - 2;
-        $nbLines = max(1, ceil($this->GetStringWidth($displayProductName) / $nameW));
-        $dataH = max(7, $nbLines * 2.5 + 1);
+        $fullText = $brandText !== '' ? $brandText . ' ' . $displayProductName : $displayProductName;
+        $fitsOneLine = $this->GetStringWidth($fullText) <= $nameW;
+        if ($fitsOneLine) {
+            $dataH = max(7, 2.5 + 1);
+        } else {
+            $brandLines = $brandText !== '' ? max(1, ceil($this->GetStringWidth($brandText) / $nameW)) : 0;
+            $nbLines = max(1, ceil($this->GetStringWidth($displayProductName) / $nameW));
+            $dataH = max(7, $brandLines * 3.2 + $nbLines * 2.5 + 1);
+        }
 
         $x0 = $m;
         $y0 = $this->GetY();
@@ -273,8 +282,23 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
             $w = $colP[$j];
             if ($j === 1) {
                 $this->Rect($x0, $y0, $w, $dataH);
-                $this->SetXY($x0 + 1, $y0 + 1);
-                $this->MultiCell($nameW, 2.5, $pd, 0, 'L');
+                $cx = $x0 + 1;
+                $cy = $y0 + 1;
+                if ($fitsOneLine) {
+                    $this->SetFont('Arial', '', 7);
+                    $this->SetXY($cx, $y0 + ($dataH - 5) / 2);
+                    $this->Cell($nameW, 5, $fullText, 0, 0, 'L');
+                } else {
+                    if ($brandText !== '') {
+                        $this->SetFont('Arial', '', 7);
+                        $this->SetXY($cx, $cy);
+                        $this->MultiCell($nameW, 3.2, $brandText, 0, 'L');
+                        $cy = $this->GetY();
+                    }
+                    $this->SetFont('Arial', '', 7);
+                    $this->SetXY($cx, $cy);
+                    $this->MultiCell($nameW, 2.5, $pd, 0, 'L');
+                }
             } else {
                 $a = in_array($j, [0, 2, 3, 4]) ? 'C' : 'L';
                 $this->Rect($x0, $y0, $w, $dataH);

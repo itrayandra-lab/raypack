@@ -31,7 +31,11 @@
     <div class="col-md-12">
         <div class="panel panel-primary">
             <div class="panel-heading">
-                <h3 class="panel-title"><i class="fa fa-cube"></i> {{ $page }}</h3>
+                <h3 class="panel-title"><i class="fa fa-cube"></i> {{ $page }}
+                    @if(($prod?->category?->value ?? 'finished_goods') === 'sample')
+                        <span style="background:#f39c12;color:#fff;padding:3px 10px;border-radius:3px;font-size:11px;font-weight:bold;margin-left:8px;">SAMPLE</span>
+                    @endif
+                </h3>
             </div>
             <div class="panel-body">
 

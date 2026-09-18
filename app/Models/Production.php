@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ProductionCategory;
 use Illuminate\Database\Eloquent\Model;
 
 class Production extends Model
@@ -15,6 +16,7 @@ class Production extends Model
         'po_item_id',
         'product_id',
         'formula_id',
+        'category',
         'netto',
         'uom_id',
         'qty_po',
@@ -25,6 +27,10 @@ class Production extends Model
         'warehouse_id',
         'notes',
         'created_by',
+    ];
+
+    protected $casts = [
+        'category' => ProductionCategory::class,
     ];
 
     public function check()

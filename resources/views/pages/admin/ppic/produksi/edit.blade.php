@@ -19,6 +19,9 @@
                 <form id="form-produksi" method="POST" action="{{ route('ppic.produksi.update', $production->id) }}">
                     @csrf
                     @method('PUT')
+                    @if(isset($isSample) && $isSample)
+                        <input type="hidden" name="category" value="{{ \App\Enums\ProductionCategory::Sample->value }}">
+                    @endif
 
                     <div class="alert alert-info" style="padding:8px 12px;margin-bottom:10px;">
                         <strong>No. Produksi:</strong> {{ $production->production_no }} —
@@ -739,9 +742,10 @@ $(document).ready(function () {
                 '</select>';
             var notesVal = savedNotes || '';
             var statusHtml = savedStatus ? '<input type="hidden" name="items[' + idx + '][status]" value="' + savedStatus + '">' : '';
+            var batchVal = (saved.batch_no !== undefined && saved.batch_no !== '') ? saved.batch_no : item.batch_no;
             var row = '<tr>' +
                 '<td class="text-center">' + idx + '</td>' +
-                '<td>' + idHtml + statusHtml + '<input type="text" name="items[' + idx + '][batch_no]" class="form-control input-sm" value="' + item.batch_no + '"></td>' +
+                '<td>' + idHtml + statusHtml + '<input type="text" name="items[' + idx + '][batch_no]" class="form-control input-sm" value="' + batchVal + '"></td>' +
                 '<td><input type="number" step="0.001" name="items[' + idx + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0"></td>' +
                 '<td><input type="text" class="form-control input-sm batch-unit" value="' + fmt(qtyUnit) + '" readonly></td>' +
                 '<td>' + machineSelect + '</td>' +

@@ -1195,6 +1195,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/', [ProduksiController::class, 'index'])->name('index')->middleware('permission:ppic.produksi.view');
             Route::get('/create', [ProduksiController::class, 'create'])->name('create')->middleware('permission:ppic.produksi.create');
             Route::get('/create/{check}', [ProduksiController::class, 'createWithCheck'])->name('create.with-check')->middleware('permission:ppic.produksi.create');
+            Route::get('/sample/create', [ProduksiController::class, 'sampleCreate'])->name('sample-create')->middleware('permission:ppic.produksi.create');
+            Route::get('/sample/{production}/edit', [ProduksiController::class, 'sampleEdit'])->name('sample-edit')->middleware('permission:ppic.produksi.update');
             Route::post('/', [ProduksiController::class, 'store'])->name('store')->middleware('permission:ppic.produksi.create');
             Route::post('/calculate-batches', [ProduksiController::class, 'calculateBatches'])->name('calculate-batches')->middleware('permission:ppic.produksi.create');
             Route::get('/item/{item}/show', [ProduksiController::class, 'showItem'])->name('show-item')->middleware('permission:ppic.produksi.view');
@@ -1214,6 +1216,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/api/calculate-ingredient-antara', [ProduksiController::class, 'apiCalculateIngredientAntara'])->name('api.calculate-ingredient-antara')->middleware('permission:ppic.produksi.view');
             Route::get('/print-ingredient-antara', [ProduksiController::class, 'printIngredientAntara'])->name('print-ingredient-antara')->middleware('permission:ppic.produksi.view');
             Route::get('/print-catatan-pengolahan-batch-calculator', [ProduksiController::class, 'printCatatanPengolahanBatchCalculator'])->name('print-catatan-pengolahan-batch-calculator')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-catatan-pengolahan-sample-calculator', [ProduksiController::class, 'printCatatanPengolahanSampleCalculator'])->name('print-catatan-pengolahan-sample-calculator')->middleware('permission:ppic.produksi.view');
+            Route::get('/print-catatan-pengolahan-sample', [ProduksiController::class, 'printCatatanPengolahanSampleList'])->name('print-catatan-pengolahan-sample')->middleware('permission:ppic.produksi.view');
+            Route::post('/calculate-production-history', [ProduksiController::class, 'storeProductionCalculationHistory'])->name('calculate-production-history')->middleware('permission:ppic.produksi.view');
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
             Route::get('/api/batch-options', [ProduksiController::class, 'batchOptions'])->name('api.batch-options')->middleware('permission:ppic.produksi.view');
             Route::get('/api/packaging-options', [ProduksiController::class, 'packagingOptions'])->name('api.packaging-options')->middleware('permission:ppic.produksi.view');

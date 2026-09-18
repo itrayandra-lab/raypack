@@ -820,7 +820,7 @@
                 @canany(['ppic.material-check.view', 'ppic.material-check.create', 'ppic.material-check.manage', 'ppic.packaging-check.view', 'ppic.packaging-check.create', 'ppic.packaging-check.manage', 'ppic.produksi.view'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Cek Kebutuhan Kemasan', 'PPIC - Riwayat Cek Kemasan', 'PPIC - Calculate Production', 'PPIC - Kalkulator Ingredient Antara']) }}">
+                        class="waves-effect {{ isActive($page, ['PPIC - Cek Kebutuhan Bahan Baku', 'PPIC - Riwayat Cek', 'PPIC - Cek Kebutuhan Kemasan', 'PPIC - Riwayat Cek Kemasan', 'PPIC - Kalkulator Production', 'PPIC - Kalkulator Ingredient Antara']) }}">
                         <i class="fa fa-tasks"></i> <span>PPIC</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -841,8 +841,8 @@
                         @endcan
                         @can('ppic.produksi.view')
                         <li>
-                            <a class="{{ isActive($page, 'PPIC - Calculate Production') }}" href="{{ route('ppic.produksi.calculate-production') }}">
-                                <i class="mdi mdi-circle-small"></i> Calculate Production
+                            <a class="{{ isActive($page, 'PPIC - Kalkulator Production') }}" href="{{ route('ppic.produksi.calculate-production') }}">
+                                <i class="mdi mdi-circle-small"></i> Kalkulator Production
                             </a>
                         </li>
                         @endcan

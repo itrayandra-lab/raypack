@@ -17,12 +17,14 @@
                                 <select class="form-control" id="formula_id">
                                     <option value="">-- Pilih Formulasi --</option>
                                     @foreach ($formulas as $f)
+                                        @php($produkName = $productNameByFormula[$f->id] ?? $f->product_name)
                                         <option value="{{ $f->id }}"
                                             data-netto="{{ (float) $f->netto }}"
                                             data-unit="{{ $f->unit }}"
-                                            data-produk="{{ $f->product_name }}"
+                                            data-produk="{{ $produkName }}"
+                                            data-produk-rnd="{{ $f->product_name }}"
                                             data-total-percentage="{{ (float) $f->total_percentage }}">
-                                            {{ $f->formula_no }} — {{ $f->product_name }} ({{ $f->customer ? $f->customer->full_name : '-' }})
+                                            {{ $f->formula_no }} — {{ $produkName }} ({{ $f->customer ? $f->customer->full_name : '-' }})
                                         </option>
                                     @endforeach
                                 </select>
@@ -60,9 +62,15 @@
                                 <input type="text" class="form-control" id="no_batch" placeholder="Contoh: 0726 001">
                                 <span class="help-block text-muted"><small>Nomor batch hanya sebagai catatan perhitungan, tidak disimpan.</small></span>
                             </div>
+                            <div class="form-group">
+                                <label>Keterangan</label>
+                                <textarea class="form-control" id="keterangan" rows="2" placeholder="Catatan perhitungan produksi"></textarea>
+                            </div>
                             <div class="form-group" id="formula-info" style="display:none;">
                                 <div class="alert alert-info" style="margin-bottom:0;">
                                     <strong id="fi-produk"></strong><br>
+                                    <small>Nama RND: <strong id="fi-produk-rnd"></strong></small>
+                                    <br>
                                     <small>
                                         Netto: <strong id="fi-netto"></strong> gr |
                                         Total Persentase: <strong id="fi-total-percentage"></strong> %
@@ -78,9 +86,12 @@
             <div class="panel panel-default" id="preview-panel" style="display:none;">
                 <div class="panel-heading">
                     <h3 class="panel-title" style="display:inline-block;vertical-align:middle;"><i class="fa fa-table"></i> Kebutuhan Bahan Baku</h3>
-                    <button type="button" class="btn btn-primary btn-sm pull-right" id="btn-print-catatan">
+                    {{-- <button type="button" class="btn btn-primary btn-sm pull-right" id="btn-print-catatan">
                         <i class="fa fa-print"></i> Cetak Catatan Pengolahan Batch
                     </button>
+                    <button type="button" class="btn btn-success btn-sm pull-right" style="margin-right:5px;" id="btn-print-catatan-sample">
+                        <i class="fa fa-print"></i> Cetak Catatan Sample Produksi
+                    </button> --}}
                     <div class="clearfix"></div>
                 </div>
                 <div class="panel-body">
@@ -297,7 +308,8 @@
                 if (opt.val()) {
                     NETTO = parseFloat(opt.data('netto')) || 0;
                     $('#netto').val(NETTO);
-                    $('#fi-produk').text(opt.data('produk'));
+                    $('#fi-produk').text('Nama Produk: ' + (opt.data('produk') || '-'));
+                    $('#fi-produk-rnd').text(opt.data('produk-rnd') || '-');
                     $('#fi-netto').text(formatNum(NETTO));
                     $('#fi-total-percentage').text(formatNum(opt.data('total-percentage')));
                     $('#formula-info').show();
@@ -317,6 +329,7 @@
             });
 
             $('#btn-print-catatan').on('click', function() {
+                var $btn = $(this);
                 var formulaId = $('#formula_id').val();
                 var qty = parseFloat($('#qty_produksi').val()) || 0;
                 var netto = parseFloat($('#netto').val()) || 0;
@@ -324,6 +337,9 @@
                     alert('Pilih formulasi dan isi Qty Produksi + Netto terlebih dahulu.');
                     return;
                 }
+                var btnHtml = $btn.html();
+                $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
                 var url = '{{ route('ppic.produksi.print-catatan-pengolahan-batch-calculator') }}' +
                     '?formula_id=' + formulaId +
                     '&qty_produksi=' + qty +
@@ -331,7 +347,92 @@
                     '&overhead_type=' + encodeURIComponent($('#overhead_type').val()) +
                     '&overhead_value=' + (parseFloat($('#overhead_value').val()) || 0) +
                     '&no_batch=' + encodeURIComponent($('#no_batch').val());
-                window.open(url, '_blank');
+
+                var historyUrl = '{{ route('ppic.produksi.calculate-production-history') }}';
+
+                $.ajax({
+                    url: historyUrl,
+                    method: 'POST',
+                    dataType: 'json',
+                    headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+                    data: {
+                        formula_id: formulaId,
+                        qty_produksi: qty,
+                        netto: netto,
+                        overhead_type: $('#overhead_type').val(),
+                        overhead_value: parseFloat($('#overhead_value').val()) || 0,
+                        no_batch: $('#no_batch').val(),
+                        keterangan: $('#keterangan').val()
+                    }
+                }).done(function(res) {
+                    if (res && res.success) {
+                        window.open(url, '_blank');
+                    } else {
+                        alert('Gagal menyimpan history.');
+                    }
+                }).fail(function(xhr) {
+                    var msg = 'Gagal menyimpan history.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        msg = xhr.responseJSON.message;
+                    }
+                    alert(msg);
+                }).always(function() {
+                    $btn.prop('disabled', false).html(btnHtml);
+                });
+            });
+
+            $('#btn-print-catatan-sample').on('click', function() {
+                var $btn = $(this);
+                var formulaId = $('#formula_id').val();
+                var qty = parseFloat($('#qty_produksi').val()) || 0;
+                var netto = parseFloat($('#netto').val()) || 0;
+                if (!formulaId || qty <= 0 || netto <= 0) {
+                    alert('Pilih formulasi dan isi Qty Produksi + Netto terlebih dahulu.');
+                    return;
+                }
+                var btnHtml = $btn.html();
+                $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+                var url = '{{ route('ppic.produksi.print-catatan-pengolahan-sample-calculator') }}' +
+                    '?formula_id=' + formulaId +
+                    '&qty_produksi=' + qty +
+                    '&netto=' + netto +
+                    '&overhead_type=' + encodeURIComponent($('#overhead_type').val()) +
+                    '&overhead_value=' + (parseFloat($('#overhead_value').val()) || 0) +
+                    '&no_batch=' + encodeURIComponent($('#no_batch').val()) +
+                    '&keterangan=' + encodeURIComponent($('#keterangan').val());
+
+                var historyUrl = '{{ route('ppic.produksi.calculate-production-history') }}';
+
+                $.ajax({
+                    url: historyUrl,
+                    method: 'POST',
+                    dataType: 'json',
+                    headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+                    data: {
+                        formula_id: formulaId,
+                        qty_produksi: qty,
+                        netto: netto,
+                        overhead_type: $('#overhead_type').val(),
+                        overhead_value: parseFloat($('#overhead_value').val()) || 0,
+                        no_batch: $('#no_batch').val(),
+                        keterangan: $('#keterangan').val()
+                    }
+                }).done(function(res) {
+                    if (res && res.success) {
+                        window.open(url, '_blank');
+                    } else {
+                        alert('Gagal menyimpan history.');
+                    }
+                }).fail(function(xhr) {
+                    var msg = 'Gagal menyimpan history.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        msg = xhr.responseJSON.message;
+                    }
+                    alert(msg);
+                }).always(function() {
+                    $btn.prop('disabled', false).html(btnHtml);
+                });
             });
         });
     </script>
