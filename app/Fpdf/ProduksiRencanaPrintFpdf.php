@@ -197,7 +197,7 @@ class ProduksiRencanaPrintFpdf extends Fpdf
             $productBlockH = $productLines * 4.5;
             $productStartY = $rowY + max(0, ($actualRowH - $productBlockH) / 2);
             $this->SetXY($this->colX[2], $productStartY);
-            $this->MultiCell($this->colW[2], 4.5, $rowData[2], 0, 'C', false);
+            $this->MultiCell($this->colW[2], 4.5, $rowData[2], 0, 'L', false);
 
             // Single-line columns 0, 1, 3, 4, 5, 6
             for ($j = 0; $j <= 6; $j++) {
