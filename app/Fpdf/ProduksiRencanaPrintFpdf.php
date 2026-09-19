@@ -121,7 +121,7 @@ class ProduksiRencanaPrintFpdf extends Fpdf
         $this->SetX($this->tableX);
 
         foreach ($this->header as $i => $title) {
-            $align = in_array($i, [0, 4, 5, 6]) ? 'C' : 'L';
+            $align = in_array($i, [0, 2, 4, 5, 6]) ? 'C' : 'L';
             $pad = ($align === 'L') ? '  ' : '';
             $this->Cell($this->colW[$i], $h, $pad . $title, 0, 0, $align, true);
         }
@@ -193,9 +193,11 @@ class ProduksiRencanaPrintFpdf extends Fpdf
 
             $this->SetTextColor(0, 0, 0);
 
-            // Nama Produk (multi-line, col 2)
-            $this->SetXY($this->colX[2] + 1, $rowY + 0.5);
-            $this->MultiCell($this->colW[2] - 2, 4.5, $rowData[2], 0, 'L', false);
+            // Nama Produk (multi-line, col 2) - vertically centered within row
+            $productBlockH = $productLines * 4.5;
+            $productStartY = $rowY + max(0, ($actualRowH - $productBlockH) / 2);
+            $this->SetXY($this->colX[2], $productStartY);
+            $this->MultiCell($this->colW[2], 4.5, $rowData[2], 0, 'C', false);
 
             // Single-line columns 0, 1, 3, 4, 5, 6
             for ($j = 0; $j <= 6; $j++) {
