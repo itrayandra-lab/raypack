@@ -121,7 +121,7 @@ class ProduksiRencanaPrintFpdf extends Fpdf
         $this->SetX($this->tableX);
 
         foreach ($this->header as $i => $title) {
-            $align = in_array($i, [0, 2, 4, 5, 6]) ? 'C' : 'L';
+            $align = in_array($i, [0, 4, 5, 6]) ? 'C' : 'L';
             $pad = ($align === 'L') ? '  ' : '';
             $this->Cell($this->colW[$i], $h, $pad . $title, 0, 0, $align, true);
         }
