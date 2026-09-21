@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin\Registration;
 use App\Http\Controllers\Controller;
 use App\Models\BpomProduct;
 use App\Models\Company;
-use App\Models\LegalHistory;
 use App\Models\Product;
 use App\Models\ProductApproval;
 use App\Models\ProductHistory;
@@ -389,7 +388,16 @@ class TrackingNotificationController extends Controller
             'no_kemenkes'                   => 'nullable|string|max:100',
             'status_pembayaran'             => 'nullable|in:sudah,belum',
             'status_harga'                  => 'nullable|in:acc,belum',
-            'notes'                         => 'nullable|string'
+            'notes'                         => 'nullable|string',
+            'na_number_start_date'          => 'nullable|date_format:Y-m-d',
+            'na_number_end_date'            => 'nullable|date_format:Y-m-d',
+            'na_number_attachment'          => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'no_halal_start_date'           => 'nullable|date_format:Y-m-d',
+            'no_halal_end_date'             => 'nullable|date_format:Y-m-d',
+            'no_halal_attachment'           => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'no_kemenkes_start_date'        => 'nullable|date_format:Y-m-d',
+            'no_kemenkes_end_date'          => 'nullable|date_format:Y-m-d',
+            'no_kemenkes_attachment'        => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
         ]);
 
         $item = PurchaseOrderItem::findOrFail($id);
@@ -403,11 +411,10 @@ class TrackingNotificationController extends Controller
             'notification_applicant_company' => $request->notification_applicant_company,
             'status_pembayaran'             => $request->status_pembayaran,
             'status_harga'                  => $request->status_harga,
-            'notes'                         => $request->notes,
         ]);
 
         $messages = [];
-        $messages[] = '✅ Status notifikasi berhasil diupdate';
+        $messages[] = 'Status notifikasi berhasil diupdate';
 
         $company = $request->manufacture_id ? Company::find($request->manufacture_id) : null;
         
@@ -422,7 +429,7 @@ class TrackingNotificationController extends Controller
             if ($productApproval && $company) {
                 if (!$productApproval->manufacture_id) {
                     $productApproval->update(['manufacture_id' => $request->manufacture_id]);
-                    $messages[] = '✅ Manufaktur berhasil diupdate di Product Approval';
+                    $messages[] = 'Manufaktur berhasil diupdate di Product Approval';
                 }
             }
 
@@ -458,17 +465,24 @@ class TrackingNotificationController extends Controller
                 if ($request->status_notif == 'APPROVED_REG' && $product->status != 'Selesai BPOM') {
                     $updateData['status'] = 'Selesai BPOM';
                 }
-                
-                if (!empty($updateData)) {
-                    $product->update($updateData);
-                    $messages[] = '✅ Data produk berhasil diupdate';
+
+                $validity = $this->buildValidityData($request, $product);
+                $allUpdates = array_merge($updateData, $validity['data']);
+
+                if (!empty($allUpdates)) {
+                    $product->update($allUpdates);
+                    $messages[] = 'Data produk berhasil diupdate';
                 }
+
+                // m_products = data terakhir; history hanya mencatat data yang berubah
+                $this->recordProductHistory($product, $request, $updateData, $validity['history']);
             } else {
                 if ($request->status_notif == 'APPROVED_REG' && $request->na_number && $bpomProductName) {
                     $brand = $item->purchaseOrder->brand;
                     
                     if ($brand) {
-                        $product = Product::create([
+                        $validity = $this->buildValidityData($request, null);
+                        $product = Product::create(array_merge([
                             'brand_id' => $brand->id,
                             'formulation_id' => $item->formula_id,
                             'name' => $bpomProductName, 
@@ -478,42 +492,14 @@ class TrackingNotificationController extends Controller
                             'pendaftar_bpom' => $company ? $company->nama : null,
                             'notification_applicant_company' => $request->notification_applicant_company,
                             'status' => 'Selesai BPOM'
-                        ]);
-                        $messages[] = '✅ Produk baru berhasil dibuat dengan status "Selesai BPOM"';
+                        ], $validity['data']));
+                        $messages[] = 'Produk baru berhasil dibuat dengan status "Selesai BPOM"';
+
+                        $this->recordProductHistory($product, $request, [], $validity['history'], true);
                     }
                 }
             }
-        }
-
-        // Save product history (backend only)
-        if ($product) {
-            ProductHistory::create([
-                'product_id'   => $product->id,
-                'no_bpom'      => $product->no_bpom,
-                'no_halal'     => $product->no_halal,
-                'no_kemenkes'  => $product->no_kemenkes,
-                'status'       => $product->status,
-                'pendaftar_bpom' => $product->pendaftar_bpom,
-                'name'         => $product->name,
-                'changed_by'   => Auth::id(),
-                'notes'        => $request->notes,
-            ]);
-        }
-
-        // Save legal history
-        LegalHistory::create([
-            'purchase_order_item_id'     => $item->id,
-            'product_id'                 => $product ? $product->id : null,
-            'no_bpom'                    => $request->na_number,
-            'no_halal'                   => $request->no_halal,
-            'no_kemenkes'                => $request->no_kemenkes,
-            'status_notif'               => $request->status_notif,
-            'manufacture_id'             => $request->manufacture_id ?: null,
-            'manufacture_name'           => $company ? $company->nama : null,
-            'notification_applicant_company' => $request->notification_applicant_company,
-            'notes'                      => $request->notes,
-            'changed_by'                 => Auth::id(),
-        ]);
+}
 
         // Notify PO creator
         $po = $item->purchaseOrder;
@@ -543,6 +529,114 @@ class TrackingNotificationController extends Controller
             'success' => true,
             'message' => implode('<br>', $messages)
         ]);
+    }
+
+    private function buildValidityData(Request $request, ?Product $product): array
+    {
+        $data = [];
+        $history = [];
+
+        $map = [
+            'bpom'     => ['start' => 'na_number_start_date', 'end' => 'na_number_end_date', 'file' => 'na_number_attachment', 'number' => 'na_number'],
+            'halal'    => ['start' => 'no_halal_start_date', 'end' => 'no_halal_end_date', 'file' => 'no_halal_attachment', 'number' => 'no_halal'],
+            'kemenkes' => ['start' => 'no_kemenkes_start_date', 'end' => 'no_kemenkes_end_date', 'file' => 'no_kemenkes_attachment', 'number' => 'no_kemenkes'],
+        ];
+
+        foreach ($map as $type => $fields) {
+            $start = $request->input($fields['start']);
+            $end   = $request->input($fields['end']);
+            $entry = [
+                'type'        => $type,
+                'start_date'  => $start ?: null,
+                'end_date'    => $end ?: null,
+                'attachments' => null,
+                'number'      => $request->input($fields['number']),
+            ];
+
+            if ($start) {
+                $old = $product ? $product->{$type . '_start_date'} : null;
+                $oldVal = $old ? $old->format('Y-m-d') : null;
+                if ($oldVal !== $start) {
+                    $data[$type . '_start_date'] = $start;
+                }
+            }
+
+            if ($end) {
+                $old = $product ? $product->{$type . '_end_date'} : null;
+                $oldVal = $old ? $old->format('Y-m-d') : null;
+                if ($oldVal !== $end) {
+                    $data[$type . '_end_date'] = $end;
+                }
+            }
+
+            if ($request->hasFile($fields['file'])) {
+                $file = $request->file($fields['file']);
+                $path = $file->store('products/validity/' . $type, 'public');
+                $data[$type . '_attachment'] = $path;
+                $entry['attachments'] = [[
+                    'name' => $file->getClientOriginalName(),
+                    'path' => $path,
+                    'url'  => asset('storage/' . $path),
+                ]];
+            }
+
+            // Hanya catat ke history jika ada data masa berlaku yang diisi/berubah
+            if (!empty($data[$type . '_start_date']) || !empty($data[$type . '_end_date']) || $entry['attachments']) {
+                $history[] = $entry;
+            }
+        }
+
+        return ['data' => $data, 'history' => $history];
+    }
+
+    /**
+     * m_products = data terakhir; history mencatat data yang berubah:
+     * 1 row snapshot field produk (jika ada field produk yang berubah / produk baru)
+     * 1 row per tipe nomor (bpom/halal/kemenkes) yang masa berlakunya diisi/berubah (termasuk attachment)
+     */
+    private function recordProductHistory(Product $product, Request $request, array $fieldUpdates, array $validityHistory, bool $isNew = false): void
+    {
+        if ($isNew || !empty($fieldUpdates)) {
+            ProductHistory::create([
+                'product_id'   => $product->id,
+                'formulation_id' => $product->formulation_id,
+                'no_bpom'      => $product->no_bpom,
+                'no_halal'     => $product->no_halal,
+                'no_kemenkes'  => $product->no_kemenkes,
+                'status'       => $product->status,
+                'pendaftar_bpom' => $product->pendaftar_bpom,
+                'name'         => $product->name,
+                'changed_by'   => Auth::id(),
+                'notes'        => $request->notes,
+            ]);
+        }
+
+        foreach ($validityHistory as $entry) {
+            $type = $entry['type'];
+            $typeNo = [
+                'bpom'     => $type === 'bpom' ? $entry['number'] : null,
+                'halal'    => $type === 'halal' ? $entry['number'] : null,
+                'kemenkes' => $type === 'kemenkes' ? $entry['number'] : null,
+            ];
+
+            ProductHistory::create([
+                'product_id'   => $product->id,
+                'type'         => $type,
+                'formulation_id' => $product->formulation_id,
+                'no_bpom'      => $typeNo['bpom'] ?? null,
+                'no_halal'     => $typeNo['halal'] ?? null,
+                'no_kemenkes'  => $typeNo['kemenkes'] ?? null,
+                'status'       => $product->status,
+                'name'         => $product->name,
+                'changed_by'   => Auth::id(),
+                'start_date'   => $entry['start_date'],
+                'end_date'     => $entry['end_date'],
+                'attachments'  => $entry['attachments'],
+                'notes'        => 'Update masa berlaku No. ' . strtoupper($type)
+                    . ' (' . ($entry['number'] ?: '-') . ')'
+                    . ($request->notes ? ' - ' . $request->notes : ''),
+            ]);
+        }
     }
 
 }

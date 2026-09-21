@@ -10,7 +10,7 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <form id="productForm" action="{{ route('products.store') }}" method="POST">
+                <form id="productForm" action="{{ route('products.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     
                     <!-- Basic Information -->
@@ -122,6 +122,65 @@
                                         <input type="text" class="form-control" id="no_bpom" name="no_bpom" 
                                                placeholder="Masukkan nomor BPOM">
                                     </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="no_halal">No Halal</label>
+                                        <input type="text" class="form-control" id="no_halal" name="no_halal" 
+                                               placeholder="Masukkan nomor Halal">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="no_kemenkes">No Kemenkes</label>
+                                        <input type="text" class="form-control" id="no_kemenkes" name="no_kemenkes" 
+                                               placeholder="Masukkan nomor Kemenkes">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Masa Berlaku & Bukti File -->
+                            <div class="panel panel-info">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title">Masa Berlaku &amp; Bukti File Nomor Legal</h4>
+                                </div>
+                                <div class="panel-body">
+                                    @php
+                                        $validityTypes = [
+                                            'bpom' => 'No BPOM',
+                                            'halal' => 'No Halal',
+                                            'kemenkes' => 'No Kemenkes',
+                                        ];
+                                    @endphp
+                                    @foreach($validityTypes as $vtype => $vlabel)
+                                        <div class="row" style="margin-bottom:15px;">
+                                            <div class="col-md-12">
+                                                <strong class="text-primary">Masa Berlaku {{ $vlabel }}</strong>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label for="{{ $vtype }}_start_date">{{ $vlabel }} - Mulai Berlaku</label>
+                                                    <input type="date" class="form-control" id="{{ $vtype }}_start_date" name="{{ $vtype }}_start_date">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label for="{{ $vtype }}_end_date">{{ $vlabel }} - Sampai Dengan</label>
+                                                    <input type="date" class="form-control" id="{{ $vtype }}_end_date" name="{{ $vtype }}_end_date">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label for="{{ $vtype }}_attachment">{{ $vlabel }} - Bukti File</label>
+                                                    <input type="file" class="form-control" id="{{ $vtype }}_attachment" name="{{ $vtype }}_attachment" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                                                    <small class="text-muted">PDF/DOC/JPG max 10MB</small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endforeach
                                 </div>
                             </div>
                             
@@ -767,7 +826,9 @@ $(document).ready(function() {
         $.ajax({
             url: $form.attr('action'),
             method: 'POST',
-            data: $form.serialize(),
+            data: new FormData($form[0]),
+            processData: false,
+            contentType: false,
             success: function (res) {
                 if (res.redirect) {
                     window.location.href = res.redirect;

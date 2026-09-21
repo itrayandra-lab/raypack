@@ -252,6 +252,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('products-search-uoms', [ProductController::class , 'searchUoms'])->name('products.search-uoms');
     Route::get('products/{product}/monitoring', [ProductController::class , 'monitoring'])->name('products.monitoring');
     Route::get('products/{product}/monitoring/{step}', [ProductController::class , 'monitoringDetail'])->name('products.monitoring-detail');
+    Route::get('products/{product}/monitoring-purchase-orders', [ProductController::class , 'monitoringPurchaseOrders'])->name('products.monitoring-purchase-orders');
+    Route::get('products/{product}/monitoring-purchase-orders/{po}/invoices', [ProductController::class , 'monitoringPurchaseOrderInvoices'])->name('products.monitoring-po-invoices');
+    Route::get('products/{product}/monitoring-product-history/{type}', [ProductController::class , 'monitoringProductHistory'])->name('products.monitoring-product-history');
     Route::post('products-store-uom', [ProductController::class , 'storeUom'])->name('products.store-uom');
     Route::post('products/{product}/restore', [ProductController::class , 'restore'])->name('products.restore');
     Route::get('products-get-bpom-by-formula', [ProductController::class , 'getBpomByFormula'])->name('products.get-bpom-by-formula');

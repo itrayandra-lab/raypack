@@ -10,6 +10,7 @@ class ProductHistory extends Model
 
     protected $fillable = [
         'product_id',
+        'type',
         'formulation_id',
         'no_bpom',
         'no_halal',
@@ -19,6 +20,13 @@ class ProductHistory extends Model
         'name',
         'changed_by',
         'notes',
+        'start_date',
+        'end_date',
+        'attachments',
+    ];
+
+    protected $casts = [
+        'attachments' => 'array',
     ];
 
     public function product()

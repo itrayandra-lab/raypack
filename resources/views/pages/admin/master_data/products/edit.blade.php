@@ -10,7 +10,7 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <form id="productForm" action="{{ route('products.update', $product->id) }}" method="POST">
+                <form id="productForm" action="{{ route('products.update', $product->id) }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')
                     
@@ -132,6 +132,74 @@
                                         <input type="text" class="form-control" id="no_bpom" name="no_bpom" 
                                                value="{{ $product->no_bpom }}" placeholder="Masukkan nomor BPOM">
                                     </div>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="no_halal">No Halal</label>
+                                        <input type="text" class="form-control" id="no_halal" name="no_halal" 
+                                               value="{{ $product->no_halal }}" placeholder="Masukkan nomor Halal">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label for="no_kemenkes">No Kemenkes</label>
+                                        <input type="text" class="form-control" id="no_kemenkes" name="no_kemenkes" 
+                                               value="{{ $product->no_kemenkes }}" placeholder="Masukkan nomor Kemenkes">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Masa Berlaku & Bukti File -->
+                            <div class="panel panel-info">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title">Masa Berlaku &amp; Bukti File Nomor Legal</h4>
+                                </div>
+                                <div class="panel-body">
+                                    @php
+                                        $validityTypes = [
+                                            'bpom' => 'No BPOM',
+                                            'halal' => 'No Halal',
+                                            'kemenkes' => 'No Kemenkes',
+                                        ];
+                                    @endphp
+                                    @foreach($validityTypes as $vtype => $vlabel)
+                                        <div class="row" style="margin-bottom:15px;">
+                                            <div class="col-md-12">
+                                                <strong class="text-primary">Masa Berlaku {{ $vlabel }}</strong>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label for="{{ $vtype }}_start_date">{{ $vlabel }} - Mulai Berlaku</label>
+                                                    <input type="date" class="form-control" id="{{ $vtype }}_start_date" name="{{ $vtype }}_start_date"
+                                                           value="{{ $product->{$vtype.'_start_date'} ? \Illuminate\Support\Carbon::parse($product->{$vtype.'_start_date'})->format('Y-m-d') : '' }}">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label for="{{ $vtype }}_end_date">{{ $vlabel }} - Sampai Dengan</label>
+                                                    <input type="date" class="form-control" id="{{ $vtype }}_end_date" name="{{ $vtype }}_end_date"
+                                                           value="{{ $product->{$vtype.'_end_date'} ? \Illuminate\Support\Carbon::parse($product->{$vtype.'_end_date'})->format('Y-m-d') : '' }}">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group">
+                                                    <label for="{{ $vtype }}_attachment">{{ $vlabel }} - Bukti File</label>
+                                                    @if($product->{$vtype.'_attachment'})
+                                                        <div style="margin-bottom:5px;">
+                                                            <a href="{{ asset('storage/' . $product->{$vtype.'_attachment'}) }}" target="_blank" class="text-primary">
+                                                                <i class="fa fa-paperclip"></i> File terakhir: {{ basename($product->{$vtype.'_attachment'}) }}
+                                                            </a>
+                                                        </div>
+                                                    @endif
+                                                    <input type="file" class="form-control" id="{{ $vtype }}_attachment" name="{{ $vtype }}_attachment" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                                                    <small class="text-muted">PDF/DOC/JPG max 10MB. Kosongkan jika tidak diganti.</small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endforeach
                                 </div>
                             </div>
                             

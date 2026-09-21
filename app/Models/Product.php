@@ -24,7 +24,25 @@ class Product extends Model
         'no_bpom',
         'no_halal',
         'no_kemenkes',
+        'bpom_start_date',
+        'bpom_end_date',
+        'bpom_attachment',
+        'halal_start_date',
+        'halal_end_date',
+        'halal_attachment',
+        'kemenkes_start_date',
+        'kemenkes_end_date',
+        'kemenkes_attachment',
         'status'
+    ];
+
+    protected $casts = [
+        'bpom_start_date' => 'date',
+        'bpom_end_date' => 'date',
+        'halal_start_date' => 'date',
+        'halal_end_date' => 'date',
+        'kemenkes_start_date' => 'date',
+        'kemenkes_end_date' => 'date',
     ];
 
     public function brand()
@@ -50,11 +68,6 @@ class Product extends Model
     public function productHistories()
     {
         return $this->hasMany(ProductHistory::class, 'product_id');
-    }
-
-    public function legalHistories()
-    {
-        return $this->hasMany(LegalHistory::class, 'product_id');
     }
 
     public function getStatusLabelAttribute()
