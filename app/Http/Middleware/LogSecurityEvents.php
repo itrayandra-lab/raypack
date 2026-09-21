@@ -16,12 +16,6 @@ class LogSecurityEvents
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Skip static assets (CSS/JS/images/fonts) - tidak perlu diskam & hindari beban berlebih
-        $path = $request->getPathInfo();
-        if (preg_match('/\.(?:css|js|mjs|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|eot|otf|txt|pdf|mp4|webm)$/i', $path)) {
-            return $next($request);
-        }
-
         $response = $next($request);
 
         // Log 403 Forbidden (Unauthorized access attempts)
@@ -47,6 +41,38 @@ class LogSecurityEvents
                 'user_agent' => $request->userAgent(),
                 'timestamp' => now()->toDateTimeString(),
             ]);
+        }
+
+        // Log suspicious activities (SQL injection attempts, XSS attempts)
+        $suspiciousPatterns = [
+            'union\s+select',
+            'select\s+from',
+            '<script',
+            'javascript:',
+            'onerror\s*=',
+            'onload\s*=',
+            '\.\./\.\./\.\.',
+        ];
+
+        $requestData = json_encode($request->all());
+        $fullUrl = $request->fullUrl();
+        
+        foreach ($suspiciousPatterns as $pattern) {
+            if (@preg_match('/' . str_replace('/', '\/', $pattern) . '/i', $requestData) || 
+                @preg_match('/' . str_replace('/', '\/', $pattern) . '/i', $fullUrl)) {
+                Log::channel('security')->error('Aktivitas mencurigakan terdeteksi', [
+                    'pattern' => $pattern,
+                    'user_id' => auth()->id(),
+                    'email' => auth()->user()?->email,
+                    'url' => $fullUrl,
+                    'method' => $request->method(),
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                    'request_data' => substr($requestData, 0, 500),
+                    'timestamp' => now()->toDateTimeString(),
+                ]);
+                break;  
+            }
         }
 
         return $response;
