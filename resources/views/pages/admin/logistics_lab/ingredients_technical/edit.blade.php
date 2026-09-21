@@ -261,6 +261,52 @@
                                 </div>
                             </div>
                         </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Halal Certificate Start Date / Tanggal Terbit Sertifikat</label>
+                                    <input type="date" name="halal_certificate_start_date" class="form-control" value="{{ old('halal_certificate_start_date', $ingredient->halal_certificate_start_date ? $ingredient->halal_certificate_start_date->format('Y-m-d') : '') }}">
+                                    @error('halal_certificate_start_date')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Halal Certificate Expired Date / Tanggal Kedaluwarsa Sertifikat</label>
+                                    <input type="date" name="halal_certificate_expired_date" class="form-control" value="{{ old('halal_certificate_expired_date', $ingredient->halal_certificate_expired_date ? $ingredient->halal_certificate_expired_date->format('Y-m-d') : '') }}">
+                                    @error('halal_certificate_expired_date')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Halal Certificate File / File Sertifikat Halal</label>
+                                    @if($ingredient->halal_certificate_file_path)
+                                        <div class="mb-2" style="margin-bottom:6px;">
+                                            <small class="text-info">
+                                                <i class="fa fa-paperclip"></i>
+                                                <a href="{{ asset('storage/' . $ingredient->halal_certificate_file_path) }}" target="_blank">
+                                                    {{ basename($ingredient->halal_certificate_file_path) }}
+                                                </a>
+                                            </small>
+                                        </div>
+                                    @endif
+                                    <div class="file-upload-wrapper">
+                                        <input type="file" name="halal_certificate_file" class="form-control file-input" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                                        <small class="text-muted"><i class="fa fa-upload"></i> Upload file sertifikat halal baru (PDF, DOC, DOCX, JPG, PNG) - kosongkan jika tidak ingin mengubah</small>
+                                    </div>
+                                    @error('halal_certificate_file')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-section">

@@ -124,6 +124,26 @@
                                 <td>{{ $ingredientsTechnical->halal_certificate_number ?: '-' }}</td>
                             </tr>
                             <tr>
+                                <td><strong>Halal Certificate Start Date / Tanggal Terbit:</strong></td>
+                                <td>{{ $ingredientsTechnical->halal_certificate_start_date ? $ingredientsTechnical->halal_certificate_start_date->format('d/m/Y') : '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Halal Certificate Expired Date / Tanggal Kedaluwarsa:</strong></td>
+                                <td>{{ $ingredientsTechnical->halal_certificate_expired_date ? $ingredientsTechnical->halal_certificate_expired_date->format('d/m/Y') : '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Halal Certificate File / File Sertifikat:</strong></td>
+                                <td>
+                                    @if($ingredientsTechnical->halal_certificate_file_path)
+                                        <a href="{{ asset('storage/' . $ingredientsTechnical->halal_certificate_file_path) }}" target="_blank" class="btn btn-sm btn-info">
+                                            <i class="fa fa-download"></i> Download Sertifikat Halal
+                                        </a>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
                                 <td><strong>Specification File / File Spesifikasi:</strong></td>
                                 <td>
                                     @if($ingredientsTechnical->specification_file_path)
@@ -252,6 +272,98 @@
                     </div>
                 </div>
 
+                <div class="row">
+                    <div class="col-12">
+                        <hr>
+                        <h5><strong><i class="fa fa-file-pdf-o" style="color:#d9534f;"></i> File COA per Batch:</strong></h5>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-condensed" id="coa-files-table">
+                                <thead>
+                                    <tr>
+                                        <th width="5%">No</th>
+                                        <th>Batch</th>
+                                        <th>Tanggal Masuk</th>
+                                        <th>Exp. Batch</th>
+                                        <th>Exp. COA</th>
+                                        <th>Status QC</th>
+                                        <th class="text-right">Qty Tersedia</th>
+                                        <th>Gudang</th>
+                                        <th width="12%">File COA</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td colspan="9" class="text-center text-muted">Memuat file COA...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="text-center" style="margin-top:8px;">
+                            <button type="button" id="coa-load-more" class="btn btn-default btn-sm" style="display:none;">
+                                <i class="fa fa-refresh"></i> Muat Lebih Banyak
+                            </button>
+                        </div>
+                        <div class="text-muted text-center" id="coa-count-info" style="margin-top:4px;font-size:12px;"></div>
+                    </div>
+                </div>
+
+                @if($halalHistories->isNotEmpty())
+                <div class="row">
+                    <div class="col-12">
+                        <hr>
+                        <h5><strong><i class="fa fa-history" style="color:#f0ad4e;"></i> Riwayat Sertifikat Halal:</strong></h5>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-condensed">
+                                <thead>
+                                    <tr>
+                                        <th width="5%">Versi</th>
+                                        <th width="8%">Aksi</th>
+                                        <th>Status Halal</th>
+                                        <th>Lembaga Sertifikasi</th>
+                                        <th>Nomor Sertifikat</th>
+                                        <th>Tanggal Terbit</th>
+                                        <th>Tanggal Kedaluwarsa</th>
+                                        <th width="11%">File</th>
+                                        <th>Diubah Oleh</th>
+                                        <th>Waktu</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($halalHistories as $h)
+                                    <tr>
+                                        <td>v{{ $h->version }}</td>
+                                        <td>
+                                            @if($h->action === 'created')
+                                                <span class="badge badge-success">Dibuat</span>
+                                            @else
+                                                <span class="badge badge-warning">Diperbarui</span>
+                                            @endif
+                                        </td>
+                                        <td>{{ $h->halal_status ?: '-' }}</td>
+                                        <td>{{ $h->halal_certification_body ?: '-' }}</td>
+                                        <td>{{ $h->halal_certificate_number ?: '-' }}</td>
+                                        <td>{{ $h->halal_certificate_start_date ? $h->halal_certificate_start_date->format('d/m/Y') : '-' }}</td>
+                                        <td>{{ $h->halal_certificate_expired_date ? $h->halal_certificate_expired_date->format('d/m/Y') : '-' }}</td>
+                                        <td class="text-center">
+                                            @if($h->halal_certificate_file_path)
+                                                <a href="{{ asset('storage/' . $h->halal_certificate_file_path) }}" target="_blank" class="btn btn-xs btn-info">
+                                                    <i class="fa fa-download"></i> Sertifikat&nbsp;v{{ $h->version }}
+                                                </a>
+                                            @else
+                                                -
+                                            @endif
+                                        </td>
+                                        <td>{{ optional($h->changedBy)->name ?: '-' }}</td>
+                                        <td>{{ $h->created_at->format('d/m/Y H:i') }}</td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                @endif
+
                 @if($ingredientsTechnical->technical_note)
                 <div class="row">
                     <div class="col-12">
@@ -277,3 +389,99 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+$(function () {
+    var $tbody     = $('#coa-files-table tbody');
+    var $loadMore  = $('#coa-load-more');
+    var $info      = $('#coa-count-info');
+    var page       = 0;
+    var lastPage   = 1;
+
+    function renderRow(number, row) {
+        var qty = row.qty_available.toLocaleString('id-ID') + ' ' + (row.uom_symbol || '');
+        var file = row.file_url
+            ? '<a href="' + row.file_url + '" target="_blank" class="btn btn-xs btn-danger"><i class="fa fa-download"></i> COA</a>'
+            : '-';
+
+        return '<tr>' +
+            '<td>' + number + '</td>' +
+            '<td>' + (row.batch_number || '-') + '</td>' +
+            '<td>' + (row.date_in || '-') + '</td>' +
+            '<td>' + (row.expiry_date || '-') + '</td>' +
+            '<td>' + (row.coa_expired_date || '-') + '</td>' +
+            '<td>' + (row.status_qc || '-') + '</td>' +
+            '<td class="text-right">' + qty + '</td>' +
+            '<td>' + (row.warehouse || '-') + '</td>' +
+            '<td class="text-center">' + file + '</td>' +
+        '</tr>';
+    }
+
+    function loadPage() {
+        page++;
+        $loadMore.prop('disabled', true);
+
+        $.ajax({
+            url: "{{ route('ingredients-technical.coa-files', $ingredientsTechnical->id) }}",
+            type: 'GET',
+            dataType: 'json',
+            data: { page: page, per_page: 50 },
+            success: function (res) {
+                var pag = res.pagination;
+
+                if (!res.success || !res.data || !pag) {
+                    if (page === 1) {
+                        $tbody.html('<tr><td colspan="9" class="text-center text-muted">Gagal memuat data COA.</td></tr>');
+                    }
+                    $loadMore.hide();
+                    return;
+                }
+
+                lastPage = pag.last_page;
+
+                if (res.data.length === 0) {
+                    if (page === 1) {
+                        $tbody.html('<tr><td colspan="9" class="text-center text-muted">Tidak ada file COA untuk bahan ini.</td></tr>');
+                        $info.text('Jumlah data: 0');
+                    }
+                    $loadMore.hide();
+                } else {
+                    var start = (page - 1) * pag.per_page;
+                    var html = '';
+                    $.each(res.data, function (i, row) {
+                        html += renderRow(start + i + 1, row);
+                    });
+
+                    if (page === 1) {
+                        $tbody.html(html);
+                    } else {
+                        $tbody.append(html);
+                    }
+
+                    $info.text('Menampilkan ' + Math.min(start + res.data.length, pag.total) + ' dari ' + pag.total + ' data');
+                }
+
+                if (page < lastPage) {
+                    $loadMore.prop('disabled', false).show();
+                } else {
+                    $loadMore.hide();
+                    if (page > 1 && res.data.length > 0) {
+                        $info.text('Semua ' + pag.total + ' data sudah ditampilkan.');
+                    }
+                }
+            },
+            error: function () {
+                if (page === 1) {
+                    $tbody.html('<tr><td colspan="9" class="text-center text-muted">Gagal memuat data COA.</td></tr>');
+                }
+                $loadMore.hide();
+            }
+        });
+    }
+
+    $loadMore.on('click', loadPage);
+    loadPage();
+});
+</script>
+@endpush

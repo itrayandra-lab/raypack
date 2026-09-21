@@ -21,7 +21,7 @@ use App\Http\Controllers\Api\Messaging\ConversationController as MsgConversation
 use App\Http\Controllers\Api\Messaging\MessageController as MsgMessageController;
 use App\Http\Controllers\Api\Messaging\ParticipantController as MsgParticipantController;
 
-Route::group(['middleware' => [ApiKeyMiddleware::class, 'throttle:100,1', 'cache.api']], function () {
+Route::group(['middleware' => [ApiKeyMiddleware::class, 'throttle:600,1', 'cache.api']], function () {
 
     # Category Products
     Route::get('/category-products', [CategoryProductController::class, 'index']);

@@ -260,6 +260,42 @@
                                 </div>
                             </div>
                         </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Halal Certificate Start Date / Tanggal Terbit Sertifikat</label>
+                                    <input type="date" name="halal_certificate_start_date" class="form-control" value="{{ old('halal_certificate_start_date') }}">
+                                    @error('halal_certificate_start_date')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Halal Certificate Expired Date / Tanggal Kedaluwarsa Sertifikat</label>
+                                    <input type="date" name="halal_certificate_expired_date" class="form-control" value="{{ old('halal_certificate_expired_date') }}">
+                                    @error('halal_certificate_expired_date')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Halal Certificate File / File Sertifikat Halal</label>
+                                    <div class="file-upload-wrapper">
+                                        <input type="file" name="halal_certificate_file" class="form-control file-input" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                                        <small class="text-muted"><i class="fa fa-upload"></i> Upload file sertifikat halal (PDF, DOC, DOCX, JPG, PNG)</small>
+                                    </div>
+                                    @error('halal_certificate_file')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     
                     <div class="form-section">

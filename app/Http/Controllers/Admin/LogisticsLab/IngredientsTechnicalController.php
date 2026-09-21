@@ -7,6 +7,7 @@ use App\Models\IngredientsTechnical;
 use App\Models\IngredientBreakdown;
 use App\Models\IngredientMaster;
 use App\Models\IngredientFunction;
+use App\Models\IngredientHalalHistory;
 use App\Models\Stock;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
@@ -182,6 +183,8 @@ class IngredientsTechnicalController extends Controller
             'halal_status' => 'required|in:Belum,Halal',
             'halal_certification_body' => 'nullable|string|max:255',
             'halal_certificate_number' => 'nullable|string|max:255',
+            'halal_certificate_start_date' => 'nullable|date',
+            'halal_certificate_expired_date' => 'nullable|date|after_or_equal:halal_certificate_start_date',
             'producer_country' => 'nullable|string|max:255',
             'manufacturer' => 'nullable|string|max:255',
             'technical_note' => 'nullable|string',
@@ -191,6 +194,7 @@ class IngredientsTechnicalController extends Controller
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'halal_certificate_file' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
             'has_breakdown' => 'nullable|boolean',
             'breakdown' => 'nullable|array',
             'breakdown.*.child_ingredient_id' => 'required_with:breakdown|exists:m_ingredients_technical,id',
@@ -220,8 +224,14 @@ class IngredientsTechnicalController extends Controller
             $data['specification_file_path'] = $request->file('specification_file')->store('ingredients/specifications', 'public');
         }
 
+        if ($request->hasFile('halal_certificate_file')) {
+            $data['halal_certificate_file_path'] = $request->file('halal_certificate_file')->store('ingredients/halal_certificates', 'public');
+        }
+
         $ingredient = IngredientsTechnical::create($data);
         $this->syncBreakdown($request, $ingredient);
+
+        $this->recordHalalHistory($ingredient, $ingredient->only($this->halalFields()), 'created');
 
         if ($request->ajax()) {
             return response()->json([
@@ -251,7 +261,12 @@ class IngredientsTechnicalController extends Controller
             'total_reserved'  => $stockData ? (float) $stockData->total_reserved : 0,
         ];
 
-        return view('pages.admin.logistics_lab.ingredients_technical.show', compact('ingredientsTechnical', 'page', 'stockInfo'));
+        $halalHistories = $ingredientsTechnical->halalHistories()
+            ->with('changedBy')
+            ->orderByDesc('version')
+            ->get();
+
+        return view('pages.admin.logistics_lab.ingredients_technical.show', compact('ingredientsTechnical', 'page', 'stockInfo', 'halalHistories'));
     }
 
     public function edit(IngredientsTechnical $ingredientsTechnical)
@@ -286,6 +301,8 @@ class IngredientsTechnicalController extends Controller
             'halal_status' => 'required|in:Belum,Halal',
             'halal_certification_body' => 'nullable|string|max:255',
             'halal_certificate_number' => 'nullable|string|max:255',
+            'halal_certificate_start_date' => 'nullable|date',
+            'halal_certificate_expired_date' => 'nullable|date|after_or_equal:halal_certificate_start_date',
             'producer_country' => 'nullable|string|max:255',
             'manufacturer' => 'nullable|string|max:255',
             'technical_note' => 'nullable|string',
@@ -295,6 +312,7 @@ class IngredientsTechnicalController extends Controller
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'halal_certificate_file' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
             'has_breakdown' => 'nullable|boolean',
             'breakdown' => 'nullable|array',
             'breakdown.*.child_ingredient_id' => 'required_with:breakdown|exists:m_ingredients_technical,id',
@@ -303,6 +321,8 @@ class IngredientsTechnicalController extends Controller
 
         $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
         $data['is_unlimited'] = $request->boolean('is_unlimited');
+
+        $oldHalal = $ingredientsTechnical->only($this->halalFields());
 
         if ($request->hasFile('msds_file')) {
             if ($ingredientsTechnical->msds_file_path) {
@@ -325,7 +345,25 @@ class IngredientsTechnicalController extends Controller
             $data['specification_file_path'] = $request->file('specification_file')->store('ingredients/specifications', 'public');
         }
 
+        if ($request->hasFile('halal_certificate_file')) {
+            $data['halal_certificate_file_path'] = $request->file('halal_certificate_file')->store('ingredients/halal_certificates', 'public');
+        }
+
         $ingredientsTechnical->update($data);
+
+        $newHalal = $ingredientsTechnical->only($this->halalFields());
+        $halalChanged = false;
+        foreach ($this->halalFields() as $field) {
+            if ((string) ($oldHalal[$field] ?? '') !== (string) ($newHalal[$field] ?? '')) {
+                $halalChanged = true;
+                break;
+            }
+        }
+
+        if ($halalChanged) {
+            $this->recordHalalHistory($ingredientsTechnical, $newHalal, 'updated');
+        }
+
         $this->syncBreakdown($request, $ingredientsTechnical);
 
         if ($request->ajax()) {
@@ -367,6 +405,45 @@ class IngredientsTechnicalController extends Controller
                 'supplier_id' => $i->supplier_id,
                 'supplier_name' => $i->supplier?->full_name,
             ]),
+        ]);
+    }
+
+    public function getCoaFiles(Request $request, IngredientsTechnical $ingredientsTechnical)
+    {
+        $perPage = min(100, max(1, (int) $request->get('per_page', 50)));
+        $page = max(1, (int) $request->get('page', 1));
+
+        $stocks = Stock::where('item_type', 'IngredientsTechnical')
+            ->where('item_id', $ingredientsTechnical->id)
+            ->whereHas('coa', fn($q) => $q->whereNotNull('file_path'))
+            ->with(['coa', 'warehouse', 'uom'])
+            ->orderBy('date_in', 'desc')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        $data = collect($stocks->items())->map(fn($stock) => [
+            'stock_id'          => $stock->id,
+            'batch_number'      => $stock->batch_number,
+            'date_in'           => optional($stock->date_in)->format('d/m/Y'),
+            'expiry_date'       => optional($stock->expiry_date)->format('d/m/Y'),
+            'coa_expired_date'  => optional($stock->coa->expired_date)->format('d/m/Y'),
+            'status_qc'         => $stock->status_qc,
+            'qty_available'     => (float) $stock->qty_available,
+            'uom_symbol'        => optional($stock->uom)->symbol ?? '',
+            'warehouse'         => optional($stock->warehouse)->wh_name ?? '-',
+            'file_url'          => $stock->coa->file_path ? asset('storage/' . $stock->coa->file_path) : null,
+            'file_name'         => $stock->coa->file_path ? basename($stock->coa->file_path) : null,
+        ])->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $data,
+            'pagination' => [
+                'total'        => $stocks->total(),
+                'per_page'     => $stocks->perPage(),
+                'current_page' => $stocks->currentPage(),
+                'last_page'    => $stocks->lastPage(),
+                'has_more'     => $stocks->hasMorePages(),
+            ],
         ]);
     }
 
@@ -489,6 +566,30 @@ class IngredientsTechnicalController extends Controller
         $ingredient->breakdowns()->createMany($payload);
     }
 
+    private function halalFields(): array
+    {
+        return [
+            'halal_status',
+            'halal_certification_body',
+            'halal_certificate_number',
+            'halal_certificate_file_path',
+            'halal_certificate_start_date',
+            'halal_certificate_expired_date',
+        ];
+    }
+
+    private function recordHalalHistory(IngredientsTechnical $ingredient, array $snapshot, string $action): void
+    {
+        $nextVersion = (int) IngredientHalalHistory::where('ingredient_technical_id', $ingredient->id)->max('version') + 1;
+
+        IngredientHalalHistory::create(array_merge($snapshot, [
+            'ingredient_technical_id' => $ingredient->id,
+            'version' => $nextVersion,
+            'action' => $action,
+            'changed_by' => auth()->id(),
+        ]));
+    }
+
     public function destroy(IngredientsTechnical $ingredientsTechnical)
     {
         if (!auth()->user()->can('delete ingredients technical')) {
@@ -514,6 +615,10 @@ class IngredientsTechnicalController extends Controller
 
         if ($ingredientsTechnical->specification_file_path) {
             Storage::disk('public')->delete($ingredientsTechnical->specification_file_path);
+        }
+
+        if ($ingredientsTechnical->halal_certificate_file_path) {
+            Storage::disk('public')->delete($ingredientsTechnical->halal_certificate_file_path);
         }
 
         $ingredientsTechnical->delete();

@@ -26,6 +26,9 @@ class IngredientsTechnical extends Model
         'halal_status',
         'halal_certification_body',
         'halal_certificate_number',
+        'halal_certificate_file_path',
+        'halal_certificate_start_date',
+        'halal_certificate_expired_date',
         'msds_file_path',
         'coa_sample_path',
         'specification_file_path',
@@ -39,7 +42,9 @@ class IngredientsTechnical extends Model
 
     protected $casts = [
         'shelf_life_months' => 'integer',
-        'is_unlimited' => 'boolean'
+        'is_unlimited' => 'boolean',
+        'halal_certificate_start_date' => 'date:Y-m-d',
+        'halal_certificate_expired_date' => 'date:Y-m-d'
     ];
 
     public function ingredientMaster()
@@ -55,6 +60,11 @@ class IngredientsTechnical extends Model
     public function breakdowns()
     {
         return $this->hasMany(IngredientBreakdown::class, 'parent_ingredient_id');
+    }
+
+    public function halalHistories()
+    {
+        return $this->hasMany(IngredientHalalHistory::class, 'ingredient_technical_id');
     }
 
     public function getHasBreakdownAttribute(): bool
