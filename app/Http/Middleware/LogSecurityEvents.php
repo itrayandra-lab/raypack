@@ -18,6 +18,12 @@ class LogSecurityEvents
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // Skip static assets (CSS/JS/images/fonts) - tidak perlu diskam & hindari beban berlebih
+        $path = $request->getPathInfo();
+        if (preg_match('/\.(?:css|js|mjs|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|eot|otf|txt|pdf|mp4|webm)$/i', $path)) {
+            return $next($request);
+        }
+
         // Log and block suspicious activities (SQL injection attempts, XSS attempts)
         // BEFORE the request is forwarded to the controller.
         $suspiciousPatterns = [
@@ -174,8 +180,9 @@ class LogSecurityEvents
                 . '</ul>'
                 . '<p>Request telah ditolak dengan status <strong>403 Forbidden</strong>.</p>';
 
+            // Non-blocking: kirim via queue (QUEUE_CONNECTION=database) supaya request tidak menggantung
             Mail::to(config('mail.from.address'))
-                ->send(new GeneralEmail([
+                ->queue(new GeneralEmail([
                     'subject' => $subject,
                     'body' => $body,
                     'from' => config('mail.from.address'),
