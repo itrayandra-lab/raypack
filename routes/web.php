@@ -731,9 +731,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('products-data',                      [HalalController::class, 'dataProducts'])->name('products-data');
         Route::get('ingredients-data',                   [HalalController::class, 'dataIngredients'])->name('ingredients-data');
         Route::get('product/{product}',                  [HalalController::class, 'productDoc'])->name('product-doc');
-        Route::post('product/{product}',                 [HalalController::class, 'updateProductDoc'])->name('update-product-doc');
+        Route::post('product/{product}',                 [HalalController::class, 'updateProductDoc'])->name('update-product-doc')->middleware('permission:update halal produk');
         Route::get('ingredient/{ingredient}',            [HalalController::class, 'ingredientDoc'])->name('ingredient-doc');
-        Route::post('ingredient/{ingredient}',           [HalalController::class, 'updateIngredientDoc'])->name('update-ingredient-doc');
+        Route::post('ingredient/{ingredient}',           [HalalController::class, 'updateIngredientDoc'])->name('update-ingredient-doc')->middleware('permission:update halal bahan baku');
         Route::get('formulasi-data',                     [HalalController::class, 'dataFormulasi'])->name('formulasi-data');
         Route::get('formulasi/{product}',                [HalalController::class, 'formulasiDetail'])->name('formulasi-detail');
     });

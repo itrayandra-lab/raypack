@@ -28,6 +28,7 @@
                         <h3 class="panel-title"><i class="fa fa-edit"></i> Input Data Halal</h3>
                     </div>
                     <div class="panel-body">
+                        @can('update halal bahan baku')
                         <form id="halal-ingredient-form" method="POST" enctype="multipart/form-data">
                             @csrf
 
@@ -100,6 +101,11 @@
                                 </button>
                             </div>
                         </form>
+                        @else
+                        <div class="alert alert-warning" style="margin-bottom:0;">
+                            <i class="fa fa-lock"></i> Anda memiliki akses lihat, namun tidak memiliki izin untuk mengupdate data halal bahan baku.
+                        </div>
+                        @endcan
                     </div>
                 </div>
 

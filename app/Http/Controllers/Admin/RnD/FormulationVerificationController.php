@@ -45,7 +45,7 @@ class FormulationVerificationController extends Controller
                     $q->select('id', 'formula_no', 'product_name');
                 },
                 'product' => function($q) {
-                    $q->select('id', 'name');
+                    $q->select('id', 'name', 'brand_id');
                 },
                 'product.brand' => function($q) {
                     $q->select('id', 'brand_name');

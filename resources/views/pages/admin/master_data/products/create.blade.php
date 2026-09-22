@@ -117,13 +117,26 @@
                                                 <strong class="text-primary" @if($vtype === 'bpom') id="no-bpom-heading" @endif><i class="fa fa-certificate" style="margin-right:3px;"></i>{{ $vconf['label'] }}</strong>
                                             </div>
                                             @if($vtype === 'bpom')
-                                                <div class="col-md-12">
+                                                <div class="col-md-6">
                                                     <div class="form-group" style="margin-bottom:10px;">
-                                                        <label for="pendaftar_bpom">Pendaftar BPOM <span class="text-danger">*</span></label>
+                                                        <label for="pendaftar_bpom">Pabrik/Manufactured <span class="text-danger">*</span></label>
                                                         <input type="text" class="form-control" id="pendaftar_bpom" name="pendaftar_bpom"
-                                                               list="pendaftar-list" placeholder="Ketik atau pilih nama pendaftar" required>
-                                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Ketik nama pendaftar atau pilih dari saran yang muncul</small>
+                                                               list="pendaftar-list" placeholder="Ketik atau pilih nama pabrik/manufactured" required>
+                                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Ketik nama pabrik/manufactured atau pilih dari saran yang muncul</small>
                                                         <datalist id="pendaftar-list">
+                                                            @foreach($companies as $company)
+                                                                <option value="{{ $company->nama }}">
+                                                            @endforeach
+                                                        </datalist>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <div class="form-group" style="margin-bottom:10px;">
+                                                        <label for="notification_applicant_company">Perusahaan Pemohon Notifikasi</label>
+                                                        <input type="text" class="form-control" id="notification_applicant_company" name="notification_applicant_company"
+                                                               list="notification-applicant-list" placeholder="Ketik atau pilih nama perusahaan pemohon">
+                                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Ketik nama perusahaan pemohon notifikasi</small>
+                                                        <datalist id="notification-applicant-list">
                                                             @foreach($companies as $company)
                                                                 <option value="{{ $company->nama }}">
                                                             @endforeach
@@ -885,6 +898,10 @@ $(document).ready(function() {
     });
 
     $('#pendaftar_bpom').on('input', function() {
+        $(this).val($(this).val().toUpperCase());
+    });
+
+    $('#notification_applicant_company').on('input', function() {
         $(this).val($(this).val().toUpperCase());
     });
 

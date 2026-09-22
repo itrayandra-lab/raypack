@@ -9,18 +9,24 @@
             <div class="col-md-3">
                 <div class="sidebar-menu" id="halal-menu">
                     <div class="sidebar-menu-title">Halal Produk &amp; BB</div>
+                    @can('view halal produk')
                     <a href="javascript:void(0)" class="sidebar-menu-item st-selected" data-step="produk">
                         <i class="fa fa-cube sidebar-menu-icon"></i>
                         <span class="sidebar-menu-label">Produk</span>
                     </a>
+                    @endcan
+                    @can('view halal bahan baku')
                     <a href="javascript:void(0)" class="sidebar-menu-item" data-step="bb">
                         <i class="fa fa-flask sidebar-menu-icon"></i>
                         <span class="sidebar-menu-label">Bahan Baku</span>
                     </a>
+                    @endcan
+                    @can('view formula bahan produk')
                     <a href="javascript:void(0)" class="sidebar-menu-item" data-step="formulasi">
                         <i class="fa fa-code-fork sidebar-menu-icon"></i>
                         <span class="sidebar-menu-label">Formulasi Bahan Produk</span>
                     </a>
+                    @endcan
                 </div>
             </div>
 
@@ -32,15 +38,21 @@
                         <span id="halal-detail-title">Halal Produk</span>
                     </div>
                     <div id="halal-detail-body">
+                        @can('view halal produk')
                         <div class="halal-panel" id="halal-panel-produk">
                             @include('pages.admin.halal.partials.products-table')
                         </div>
+                        @endcan
+                        @can('view halal bahan baku')
                         <div class="halal-panel" id="halal-panel-bb" style="display:none;">
                             @include('pages.admin.halal.partials.bahan-baku-table')
                         </div>
+                        @endcan
+                        @can('view formula bahan produk')
                         <div class="halal-panel" id="halal-panel-formulasi" style="display:none;">
                             @include('pages.admin.halal.partials.formulasi-table')
                         </div>
+                        @endcan
                     </div>
                 </div>
             </div>
@@ -158,10 +170,19 @@ $(function() {
     function getSb() {
         const params = new URLSearchParams(window.location.search);
         const sb = params.get('sb');
-        return (sb === 'bb' || sb === 'produk' || sb === 'formulasi') ? sb : 'produk';
+        const valid = ['bb', 'produk', 'formulasi'];
+        if (valid.indexOf(sb) > -1 && $('.sidebar-menu-item[data-step="' + sb + '"]').length) {
+            return sb;
+        }
+        const first = $('.sidebar-menu-item').first();
+        return first.length ? first.data('step') : 'produk';
     }
 
     function activateStep(step, updateUrl) {
+        if (!$('.sidebar-menu-item[data-step="' + step + '"]').length) {
+            step = getSb();
+        }
+
         $('.sidebar-menu-item').removeClass('st-selected');
         $('.sidebar-menu-item[data-step="' + step + '"]').addClass('st-selected');
 
@@ -169,9 +190,9 @@ $(function() {
         $('#halal-panel-' + step).show();
 
         const $item = $('.sidebar-menu-item[data-step="' + step + '"]');
-        const iconClass = $item.find('.sidebar-menu-icon').attr('class').replace('sidebar-menu-icon', '').trim();
+        const iconClass = ($item.find('.sidebar-menu-icon').attr('class') || '').replace('sidebar-menu-icon', '').trim();
         const title = $item.find('.sidebar-menu-label').text().trim();
-        $('#halal-detail-icon').attr('class', 'fa ' + iconClass);
+        $('#halal-detail-icon').attr('class', 'fa ' + (iconClass || 'fa-cube'));
         $('#halal-detail-title').text('Halal ' + title);
 
         if (updateUrl) {

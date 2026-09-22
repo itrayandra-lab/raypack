@@ -242,6 +242,7 @@ class ProductController extends Controller
                 'string',
                 'max:255'
             ],
+            'notification_applicant_company' => 'nullable|string|max:255',
             'no_bpom' => [
                 Rule::requiredIf($request->status === 'Selesai BPOM'),
                 'nullable',
@@ -284,12 +285,15 @@ class ProductController extends Controller
         }
 
         $data = $request->only([
-            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'no_bpom', 'no_halal', 'no_kemenkes', 'status'
+            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'notification_applicant_company', 'no_bpom', 'no_halal', 'no_kemenkes', 'status'
         ]);
 
         $data['name'] = $request->name ? ucwords(strtolower($request->name)) : null;
         if (!empty($request->pendaftar_bpom)) {
             $data['pendaftar_bpom'] = strtoupper($request->pendaftar_bpom);
+        }
+        if (!empty($request->notification_applicant_company)) {
+            $data['notification_applicant_company'] = strtoupper($request->notification_applicant_company);
         }
 
         $validity = $this->buildValidityData($request, null);
@@ -348,6 +352,7 @@ class ProductController extends Controller
                 'sku_code' => $product->sku_code,
                 'description' => $product->description,
                 'pendaftar_bpom' => $product->pendaftar_bpom,
+                'notification_applicant_company' => $product->notification_applicant_company,
                 'no_bpom' => $product->no_bpom,
                 'no_halal' => $product->no_halal,
                 'no_kemenkes' => $product->no_kemenkes,
@@ -460,6 +465,7 @@ class ProductController extends Controller
                 'string',
                 'max:255'
             ],
+            'notification_applicant_company' => 'nullable|string|max:255',
             'no_bpom' => [
                 Rule::requiredIf($request->status === 'Selesai BPOM'),
                 'nullable',
@@ -484,12 +490,15 @@ class ProductController extends Controller
         ]);
 
         $data = $request->only([
-            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'no_bpom', 'no_halal', 'no_kemenkes', 'status'
+            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'notification_applicant_company', 'no_bpom', 'no_halal', 'no_kemenkes', 'status'
         ]);
 
         $data['name'] = $request->name ? ucwords(strtolower($request->name)) : null;
         if (!empty($request->pendaftar_bpom)) {
             $data['pendaftar_bpom'] = strtoupper($request->pendaftar_bpom);
+        }
+        if (!empty($request->notification_applicant_company)) {
+            $data['notification_applicant_company'] = strtoupper($request->notification_applicant_company);
         }
 
         $validity = $this->buildValidityData($request, $product);

@@ -10,14 +10,23 @@ class HalalPermissionsSeeder extends Seeder
 {
     public function run()
     {
-        $permission = 'view halal';
+        $permissions = [
+            'view halal',
+            'view halal produk',
+            'view halal bahan baku',
+            'view formula bahan produk',
+            'update halal produk',
+            'update halal bahan baku',
+        ];
 
-        Permission::firstOrCreate(['name' => $permission]);
+        foreach ($permissions as $permission) {
+            Permission::firstOrCreate(['name' => $permission]);
+        }
 
         foreach (['Super Admin', 'IT Raycorp'] as $roleName) {
             $role = Role::where('name', $roleName)->first();
             if ($role) {
-                $role->givePermissionTo($permission);
+                $role->givePermissionTo($permissions);
             }
         }
 

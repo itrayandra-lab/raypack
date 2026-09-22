@@ -7,7 +7,7 @@
                     <th class="ph-nowrap">No. {{ strtoupper($type) }}</th>
                     <th class="ph-nowrap">Masa Berlaku</th>
                     <th class="ph-nowrap">Status</th>
-                    <th class="ph-nowrap">Pendaftar BPOM</th>
+                    <th class="ph-nowrap">Pabrik/Manufactured</th>
                     <th class="ph-wrap">Lampiran</th>
                     <th class="ph-nowrap">Diubah Oleh</th>
                     <th class="ph-wrap">Catatan</th>

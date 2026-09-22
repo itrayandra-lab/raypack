@@ -45,8 +45,8 @@
             <tr><td><strong>SKU Code</strong></td><td>{{ $product->sku_code ?? '-' }}</td></tr>
             <tr><td><strong>Nama Produk</strong></td><td>{{ $productName }}</td></tr>
             <tr><td><strong>Status</strong></td><td><span class="badge {{ $product->status_color }}">{!! $product->status_label !!}</span></td></tr>
-            <tr><td><strong>Pendaftar BPOM</strong></td><td>{{ $product->pendaftar_bpom ?? '-' }}</td></tr>
-            <tr><td><strong>Notification Applicant</strong></td><td>{{ $product->notification_applicant_company ?? '-' }}</td></tr>
+            <tr><td><strong>Pabrik/Manufactured</strong></td><td>{{ $product->pendaftar_bpom ?? '-' }}</td></tr>
+            <tr><td><strong>Perusahaan Pemohon Notifikasi</strong></td><td>{{ $product->notification_applicant_company ?? '-' }}</td></tr>
             <tr><td><strong>Deskripsi</strong></td><td>{{ $product->description ?? '-' }}</td></tr>
             <tr><td><strong>Dibuat</strong></td><td>{{ optional($product->created_at)->format('d/m/Y H:i') ?? '-' }}</td></tr>
             <tr><td><strong>Diupdate</strong></td><td>{{ optional($product->updated_at)->format('d/m/Y H:i') ?? '-' }}</td></tr>

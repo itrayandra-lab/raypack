@@ -316,7 +316,11 @@ class HalalController extends Controller
                 return '<a href="' . asset('storage/' . $row->halal_attachment) . '" target="_blank" class="btn btn-xs btn-primary"><i class="fa fa-paperclip"></i> Lihat</a>';
             })
             ->addColumn('action', function ($row) {
+                $canUpdate = auth()->user()->can('update halal produk');
                 $url = route('halal.product-doc', $row->id) . '?sb=produk';
+                if (!$canUpdate) {
+                    return '<a href="' . $url . '" class="btn btn-xs btn-default"><i class="fa fa-eye"></i> Lihat Doc</a>';
+                }
                 if (empty($row->no_halal)) {
                     return '<a href="' . $url . '" class="btn btn-xs btn-warning"><i class="fa fa-edit"></i> Lengkapi Doc</a>';
                 }
@@ -376,7 +380,11 @@ class HalalController extends Controller
                 return '<a href="' . asset('storage/' . $row->halal_certificate_file_path) . '" target="_blank" class="btn btn-xs btn-primary"><i class="fa fa-paperclip"></i> Lihat</a>';
             })
             ->addColumn('action', function ($row) {
+                $canUpdate = auth()->user()->can('update halal bahan baku');
                 $url = route('halal.ingredient-doc', $row->id) . '?sb=bb';
+                if (!$canUpdate) {
+                    return '<a href="' . $url . '" class="btn btn-xs btn-default"><i class="fa fa-eye"></i> Lihat Doc</a>';
+                }
                 if ($row->halal_status !== 'Halal' || empty($row->halal_certificate_number)) {
                     return '<a href="' . $url . '" class="btn btn-xs btn-warning"><i class="fa fa-edit"></i> Lengkapi Doc</a>';
                 }
