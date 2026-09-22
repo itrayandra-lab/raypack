@@ -122,12 +122,11 @@
 80. `edit stability headers` — mengedit stability test (halaman edit & update)
 81. `delete stability headers` — menghapus stability test (tombol hapus)
 
+## EXPORT
+82. `export marketing sample requests` — export data marketing sample requests
+83. `export sample feedback` — export data sample feedback
+84. `export purchase orders in` — export data purchase orders in
+85. `export invoices` — export data invoices
 
-export marketing sample requests
-
-
-export sample feedback
-
-export purchase orders in
-
-export invoices
+## R&D — HALAL
+86. `view halal` — akses halaman index dan detail (show) data halal

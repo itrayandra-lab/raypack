@@ -6,125 +6,254 @@ use App\Http\Controllers\Controller;
 use App\Models\PurchaseOrderItem;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 class FormulationVerificationController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public const SUPPLIER_LCA_ID = 9;
+    public const SUPPLIER_DIA_ID = 10;
+
+    /**
+     * Kategori supplier berdasarkan id (paralel dengan filter material-check).
+     */
+    private function supplierCategory(?int $supplierId): ?string
     {
-        try {
-            $query = PurchaseOrderItem::with([
-                'purchaseOrder' => function($q) {
-                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id', 'brand_id');
+        if ($supplierId === null) {
+            return null;
+        }
+        return match ($supplierId) {
+            self::SUPPLIER_LCA_ID => 'LCA',
+            self::SUPPLIER_DIA_ID => 'DIA',
+            default               => 'LAINNYA',
+        };
+    }
+
+    /**
+     * Nama produk prioritas: tabel produk -> formula (RND) -> description.
+     */
+    private function productNameOf(?PurchaseOrderItem $item): array
+    {
+        if ($item->product) {
+            return ['name' => $item->product->name, 'source' => 'product'];
+        }
+        if ($item->formula && $item->formula->product_name) {
+            return ['name' => $item->formula->product_name, 'source' => 'formula'];
+        }
+        return ['name' => $item->description, 'source' => 'description'];
+    }
+
+    private function statusLabel(string $status): string
+    {
+        return match ($status) {
+            'VERIFIED_FORM' => 'Terverifikasi',
+            'PENDING_FORM'  => 'Tertunda',
+            'CANCELED_FORM' => 'Dibatalkan',
+            default         => $status,
+        };
+    }
+
+    private function baseQuery()
+    {
+        return PurchaseOrderItem::with([
+                'purchaseOrder' => function ($q) {
+                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id', 'brand_id', 'supplier_id');
                 },
-                'purchaseOrder.customer' => function($q) {
+                'purchaseOrder.customer' => function ($q) {
                     $q->select('id', 'nama_customer', 'greeting');
                 },
-                'purchaseOrder.brand' => function($q) {
+                'purchaseOrder.brand' => function ($q) {
                     $q->select('id', 'brand_name');
                 },
-                'purchaseOrder.category' => function($q) {
+                'purchaseOrder.supplier' => function ($q) {
+                    $q->select('id', 'supplier_name', 'supplier_code', 'prefix');
+                },
+                'purchaseOrder.category' => function ($q) {
                     $q->select('id', 'code', 'name');
                 },
-                'purchaseOrder.statusOrder' => function($q) {
+                'purchaseOrder.statusOrder' => function ($q) {
                     $q->select('id', 'code', 'name');
                 },
-                'formula' => function($q) {
+                'formula' => function ($q) {
                     $q->select('id', 'formula_no', 'product_name');
                 },
-                'product' => function($q) {
+                'product' => function ($q) {
                     $q->select('id', 'name');
                 },
-                'uom' => function($q) {
+                'uom' => function ($q) {
                     $q->select('id', 'symbol', 'name');
                 },
-                'statusVerifAttribute' => function($q) {
+                'statusVerifAttribute' => function ($q) {
                     $q->select('id', 'code', 'name');
                 }
             ])
-            ->whereHas('purchaseOrder', function($q) {
-                $q->whereHas('category', function($cat) {
+            ->whereHas('purchaseOrder', function ($q) {
+                $q->whereHas('category', function ($cat) {
                     $cat->where('code', 'FG');
                 })
-                ->whereHas('statusOrder', function($status) {
+                ->whereHas('statusOrder', function ($status) {
                     $status->where('code', '!=', 'DRAFT_PO');
                 });
-            })
-            ->orderBy('id', 'desc');
+            });
+    }
 
-            if ($request->has('status')) {
-                if ($request->status === 'pending') {
-                    $query->where(function($q) {
-                        $q->whereNull('status_verif')
-                          ->orWhere('status_verif', '');
+    private function mapItem(PurchaseOrderItem $item): array
+    {
+        $product   = $this->productNameOf($item);
+        $supplier  = $item->purchaseOrder?->supplier;
+        $netto     = $item->netto !== null ? (float) $item->netto : null;
+
+        return [
+            'id' => $item->id,
+
+            // Informasi Purchase Order
+            'po_number'     => $item->purchaseOrder?->po_number,
+            'po_date'       => $item->purchaseOrder?->po_date
+                ? $item->purchaseOrder->po_date->format('Y-m-d')
+                : null,
+            'customer'      => $item->purchaseOrder?->customer
+                ? [
+                    'id'   => $item->purchaseOrder->customer->id,
+                    'name' => $item->purchaseOrder->customer->full_name,
+                ]
+                : null,
+            'brand'         => $item->purchaseOrder?->brand
+                ? [
+                    'id'   => $item->purchaseOrder->brand->id,
+                    'name' => $item->purchaseOrder->brand->brand_name,
+                ]
+                : null,
+            'supplier'      => $supplier
+                ? [
+                    'id'       => $supplier->id,
+                    'name'     => $supplier->full_name,
+                    'code'     => $supplier->supplier_code,
+                    'category' => $this->supplierCategory($supplier->id),
+                ]
+                : null,
+
+            // Informasi Formula & Produk
+            'formula_id'    => $item->formula_id,
+            'formula_no'    => $item->formula ? $item->formula->formula_no : null,
+            'product_id'    => $item->product_id,
+            'product_name'  => $product['name'],
+            'product_source'=> $product['source'],
+            'description'   => $item->description,
+            'qty'           => (float) $item->qty,
+            'netto'         => $netto,
+            'uom'           => $item->uom ? [
+                'id'     => $item->uom->id,
+                'symbol' => $item->uom->symbol,
+                'name'   => $item->uom->name,
+            ] : null,
+
+            // Status Verifikasi, Keterangan, Scale Up
+            'status_verif'  => $item->status_verif,
+            'status_label'  => $item->status_verif ? $this->statusLabel($item->status_verif) : 'Tertunda',
+            'notes'         => $item->notes,
+            'is_scaleup'    => (bool) $item->is_scaleup,
+        ];
+    }
+
+    /**
+     * GET /api/formulation-verifications
+     *
+     * Query params:
+     * - status      : verified (default) | pending | canceled | all
+     * - supplier    : all (default) | lca | dia | lainnya
+     * - search      : cari bersamaan di PO, tanggal, customer, brand, supplier, formula, produk, keterangan
+     * - page        : halaman (default 1)
+     * - per_page    : jumlah per halaman (default 50, maks 100)
+     *
+     * @return JsonResponse
+     */
+    public function index(Request $request): JsonResponse
+    {
+        try {
+            $query = $this->baseQuery();
+
+            // Filter status — default hanya formula yang sudah terverifikasi
+            $status = $request->get('status', 'verified');
+            if ($status !== 'all') {
+                if ($status === 'pending') {
+                    $query->where(function ($q) {
+                        $q->whereNull('status_verif')->orWhere('status_verif', '');
                     });
+                } elseif ($status === 'canceled') {
+                    $query->where('status_verif', 'CANCELED_FORM');
+                } elseif ($status === 'verified') {
+                    $query->where('status_verif', 'VERIFIED_FORM');
                 } else {
-                    $query->where('status_verif', $request->status);
+                    $query->where('status_verif', $status);
                 }
             }
 
-            if ($request->has('search')) {
-                $search = $request->search;
-                $query->where(function($q) use ($search) {
-                    $q->whereHas('purchaseOrder', function($so) use ($search) {
-                        $so->where('po_number', 'like', "%{$search}%");
-                    })
-                    ->orWhereHas('formula', function($f) use ($search) {
-                        $f->where('formula_no', 'like', "%{$search}%")
-                          ->orWhere('product_name', 'like', "%{$search}%");
-                    })
-                    ->orWhere('description', 'like', "%{$search}%");
+            // Filter supplier (LCA / DIA / LAINNYA)
+            $supplierFilter = $request->get('supplier');
+            if ($supplierFilter && $supplierFilter !== 'all') {
+                if ($supplierFilter === 'lca') {
+                    $query->whereHas('purchaseOrder', fn ($q) => $q->where('supplier_id', self::SUPPLIER_LCA_ID));
+                } elseif ($supplierFilter === 'dia') {
+                    $query->whereHas('purchaseOrder', fn ($q) => $q->where('supplier_id', self::SUPPLIER_DIA_ID));
+                } elseif ($supplierFilter === 'lainnya') {
+                    $query->whereHas('purchaseOrder', fn ($q) => $q->whereNotIn('supplier_id', [self::SUPPLIER_LCA_ID, self::SUPPLIER_DIA_ID]));
+                }
+            }
+
+            // Search global — semua kolom dicari sekaligus
+            if ($request->filled('search')) {
+                $s = $request->search;
+                $query->where(function ($q) use ($s) {
+                    $q->where('t_purchase_orders_items.description', 'like', "%{$s}%")
+                      ->orWhere('t_purchase_orders_items.notes', 'like', "%{$s}%")
+                      ->orWhereHas('purchaseOrder', function ($po) use ($s) {
+                          $po->where('po_number', 'like', "%{$s}%")
+                             ->orWhere('po_date', 'like', "%{$s}%");
+                      })
+                      ->orWhereHas('purchaseOrder.customer', function ($cust) use ($s) {
+                          $cust->where('nama_customer', 'like', "%{$s}%")
+                               ->orWhere('greeting', 'like', "%{$s}%");
+                      })
+                      ->orWhereHas('purchaseOrder.brand', function ($br) use ($s) {
+                          $br->where('brand_name', 'like', "%{$s}%");
+                      })
+                      ->orWhereHas('purchaseOrder.supplier', function ($sup) use ($s) {
+                          $sup->where('supplier_name', 'like', "%{$s}%")
+                              ->orWhere('supplier_code', 'like', "%{$s}%");
+                      })
+                      ->orWhereHas('formula', function ($f) use ($s) {
+                          $f->where('formula_no', 'like', "%{$s}%")
+                            ->orWhere('product_name', 'like', "%{$s}%");
+                      })
+                      ->orWhereHas('product', function ($p) use ($s) {
+                          $p->where('name', 'like', "%{$s}%");
+                      });
                 });
             }
 
-            $items = $query->get();
+            // Sort default: yang terbaru
+            $query->orderByDesc('t_purchase_orders_items.id');
 
-            $data = $items->map(function ($item) {
-                $formulaNo = $item->formula ? $item->formula->formula_no : null;
-                $productName = null;
-
-                if ($item->product) {
-                    $productName = $item->product->name;
-                } elseif ($item->formula && $item->formula->product_name) {
-                    $productName = $item->formula->product_name . ' (RND)';
-                } elseif ($item->description) {
-                    $productName = $item->description;
-                }
-
-                return [
-                    'id' => $item->id,
-                    'po_number' => $item->purchaseOrder?->po_number,
-                    'po_date' => $item->purchaseOrder?->getRawOriginal('po_date')
-                        ? \Carbon\Carbon::parse($item->purchaseOrder->getRawOriginal('po_date'))->format('Y-m-d')
-                        : null,
-                    'customer' => $item->purchaseOrder?->customer?->only(['id', 'nama_customer', 'greeting']),
-                    'brand' => $item->purchaseOrder?->brand?->only(['id', 'brand_name']),
-                    'formula_no' => $formulaNo,
-                    'product_name' => $productName,
-                    'description' => $item->description,
-                    'qty' => (float) $item->qty,
-                    'netto' => $item->netto ? (float) $item->netto : null,
-                    'uom' => $item->uom?->only(['id', 'symbol', 'name']),
-                    'status_verif' => $item->status_verif,
-                    'status_verif_label' => $item->statusVerifAttribute?->name,
-                    'notes' => $item->notes,
-                ];
-            });
+            $perPage = min(max((int) $request->get('per_page', 50), 1), 100);
+            $paginator = $query->paginate($perPage)->withQueryString();
+            $paginator->getCollection()->transform(fn ($item) => $this->mapItem($item));
 
             return response()->json([
                 'success' => true,
                 'message' => 'Formulation verification items retrieved successfully',
-                'data' => $data
-            ]);
-
+                'data'    => $paginator,
+            ], 200);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to retrieve formulation verification items',
-                'error' => $e->getMessage()
+                'error'   => $e->getMessage(),
             ], 500);
         }
     }
 
+    /**
+     * GET /api/formulation-verifications/{id} — detail item PO
+     */
     public function show($id): JsonResponse
     {
         try {
@@ -133,6 +262,7 @@ class FormulationVerificationController extends Controller
                 'purchaseOrder.category',
                 'purchaseOrder.statusOrder',
                 'purchaseOrder.brand',
+                'purchaseOrder.supplier',
                 'formula',
                 'product',
                 'uom',
@@ -149,32 +279,22 @@ class FormulationVerificationController extends Controller
                 ], 404);
             }
 
-            $formulaNo = $item->formula ? $item->formula->formula_no : null;
-            $productName = null;
-            $fromRnd = false;
-
-            if ($item->product) {
-                $productName = $item->product->name;
-            } elseif ($item->formula && $item->formula->product_name) {
-                $productName = $item->formula->product_name;
-                $fromRnd = true;
-            } elseif ($item->description) {
-                $productName = $item->description;
-            }
+            $product  = $this->productNameOf($item);
+            $supplier = $item->purchaseOrder->supplier;
 
             $brandName = null;
             if ($item->formula_id && $item->formula) {
-                $bpomProduct = \DB::table('t_bpom_product')
+                $bpomBrand = DB::table('t_bpom_product')
                     ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
                     ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
                     ->where('t_bpom_product.formula_id', $item->formula_id)
                     ->select('m_brand.brand_name')
                     ->first();
-                if ($bpomProduct) {
-                    $brandName = $bpomProduct->brand_name;
+                if ($bpomBrand) {
+                    $brandName = $bpomBrand->brand_name;
                 }
             }
-            if (!$brandName && $item->purchaseOrder && $item->purchaseOrder->brand) {
+            if (!$brandName && $item->purchaseOrder->brand) {
                 $brandName = $item->purchaseOrder->brand->brand_name;
             }
 
@@ -190,59 +310,87 @@ class FormulationVerificationController extends Controller
 
             $logs = $item->verificationLogs->map(function ($log) {
                 $actionLabels = [
-                    'attach' => 'Taut',
-                    'change' => 'Ganti',
-                    'remove' => 'Hapus',
+                    'attach'   => 'Taut',
+                    'change'   => 'Ganti',
+                    'remove'   => 'Hapus',
                     'rollback' => 'Rollback',
                 ];
 
                 return [
-                    'id' => $log->id,
-                    'waktu' => $log->created_at->format('Y-m-d H:i:s'),
-                    'action' => $log->action,
+                    'id'           => $log->id,
+                    'waktu'        => $log->created_at->format('Y-m-d H:i:s'),
+                    'action'       => $log->action,
                     'action_label' => $actionLabels[$log->action] ?? $log->action,
-                    'old_formula' => $log->oldFormula ? [
-                        'id' => $log->oldFormula->id,
-                        'formula_no' => $log->oldFormula->formula_no,
+                    'old_formula'  => $log->oldFormula ? [
+                        'id'           => $log->oldFormula->id,
+                        'formula_no'   => $log->oldFormula->formula_no,
                         'product_name' => $log->oldFormula->product_name,
                     ] : null,
-                    'new_formula' => $log->newFormula ? [
-                        'id' => $log->newFormula->id,
-                        'formula_no' => $log->newFormula->formula_no,
+                    'new_formula'  => $log->newFormula ? [
+                        'id'           => $log->newFormula->id,
+                        'formula_no'   => $log->newFormula->formula_no,
                         'product_name' => $log->newFormula->product_name,
                     ] : null,
-                    'changed_by' => $log->changedBy ? $log->changedBy->name : null,
+                    'changed_by'   => $log->changedBy ? $log->changedBy->name : null,
                 ];
             });
 
             $data = [
                 'id' => $item->id,
                 'purchase_order' => [
-                    'id' => $item->purchaseOrder->id,
-                    'po_number' => $item->purchaseOrder->po_number,
-                    'po_date' => $item->purchaseOrder->getRawOriginal('po_date')
-                        ? \Carbon\Carbon::parse($item->purchaseOrder->getRawOriginal('po_date'))->format('Y-m-d')
+                    'id'       => $item->purchaseOrder->id,
+                    'po_number'=> $item->purchaseOrder->po_number,
+                    'po_date'  => $item->purchaseOrder->po_date
+                        ? $item->purchaseOrder->po_date->format('Y-m-d')
                         : null,
-                    'customer' => $item->purchaseOrder->customer?->only(['id', 'nama_customer', 'greeting']),
+                    'customer' => $item->purchaseOrder->customer
+                        ? [
+                            'id'   => $item->purchaseOrder->customer->id,
+                            'name' => $item->purchaseOrder->customer->full_name,
+                        ]
+                        : null,
                     'category' => $item->purchaseOrder->category?->only(['id', 'code', 'name']),
-                    'status' => $item->purchaseOrder->statusOrder?->only(['id', 'code', 'name']),
-                    'brand' => $item->purchaseOrder->brand?->only(['id', 'brand_name']),
+                    'status'   => $item->purchaseOrder->statusOrder?->only(['id', 'code', 'name']),
+                    'brand'    => $item->purchaseOrder->brand
+                        ? [
+                            'id'   => $item->purchaseOrder->brand->id,
+                            'name' => $item->purchaseOrder->brand->brand_name,
+                        ]
+                        : null,
+                    'supplier' => $supplier
+                        ? [
+                            'id'       => $supplier->id,
+                            'name'     => $supplier->full_name,
+                            'code'     => $supplier->supplier_code,
+                            'category' => $this->supplierCategory($supplier->id),
+                        ]
+                        : null,
                 ],
                 'product' => [
-                    'formula_no' => $formulaNo,
-                    'product_name' => $productName,
-                    'from_rnd' => $fromRnd,
-                    'brand_name' => $brandName,
-                    'description' => $item->description,
-                    'qty' => (float) $item->qty,
-                    'netto' => $nettoFormatted,
-                    'netto_raw' => $item->netto ? (float) $item->netto : null,
-                    'uom' => $item->uom?->only(['id', 'symbol', 'name']),
+                    'formula_id'   => $item->formula_id,
+                    'formula_no'   => $item->formula ? $item->formula->formula_no : null,
+                    'product_id'   => $item->product_id,
+                    'product_name' => $product['name'],
+                    'product_source' => $product['source'],
+                    'from_rnd'     => $product['source'] === 'formula',
+                    'brand_name'   => $brandName,
+                    'description'  => $item->description,
+                    'qty'          => (float) $item->qty,
+                    'netto'        => $nettoFormatted,
+                    'netto_raw'    => $item->netto !== null ? (float) $item->netto : null,
+                    'uom'          => $item->uom
+                        ? [
+                            'id'     => $item->uom->id,
+                            'symbol' => $item->uom->symbol,
+                            'name'   => $item->uom->name,
+                        ]
+                        : null,
                 ],
                 'verification' => [
-                    'status' => $item->status_verif,
-                    'status_label' => $item->statusVerifAttribute?->name,
-                    'notes' => $item->notes,
+                    'status'       => $item->status_verif,
+                    'status_label' => $item->status_verif ? $this->statusLabel($item->status_verif) : 'Tertunda',
+                    'notes'        => $item->notes,
+                    'is_scaleup'   => (bool) $item->is_scaleup,
                 ],
                 'verification_logs' => $logs,
             ];
@@ -250,9 +398,8 @@ class FormulationVerificationController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Formulation verification detail retrieved successfully',
-                'data' => $data
-            ]);
-
+                'data'    => $data,
+            ], 200);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json([
                 'success' => false,
@@ -262,7 +409,7 @@ class FormulationVerificationController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'An error occurred',
-                'error' => $e->getMessage()
+                'error'   => $e->getMessage(),
             ], 500);
         }
     }

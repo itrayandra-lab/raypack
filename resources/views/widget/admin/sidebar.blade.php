@@ -399,10 +399,10 @@
                 @endif
 
                 <!-- Acuan Regulasi -->
-                @if(auth()->user()->can('view prototype requests') || auth()->user()->can('view product approvals') || auth()->user()->can('view bpom') || auth()->user()->can('view guidance'))
+                @if(auth()->user()->can('view prototype requests') || auth()->user()->can('view product approvals') || auth()->user()->can('view bpom') || auth()->user()->can('view guidance') || auth()->user()->can('view halal'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Permintaan Prototype', 'Product Approval', 'ACC Sampel & BPOM', 'Guidance Kemasan']) }}">
+                        class="waves-effect {{ isActive($page, ['Permintaan Prototype', 'Product Approval', 'ACC Sampel & BPOM', 'Guidance Kemasan', 'Halal Produk & BB']) }}">
                         <i class="fa fa-gavel"></i> <span>Acuan Regulasi</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -432,6 +432,13 @@
                         <li>
                             <a class="{{ isActive($page, 'Guidance Kemasan') }}" href="{{ route('marketing.guidance.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Guidance Kemasan
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view halal')
+                        <li>
+                            <a class="{{ isActive($page, 'Halal Produk & BB') }}" href="{{ route('marketing.halal.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Halal Produk &amp; BB
                             </a>
                         </li>
                         @endcan

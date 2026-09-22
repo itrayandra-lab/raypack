@@ -33,6 +33,7 @@ use App\Http\Controllers\Admin\LogisticsLab\UomController;
 use App\Http\Controllers\Admin\LogisticsLab\WarehouseController;
 use App\Http\Controllers\Admin\Marketing\BpomController;
 use App\Http\Controllers\Admin\Marketing\GuidanceController;
+use App\Http\Controllers\Admin\Marketing\HalalController;
 use App\Http\Controllers\Admin\Marketing\SampleRequestController as MarketingSampleRequestController;
 use App\Http\Controllers\Admin\MasterData\AttributeController;
 use App\Http\Controllers\Admin\MasterData\AttributeGroupController;
@@ -722,6 +723,11 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('guidance/customers-by-brand/{brandId}', [GuidanceController::class, 'getCustomersByBrand'])->name('guidance.customers-by-brand');
         Route::get('guidance/doc-number/{brandId}',         [GuidanceController::class, 'getDocNumber'])->name('guidance.doc-number');
         Route::post('guidance/{guidance}/share',            [GuidanceController::class, 'share'])->name('guidance.share')->middleware('permission:view guidance');
+
+        # Halal Produk & BB
+        Route::get('halal',                                 [HalalController::class, 'index'])->name('halal.index')->middleware('permission:view halal');
+        Route::get('halal/products-data',                   [HalalController::class, 'dataProducts'])->name('halal.products-data')->middleware('permission:view halal');
+        Route::get('halal/ingredients-data',                [HalalController::class, 'dataIngredients'])->name('halal.ingredients-data')->middleware('permission:view halal');
     });
 
     # Logistics & Lab management
