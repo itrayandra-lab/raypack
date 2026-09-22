@@ -589,6 +589,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('get-products-by-customer', [PurchaseOrderController::class , 'getProductsByCustomer'])->name('get-products-by-customer');
         Route::get('get-brands-by-customer',    [PurchaseOrderController::class , 'getBrandsByCustomer'])->name('get-brands-by-customer');
         Route::get('search-products',          [PurchaseOrderController::class , 'searchProducts'])->name('search-products');
+        Route::get('data-products-picker',     [PurchaseOrderController::class , 'dataProductsPicker'])->name('data-products-picker');
         Route::get('search-formulas',           [PurchaseOrderController::class , 'searchFormulas'])->name('search-formulas');
         Route::get('get-price',                [PurchaseOrderController::class , 'getPrice'])->name('get-price');
         Route::get('generate-number',           [PurchaseOrderController::class , 'generateNumber'])->name('generate-number');

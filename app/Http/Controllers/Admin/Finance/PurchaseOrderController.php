@@ -1190,6 +1190,169 @@ class PurchaseOrderController extends Controller
         ]);
     }
 
+    public function dataProductsPicker(Request $request)
+    {
+        $category = $request->get('category', '');
+        $customerId = $request->get('customer_id');
+        $brandId = $request->get('brand_id');
+        $selectedType = $request->get('selected_type');
+        $selectedId = $request->get('selected_id');
+
+        if ($category === 'BB') {
+            $query = IngredientsTechnical::with('supplier');
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('product_name', function ($i) {
+                    return '<strong>' . e($i->ingredient_name) . '</strong>'
+                        . ($i->supplier ? '<br><small class="text-muted"><i class="fa fa-building"></i> ' . e($i->supplier->supplier_name ?? '') . '</small>' : '');
+                })
+                ->addColumn('brand_name', fn() => '-')
+                ->addColumn('variants_info', fn() => '-')
+                ->addColumn('formula_info', fn() => '-')
+                ->addColumn('action', function ($i) use ($selectedType, $selectedId) {
+                    if ($selectedType === 'INGREDIENT' && (string)$i->id === (string)$selectedId) {
+                        return '<span class="badge badge-success"><i class="fa fa-check"></i> Sudah Dipilih</span>';
+                    }
+                    return '<button type="button" class="btn btn-success btn-xs btn-pick-product"'
+                        . ' data-id="' . $i->id . '"'
+                        . ' data-text="' . e($i->ingredient_name) . '"'
+                        . ' data-type="INGREDIENT"'
+                        . ' data-brand-id=""'
+                        . ' data-variants=""'
+                        . ' data-formula-id=""'
+                        . ' data-formula-text="">Pilih</button>';
+                })
+                ->filter(function ($query) use ($request) {
+                    if ($keyword = $request->input('search.value')) {
+                        $query->where('ingredient_name', 'like', "%{$keyword}%")
+                            ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_name', 'like', "%{$keyword}%"));
+                    }
+                })
+                ->rawColumns(['product_name', 'action'])
+                ->make(true);
+        } elseif (in_array($category, ['KMS', 'PACK'])) {
+            $query = PackagingType::with(['product.brand', 'uom'])
+                ->whereIn('type', ['Primary', 'Secondary', 'Tertiary', 'Packaging Features']);
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('product_name', function ($p) {
+                    return '<strong>' . e(PackagingType::formatDisplayName($p)) . '</strong>'
+                        . ($p->product && $p->product->brand ? '<br><small class="text-muted"><i class="fa fa-tag"></i> ' . e($p->product->brand->brand_name) . '</small>' : '');
+                })
+                ->addColumn('brand_name', fn($p) => $p->product && $p->product->brand ? e($p->product->brand->brand_name) : '-')
+                ->addColumn('variants_info', fn($p) => $p->netto ? number_format((float)$p->netto, 0, ',', '.') . ' ' . ($p->uom->symbol ?? '') : '-')
+                ->addColumn('formula_info', fn() => '-')
+                ->addColumn('action', function ($p) use ($selectedType, $selectedId) {
+                    $variants = [[
+                        'id' => $p->id,
+                        'netto' => $p->netto,
+                        'uom_id' => $p->uom_id,
+                        'uom_symbol' => $p->uom->symbol ?? '',
+                    ]];
+                    if ($selectedType === 'PACKAGING' && (string)$p->id === (string)$selectedId) {
+                        return '<span class="badge badge-success"><i class="fa fa-check"></i> Sudah Dipilih</span>';
+                    }
+                    return '<button type="button" class="btn btn-success btn-xs btn-pick-product"'
+                        . ' data-id="' . $p->id . '"'
+                        . ' data-text="' . e(PackagingType::formatDisplayName($p)) . '"'
+                        . ' data-type="PACKAGING"'
+                        . ' data-brand-id=""'
+                        . ' data-variants="' . e(json_encode($variants)) . '"'
+                        . ' data-formula-id=""'
+                        . ' data-formula-text="">Pilih</button>';
+                })
+                ->filter(function ($query) use ($request) {
+                    if ($keyword = $request->input('search.value')) {
+                        $query->where('package_name', 'like', "%{$keyword}%")
+                            ->orWhereHas('product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"));
+                    }
+                })
+                ->rawColumns(['product_name', 'brand_name', 'variants_info', 'action'])
+                ->make(true);
+        }
+
+        $query = Product::with(['brand.customer', 'category', 'formulation', 'variants.uom'])
+            ->select('m_products.*');
+
+        if ($customerId && $brandId) {
+            $query->where(function ($q) use ($brandId, $customerId) {
+                $q->where('brand_id', $brandId)
+                  ->where(function ($sq) use ($customerId) {
+                      $sq->whereHas('brand', fn($bq) => $bq->where('customer_id', $customerId))
+                        ->orWhereHas('brand.customers', fn($cq) => $cq->where('customer_id', $customerId));
+                  });
+            });
+        } elseif ($brandId) {
+            $query->where('brand_id', $brandId);
+        } elseif ($customerId) {
+            $brandIds = Brand::where('customer_id', $customerId)
+                ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
+                ->pluck('id');
+            $query->whereIn('brand_id', $brandIds);
+        }
+
+        return DataTables::of($query)
+            ->addIndexColumn()
+            ->addColumn('product_name', function ($row) {
+                return '<strong>' . e($row->name ?: '-') . '</strong>'
+                    . ($row->sku_code ? '<br><span class="badge badge-secondary">' . e($row->sku_code) . '</span>' : '')
+                    . ($row->category ? '<br><small class="text-muted">' . e($row->category->category_name ?? '') . '</small>' : '');
+            })
+            ->addColumn('brand_name', function ($row) {
+                return $row->brand ? '<strong>' . e($row->brand->brand_name) . '</strong><br>'
+                    . '<small class="text-muted">' . e($row->brand->customer->nama_customer ?? '-') . '</small>' : '-';
+            })
+            ->addColumn('variants_info', function ($row) {
+                if ($row->variants->count() === 0) return '-';
+                return $row->variants->take(3)->map(function ($v) {
+                    return '<span class="badge badge-info">' . e($v->display_name) . '</span>';
+                })->implode(' ');
+            })
+            ->addColumn('factory_info', function ($row) {
+                return '<span class="text-muted"><i class="fa fa-industry"></i></span> '
+                    . (e($row->pendaftar_bpom ?: '-'));
+            })
+            ->addColumn('notification_company', function ($row) {
+                return e($row->notification_applicant_company ?: '-');
+            })
+            ->addColumn('formula_info', function ($row) {
+                return $row->formulation ? '<strong>' . e($row->formulation->formula_no) . '</strong><br>'
+                    . '<small class="text-muted">' . e($row->formulation->product_name) . '</small>' : '-';
+            })
+            ->addColumn('action', function ($row) use ($selectedType, $selectedId) {
+                $variants = $row->variants->map(fn($v) => [
+                    'id' => $v->id,
+                    'netto' => $v->netto,
+                    'uom_id' => $v->uom_id,
+                    'uom_symbol' => $v->uom->symbol ?? '',
+                ])->values();
+                if ($selectedType === 'PRODUCT' && (string)$row->id === (string)$selectedId) {
+                    return '<span class="badge badge-success"><i class="fa fa-check"></i> Sudah Dipilih</span>';
+                }
+                return '<button type="button" class="btn btn-success btn-xs btn-pick-product"'
+                    . ' data-id="' . $row->id . '"'
+                    . ' data-text="' . e(($row->brand->brand_name ?? '') . ' ' . ($row->name ?: '-')) . '"'
+                    . ' data-type="PRODUCT"'
+                    . ' data-brand-id="' . $row->brand_id . '"'
+                    . ' data-variants="' . e(json_encode($variants)) . '"'
+                    . ' data-formula-id="' . ($row->formulation->id ?? '') . '"'
+                    . ' data-formula-text="' . e($row->formulation ? ($row->formulation->formula_no . ' - ' . $row->formulation->product_name) : '') . '">Pilih</button>';
+            })
+            ->filter(function ($query) use ($request) {
+                if ($keyword = $request->input('search.value')) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->where('m_products.name', 'like', "%{$keyword}%")
+                          ->orWhere('m_products.sku_code', 'like', "%{$keyword}%")
+                          ->orWhereHas('brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"))
+                          ->orWhereHas('formulation', fn($fq) => $fq->where('formula_no', 'like', "%{$keyword}%")
+                              ->orWhere('product_name', 'like', "%{$keyword}%"));
+                    });
+                }
+            })
+            ->rawColumns(['product_name', 'brand_name', 'variants_info', 'factory_info', 'notification_company', 'formula_info', 'action'])
+            ->make(true);
+    }
+
     public function searchFormulas(Request $request)
     {
         $search = $request->get('q', '');
@@ -1459,7 +1622,7 @@ class PurchaseOrderController extends Controller
         return $verifiedItems;
     }
 
-    public function setPending($id)
+    public function setPending(Request $request, $id)
     {
         $salesOrder = PurchaseOrder::findOrFail($id);
 
@@ -1469,7 +1632,11 @@ class PurchaseOrderController extends Controller
         )->where('status', '!=', 'Cancelled')->count();
 
         if ($bookingCount > 0) {
-            return redirect()->back()->with('error', "PO tidak dapat ditunda karena sudah ada {$bookingCount} booking stok (PPIC Material Check), konfirmasi PPIC untuk unbooking PO.");
+            $msg = "PO tidak dapat ditunda karena sudah ada {$bookingCount} booking stok (PPIC Material Check), konfirmasi PPIC untuk unbooking PO.";
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            return redirect()->back()->with('error', $msg);
         }
 
         $statusPending = Attribute::whereHas('group', function ($q) {
@@ -1477,7 +1644,10 @@ class PurchaseOrderController extends Controller
         })->where('code', 'PENDING_PO')->first();
 
         if ($statusPending) {
-            $salesOrder->update(['status_order_id' => $statusPending->id]);
+            $salesOrder->update([
+                'status_order_id' => $statusPending->id,
+                'note'            => $request->input('note'),
+            ]);
 
             $poType = $salesOrder->type == 'in' ? 'Internal' : 'Eksternal';
             if ($salesOrder->created_by) {
@@ -1491,7 +1661,15 @@ class PurchaseOrderController extends Controller
                 ]);
             }
 
+            if ($request->wantsJson()) {
+                return response()->json(['success' => true, 'message' => 'Purchase Order berhasil di-set ke Pending.']);
+            }
+
             return redirect()->back()->with('success', 'Sales Order set to pending.');
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => false, 'message' => 'Status PENDING_PO not found.'], 422);
         }
 
         return redirect()->back()->with('error', 'Status PENDING_SO not found.');

@@ -417,6 +417,11 @@
                                 <button type="submit" class="btn btn-danger" onclick="return confirm('Tolak Purchase Order ini?')">Tolak</button>
                             </form>
                         @endif
+
+                        {{-- PPIC dapat set Draft → Pending --}}
+                        @can('set pending purchase orders')
+                            <button type="button" class="btn btn-warning btn-open-pending" data-url="{{ route($routePrefix . '.set-pending', $purchaseOrder->id) }}">Set Pending</button>
+                        @endcan
                         
                     @elseif($status === 'CONFIRM_PO')
                         {{-- Marketing can Edit if request approved --}}
@@ -426,10 +431,7 @@
                         
                         {{-- PPIC can set to Pending --}}
                         @can('set pending purchase orders')
-                            <form action="{{ route($routePrefix . '.set-pending', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
-                                @csrf
-                                <button type="submit" class="btn btn-warning" onclick="return confirm('Set Purchase Order ini ke Pending?')">Set Pending</button>
-                            </form>
+                            <button type="button" class="btn btn-warning btn-open-pending" data-url="{{ route($routePrefix . '.set-pending', $purchaseOrder->id) }}">Set Pending</button>
                         @endcan
                         
                         {{-- PPIC/Regis can Process (Confirmed → Process) --}}
@@ -459,10 +461,7 @@
                     @elseif($status === 'PROCESS_PO')
                         {{-- PPIC can set to Pending from Process --}}
                         @can('set pending purchase orders')
-                            <form action="{{ route($routePrefix . '.set-pending', $purchaseOrder->id) }}" method="POST" style="display:inline-block;">
-                                @csrf
-                                <button type="submit" class="btn btn-warning" onclick="return confirm('Set Purchase Order ini ke Pending?')">Set Pending</button>
-                            </form>
+                            <button type="button" class="btn btn-warning btn-open-pending" data-url="{{ route($routePrefix . '.set-pending', $purchaseOrder->id) }}">Set Pending</button>
                         @endcan
                         
                         {{-- PPIC/Regis can Complete (Process → Done) --}}
@@ -690,6 +689,34 @@
                 <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
                 <button type="button" class="btn btn-primary" id="btnSaveNote"><i class="fa fa-save"></i> Simpan</button>
             </div>
+        </div>
+    </div>
+</div>
+
+{{-- Modal Set Pending --}}
+<div class="modal fade" id="pendingModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-clock-o"></i> Set Purchase Order ke Pending</h4>
+            </div>
+            <form id="pendingForm">
+                @csrf
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Keterangan / Note</label>
+                        <textarea id="pending-note" class="form-control" rows="4" placeholder="Catatan untuk purchase order ini (mengisi/memperbarui field note PO)">{{ $purchaseOrder->note }}</textarea>
+                    </div>
+                    <div class="alert alert-warning" style="margin-bottom:0;">
+                        <i class="fa fa-info-circle"></i> PO akan di-set ke status <strong>Pending</strong>.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning" id="btnSetPending"><i class="fa fa-clock-o"></i> Set Pending</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -1245,6 +1272,45 @@ $('#btnSaveNote').on('click', function() {
 
 $('#noteModal').on('hidden.bs.modal', function() {
     $('#note-input').val('{{ $purchaseOrder->note }}');
+});
+
+// ── Set Pending dengan Modal ─────────────────────────────────────
+var pendingUrl = null;
+
+$(document).on('click', '.btn-open-pending', function() {
+    pendingUrl = $(this).data('url');
+    $('#pendingForm')[0].reset();
+    $('#pending-note').val('{{ $purchaseOrder->note }}');
+    $('#pendingModal').modal('show');
+});
+
+$('#pendingForm').on('submit', function(e) {
+    e.preventDefault();
+    if (!pendingUrl) return;
+    var note = $('#pending-note').val();
+    var btn = $('#btnSetPending');
+    btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+    $.post(pendingUrl, {
+        _token: '{{ csrf_token() }}',
+        note: note
+    }).done(function(res) {
+        $('#pendingModal').modal('hide');
+        Swal.fire({
+            icon: 'success',
+            title: 'Berhasil',
+            text: res.message || 'PO berhasil di-set ke Pending.',
+            showConfirmButton: false,
+            timer: 1500
+        }).then(function() {
+            window.location.reload();
+        });
+    }).fail(function(xhr) {
+        var msg = xhr.responseJSON?.message || xhr.responseJSON?.error || 'Terjadi kesalahan saat meng-set Pending.';
+        Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+    }).always(function() {
+        btn.prop('disabled', false).html('<i class="fa fa-clock-o"></i> Set Pending');
+    });
 });
 </script>
 @endpush
