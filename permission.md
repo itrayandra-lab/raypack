@@ -129,4 +129,10 @@
 85. `export invoices` — export data invoices
 
 ## R&D — HALAL
+
 86. `view halal` — akses halaman index dan detail (show) data halal
+87. `view halal produk` — akses data halal produk
+88. `view halal bahan baku` — akses data halal bahan baku
+89. `view formula bahan produk` — akses data formula bahan produk
+90. `update halal produk` — mengubah data halal produk
+91. `update halal bahan baku` — mengubah data halal bahan baku

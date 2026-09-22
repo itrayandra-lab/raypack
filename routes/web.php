@@ -33,7 +33,7 @@ use App\Http\Controllers\Admin\LogisticsLab\UomController;
 use App\Http\Controllers\Admin\LogisticsLab\WarehouseController;
 use App\Http\Controllers\Admin\Marketing\BpomController;
 use App\Http\Controllers\Admin\Marketing\GuidanceController;
-use App\Http\Controllers\Admin\Marketing\HalalController;
+use App\Http\Controllers\Admin\Halal\HalalController;
 use App\Http\Controllers\Admin\Marketing\SampleRequestController as MarketingSampleRequestController;
 use App\Http\Controllers\Admin\MasterData\AttributeController;
 use App\Http\Controllers\Admin\MasterData\AttributeGroupController;
@@ -723,11 +723,19 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('guidance/customers-by-brand/{brandId}', [GuidanceController::class, 'getCustomersByBrand'])->name('guidance.customers-by-brand');
         Route::get('guidance/doc-number/{brandId}',         [GuidanceController::class, 'getDocNumber'])->name('guidance.doc-number');
         Route::post('guidance/{guidance}/share',            [GuidanceController::class, 'share'])->name('guidance.share')->middleware('permission:view guidance');
+    });
 
-        # Halal Produk & BB
-        Route::get('halal',                                 [HalalController::class, 'index'])->name('halal.index')->middleware('permission:view halal');
-        Route::get('halal/products-data',                   [HalalController::class, 'dataProducts'])->name('halal.products-data')->middleware('permission:view halal');
-        Route::get('halal/ingredients-data',                [HalalController::class, 'dataIngredients'])->name('halal.ingredients-data')->middleware('permission:view halal');
+    # Halal Produk & BB
+    Route::prefix('halal')->name('halal.')->middleware('permission:view halal')->group(function () {
+        Route::get('/',                                  [HalalController::class, 'index'])->name('index');
+        Route::get('products-data',                      [HalalController::class, 'dataProducts'])->name('products-data');
+        Route::get('ingredients-data',                   [HalalController::class, 'dataIngredients'])->name('ingredients-data');
+        Route::get('product/{product}',                  [HalalController::class, 'productDoc'])->name('product-doc');
+        Route::post('product/{product}',                 [HalalController::class, 'updateProductDoc'])->name('update-product-doc');
+        Route::get('ingredient/{ingredient}',            [HalalController::class, 'ingredientDoc'])->name('ingredient-doc');
+        Route::post('ingredient/{ingredient}',           [HalalController::class, 'updateIngredientDoc'])->name('update-ingredient-doc');
+        Route::get('formulasi-data',                     [HalalController::class, 'dataFormulasi'])->name('formulasi-data');
+        Route::get('formulasi/{product}',                [HalalController::class, 'formulasiDetail'])->name('formulasi-detail');
     });
 
     # Logistics & Lab management

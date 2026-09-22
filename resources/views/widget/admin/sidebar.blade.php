@@ -437,7 +437,7 @@
                         @endcan
                         @can('view halal')
                         <li>
-                            <a class="{{ isActive($page, 'Halal Produk & BB') }}" href="{{ route('marketing.halal.index') }}">
+                            <a class="{{ isActive($page, 'Halal Produk & BB') }}" href="{{ route('halal.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Halal Produk &amp; BB
                             </a>
                         </li>

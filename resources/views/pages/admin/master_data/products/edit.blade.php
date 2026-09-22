@@ -106,87 +106,65 @@
                                 </div>
                             </div>
 
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="pendaftar_bpom">Pendaftar BPOM <span class="text-danger">*</span></label>
-                                        <input type="text" 
-                                               class="form-control" 
-                                               id="pendaftar_bpom" 
-                                               name="pendaftar_bpom" 
-                                               list="pendaftar-list"
-                                               value="{{ $product->pendaftar_bpom }}"
-                                               placeholder="Ketik atau pilih nama pendaftar"
-                                               required>
-                                        <datalist id="pendaftar-list">
-                                            @foreach($companies as $company)
-                                                <option value="{{ $company->nama }}">
-                                            @endforeach
-                                        </datalist>
-                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Ketik nama pendaftar atau pilih dari saran yang muncul</small>
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="no_bpom">No BPOM</label>
-                                        <input type="text" class="form-control" id="no_bpom" name="no_bpom" 
-                                               value="{{ $product->no_bpom }}" placeholder="Masukkan nomor BPOM">
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="no_halal">No Halal</label>
-                                        <input type="text" class="form-control" id="no_halal" name="no_halal" 
-                                               value="{{ $product->no_halal }}" placeholder="Masukkan nomor Halal">
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="no_kemenkes">No Kemenkes</label>
-                                        <input type="text" class="form-control" id="no_kemenkes" name="no_kemenkes" 
-                                               value="{{ $product->no_kemenkes }}" placeholder="Masukkan nomor Kemenkes">
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <!-- Masa Berlaku & Bukti File -->
-                            <div class="panel panel-info">
+                            <!-- Nomor Legal Produk (Pendaftar + Nomor + Masa Berlaku & Bukti File) -->
+                            <div class="panel panel-default">
                                 <div class="panel-heading">
-                                    <h4 class="panel-title">Masa Berlaku &amp; Bukti File Nomor Legal</h4>
+                                    <h4 class="panel-title"><i class="fa fa-certificate"></i> Nomor Legal Produk</h4>
                                 </div>
                                 <div class="panel-body">
                                     @php
-                                        $validityTypes = [
-                                            'bpom' => 'No BPOM',
-                                            'halal' => 'No Halal',
-                                            'kemenkes' => 'No Kemenkes',
+                                        $legalTypes = [
+                                            'bpom' => ['label' => 'No BPOM', 'placeholder' => 'Masukkan nomor BPOM'],
+                                            'halal' => ['label' => 'No Halal', 'placeholder' => 'Masukkan nomor Halal'],
+                                            'kemenkes' => ['label' => 'No Kemenkes', 'placeholder' => 'Masukkan nomor Kemenkes'],
                                         ];
                                     @endphp
-                                    @foreach($validityTypes as $vtype => $vlabel)
-                                        <div class="row" style="margin-bottom:15px;">
+
+                                    @foreach($legalTypes as $vtype => $vconf)
+                                        <div class="row" style="border-top:1px solid #eee;padding-top:12px;margin-top:12px;">
                                             <div class="col-md-12">
-                                                <strong class="text-primary">Masa Berlaku {{ $vlabel }}</strong>
+                                                <strong class="text-primary" @if($vtype === 'bpom') id="no-bpom-heading" @endif><i class="fa fa-certificate" style="margin-right:3px;"></i>{{ $vconf['label'] }}</strong>
                                             </div>
+                                            @if($vtype === 'bpom')
+                                                <div class="col-md-12">
+                                                    <div class="form-group" style="margin-bottom:10px;">
+                                                        <label for="pendaftar_bpom">Pendaftar BPOM <span class="text-danger">*</span></label>
+                                                        <input type="text" class="form-control" id="pendaftar_bpom" name="pendaftar_bpom"
+                                                               list="pendaftar-list" value="{{ $product->pendaftar_bpom }}"
+                                                               placeholder="Ketik atau pilih nama pendaftar" required>
+                                                        <datalist id="pendaftar-list">
+                                                            @foreach($companies as $company)
+                                                                <option value="{{ $company->nama }}">
+                                                            @endforeach
+                                                        </datalist>
+                                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Ketik nama pendaftar atau pilih dari saran yang muncul</small>
+                                                    </div>
+                                                </div>
+                                            @endif
                                             <div class="col-md-4">
-                                                <div class="form-group">
-                                                    <label for="{{ $vtype }}_start_date">{{ $vlabel }} - Mulai Berlaku</label>
+                                                <div class="form-group" style="margin-bottom:10px;">
+                                                    <label for="no_{{ $vtype }}">Nomor</label>
+                                                    <input type="text" class="form-control" id="no_{{ $vtype }}" name="no_{{ $vtype }}"
+                                                           value="{{ $product->{'no_'.$vtype} }}" placeholder="{{ $vconf['placeholder'] }}">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <div class="form-group" style="margin-bottom:10px;">
+                                                    <label for="{{ $vtype }}_start_date">Mulai Berlaku</label>
                                                     <input type="date" class="form-control" id="{{ $vtype }}_start_date" name="{{ $vtype }}_start_date"
                                                            value="{{ $product->{$vtype.'_start_date'} ? \Illuminate\Support\Carbon::parse($product->{$vtype.'_start_date'})->format('Y-m-d') : '' }}">
                                                 </div>
                                             </div>
-                                            <div class="col-md-4">
-                                                <div class="form-group">
-                                                    <label for="{{ $vtype }}_end_date">{{ $vlabel }} - Sampai Dengan</label>
+                                            <div class="col-md-2">
+                                                <div class="form-group" style="margin-bottom:10px;">
+                                                    <label for="{{ $vtype }}_end_date">Sampai Dengan</label>
                                                     <input type="date" class="form-control" id="{{ $vtype }}_end_date" name="{{ $vtype }}_end_date"
                                                            value="{{ $product->{$vtype.'_end_date'} ? \Illuminate\Support\Carbon::parse($product->{$vtype.'_end_date'})->format('Y-m-d') : '' }}">
                                                 </div>
                                             </div>
                                             <div class="col-md-4">
-                                                <div class="form-group">
-                                                    <label for="{{ $vtype }}_attachment">{{ $vlabel }} - Bukti File</label>
+                                                <div class="form-group" style="margin-bottom:10px;">
+                                                    <label for="{{ $vtype }}_attachment">Bukti File</label>
                                                     @if($product->{$vtype.'_attachment'})
                                                         <div style="margin-bottom:5px;">
                                                             <a href="{{ asset('storage/' . $product->{$vtype.'_attachment'}) }}" target="_blank" class="text-primary">
@@ -195,14 +173,14 @@
                                                         </div>
                                                     @endif
                                                     <input type="file" class="form-control" id="{{ $vtype }}_attachment" name="{{ $vtype }}_attachment" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
-                                                    <small class="text-muted">PDF/DOC/JPG max 10MB. Kosongkan jika tidak diganti.</small>
+                                                    <small class="text-muted">PDF/DOC/JPG - max 10MB</small>
                                                 </div>
                                             </div>
                                         </div>
                                     @endforeach
                                 </div>
                             </div>
-                            
+
                             <div class="form-group">
                                 <label for="description">Deskripsi Produk</label>
                                 <textarea class="form-control" id="description" name="description" rows="3" 

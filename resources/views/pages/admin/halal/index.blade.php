@@ -17,6 +17,10 @@
                         <i class="fa fa-flask sidebar-menu-icon"></i>
                         <span class="sidebar-menu-label">Bahan Baku</span>
                     </a>
+                    <a href="javascript:void(0)" class="sidebar-menu-item" data-step="formulasi">
+                        <i class="fa fa-code-fork sidebar-menu-icon"></i>
+                        <span class="sidebar-menu-label">Formulasi Bahan Produk</span>
+                    </a>
                 </div>
             </div>
 
@@ -29,10 +33,13 @@
                     </div>
                     <div id="halal-detail-body">
                         <div class="halal-panel" id="halal-panel-produk">
-                            @include('pages.admin.marketing.halal.partials.products-table')
+                            @include('pages.admin.halal.partials.products-table')
                         </div>
                         <div class="halal-panel" id="halal-panel-bb" style="display:none;">
-                            @include('pages.admin.marketing.halal.partials.bahan-baku-table')
+                            @include('pages.admin.halal.partials.bahan-baku-table')
+                        </div>
+                        <div class="halal-panel" id="halal-panel-formulasi" style="display:none;">
+                            @include('pages.admin.halal.partials.formulasi-table')
                         </div>
                     </div>
                 </div>
@@ -151,7 +158,7 @@ $(function() {
     function getSb() {
         const params = new URLSearchParams(window.location.search);
         const sb = params.get('sb');
-        return (sb === 'bb' || sb === 'produk') ? sb : 'produk';
+        return (sb === 'bb' || sb === 'produk' || sb === 'formulasi') ? sb : 'produk';
     }
 
     function activateStep(step, updateUrl) {
