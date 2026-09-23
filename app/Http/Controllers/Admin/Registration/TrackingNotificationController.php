@@ -61,7 +61,7 @@ class TrackingNotificationController extends Controller
                     $cat->whereIn('code', ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG']);
                 })
                 ->whereHas('statusOrder', function($status) {
-                    $status->where('code', '!=', 'DRAFT_PO');
+                    $status->whereIn('code', ['CONFIRM_PO', 'CONFIRMED_PO']);
                 });
             })
             ->orderBy('t_purchase_orders_items.id', 'desc');
@@ -256,7 +256,7 @@ class TrackingNotificationController extends Controller
                 $cat->whereIn('code', ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG']);
             })
             ->whereHas('statusOrder', function($status) {
-                $status->where('code', '!=', 'DRAFT_PO');
+                $status->whereIn('code', ['CONFIRM_PO', 'CONFIRMED_PO']);
             });
         });
         
@@ -308,6 +308,10 @@ class TrackingNotificationController extends Controller
 
         if (!$item->purchaseOrder->category || !in_array($item->purchaseOrder->category->code, ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG'])) {
             abort(404, 'Item not found in registration category');
+        }
+
+        if (!$item->purchaseOrder->statusOrder || !in_array($item->purchaseOrder->statusOrder->code, ['CONFIRM_PO', 'CONFIRMED_PO'])) {
+            abort(404, 'Item status is not confirmed');
         }
 
         $bpomData = null;
