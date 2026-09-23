@@ -9,6 +9,15 @@
 
 <div class="row">
     <div class="col-md-12">
+        <div class="alert alert-info">
+            <i class="fa fa-info-circle"></i>
+            <strong>Informasi</strong>
+            <ul style="margin:10px 0 0 18px;line-height:1.7;">
+                <li><strong>No. Formulasi</strong> dapat dikosongkan apabila nomor formulasi belum ditetapkan atau masih dalam proses finalisasi. Nomor formulasi dapat dilengkapi setelah data sudah fix.</li>
+                <li><strong>Invoice</strong> tetap dapat dibuat meskipun No. Formulasi belum tersedia, selama data lain yang dibutuhkan untuk pembuatan invoice sudah lengkap.</li>
+                <li><strong>Pengajuan Halal</strong> untuk produk yang akan diajukan wajib dibuatkan <strong>PO (Purchase Order)</strong> terlebih dahulu sebagai dasar proses pengajuan halal.</li>
+            </ul>
+        </div>
         <form action="{{ route('purchase-orders-in.store') }}" method="POST" id="po-form">
             @csrf
             <input type="hidden" name="type" value="in">
