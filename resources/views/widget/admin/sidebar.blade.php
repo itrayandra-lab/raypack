@@ -941,10 +941,10 @@
                 @endcanany
 
                 {{-- Report --}}
-                @canany(['view report sample request', 'view report formulasi', 'view report feedback sample', 'view report purchase order', 'view invoices'])
+                @canany(['view report sample request', 'view report formulasi', 'view report feedback sample', 'view report purchase order', 'view invoices', 'view report wh-ing'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Feedback Sample', 'Report Purchase Order', 'Report Invoice']) }}">
+                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Feedback Sample', 'Report Purchase Order', 'Report Invoice', 'Report Gudang BB']) }}">
                         <i class="fa fa-bar-chart"></i> <span>Report</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -973,6 +973,13 @@
                         <li>
                             <a class="{{ isActive($page, 'Report Purchase Order') }}" href="{{ route('report.purchase-order.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Purchase Order
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view report wh-ing')
+                        <li>
+                            <a class="{{ isActive($page, 'Report Gudang BB') }}" href="{{ route('report.bahan-baku.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Gudang BB
                             </a>
                         </li>
                         @endcan

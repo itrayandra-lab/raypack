@@ -135,3 +135,7 @@
 89. `view formula bahan produk` — akses data formula bahan produk
 90. `update halal produk` — mengubah data halal produk
 91. `update halal bahan baku` — mengubah data halal bahan baku
+
+## REPORT GUDANG BB
+92. `view report wh-ing` — Akses menu & lihat Report Gudang BB (Rekap, Mutasi, Pergerakan, Opname, grafik) + cetak PDF
+93. `export report wh-ing` — Export/download data Report Gudang BB (Export Excel)

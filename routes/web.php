@@ -915,6 +915,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('invoice/rekap-detail', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'rekapDetail'])->name('invoice.rekap-detail');
         Route::get('invoice/invoice-detail', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'rekapInvoiceDetail'])->name('invoice.invoice-detail');
         Route::get('invoice/search-customers', [\App\Http\Controllers\Admin\Report\InvoiceReportController::class, 'searchCustomers'])->name('invoice.search-customers');
+        Route::get('bahan-baku', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'index'])->name('bahan-baku.index')->middleware('permission:view report wh-ing');
+        Route::get('bahan-baku/export-excel', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'exportExcel'])->name('bahan-baku.export-excel')->middleware('permission:export report wh-ing');
+
+        Route::get('bahan-baku/print-pdf', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'printPdf'])->name('bahan-baku.print-pdf')->middleware('permission:view report wh-ing');
+        Route::get('bahan-baku/charts', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'charts'])->name('bahan-baku.charts')->middleware('permission:view report wh-ing');
+        Route::get('bahan-baku/search-items', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'searchItems'])->name('bahan-baku.search-items')->middleware('permission:view report wh-ing');
     });
 
     # Warehouse Management — Gudang Bahan Baku
