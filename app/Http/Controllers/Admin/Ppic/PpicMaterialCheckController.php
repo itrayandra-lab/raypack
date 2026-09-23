@@ -57,7 +57,7 @@ class PpicMaterialCheckController extends Controller
         if ($request->ajax()) {
             $query = PurchaseOrderItem::with(['purchaseOrder.customer', 'product.brand', 'formula', 'uom', 'materialChecks.reserves.stock.ingredientTechnical', 'materialChecks.creator', 'materialChecks.uom'])
                 ->whereHas('purchaseOrder.category', function ($q) {
-                    $q->where('code', 'LIKE', '%FG%')->orWhere('name', 'LIKE', '%Finish Good%');
+                    $q->where('code', 'FG')->orWhere('name', 'Finish Good');
                 })
                 ->whereHas('purchaseOrder.statusOrder', function ($q) {
                     $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
@@ -317,7 +317,7 @@ class PpicMaterialCheckController extends Controller
         $page = 'PPIC - Cek Kebutuhan Bahan Baku';
 
         $baseQuery = PurchaseOrderItem::whereHas('purchaseOrder.category', function ($q) {
-            $q->where('code', 'LIKE', '%FG%')->orWhere('name', 'LIKE', '%Finish Good%');
+            $q->where('code', 'FG')->orWhere('name', 'Finish Good');
         })->whereHas('purchaseOrder.statusOrder', function ($q) {
             $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
         });

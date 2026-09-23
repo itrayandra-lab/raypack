@@ -36,7 +36,7 @@ class PpicPackagingCheckController extends Controller
         if ($request->ajax()) {
             $query = PurchaseOrderItem::with(['purchaseOrder.customer', 'purchaseOrder.packagingChecks.details.stockReserve', 'purchaseOrder.packagingChecks.uom', 'product.brand', 'formula', 'uom'])
                 ->whereHas('purchaseOrder.category', function ($q) {
-                    $q->where('code', 'LIKE', '%FG%')->orWhere('name', 'LIKE', '%Finish Good%');
+                    $q->where('code', 'FG')->orWhere('name', 'Finish Good');
                 })
                 ->whereHas('purchaseOrder.statusOrder', function ($q) {
                     $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
@@ -286,7 +286,7 @@ class PpicPackagingCheckController extends Controller
         $page = 'PPIC - Cek Kebutuhan Kemasan';
 
         $baseQuery = PurchaseOrderItem::whereHas('purchaseOrder.category', function ($q) {
-            $q->where('code', 'LIKE', '%FG%')->orWhere('name', 'LIKE', '%Finish Good%');
+            $q->where('code', 'FG')->orWhere('name', 'Finish Good');
         })->whereHas('purchaseOrder.statusOrder', function ($q) {
             $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
         });
