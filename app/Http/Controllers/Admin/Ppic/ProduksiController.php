@@ -2212,10 +2212,6 @@ class ProduksiController extends Controller
             ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
                 ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
                 ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
-                ->leftJoin('t_formula_specification as fs', function($j) {
-                    $j->on('f.id', '=', 'fs.formula_id');
-                })
-                ->leftJoin('m_packaging_type as pt', 'fs.packaging_type_id', '=', 'pt.id')
             ->orderBy('pi.created_at')
 
             ->when($request->filled('date_start'), fn($q) => $q->where('pi.production_date', '>=', $request->date_start))
