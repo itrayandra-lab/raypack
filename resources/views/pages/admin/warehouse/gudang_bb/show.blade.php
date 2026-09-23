@@ -128,8 +128,13 @@
 
         {{-- Riwayat Pergerakan Stok --}}
         <div class="panel panel-default">
-            <div class="panel-heading">
+            <div class="panel-heading" style="position:relative">
                 <h3 class="panel-title">Riwayat Pergerakan Stok</h3>
+                <div class="panel-options" style="position:absolute; right:15px; top:8px">
+                    <a href="{{ route('warehouse.gudang-bb.export-movements', $stock->id) }}" class="btn btn-sm btn-success">
+                        <i class="fa fa-file-excel-o"></i> Export Excel
+                    </a>
+                </div>
             </div>
             <div class="panel-body">
                 <div class="table-responsive">

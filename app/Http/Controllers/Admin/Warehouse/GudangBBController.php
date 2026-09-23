@@ -1037,6 +1037,26 @@ class GudangBBController extends Controller
     }
 
     /**
+     * Export riwayat pergerakan stok detail stock ke file Excel.
+     */
+    public function exportMovements(Stock $stock)
+    {
+        abort_unless(auth()->user()->can('wh-ing.stock.view'), 403);
+        abort_if($stock->warehouses_category !== 'Gudang Bahan Baku', 404);
+
+        $movements = $stock->movements()
+            ->orderBy('transaction_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        if ($movements->isEmpty()) {
+            return back()->with('error', 'Tidak ada data pergerakan stok untuk diexport.');
+        }
+
+        return (new \App\Exports\StockMovementExport())->download($movements, $stock);
+    }
+
+    /**
      * Daftar riwayat pengeluaran Gudang BB dari StockMovement.
      */
     public function pengeluaran(Request $request)
