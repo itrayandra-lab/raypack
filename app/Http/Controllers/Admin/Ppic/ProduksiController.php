@@ -98,7 +98,10 @@ class ProduksiController extends Controller
                 ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
                 ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
                 ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
-                ->leftJoin('t_formula_specification as fs', 'f.id', '=', 'fs.formula_id')
+                ->leftJoin('t_formula_specification as fs', function ($j) {
+                    $j->on('f.id', '=', 'fs.formula_id')
+                      ->whereRaw('fs.id = (SELECT fs2.id FROM t_formula_specification fs2 WHERE fs2.formula_id = f.id ORDER BY (fs2.packaging_type_id IS NULL) ASC, fs2.id ASC LIMIT 1)');
+                })
                 ->leftJoin('m_packaging_type as pt', 'fs.packaging_type_id', '=', 'pt.id')
                 ->orderByRaw('CASE WHEN pi.production_date IS NULL THEN 0 ELSE 1 END')
                 ->orderByDesc('pi.created_at');
@@ -386,7 +389,10 @@ class ProduksiController extends Controller
                 ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
                 ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
                 ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
-                ->leftJoin('t_formula_specification as fs', 'f.id', '=', 'fs.formula_id')
+                ->leftJoin('t_formula_specification as fs', function ($j) {
+                    $j->on('f.id', '=', 'fs.formula_id')
+                      ->whereRaw('fs.id = (SELECT fs2.id FROM t_formula_specification fs2 WHERE fs2.formula_id = f.id ORDER BY (fs2.packaging_type_id IS NULL) ASC, fs2.id ASC LIMIT 1)');
+                })
                 ->leftJoin('m_packaging_type as pt', 'fs.packaging_type_id', '=', 'pt.id')
                 ->leftJoin('t_penimbangan as pn', 'pn.production_item_id', '=', 'pi.id')
                 ->where(function($q) {
@@ -1286,8 +1292,7 @@ class ProduksiController extends Controller
         $mapped = $checks->getCollection()->filter(function ($c) use ($unlimitedMasterIds) {
             $oldProduced = $c->productions()->sum('qty_production');
             $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');
-            $remaining = $c->qty_produksi - $oldProduced - $pivotProduced;
-            if ($remaining <= 0) return false;
+            $remaining = (float) $c->qty_produksi - (float) $oldProduced - (float) $pivotProduced;
 
             $formulaDetails = $c->formula->details ?? collect();
             $totalIngredients = $formulaDetails->count();
@@ -1302,7 +1307,9 @@ class ProduksiController extends Controller
             $cukupCount = $bookedIngredientIds->merge($checkUnlimited)->unique()->count();
             $pct = $cukupCount / $totalIngredients;
 
-            return $pct >= 0.6;
+            // Tampilkan check yang sudah habis (sisa 0) juga, ditandai di front-end.
+            // Check yang masih punya sisa hanya muncul jika booking bahan >= 60%.
+            return ($remaining <= 0) || $pct >= 0.6;
         })->map(function ($c) use ($unlimitedMasterIds) {
             $oldProduced = $c->productions()->sum('qty_production');
             $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');
@@ -1340,6 +1347,8 @@ class ProduksiController extends Controller
                 'uom_id' => $c->uom_id,
                 'qty_po' => $c->poItem->qty ?? 0,
                 'qty_remaining' => $qty,
+                'remaining' => (float) $remaining,
+                'is_exhausted' => (float) $remaining <= 0,
                 'qty_prod' => $c->qty_produksi,
                 'po_id' => $c->po_id,
                 'po_item_id' => $c->po_item_id,

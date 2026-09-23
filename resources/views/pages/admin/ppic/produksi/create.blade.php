@@ -218,6 +218,9 @@
 #modal-body tr:hover { background-color: #e8f4fd !important; }
 #modal-body tr.row-checked { background-color: #d9edf7 !important; }
 #modal-body tr.row-checked:hover { background-color: #c4e4f5 !important; }
+#modal-body tr.row-exhausted { background-color: #f4f4f4 !important; color: #999; cursor: default; }
+#modal-body tr.row-exhausted:hover { background-color: #f4f4f4 !important; }
+#modal-body tr.row-exhausted .check-item { opacity: .35; }
 </style>
 @endpush
 
@@ -282,23 +285,29 @@ $(document).ready(function () {
                 }
 
                 $.each(res.results, function (i, d) {
-                    var isChecked = !!selectedChecks[d.id];
+                    var exhausted = (typeof d.remaining !== 'undefined' && d.remaining <= 0) || parseFloat(d.qty_remaining || 0) <= 0;
+                    var isChecked = !!selectedChecks[d.id] && !exhausted;
                     var checked = isChecked ? 'checked' : '';
-                    var rowClass = isChecked ? ' class="row-checked"' : '';
+                    var rowClass = exhausted ? 'row-exhausted' : (isChecked ? 'row-checked' : '');
+                    rowClass = rowClass ? ' class="' + rowClass + '"' : '';
+                    var disabled = exhausted ? ' disabled' : '';
                     var oh = (d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-';
                     var bahan = (d.bb_cukup || 0) + ' cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' kurang' : '');
                     var prodUomRow = (d.uom === 'kg' || d.uom === 'L') ? d.uom : 'gr';
                     var totalProd = d.total_produksi
                         ? '<strong class="text-primary">' + d.total_produksi.toLocaleString('id-ID') + '</strong> <small class="text-muted">' + prodUomRow + '</small>'
                         : '-';
+                    var sisaBadge = exhausted
+                        ? ' <span class="label label-default" style="font-size:10px;">Sisa 0</span> <span class="label label-info" style="font-size:10px;">Sudah diproduksi</span>'
+                        : '';
                     var row = '<tr' + rowClass + '>' +
                         '<td class="text-center">' +
-                            '<input type="checkbox" class="check-item" value="' + d.id + '" id="check-' + d.id + '" ' + checked + '>' +
+                            '<input type="checkbox" class="check-item" value="' + d.id + '" id="check-' + d.id + '" ' + checked + disabled + '>' +
                         '</td>' +
                         '<td><strong>' + (d.po || '-') + '</strong></td>' +
                         '<td>' + (d.product || '-') + '</td>' +
                         '<td>' + (d.formula || '-') + '</td>' +
-                        '<td>' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</td>' +
+                        '<td>' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + sisaBadge + '</td>' +
                         '<td><i class="fa fa-flask text-primary" style="margin-right:3px;"></i>' + totalProd + '</td>' +
                         '<td>' + oh + '</td>' +
                         '<td>' + bahan + '</td>' +
@@ -378,8 +387,8 @@ $(document).ready(function () {
 
     $('#check-all').on('change', function () {
         var checked = $(this).is(':checked');
-        $('#modal-body .check-item').prop('checked', checked);
-        $('#modal-body tr').toggleClass('row-checked', checked);
+        $('#modal-body .check-item').not(':disabled').prop('checked', checked);
+        $('#modal-body tr:not(.row-exhausted)').toggleClass('row-checked', checked);
         updateModalButtons();
     });
 
@@ -391,6 +400,7 @@ $(document).ready(function () {
     $(document).on('click', '#modal-body tr', function (e) {
         if ($(e.target).closest('input, a, button, select').length) return;
         var cb = $(this).find('.check-item');
+        if (cb.is(':disabled')) return;
         cb.prop('checked', !cb.is(':checked')).trigger('change');
     });
 
@@ -836,7 +846,7 @@ $(document).ready(function () {
         var wait = setInterval(function () {
             if ($('#modal-body .check-item').length > 0 && !$('#modal-loading').is(':visible')) {
                 clearInterval(wait);
-                $('#modal-body .check-item').each(function () {
+                $('#modal-body .check-item').not(':disabled').each(function () {
                     $(this).prop('checked', selectedChecks[$(this).val()] !== undefined);
                 });
                 setTimeout(function () {
