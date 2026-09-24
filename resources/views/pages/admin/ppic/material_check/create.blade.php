@@ -406,7 +406,7 @@
                                                 @endif
                                             </td>
                                             <td>
-                                                {{ rtrim(rtrim(number_format((float) $detail->percentage, 3, ',', '.'), '0'), ',') }}%
+                                                {{ rtrim(rtrim(number_format((float) $detail->percentage, 4, ',', '.'), '0'), ',') }}%
                                             </td>
                                             <td class="col-kebutuhan">-</td>
                                             <td class="col-stok">-</td>

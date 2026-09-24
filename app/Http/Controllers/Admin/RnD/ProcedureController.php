@@ -289,7 +289,7 @@ class ProcedureController extends Controller
             'trial_no' => $formula->trial_no,
             'status' => $formula->status_label,
             'netto' => rtrim(rtrim(number_format($formula->netto, 3), '0'), '.') . ' ' . $formula->unit,
-            'total_percentage' => rtrim(rtrim(number_format($formula->total_percentage, 3), '0'), '.'),
+            'total_percentage' => rtrim(rtrim(number_format($formula->total_percentage, 4), '0'), '.'),
             'specification' => [
                 'form' => $spec->form_types ?? '-',
                 'color' => $spec->color ?? '-',

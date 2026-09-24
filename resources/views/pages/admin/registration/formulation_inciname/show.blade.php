@@ -204,7 +204,7 @@
                                 <tfoot>
                                     <tr class="bg-light">
                                         <td colspan="4" class="text-right"><strong>TOTAL</strong></td>
-                                        <td class="text-right"><strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</strong></td>
+                                        <td class="text-right"><strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 4, ',', '.'), '0'), ',') }}%</strong></td>
                                         <td></td>
                                     </tr>
                                 </tfoot>

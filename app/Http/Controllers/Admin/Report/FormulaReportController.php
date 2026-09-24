@@ -230,7 +230,7 @@ class FormulaReportController extends Controller
         if ($v === null || $v === '') return '-';
         $v = (float) $v;
         if ($v == (int) $v) return (int) $v;
-        return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        return rtrim(rtrim(number_format($v, 4, ',', '.'), '0'), ',');
     }
 
     public function searchCustomers(Request $request)

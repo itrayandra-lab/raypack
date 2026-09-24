@@ -102,8 +102,8 @@ class FormulaController extends Controller
                 $formulator = $row->formulator ? $row->formulator->name : '-';
                 $operator = $row->operator ? $row->operator->name : '-';
                 $percentage = $row->total_percentage == 100 ? 
-                    '<span class="text-success"><strong>' . rtrim(rtrim(number_format($row->total_percentage, 3), '0'), '.') . '%</strong></span>' :
-                    '<span class="text-warning"><strong>' . rtrim(rtrim(number_format($row->total_percentage, 3), '0'), '.') . '%</strong></span>';
+                    '<span class="text-success"><strong>' . rtrim(rtrim(number_format($row->total_percentage, 4), '0'), '.') . '%</strong></span>' :
+                    '<span class="text-warning"><strong>' . rtrim(rtrim(number_format($row->total_percentage, 4), '0'), '.') . '%</strong></span>';
 
                 $netto = rtrim(rtrim(number_format($row->netto, 3), '0'), '.');
 

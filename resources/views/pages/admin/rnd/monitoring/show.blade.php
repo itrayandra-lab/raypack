@@ -391,7 +391,7 @@
                                                         <td>
                                                             @can('view formulas percentage')
                                                             <span class="{{ $formula->total_percentage == 100 ? 'text-success' : 'text-warning' }}">
-                                                                <strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</strong>
+<strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 4, ',', '.'), '0'), ',') }}%</strong>
                                                             </span>
                                                             @if($formula->total_percentage != 100)
                                                                 <small class="text-muted">(Belum 100%)</small>
@@ -451,7 +451,7 @@
                                                 <table class="table table-bordered">
                                                     <tr>
                                                         <td width="40%"><strong>Total Berat</strong></td>
-                                                        <td>{{ rtrim(rtrim(number_format($formula->details->sum('quantity_weighted'), 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}</td>
+                                                        <td>{{ rtrim(rtrim(number_format($formula->details->sum('quantity_weighted'), 4, ',', '.'), '0'), ',') }} {{ $formula->unit }}</td>
                                                     </tr>
                                                     <tr>
                                                         <td><strong>Jumlah Fase</strong></td>
@@ -606,7 +606,7 @@
                                                                     </td>
                                                                     <td><small>{{ $detail->function->function_name ?? '-' }}</small></td>
                                                                     @can('view formulas percentage')
-                                                                    <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}%</td>
+                                                                    <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 4, ',', '.'), '0'), ',') }}%</td>
                                                                     @endcan
                                                                     <td class="text-center">
                                                                         @if($hasInciname)
@@ -678,7 +678,7 @@
                                                                 @php $hasPct = auth()->user()->can('view formulas percentage'); $hasDetail = auth()->user()->can('view breakdown inciname percentages'); @endphp
                                                                 @if($hasPct)
                                                                 <td colspan="4" class="text-right"><strong>TOTAL</strong></td>
-                                                                <td class="text-right"><strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</strong></td>
+                                                                <td class="text-right"><strong>{{ rtrim(rtrim(number_format($formula->total_percentage, 4, ',', '.'), '0'), ',') }}%</strong></td>
                                                                 @if($hasDetail)
                                                                 <td colspan="2"></td>
                                                                 @else
@@ -757,7 +757,7 @@
                                                            </div>
                                                            <div style="margin-bottom: 8px;">
                                                                <strong style="color: #667eea;">% Bahan dalam Formula:</strong><br>
-                                                               <span style="font-size: 14px; font-weight: bold;">{{ rtrim(rtrim(number_format($detail->percentage, 3, '.', ''), '0'), '.') }}%</span>
+                                                               <span style="font-size: 14px; font-weight: bold;">{{ rtrim(rtrim(number_format($detail->percentage, 4, '.', ''), '0'), '.') }}%</span>
                                                            </div>
                                                        </div>
                                                        <div style="font-size: 12px; color: #495057; padding: 5px;">
@@ -766,7 +766,7 @@
                                                            @php
                                                                $conv = ($detail->percentage / 100) * $inciItem->percentage_breakdown;
                                                                 $convFormatted = rtrim(rtrim(number_format($conv, 12, '.', ''), '0'), '.');
-                                                               $percentBahan = rtrim(rtrim(number_format($detail->percentage, 3, '.', ''), '0'), '.');
+                                                               $percentBahan = rtrim(rtrim(number_format($detail->percentage, 4, '.', ''), '0'), '.');
                                                                 $percentInci = rtrim(rtrim(number_format($inciItem->percentage_breakdown, 12, '.', ''), '0'), '.');
                                                            @endphp
                                                            <div style="background: white; padding: 10px; margin-bottom: 8px; border-left: 3px solid #667eea; border-radius: 3px;">

@@ -37,7 +37,7 @@ class Formula extends Model
     protected $casts = [
         'trial_date' => 'date',
         'netto' => 'decimal:3',
-        'total_percentage' => 'decimal:3'
+        'total_percentage' => 'decimal:4'
     ];
 
     public function sampleRequest()

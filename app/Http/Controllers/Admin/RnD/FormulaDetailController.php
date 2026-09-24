@@ -173,7 +173,7 @@ class FormulaDetailController extends Controller
             'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'function_id' => 'nullable|exists:m_ingredient_function,id',
-            'percentage' => 'required|numeric|min:0.001|max:100',
+            'percentage' => 'required|numeric|min:0.0001|max:100',
             'note_change' => 'nullable|string',
         ]);
 
@@ -250,7 +250,7 @@ class FormulaDetailController extends Controller
             'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'function_id' => 'nullable|exists:m_ingredient_function,id',
-            'percentage' => 'required|numeric|min:0.001|max:100',
+            'percentage' => 'required|numeric|min:0.0001|max:100',
             'note_change' => 'nullable|string',
         ]);
 
@@ -288,6 +288,10 @@ class FormulaDetailController extends Controller
         }
         $this->syncMaterialChecks($formula);
 
+        $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
+            ->with('creator')
+            ->get();
+
         // Cek apakah ada stock reserve yang di-adjust
         $stockAdjusted = false;
         if ($oldIngId === $detail->ingredient_master_id && (float) $oldPercentage !== (float) $request->percentage) {
@@ -302,9 +306,6 @@ class FormulaDetailController extends Controller
             }
         }
 
-        $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
-            ->with('creator')
-            ->get();
         foreach ($relatedChecks as $check) {
             if ($oldIngredient !== $newIngredient) {
                 $this->logDetailHistory(

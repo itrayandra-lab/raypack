@@ -251,7 +251,7 @@
             <th style="width: 20%;">Persentase</th>
         </tr>
         @forelse($formulaDetails as $fd)
-        <tr><td class="center">{{ $loop->iteration }}</td><td class="center">{{ $fd->phase }}</td><td>{{ $fd->ingredientMaster->name ?? $fd->ingredient_master_id }}</td><td class="center">{{ rtrim(rtrim(number_format((float) $fd->percentage, 3, ',', '.'), '0'), ',') }}%</td></tr>
+        <tr><td class="center">{{ $loop->iteration }}</td><td class="center">{{ $fd->phase }}</td><td>{{ $fd->ingredientMaster->name ?? $fd->ingredient_master_id }}</td><td class="center">{{ rtrim(rtrim(number_format((float) $fd->percentage, 4, ',', '.'), '0'), ',') }}%</td></tr>
         @empty
         @endforelse
     </table>

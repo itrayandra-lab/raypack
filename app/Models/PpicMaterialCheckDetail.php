@@ -27,7 +27,7 @@ protected $fillable = [
      ];
 
 protected $casts = [
-         'percentage'         => 'decimal:3',
+         'percentage'         => 'decimal:4',
          'qty_kebutuhan'      => 'decimal:3',
          'selisih_kekurangan' => 'decimal:3',
          'rnd_approved_at'    => 'datetime',

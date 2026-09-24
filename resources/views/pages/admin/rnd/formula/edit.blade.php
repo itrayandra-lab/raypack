@@ -124,7 +124,7 @@
                     <div class="col-md-6">
                         <div class="form-group">
                             <label>Total %</label>
-                            <input type="text" id="total-percentage-header" class="form-control" value="{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%" readonly>
+                            <input type="text" id="total-percentage-header" class="form-control" value="{{ rtrim(rtrim(number_format($formula->total_percentage, 4, ',', '.'), '0'), ',') }}%" readonly>
                         </div>
                     </div>
                     <div class="col-md-6">
@@ -361,7 +361,7 @@
                                 <div class="col-md-2">
                                     <div class="form-group">
                                         <label>Persentase (%) <span class="text-danger">*</span></label>
-                                        <input type="text" name="percentage" class="form-control" placeholder="Contoh: 2,5 atau 2.5" required>
+                                        <input type="text" name="percentage" class="form-control" placeholder="Contoh: 0,0001 / 2,5 / 25" required>
                                     </div>
                                 </div>
                                 <div class="col-md-1">
@@ -431,8 +431,8 @@
                                     </td>
                                     <td>{{ $detail->supplier ? $detail->supplier->full_name : '-' }}</td>
                                     <td>{{ $detail->function->function_name ?? '-' }}</td>
-                                    <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}%</td>
-                                    <td class="text-right">{{ rtrim(rtrim(number_format($detail->quantity_weighted, 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}</td>
+                                    <td class="text-right">{{ rtrim(rtrim(number_format($detail->percentage, 4, ',', '.'), '0'), ',') }}%</td>
+                                    <td class="text-right">{{ rtrim(rtrim(number_format($detail->quantity_weighted, 4, ',', '.'), '0'), ',') }} {{ $formula->unit }}</td>
                                     <td>{{ $detail->note_change ?? '-' }}</td>
                                     <td>
                                         <button type="button" class="btn btn-primary btn-xs edit-ingredient" 
@@ -445,7 +445,7 @@
                                             data-ingredient-status="{{ $ingStatus ?? '' }}"
                                             data-supplier="{{ $detail->supplier_id }}"
                                             data-function="{{ $detail->function_id }}"
-                                            data-percentage="{{ rtrim(rtrim(number_format($detail->percentage, 3, ',', '.'), '0'), ',') }}"
+                                            data-percentage="{{ rtrim(rtrim(number_format($detail->percentage, 4, ',', '.'), '0'), ',') }}"
                                             data-note="{{ $detail->note_change }}">
                                             <i class="fa fa-edit"></i>
                                         </button>
@@ -464,9 +464,9 @@
                         <tfoot id="ingredients-footer">
                             <tr class="bg-light">
                                 <th colspan="6">Total</th>
-                                <th class="text-right" id="total-percentage">{{ rtrim(rtrim(number_format($formula->total_percentage, 3, ',', '.'), '0'), ',') }}%</th>
+                                <th class="text-right" id="total-percentage">{{ rtrim(rtrim(number_format($formula->total_percentage, 4, ',', '.'), '0'), ',') }}%</th>
                                 <th class="text-right" id="total-quantity">
-                                    {{ rtrim(rtrim(number_format($formula->details->sum('quantity_weighted'), 3, ',', '.'), '0'), ',') }} / {{ rtrim(rtrim(number_format($formula->netto, 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}
+                                    {{ rtrim(rtrim(number_format($formula->details->sum('quantity_weighted'), 4, ',', '.'), '0'), ',') }} / {{ rtrim(rtrim(number_format($formula->netto, 3, ',', '.'), '0'), ',') }} {{ $formula->unit }}
                                 </th>
                                 <th colspan="2"></th>
                             </tr>
@@ -769,7 +769,7 @@ $(document).ready(function() {
     let pendingChanges = {};
     let editingDetailId = null;
     
-    function formatNumber(val, decimals = 3) {
+    function formatNumber(val, decimals = 4) {
         if (val === null || val === undefined || isNaN(val)) return '0';
         return new Intl.NumberFormat('id-ID', {
             minimumFractionDigits: 0,
@@ -1459,7 +1459,7 @@ $(document).ready(function() {
     });
     
     function formatNumber(num) {
-        return parseFloat(num).toFixed(3).replace(/\.?0+$/, '').replace('.', ',');
+        return parseFloat(num).toFixed(4).replace(/\.?0+$/, '').replace('.', ',');
     }
 
     // Checkbox select all

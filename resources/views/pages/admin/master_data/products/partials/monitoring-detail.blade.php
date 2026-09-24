@@ -55,7 +55,7 @@
             <div class="col-md-6">
                 <table class="table table-condensed table-borderless">
                     <tr><td width="35%"><strong>Status</strong></td><td>: <span class="badge badge-{{ $data->status === 'release' ? 'success' : ($data->status === 'checking' ? 'warning' : 'default') }}">{{ $data->status_label }}</span></td></tr>
-                    <tr><td><strong>Total %</strong></td><td>: {{ rtrim(rtrim(number_format($data->total_percentage, 3, ',', '.'), '0'), ',') }}%</td></tr>
+                    <tr><td><strong>Total %</strong></td><td>: {{ rtrim(rtrim(number_format($data->total_percentage, 4, ',', '.'), '0'), ',') }}%</td></tr>
                     <tr><td><strong>Netto</strong></td><td>: {{ rtrim(rtrim(number_format($data->netto, 3), '0'), '.') }} {{ $data->unit }}</td></tr>
                     <tr><td><strong>Formulator</strong></td><td>: {{ $data->formulator->name ?? '-' }}</td></tr>
                     <tr><td><strong>Operator</strong></td><td>: {{ $data->operator->name ?? '-' }}</td></tr>

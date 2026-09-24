@@ -290,7 +290,7 @@
                                         @forelse($check->details as $detail)
                                             <tr>
                                                 <td>{{ $detail->ingredientMaster ? $detail->ingredientMaster->name : '-' }}</td>
-                                                <td class="text-center">{{ rtrim(rtrim(number_format($detail->percentage, 3), '0'), '.') }}%</td>
+                                                <td class="text-center">{{ rtrim(rtrim(number_format($detail->percentage, 4), '0'), '.') }}%</td>
                                                 <td class="text-right">{{ QuantityFormatter::formatGoogleSheet($detail->qty_kebutuhan) }} {{ $check->uom ? $check->uom->symbol : '' }}</td>
                                                 <td class="text-center">
                                                     @if($detail->status_ketersediaan === 'CUKUP')
