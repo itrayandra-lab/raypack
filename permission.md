@@ -139,3 +139,7 @@
 ## REPORT GUDANG BB
 92. `view report wh-ing` — Akses menu & lihat Report Gudang BB (Rekap, Mutasi, Pergerakan, Opname, grafik) + cetak PDF
 93. `export report wh-ing` — Export/download data Report Gudang BB (Export Excel)
+
+## REPORT REGISTRASI
+94. `view report registrasi` — Akses menu Report Registrasi (pengajuan BPOM): list & grafik, export Excel (index & export)
+95. `export report registrasi` — Export/download data Report Registrasi (Export Excel)

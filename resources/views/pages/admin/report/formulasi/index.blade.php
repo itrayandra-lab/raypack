@@ -112,7 +112,7 @@
                 <div id="view-chart" style="display:none;">
 
                     {{-- Summary Cards --}}
-                    <div class="row" id="summary-cards" style="margin-bottom:20px;"></div>
+                    <div class="row" id="summary-cards" style="margin-bottom:20px; display:flex; flex-wrap:wrap;"></div>
 
                     {{-- 2 Grafik --}}
                     <div class="row">
@@ -162,6 +162,32 @@
                                     <div id="status-legend" style="margin-top:12px;"></div>
                                     <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
                                         <i class="fa fa-info-circle"></i> <span id="chart-doughnut-info">Proporsi status dari total formulasi</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Grafik Formula APPROVED_REG per Bulan --}}
+                    <div class="row" style="margin-top:20px;">
+                        <div class="col-md-12">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-shield text-danger"></i>
+                                            Jumlah Formula Approved Registration per Bulan
+                                        </h4>
+                                        <button id="btn-download-approved" class="btn btn-danger btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-approved-period-label" style="font-weight:400;"></small>
+                                </div>
+                                <div class="panel-body">
+                                    <canvas id="chart-approved" height="90"></canvas>
+                                    <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
+                                        <i class="fa fa-info-circle"></i> <span id="chart-approved-info">Menampilkan jumlah item formula berstatus notifikasi Approved Registration (Diterima) per bulan berdasarkan tanggal PO (t_purchase_orders)</span>
                                     </p>
                                 </div>
                             </div>
@@ -373,6 +399,7 @@ $(document).ready(function() {
     // ── Chart instances ──────────────────────────────────────────────────────
     let barChart      = null;
     let doughnutChart = null;
+    let chartApproved = null;
 
     const monthLabels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
@@ -438,7 +465,7 @@ $(document).ready(function() {
                     ? grandTotal
                     : res.data.reduce((a,r) => a + (r[c.key]||0), 0);
                 cardHtml += `
-                    <div class="col-md-3 col-sm-6">
+                    <div style="flex:1; min-width:170px; margin:5px;">
                         <div class="summary-card" style="background:${c.color};">
                             <i class="fa ${c.icon} card-icon"></i>
                             <div class="card-value">${val}</div>
@@ -568,6 +595,52 @@ $(document).ready(function() {
                 .done(function(cRes) {
                     $('#creator-table-wrapper').html(buildMonthlyTable(cRes, 'creators', 'Pembuat'));
                 });
+
+            // ── Grafik Formula APPROVED_REG per Bulan ────────────────────────
+            $.get("{{ route('report.formulasi.index') }}", { ...baseParams, approved_monthly: 1 })
+                .done(function(aRes) {
+                    const aTotals = aRes.data.map(r => r.total);
+                    const aTotal  = aTotals.reduce((a,b) => a+b, 0);
+                    $('#chart-approved-period-label').text(periodText);
+                    $('#chart-approved-info').text('Menampilkan jumlah item formula berstatus notifikasi Approved Registration (Diterima) per bulan berdasarkan tanggal PO (t_purchase_orders)' + (companyText ? companyInfo : ''));
+
+                    $('#summary-cards').find('#card-approved').remove();
+                    $('#summary-cards').append(`
+                        <div id="card-approved" style="flex:1; min-width:170px; margin:5px;">
+                            <div class="summary-card" style="background:#c0392b;">
+                                <i class="fa fa-shield card-icon"></i>
+                                <div class="card-value">${aTotal}</div>
+                                <div class="card-label">Approved Registration</div>
+                            </div>
+                        </div>`);
+
+                    if (chartApproved) chartApproved.destroy();
+                    chartApproved = new Chart(document.getElementById('chart-approved'), {
+                        type: 'bar',
+                        data: {
+                            labels: monthLabels,
+                            datasets: [{
+                                label: 'APPROVED_REG',
+                                data: aTotals,
+                                backgroundColor: aTotals.map(v => v > 0 ? 'rgba(231,76,60,0.75)' : 'rgba(231,76,60,0.2)'),
+                                borderColor: 'rgba(231,76,60,1)',
+                                borderWidth: 1,
+                                borderRadius: 4,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' formula' } }
+                            },
+                            scales: {
+                                y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } },
+                                x: { grid: { display: false } }
+                            }
+                        }
+                    });
+                });
         })
         .fail(function(xhr) {
             if (xhr.status === 422 && xhr.responseJSON?.error) {
@@ -605,6 +678,11 @@ $(document).ready(function() {
     $('#btn-download-doughnut').on('click', function() {
         if (!doughnutChart) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
         downloadPanel(this, 'distribusi-status-formulasi.png');
+    });
+
+    $('#btn-download-approved').on('click', function() {
+        if (!chartApproved) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'formula-approved-registration-per-bulan.png');
     });
 
     function downloadWideTable(button, wrapperSel, fileName) {

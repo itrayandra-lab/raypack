@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Formula;
 use App\Models\Customer;
+use App\Models\PurchaseOrderItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ class FormulaReportController extends Controller
         }
 
         // DataTable response
-        if ($request->ajax() && !$request->has('chart') && !$request->has('monthly') && !$request->has('formulator_monthly') && !$request->has('operator_monthly') && !$request->has('createdby_monthly')) {
+        if ($request->ajax() && !$request->has('chart') && !$request->has('monthly') && !$request->has('formulator_monthly') && !$request->has('operator_monthly') && !$request->has('createdby_monthly') && !$request->has('approved_monthly')) {
             $query = Formula::with(['customer', 'creator'])
                 ->select('t_formula.*')
                 ->orderBy('created_at', 'desc');
@@ -69,6 +70,11 @@ class FormulaReportController extends Controller
         // Created-by monthly table data
         if ($request->ajax() && $request->has('createdby_monthly')) {
             return $this->createdByMonthlyData($request);
+        }
+
+        // Approved (BPOM) monthly chart data
+        if ($request->ajax() && $request->has('approved_monthly')) {
+            return $this->approvedMonthlyData($request);
         }
 
         $user = Auth::user();
@@ -293,6 +299,45 @@ class FormulaReportController extends Controller
             'monthTotals' => $monthTotals,
             'grandTotal'  => $grandTotal,
         ]);
+    }
+
+    /**
+     * Jumlah item formula yang berstatus notifikasi APPROVED_REG (Diterima)
+     * per bulan, dari t_purchase_orders_items di-join ke PO (t_purchase_orders),
+     * dikelompokkan berdasarkan tanggal PO (po_date).
+     */
+    private function approvedMonthlyData(Request $request)
+    {
+        $monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+        $query = PurchaseOrderItem::join('t_purchase_orders as po', 'po.id', '=', 't_purchase_orders_items.purchase_orders_id')
+            ->select(
+                DB::raw('MONTH(po.po_date) as month_num'),
+                DB::raw('COUNT(*) as total')
+            )
+            ->where('t_purchase_orders_items.status_notif', 'APPROVED_REG')
+            ->whereNotNull('po.po_date');
+
+        if ($request->filled('start_date')) {
+            $query->whereDate('po.po_date', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('po.po_date', '<=', $request->end_date);
+        }
+
+        $rows = $query->groupBy('month_num')->get();
+
+        $result = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $row = ['bulan' => $monthNames[$m - 1], 'total' => 0];
+            $found = $rows->firstWhere('month_num', $m);
+            if ($found) {
+                $row['total'] = (int) $found->total;
+            }
+            $result[] = $row;
+        }
+
+        return response()->json(['data' => $result]);
     }
 
     private function applyFilters($query, Request $request)

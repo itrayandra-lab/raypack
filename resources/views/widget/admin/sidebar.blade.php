@@ -941,10 +941,10 @@
                 @endcanany
 
                 {{-- Report --}}
-                @canany(['view report sample request', 'view report formulasi', 'view report feedback sample', 'view report purchase order', 'view invoices', 'view report wh-ing'])
+                @canany(['view report sample request', 'view report formulasi', 'view report feedback sample', 'view report purchase order', 'view invoices', 'view report wh-ing', 'view report registrasi'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Feedback Sample', 'Report Purchase Order', 'Report Invoice', 'Report Gudang BB']) }}">
+                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Feedback Sample', 'Report Purchase Order', 'Report Invoice', 'Report Gudang BB', 'Report Registrasi']) }}">
                         <i class="fa fa-bar-chart"></i> <span>Report</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -976,6 +976,13 @@
                             </a>
                         </li>
                         @endcan
+                        @can('view report invoices')
+                        <li>
+                            <a class="{{ isActive($page, 'Report Invoice') }}" href="{{ route('report.invoice.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Invoice
+                            </a>
+                        </li>
+                        @endcan
                         @can('view report wh-ing')
                         <li>
                             <a class="{{ isActive($page, 'Report Gudang BB') }}" href="{{ route('report.bahan-baku.index') }}">
@@ -983,10 +990,10 @@
                             </a>
                         </li>
                         @endcan
-                        @can('view report invoices')
+                        @can('view report registrasi')
                         <li>
-                            <a class="{{ isActive($page, 'Report Invoice') }}" href="{{ route('report.invoice.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Invoice
+                            <a class="{{ isActive($page, 'Report Registrasi') }}" href="{{ route('report.registrasi.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Registrasi
                             </a>
                         </li>
                         @endcan
