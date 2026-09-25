@@ -919,6 +919,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('registrasi/export-excel', [\App\Http\Controllers\Admin\Report\RegistrasiReportController::class, 'exportExcel'])->name('registrasi.export-excel');
         Route::get('registrasi/search-customers', [\App\Http\Controllers\Admin\Report\RegistrasiReportController::class, 'searchCustomers'])->name('registrasi.search-customers');
         Route::get('registrasi/search-brands', [\App\Http\Controllers\Admin\Report\RegistrasiReportController::class, 'searchBrands'])->name('registrasi.search-brands');
+        Route::get('purchasing', [\App\Http\Controllers\Admin\Report\PembelianReportController::class, 'index'])->name('purchasing.index')->middleware('permission:view report purchasing');
+        Route::get('purchasing/export-excel', [\App\Http\Controllers\Admin\Report\PembelianReportController::class, 'exportExcel'])->name('purchasing.export-excel')->middleware('permission:export report purchasing');
+        Route::get('purchasing/search-suppliers', [\App\Http\Controllers\Admin\Report\PembelianReportController::class, 'searchSuppliers'])->name('purchasing.search-suppliers')->middleware('permission:view report purchasing');
         Route::get('bahan-baku', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'index'])->name('bahan-baku.index')->middleware('permission:view report wh-ing');
         Route::get('bahan-baku/export-excel', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'exportExcel'])->name('bahan-baku.export-excel')->middleware('permission:export report wh-ing');
 

@@ -941,10 +941,10 @@
                 @endcanany
 
                 {{-- Report --}}
-                @canany(['view report sample request', 'view report formulasi', 'view report feedback sample', 'view report purchase order', 'view invoices', 'view report wh-ing', 'view report registrasi'])
+                @canany(['view report sample request', 'view report formulasi', 'view report feedback sample', 'view report purchase order', 'view invoices', 'view report wh-ing', 'view report registrasi', 'view report purchasing'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Feedback Sample', 'Report Purchase Order', 'Report Invoice', 'Report Gudang BB', 'Report Registrasi']) }}">
+                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Feedback Sample', 'Report Purchase Order', 'Report Invoice', 'Report Gudang BB', 'Report Registrasi', 'Report Purchasing']) }}">
                         <i class="fa fa-bar-chart"></i> <span>Report</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -994,6 +994,13 @@
                         <li>
                             <a class="{{ isActive($page, 'Report Registrasi') }}" href="{{ route('report.registrasi.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Registrasi
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view report purchasing')
+                        <li>
+                            <a class="{{ isActive($page, 'Report Purchasing') }}" href="{{ route('report.purchasing.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Purchasing
                             </a>
                         </li>
                         @endcan

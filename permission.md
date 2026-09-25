@@ -143,3 +143,7 @@
 ## REPORT REGISTRASI
 94. `view report registrasi` — Akses menu Report Registrasi (pengajuan BPOM): list & grafik, export Excel (index & export)
 95. `export report registrasi` — Export/download data Report Registrasi (Export Excel)
+
+## REPORT PURCHASING
+96. `view report purchasing` — Akses menu Report Purchasing (analisis procurement): list header & list item, grafik (tren nominal, top barang, top supplier, top BB), filter supplier/item nama (index & export)
+97. `export report purchasing` — Export/download data Report Purchasing (Export Excel: Daftar PO, Top Barang, Top Supplier, Top Bahan Baku)
