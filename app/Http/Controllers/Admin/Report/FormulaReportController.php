@@ -28,7 +28,7 @@ class FormulaReportController extends Controller
         }
 
         // DataTable response
-        if ($request->ajax() && !$request->has('chart') && !$request->has('monthly') && !$request->has('formulator_monthly')) {
+        if ($request->ajax() && !$request->has('chart') && !$request->has('monthly') && !$request->has('formulator_monthly') && !$request->has('operator_monthly') && !$request->has('createdby_monthly')) {
             $query = Formula::with(['customer', 'creator'])
                 ->select('t_formula.*')
                 ->orderBy('created_at', 'desc');
@@ -59,6 +59,16 @@ class FormulaReportController extends Controller
         // Formulator monthly table data
         if ($request->ajax() && $request->has('formulator_monthly')) {
             return $this->formulatorMonthlyData($request);
+        }
+
+        // Operator monthly table data
+        if ($request->ajax() && $request->has('operator_monthly')) {
+            return $this->operatorMonthlyData($request);
+        }
+
+        // Created-by monthly table data
+        if ($request->ajax() && $request->has('createdby_monthly')) {
+            return $this->createdByMonthlyData($request);
         }
 
         $user = Auth::user();
@@ -169,6 +179,119 @@ class FormulaReportController extends Controller
             'formulators'    => $formulatorList,
             'monthTotals'    => $monthTotals,
             'grandTotal'     => $grandTotal,
+        ]);
+    }
+
+    private function operatorMonthlyData(Request $request)
+    {
+        $monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+        $rows = Formula::select(
+            'operator_id',
+            DB::raw('MONTH(created_at) as month_num'),
+            DB::raw('COUNT(*) as total')
+        )
+        ->with('operator')
+        ->groupBy('operator_id', 'month_num');
+
+        $this->applyFilters($rows, $request);
+
+        // Tempelkan baris operator null (tidak ada) di posisi terakhir
+        $rows = $rows->orderByRaw('operator_id IS NULL, operator_id')->get();
+
+        $people = [];
+        $monthTotals = array_fill(1, 12, 0);
+
+        foreach ($rows as $r) {
+            $pid   = $r->operator_id;
+            $pname = ($pid === null)
+                ? 'Operator tidak ada'
+                : ($r->operator?->name ?? 'Unknown');
+
+            if (!isset($people[$pid])) {
+                $people[$pid] = [
+                    'name'   => $pname,
+                    'months' => array_fill(1, 12, 0),
+                    'total'  => 0,
+                ];
+            }
+            $people[$pid]['months'][$r->month_num] = (int) $r->total;
+            $people[$pid]['total'] += (int) $r->total;
+            $monthTotals[$r->month_num] += (int) $r->total;
+        }
+
+        $grandTotal = array_sum($monthTotals);
+
+        $personList = [];
+        foreach ($people as $pid => $p) {
+            $personList[] = [
+                'id'    => $pid,
+                'name'  => $p['name'],
+                'data'  => $p['months'],
+                'total' => $p['total'],
+            ];
+        }
+
+        return response()->json([
+            'months'      => $monthNames,
+            'operators'   => $personList,
+            'monthTotals' => $monthTotals,
+            'grandTotal'  => $grandTotal,
+        ]);
+    }
+
+    private function createdByMonthlyData(Request $request)
+    {
+        $monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+        $rows = Formula::select(
+            'created_by',
+            DB::raw('MONTH(created_at) as month_num'),
+            DB::raw('COUNT(*) as total')
+        )
+        ->with('creator')
+        ->groupBy('created_by', 'month_num');
+
+        $this->applyFilters($rows, $request);
+
+        $rows = $rows->orderBy('created_by')->get();
+
+        $people = [];
+        $monthTotals = array_fill(1, 12, 0);
+
+        foreach ($rows as $r) {
+            $pid   = $r->created_by;
+            $pname = $r->creator?->name ?? 'Unknown';
+
+            if (!isset($people[$pid])) {
+                $people[$pid] = [
+                    'name'   => $pname,
+                    'months' => array_fill(1, 12, 0),
+                    'total'  => 0,
+                ];
+            }
+            $people[$pid]['months'][$r->month_num] = (int) $r->total;
+            $people[$pid]['total'] += (int) $r->total;
+            $monthTotals[$r->month_num] += (int) $r->total;
+        }
+
+        $grandTotal = array_sum($monthTotals);
+
+        $personList = [];
+        foreach ($people as $pid => $p) {
+            $personList[] = [
+                'id'    => $pid,
+                'name'  => $p['name'],
+                'data'  => $p['months'],
+                'total' => $p['total'],
+            ];
+        }
+
+        return response()->json([
+            'months'      => $monthNames,
+            'creators'    => $personList,
+            'monthTotals' => $monthTotals,
+            'grandTotal'  => $grandTotal,
         ]);
     }
 

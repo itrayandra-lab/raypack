@@ -13,6 +13,11 @@
                 {{-- Filter --}}
                 <div class="panel panel-default" style="margin-bottom:15px;">
                     <div class="panel-body" style="padding:12px 15px;">
+                        <div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #eee;">
+                            <h4 class="panel-title" style="font-size:13px; font-weight:600;">
+                                <i class="fa fa-filter"></i> Filter Laporan
+                            </h4>
+                        </div>
                         <div class="row">
                             <div class="col-md-3">
                                 <label class="control-label" style="font-size:11px;">Nama Item</label>
@@ -217,10 +222,16 @@
                     <div class="row">
                         <div class="col-md-5">
                             <div class="panel panel-default">
-                                <div class="panel-heading" style="text-align:center;">
-                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
-                                        <i class="fa fa-pie-chart text-primary"></i> Distribusi Status QC
-                                    </h4>
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-pie-chart text-primary"></i> Distribusi Status QC
+                                        </h4>
+                                        <button id="btn-download-status" class="btn btn-primary btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-status-period-label" style="font-weight:400;"></small>
                                 </div>
                                 <div class="panel-body" style="text-align:center;">
                                     <div style="max-width:240px; margin:0 auto;">
@@ -233,9 +244,15 @@
                         <div class="col-md-7">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
-                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
-                                        <i class="fa fa-trophy text-warning"></i> Top 10 Item (by Qty Tersedia)
-                                    </h4>
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-trophy text-warning"></i> Top 10 Item (by Qty Tersedia)
+                                        </h4>
+                                        <button id="btn-download-top" class="btn btn-warning btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-top-period-label" style="font-weight:400;"></small>
                                 </div>
                                 <div class="panel-body">
                                     <canvas id="chart-top" height="220"></canvas>
@@ -248,10 +265,15 @@
                         <div class="col-md-12">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
-                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
-                                        <i class="fa fa-exchange text-success"></i> Mutasi Stok per Bulan
-                                        <small class="text-muted" id="chart-period-label" style="font-weight:400;"></small>
-                                    </h4>
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-exchange text-success"></i> Mutasi Stok per Bulan
+                                        </h4>
+                                        <button id="btn-download-month" class="btn btn-success btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-period-label" style="font-weight:400;"></small>
                                 </div>
                                 <div class="panel-body">
                                     <canvas id="chart-month" height="140"></canvas>
@@ -285,11 +307,27 @@
     .summary-card .card-icon { position: absolute; top: 12px; right: 16px; font-size: 28px; opacity: 0.3; }
     .summary-card .card-value { font-size: 26px; font-weight: 700; line-height: 1.1; }
     .summary-card .card-label { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+    .btn-download-chart { white-space: nowrap; overflow: hidden; }
+    .btn-download-chart .btn-download-label {
+        display: inline-block;
+        max-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        vertical-align: middle;
+        opacity: 0;
+        transition: max-width .3s ease, opacity .3s ease, margin-left .3s ease;
+    }
+    .btn-download-chart:hover .btn-download-label {
+        max-width: 150px;
+        opacity: 1;
+        margin-left: 5px;
+    }
 </style>
 @endpush
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
@@ -616,6 +654,16 @@ $(document).ready(function() {
     // ── Charts ────────────────────────────────────────────────────────────────
     let chartStatus = null, chartTop = null, chartMonth = null;
 
+    function formatDateId(dateStr) {
+        if (!dateStr) return '';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        const d = parseInt(parts[2], 10);
+        const m = parseInt(parts[1], 10) - 1;
+        return d + ' ' + months[m] + ' ' + parts[0];
+    }
+
     function formatQty(v) {
         const n = parseFloat(v);
         if (isNaN(n)) return v;
@@ -626,7 +674,10 @@ $(document).ready(function() {
         $.get("{{ route('report.bahan-baku.charts') }}", filterParams())
             .done(function(res) {
                 const s = $('#filter-start').val(), e = $('#filter-end').val();
-                $('#chart-period-label').text(s && e ? ' — ' + s + ' s/d ' + e : '');
+                const periodText = s && e ? ' — ' + formatDateId(s) + ' s/d ' + formatDateId(e) : '';
+                $('#chart-period-label').text(periodText);
+                $('#chart-status-period-label').text(periodText);
+                $('#chart-top-period-label').text(periodText);
 
                 // Summary cards
                 const cards = [
@@ -724,6 +775,42 @@ $(document).ready(function() {
                 if (xhr.status === 422 && xhr.responseJSON?.error) alert(xhr.responseJSON.error);
             });
     }
+
+    // ── Download card as PNG ─────────────────────────────────────────────────
+    function downloadPanel(button, fileName) {
+        const panel = $(button).closest('.panel');
+        const btn   = $(button);
+        const originalHtml = btn.html();
+        btn.html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...').prop('disabled', true);
+        html2canvas(panel[0], {
+            backgroundColor: '#fff',
+            scale: 2,
+            ignoreElements: function(el) { return el === btn[0]; }
+        }).then(function(canvas) {
+            const a = document.createElement('a');
+            a.href = canvas.toDataURL('image/png');
+            a.download = fileName;
+            a.click();
+            btn.html(originalHtml).prop('disabled', false);
+        }).catch(function() {
+            btn.html(originalHtml).prop('disabled', false);
+        });
+    }
+
+    $('#btn-download-status').on('click', function() {
+        if (!chartStatus) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'distribusi-status-qc.png');
+    });
+
+    $('#btn-download-top').on('click', function() {
+        if (!$('#view-chart').is(':visible')) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'top-10-item-bahan-baku.png');
+    });
+
+    $('#btn-download-month').on('click', function() {
+        if (!chartMonth) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'mutasi-stok-per-bulan.png');
+    });
 
     // ── Initial load ──────────────────────────────────────────────────────────
     showTab(activeTab);
