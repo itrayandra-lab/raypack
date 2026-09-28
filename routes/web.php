@@ -352,6 +352,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::delete('procurement-orders/{procurementOrder}/charge-in/{cost}', [ProcurementOrderController::class, 'destroyChargeIn'])->name('procurement-orders.charge-in.destroy')->middleware('permission:edit procurement orders');
     Route::get('procurement-orders/export/excel', [ProcurementOrderController::class, 'exportExcel'])->name('procurement-orders.export-excel');
     Route::get('procurement-orders/{procurementOrder}/pdf', [ProcurementOrderPdfController::class, 'preview'])->name('procurement-orders.pdf');
+    Route::delete('procurement-orders/{procurementOrder}/force-destroy', [ProcurementOrderController::class, 'forceDestroy'])->name('procurement-orders.force-destroy')->middleware('permission:delete procurement orders');
     Route::resource('procurement-orders', ProcurementOrderController::class)->middleware('permission:view procurement orders');
 
     # Marketing Sample Request (Khusus Marketing)
