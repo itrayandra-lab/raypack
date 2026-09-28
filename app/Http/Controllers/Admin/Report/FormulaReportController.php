@@ -15,6 +15,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class FormulaReportController extends Controller
 {
+    /** Kategori PO yang undergo proses registrasi (REG/HKI/ADMIN/UJI/HALAL/LEGAL) */
+    private const REG_CATEGORY_CODES = ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG'];
+
     public function index(Request $request)
     {
         // Date range validation
@@ -29,7 +32,7 @@ class FormulaReportController extends Controller
         }
 
         // DataTable response
-        if ($request->ajax() && !$request->has('chart') && !$request->has('monthly') && !$request->has('formulator_monthly') && !$request->has('operator_monthly') && !$request->has('createdby_monthly') && !$request->has('approved_monthly')) {
+        if ($request->ajax() && !$request->has('chart') && !$request->has('monthly') && !$request->has('formulator_monthly') && !$request->has('operator_monthly') && !$request->has('createdby_monthly') && !$request->has('approved_monthly') && !$request->has('pending_reg_monthly')) {
             $query = Formula::with(['customer', 'creator'])
                 ->select('t_formula.*')
                 ->orderBy('created_at', 'desc');
@@ -75,6 +78,11 @@ class FormulaReportController extends Controller
         // Approved (BPOM) monthly chart data
         if ($request->ajax() && $request->has('approved_monthly')) {
             return $this->approvedMonthlyData($request);
+        }
+
+        // Formulasi ACC Marketing tapi belum APPROVED_REG monthly chart data
+        if ($request->ajax() && $request->has('pending_reg_monthly')) {
+            return $this->pendingRegMonthlyData($request);
         }
 
         $user = Auth::user();
@@ -338,6 +346,73 @@ class FormulaReportController extends Controller
         }
 
         return response()->json(['data' => $result]);
+    }
+
+    /**
+     * Jumlah formulasi yang sudah di-ACC oleh Marketing (t_product_approval_signoffs
+     * role='marketing' + sign_status='approved') tetapi BELUM berstatus notifikasi
+     * APPROVED_REG di t_purchase_orders_items.
+     *
+     * Base data: item PO yang punya formula_id dan PO-nya ber kategori registrasi
+     * (REG_CATEGORY_CODES), dikelompokkan per bulan berdasarkan tanggal PO (po_date)
+     * agar sebanding dengan grafik APPROVED_REG di atasnya.
+     *
+     * Dihitung per formula unik (bukan per item PO) supaya formula yang dipakai di
+     * beberapa PO tidak terhitung berkali-kali.
+     */
+    private function pendingRegMonthlyData(Request $request)
+    {
+        $monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+        $query = PurchaseOrderItem::join('t_purchase_orders as po', 'po.id', '=', 't_purchase_orders_items.purchase_orders_id')
+            ->join('m_attribute as cat', 'cat.id', '=', 'po.po_category')
+            ->whereIn('cat.code', self::REG_CATEGORY_CODES)
+            ->whereNotNull('po.po_date')
+            ->whereNotNull('t_purchase_orders_items.formula_id')
+            // "Approved Registration" hanya satu dari beberapa status notifikasi,
+            // jadi yang dihitung adalah semua SELAIN itu (termasuk NULL = belum diproses).
+            ->where(function ($q) {
+                $q->whereNull('t_purchase_orders_items.status_notif')
+                    ->orWhere('t_purchase_orders_items.status_notif', '')
+                    ->orWhere('t_purchase_orders_items.status_notif', '<>', 'APPROVED_REG');
+            })
+            // Sudah di-ACC oleh Marketing
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('t_product_approval_signoffs as pas')
+                    ->join('t_product_approval as pa', 'pa.id', '=', 'pas.product_approval_id')
+                    ->whereColumn('pa.formula_id', 't_purchase_orders_items.formula_id')
+                    ->where('pas.role', 'marketing')
+                    ->where('pas.sign_status', 'approved');
+            })
+            ->select(
+                't_purchase_orders_items.formula_id',
+                DB::raw('MONTH(po.po_date) as month_num')
+            );
+
+        if ($request->filled('start_date')) {
+            $query->whereDate('po.po_date', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('po.po_date', '<=', $request->end_date);
+        }
+
+        $rows = $query->groupBy('t_purchase_orders_items.formula_id', 'month_num')->get();
+
+        $monthly = array_fill(0, 12, 0);
+        foreach ($rows as $r) {
+            $monthly[$r->month_num - 1]++;
+        }
+
+        $result = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $result[] = ['bulan' => $monthNames[$m - 1], 'total' => (int) $monthly[$m - 1]];
+        }
+
+        return response()->json([
+            'data'       => $result,
+            'grand_total' => array_sum($monthly),
+        ]);
     }
 
     private function applyFilters($query, Request $request)

@@ -194,6 +194,32 @@
                         </div>
                     </div>
 
+                    {{-- Grafik Formula ACC Marketing tapi BELUM Approved Registration per Bulan --}}
+                    <div class="row" style="margin-top:20px;">
+                        <div class="col-md-12">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-hourglass-half text-warning"></i>
+                                            Formulasi ACC Marketing Belum Approved Registration per Bulan
+                                        </h4>
+                                        <button id="btn-download-pending-reg" class="btn btn-warning btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-pending-reg-period-label" style="font-weight:400;"></small>
+                                </div>
+                                <div class="panel-body">
+                                    <canvas id="chart-pending-reg" height="90"></canvas>
+                                    <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
+                                        <i class="fa fa-info-circle"></i> <span id="chart-pending-reg-info">Jumlah formulasi yang sudah di-ACC oleh Marketing namun belum berstatus notifikasi Approved Registration (Diterima), per bulan berdasarkan tanggal PO (t_purchase_orders), khusus PO kategori registrasi (REG / HKI / ADMIN / UJI / HALAL / LEGAL)</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Tabel Formulator per Bulan --}}
                     <div class="row" style="margin-top:20px;">
                         <div class="col-md-12">
@@ -400,6 +426,7 @@ $(document).ready(function() {
     let barChart      = null;
     let doughnutChart = null;
     let chartApproved = null;
+    let chartPendingReg = null;
 
     const monthLabels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
@@ -707,6 +734,55 @@ $(document).ready(function() {
                         plugins: [barValueLabels]
                     });
                 });
+
+            // ── Grafik Formula ACC Marketing tapi BELUM Approved Registration ──
+            $.get("{{ route('report.formulasi.index') }}", { ...baseParams, pending_reg_monthly: 1 })
+                .done(function(pRes) {
+                    const pTotals = pRes.data.map(r => r.total);
+                    const pTotal  = pRes.grand_total != null ? pRes.grand_total : pTotals.reduce((a,b) => a+b, 0);
+                    $('#chart-pending-reg-period-label').text(periodText);
+                    $('#chart-pending-reg-info').text('Jumlah formulasi yang sudah di-ACC oleh Marketing namun belum berstatus notifikasi Approved Registration (Diterima), per bulan berdasarkan tanggal PO (t_purchase_orders), khusus PO kategori registrasi (REG / HKI / ADMIN / UJI / HALAL / LEGAL)' + (companyText ? companyInfo : ''));
+
+                    $('#summary-cards').find('#card-pending-reg').remove();
+                    $('#summary-cards').append(`
+                        <div id="card-pending-reg" style="flex:1; min-width:170px; margin:5px;">
+                            <div class="summary-card" style="background:#b9770e;">
+                                <i class="fa fa-hourglass-half card-icon"></i>
+                                <div class="card-value">${pTotal}</div>
+                                <div class="card-label">Belum Approved Registration</div>
+                            </div>
+                        </div>`);
+
+                    if (chartPendingReg) chartPendingReg.destroy();
+                    chartPendingReg = new Chart(document.getElementById('chart-pending-reg'), {
+                        type: 'bar',
+                        data: {
+                            labels: monthLabels,
+                            datasets: [{
+                                label: 'ACC Marketing, Belum Approved Reg',
+                                data: pTotals,
+                                backgroundColor: pTotals.map(v => v > 0 ? 'rgba(243,156,18,0.75)' : 'rgba(243,156,18,0.2)'),
+                                borderColor: 'rgba(243,156,18,1)',
+                                borderWidth: 1,
+                                borderRadius: 4,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            layout: { padding: { top: 16 } },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' formula belum registrasi' } },
+                                barValueLabels: { color: '#2c3e50' }
+                            },
+                            scales: {
+                                y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } },
+                                x: { grid: { display: false } }
+                            }
+                        },
+                        plugins: [barValueLabels]
+                    });
+                });
         })
         .fail(function(xhr) {
             if (xhr.status === 422 && xhr.responseJSON?.error) {
@@ -749,6 +825,11 @@ $(document).ready(function() {
     $('#btn-download-approved').on('click', function() {
         if (!chartApproved) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
         downloadPanel(this, 'formula-approved-registration-per-bulan.png');
+    });
+
+    $('#btn-download-pending-reg').on('click', function() {
+        if (!chartPendingReg) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'formula-acc-marketing-belum-registrasi-per-bulan.png');
     });
 
     function downloadWideTable(button, wrapperSel, fileName) {

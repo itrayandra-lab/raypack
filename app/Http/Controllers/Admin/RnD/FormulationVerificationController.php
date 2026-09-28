@@ -27,7 +27,10 @@ class FormulationVerificationController extends Controller
             ->select('t_purchase_orders_items.*')
             ->with([
                 'purchaseOrder' => function($q) {
-                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id', 'brand_id');
+                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id', 'brand_id', 'supplier_id');
+                },
+                'purchaseOrder.supplier' => function($q) {
+                    $q->select('id', 'supplier_code', 'prefix', 'supplier_name');
                 },
                 'purchaseOrder.customer' => function($q) {
                     $q->select('id', 'nama_customer', 'greeting');
@@ -90,6 +93,13 @@ class FormulationVerificationController extends Controller
                             ->orWhereHas('purchaseOrder.customer', function($cust) use ($searchValue) {
                                 $cust->where('nama_customer', 'like', "%{$searchValue}%")
                                      ->orWhere('greeting', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhereHas('purchaseOrder.supplier', function($sup) use ($searchValue) {
+                                $sup->where('supplier_name', 'like', "%{$searchValue}%")
+                                    ->orWhere('prefix', 'like', "%{$searchValue}%")
+                                    ->orWhere('supplier_code', 'like', "%{$searchValue}%")
+                                    // agar "PT Lunaray" (prefix + nama digabung) ikut cocok
+                                    ->orWhereRaw("CONCAT_WS(' ', prefix, supplier_name) like ?", ["%{$searchValue}%"]);
                             })
                             ->orWhereHas('formula', function($formula) use ($searchValue) {
                                 $formula->where('formula_no', 'like', "%{$searchValue}%")
@@ -160,7 +170,32 @@ class FormulationVerificationController extends Controller
                     return $html;
                 })
                 ->addColumn('po_number', function($row) {
-                    return $row->purchaseOrder ? e($row->purchaseOrder->po_number) : '-';
+                    if (!$row->purchaseOrder) {
+                        return '<span class="text-muted">-</span>';
+                    }
+
+                    $html = '<div style="line-height:1.8;">';
+                    $html .= '<strong class="text-primary">' . e($row->purchaseOrder->po_number) . '</strong>';
+
+                    $supplier = $row->purchaseOrder->supplier;
+                    if ($supplier && $supplier->supplier_name) {
+                        $displayName = trim(($supplier->prefix ? $supplier->prefix . ' ' : '') . $supplier->supplier_name);
+                        $title = collect([$supplier->prefix, $supplier->supplier_code])
+                            ->filter()
+                            ->implode(' - ')
+                            . ' - ' . $supplier->supplier_name;
+                        $html .= '<br><span class="label label-info" style="font-size:10px; font-weight:500;" title="' . e($title) . '">'
+                            . '<i class="fa fa-truck"></i> ' . e($displayName)
+                        . '</span>';
+                    } else {
+                        $html .= '<br><span class="label label-default" style="font-size:10px; font-weight:500;">'
+                            . '<i class="fa fa-truck"></i> Tanpa Supplier'
+                        . '</span>';
+                    }
+
+                    $html .= '</div>';
+
+                    return $html;
                 })
                 ->addColumn('status_info', function($row) {
                     $html = '';
@@ -271,7 +306,7 @@ class FormulationVerificationController extends Controller
 
                     return $html;
                 })
-                ->rawColumns(['item_info', 'status_info', 'notes_info', 'action'])
+                ->rawColumns(['item_info', 'po_number', 'status_info', 'notes_info', 'action'])
                 ->make(true);
         }
 
