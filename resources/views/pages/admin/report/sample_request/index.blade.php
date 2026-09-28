@@ -279,6 +279,64 @@ $(document).ready(function() {
         hold:    { label: 'Hold',         color: '#9b59b6' },
     };
 
+    // Label angka di atas batang (Chart.js inline plugin, tanpa CDN tambahan)
+    const barValueLabels = {
+        id: 'barValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const ctx = chart.ctx;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+            const values = chart.data.datasets[0].data;
+
+            ctx.save();
+            ctx.font = '600 11px "Helvetica Neue", Arial, sans-serif';
+            ctx.fillStyle = opts.color || '#2c3e50';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+
+            meta.data.forEach((bar, i) => {
+                const v = values[i];
+                if (!v) return;
+                ctx.fillText(v, bar.x, bar.y - 4);
+            });
+
+            ctx.restore();
+        }
+    };
+
+    // Label jumlah di dalam slice doughnut (hanya slice >= minPercent)
+    const doughnutValueLabels = {
+        id: 'doughnutValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+
+            const values = chart.data.datasets[0].data;
+            const total  = values.reduce((a, b) => a + b, 0);
+            if (!total) return;
+
+            const minPercent = opts.minPercent || 5;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = '700 12px "Helvetica Neue", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = opts.color || '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.35)';
+            ctx.shadowBlur = 3;
+
+            meta.data.forEach((arc, i) => {
+                const v = values[i];
+                if (!v) return;
+                if ((v / total) * 100 < minPercent) return;
+                const pos = arc.getCenterPoint();
+                ctx.fillText(v, pos.x, pos.y);
+            });
+
+            ctx.restore();
+        }
+    };
+
     function loadCharts() {
         const params = {
             monthly:      1,
@@ -340,15 +398,18 @@ $(document).ready(function() {
                 },
                 options: {
                     responsive: true,
+                    layout: { padding: { top: 16 } },
                     plugins: {
                         legend: { display: false },
-                        tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' request' } }
+                        tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' request' } },
+                        barValueLabels: { color: '#2c3e50' }
                     },
                     scales: {
                         y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } },
                         x: { grid: { display: false } }
                     }
-                }
+                },
+                plugins: [barValueLabels]
             });
 
             // ── Doughnut Chart: by status ────────────────────────────────────
@@ -374,9 +435,11 @@ $(document).ready(function() {
                                 label: ctx => ' ' + ctx.label + ': ' + ctx.parsed + ' (' +
                                     (grandTotal > 0 ? Math.round(ctx.parsed/grandTotal*100) : 0) + '%)'
                             }
-                        }
+                        },
+                        doughnutValueLabels: { color: '#ffffff', minPercent: 5 }
                     }
-                }
+                },
+                plugins: [doughnutValueLabels]
             });
 
             // Custom legend

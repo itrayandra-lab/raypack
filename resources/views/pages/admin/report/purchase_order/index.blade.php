@@ -394,6 +394,151 @@ $(document).ready(function() {
         return 'Rp ' + val.toLocaleString('id-ID');
     }
 
+    const FONT = '600 11px "Helvetica Neue", Arial, sans-serif';
+
+    // Rupiah ringkas untuk label: 1.250.000 -> "1,3jt", 850.000 -> "850rb"
+    function compactRp(val) {
+        const a = Math.abs(val);
+        if (a >= 1e9) return (val / 1e9).toFixed(1).replace('.', ',') + 'M';
+        if (a >= 1e6) return Math.round(val / 1e6) + 'jt';
+        if (a >= 1e3) return Math.round(val / 1e3) + 'rb';
+        return String(Math.round(val));
+    }
+
+    // ── Label nilai untuk bar chart (satu dataset) ─────────────────────────
+    // Menghormati indexAxis: 'x' (vertikal, label di atas batang)
+    //                            'y' (horizontal, label di kanan batang)
+    const barValueLabels = {
+        id: 'barValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+            const values = chart.data.datasets[0].data;
+            const horizontal = chart.options.indexAxis === 'y';
+            const fmt = opts.formatter || (v => v);
+            const minGap = opts.minGap || 0;
+
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = FONT;
+            ctx.fillStyle = opts.color || '#2c3e50';
+            ctx.textAlign = horizontal ? 'left' : 'center';
+            ctx.textBaseline = horizontal ? 'middle' : 'bottom';
+
+            let last = null;
+            meta.data.forEach((bar, i) => {
+                const v = values[i];
+                if (!v) return;
+                const pos = horizontal ? { x: bar.x + 5, y: bar.y } : { x: bar.x, y: bar.y - 4 };
+                if (minGap && last !== null && Math.abs(pos.y - last) < minGap) return;
+                ctx.fillText(fmt(v), pos.x, pos.y);
+                last = pos.y;
+            });
+
+            ctx.restore();
+        }
+    };
+
+    // ── Label nilai untuk stacked bar chart (multi dataset) ─────────────────
+    // Menggambar nilai tiap segmen di dalam batang, skip segmen terlalu tipis.
+    const stackedBarValueLabels = {
+        id: 'stackedBarValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const ctx = chart.ctx;
+            const minHeight = opts.minHeight || 12;
+            const horizontal = chart.options.indexAxis === 'y';
+
+            chart.data.datasets.forEach((ds, d) => {
+                const meta = chart.getDatasetMeta(d);
+                if (!meta || meta.hidden) return;
+                const values = ds.data;
+
+                ctx.save();
+                ctx.font = FONT;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = opts.segmentColor || '#ffffff';
+                ctx.shadowColor = 'rgba(0,0,0,0.4)';
+                ctx.shadowBlur = 2;
+
+                meta.data.forEach((bar, i) => {
+                    const v = values[i];
+                    if (!v) return;
+
+                    const size = horizontal ? (bar.x - bar.base) : (bar.base - bar.y);
+                    if (size < minHeight) return;
+                    const pos = bar.getCenterPoint();
+                    ctx.fillText(v, pos.x, pos.y);
+                });
+
+                ctx.restore();
+            });
+        }
+    };
+
+    // ── Label nilai di atas titik line chart ────────────────────────────────
+    const lineValueLabels = {
+        id: 'lineValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+            const values = chart.data.datasets[0].data;
+            const fmt = opts.formatter || (v => v);
+            const minGap = opts.minGap || 0;
+
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = FONT;
+            ctx.fillStyle = opts.color || '#2c3e50';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+
+            let last = null;
+            meta.data.forEach((point, i) => {
+                const v = values[i];
+                if (v === null || v === undefined || !v) return;
+                if (minGap && last !== null && Math.abs(point.x - last) < minGap) return;
+                ctx.fillText(fmt(v), point.x, point.y - 7);
+                last = point.x;
+            });
+
+            ctx.restore();
+        }
+    };
+
+    // ── Label jumlah di dalam slice doughnut (hanya slice >= minPercent) ────
+    const doughnutValueLabels = {
+        id: 'doughnutValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+
+            const values = chart.data.datasets[0].data;
+            const total  = values.reduce((a, b) => a + b, 0);
+            if (!total) return;
+
+            const minPercent = opts.minPercent || 5;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = '700 12px "Helvetica Neue", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = opts.color || '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.35)';
+            ctx.shadowBlur = 3;
+
+            meta.data.forEach((arc, i) => {
+                const v = values[i];
+                if (!v) return;
+                if ((v / total) * 100 < minPercent) return;
+                const pos = arc.getCenterPoint();
+                ctx.fillText(v, pos.x, pos.y);
+            });
+
+            ctx.restore();
+        }
+    };
+
     function loadCharts() {
         const baseParams = {
             company_id:   $('#filter-company').val(),
@@ -493,13 +638,15 @@ $(document).ready(function() {
                             callbacks: {
                                 label: ctx => ' ' + ctx.dataset.label + ': ' + ctx.parsed.y
                             }
-                        }
+                        },
+                        stackedBarValueLabels: { segmentColor: '#ffffff', minHeight: 12 }
                     },
                     scales: {
                         x: { stacked: true, grid: { display: false } },
                         y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } }
                     }
-                }
+                },
+                plugins: [stackedBarValueLabels]
             });
 
             // ── Total Value Line Chart ───────────────────────────────────────
@@ -525,19 +672,22 @@ $(document).ready(function() {
                     },
                     options: {
                         responsive: true,
+                        layout: { padding: { top: 14 } },
                         plugins: {
                             legend: { display: false },
                             tooltip: {
                                 callbacks: {
                                     label: ctx => ' ' + formatCurrency(ctx.parsed.y)
                                 }
-                            }
+                            },
+                            lineValueLabels: { color: '#8e44ad', formatter: compactRp, minGap: 26 }
                         },
                         scales: {
                             y: { beginAtZero: true, ticks: { font: { size: 10 }, callback: function(v) { return formatCurrency(v); } }, grid: { color: 'rgba(0,0,0,0.05)' } },
                             x: { grid: { display: false }, ticks: { font: { size: 10 } } }
                         }
-                    }
+                    },
+                    plugins: [lineValueLabels]
                 });
             } else {
                 const ctx = document.getElementById('chart-total-value').getContext('2d');
@@ -571,19 +721,22 @@ $(document).ready(function() {
                     options: {
                         indexAxis: 'y',
                         responsive: true,
+                        layout: { padding: { right: 34 } },
                         plugins: {
                             legend: { display: false },
                             tooltip: {
                                 callbacks: {
                                     label: ctx => ' ' + formatCurrency(ctx.parsed.x)
                                 }
-                            }
+                            },
+                            barValueLabels: { color: '#2c3e50', formatter: compactRp }
                         },
                         scales: {
                             x: { beginAtZero: true, ticks: { font: { size: 10 }, callback: function(v) { return formatCurrency(v); } }, grid: { color: 'rgba(0,0,0,0.05)' } },
                             y: { grid: { display: false }, ticks: { font: { size: 10 } } }
                         }
-                    }
+                    },
+                    plugins: [barValueLabels]
                 });
             } else {
                 const ctx = document.getElementById('chart-top-customers').getContext('2d');
@@ -614,9 +767,11 @@ $(document).ready(function() {
                                 label: ctx => ' ' + ctx.label + ': ' + ctx.parsed + ' (' +
                                     (grandTotal > 0 ? Math.round(ctx.parsed/grandTotal*100) : 0) + '%)'
                             }
-                        }
+                        },
+                        doughnutValueLabels: { color: '#ffffff', minPercent: 5 }
                     }
-                }
+                },
+                plugins: [doughnutValueLabels]
             });
 
             // Custom legend
