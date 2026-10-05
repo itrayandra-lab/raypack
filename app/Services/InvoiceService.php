@@ -187,7 +187,11 @@ class InvoiceService
 
             // Grand Total = afterDiscount + PPN - PPh23
             $grandTotal    = $afterDiscount + $taxAmount - $pph23Amount;
-            $totalDpPaid   = $this->getTotalDpPaidForPO($po->id);
+
+            // Allocate DP only to the FIRST FINAL invoice for this PO.
+            // Subsequent FINAL invoices do not receive DP.
+            $hasExistingFinal = Invoice::where('po_id', $po->id)->where('type', 'FINAL')->exists();
+            $totalDpPaid = $hasExistingFinal ? 0 : $this->getTotalDpPaidForPO($po->id);
             $unpaidBalance = max(0, $grandTotal - $totalDpPaid);
 
             $invoice = Invoice::create([
@@ -283,8 +287,10 @@ class InvoiceService
                 $grandTotal += $taxAmount;
             }
 
-            // Total DP already paid from all Proforma invoices of this PO
-            $totalDpPaid = $this->getTotalDpPaidForPO($proforma->po_id);
+            // Allocate DP only to the FIRST FINAL invoice for this PO.
+            // Subsequent FINAL invoices do not receive DP.
+            $hasExistingFinal = Invoice::where('po_id', $proforma->po_id)->where('type', 'FINAL')->exists();
+            $totalDpPaid = $hasExistingFinal ? 0 : $this->getTotalDpPaidForPO($proforma->po_id);
 
             $finalInvoice->update([
                 'grand_total'    => $grandTotal,
@@ -320,13 +326,38 @@ class InvoiceService
     public function recalculatePayments(Invoice $invoice)
     {
         if ($invoice->type === 'FINAL') {
-            // For Final invoices, include DP from Proforma + direct payments
+            // Direct payments untuk invoice ini
             $directPaid = PaymentLog::where('invoice_id', $invoice->id)
                 ->whereNotNull('verified_at')
                 ->sum('amount_paid');
 
-            $dpPaid = $this->getTotalDpPaidForPO($invoice->po_id);
-            $totalPaid = $dpPaid + $directPaid;
+            // DP dari proforma dialokasikan secara kronologis ke FINAL pertama, lalu kedua, dst.
+            $totalDp = $this->getTotalDpPaidForPO($invoice->po_id);
+            $allocatedDp = 0;
+            $remainingDp = $totalDp;
+
+            // Urutkan semua FINAL dari PO ini berdasarkan created_at
+            $finals = Invoice::where('po_id', $invoice->po_id)
+                ->where('type', 'FINAL')
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($finals as $fin) {
+                $finDirect = PaymentLog::where('invoice_id', $fin->id)
+                    ->whereNotNull('verified_at')
+                    ->sum('amount_paid');
+                $need = max(0, $fin->grand_total - $finDirect);
+                $give = min((float) $remainingDp, (float) $need);
+                $remainingDp -= $give;
+
+                if ($fin->id === $invoice->id) {
+                    $allocatedDp = $give;
+                    break;
+                }
+            }
+
+            $totalPaid = (float) $allocatedDp + (float) $directPaid;
         } else {
             // For Proforma, only count its own payments
             $totalPaid = PaymentLog::where('invoice_id', $invoice->id)

@@ -16,6 +16,33 @@
             </div>
             <div class="panel-body">
 
+                @php
+                    // Alokasi DP dari Proforma ke FINAL (Opsi A: DP ke FINAL pertama dulu)
+                    $poInvoices = $invoice->po ? $invoice->po->invoices()->with('paymentLogs')->get() : collect([]);
+                    $verifiedProformaPaid = $poInvoices
+                        ->where('type', 'PROFORMA')
+                        ->flatMap->paymentLogs
+                        ->whereNotNull('verified_at')
+                        ->sum('amount_paid');
+
+                    $remainingDp = $verifiedProformaPaid;
+                    $finalPaidMap = [];
+                    foreach ($poInvoices->sortBy('created_at') as $finalInv) {
+                        if ($finalInv->type !== 'FINAL') continue;
+                        $direct = $finalInv->paymentLogs->whereNotNull('verified_at')->sum('amount_paid');
+                        $dpForThis = max(0, min($remainingDp, max(0, $finalInv->grand_total - $direct)));
+                        $remainingDp -= $dpForThis;
+                        $finalPaidMap[$finalInv->id] = $direct + $dpForThis;
+                    }
+
+                    if ($invoice->type === 'PROFORMA') {
+                        $actualPaid = $invoice->paymentLogs->whereNotNull('verified_at')->sum('amount_paid');
+                    } else {
+                        $actualPaid = $finalPaidMap[$invoice->id] ?? 0;
+                    }
+                    $actualUnpaid = max(0, $invoice->grand_total - $actualPaid);
+                @endphp
+
                 {{-- Info Purchase Order --}}
                 @if($invoice->po)
                 <div class="panel panel-default" style="border-left: 4px solid #337ab7; margin-bottom: 15px;">
@@ -81,9 +108,9 @@
                                 <th>Jatuh Tempo</th>
                                 <td>
                                     {{ $invoice->due_date->format('d F Y') }}
-                                    @if($invoice->due_date->isPast() && $invoice->unpaid_balance > 0)
+                                    @if($invoice->due_date->isPast() && $actualUnpaid > 0)
                                         <span class="label label-danger">Lewat Jatuh Tempo</span>
-                                    @elseif($invoice->due_date->diffInDays(now()) <= 7 && $invoice->unpaid_balance > 0)
+                                    @elseif($invoice->due_date->diffInDays(now()) <= 7 && $actualUnpaid > 0)
                                         <span class="label label-warning">Segera</span>
                                     @endif
                                 </td>
@@ -202,17 +229,17 @@
                         {{-- Total Dibayar --}}
                         <tr>
                             <th colspan="3" class="text-right">Total Dibayar</th>
-                            <th class="text-right text-success">Rp {{ number_format($invoice->total_paid, 0, ',', '.') }}</th>
+                            <th class="text-right text-success">Rp {{ number_format($actualPaid, 0, ',', '.') }}</th>
                         </tr>
 
                         {{-- Sisa Tagihan --}}
                         <tr>
                             <th colspan="3" class="text-right">Sisa Tagihan</th>
-                            <th class="text-right {{ $invoice->unpaid_balance > 0 ? 'text-danger' : 'text-success' }}" style="font-size:15px;">
-                                @if($invoice->unpaid_balance <= 0)
+                            <th class="text-right {{ $actualUnpaid > 0 ? 'text-danger' : 'text-success' }}" style="font-size:15px;">
+                                @if($actualUnpaid <= 0)
                                     <i class="fa fa-check-circle"></i> LUNAS
                                 @else
-                                    Rp {{ number_format($invoice->unpaid_balance, 0, ',', '.') }}
+                                    Rp {{ number_format($actualUnpaid, 0, ',', '.') }}
                                 @endif
                             </th>
                         </tr>
@@ -229,7 +256,7 @@
                 <h3 class="panel-title">Pembayaran</h3>
             </div>
             <div class="panel-body">
-                @if($invoice->unpaid_balance > 0)
+                @if($actualUnpaid > 0)
                 <button class="btn btn-info btn-block" data-toggle="modal" data-target="#modal-payment">
                     <i class="fa fa-upload"></i> Upload Bukti Bayar
                 </button>
@@ -410,7 +437,7 @@
                     </div>
                     <div class="form-group">
                         <label>Nominal Pembayaran <span class="text-danger">*</span></label>
-                        <input type="number" name="amount_paid" class="form-control" value="{{ $invoice->unpaid_balance }}" required>
+                        <input type="number" name="amount_paid" class="form-control" value="{{ $actualUnpaid }}" required>
                     </div>
                     <div class="form-group">
                         <label>File Bukti (JPG/PNG/PDF) <span class="text-danger">*</span></label>

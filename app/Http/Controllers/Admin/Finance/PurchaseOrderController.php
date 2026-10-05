@@ -73,7 +73,9 @@ class PurchaseOrderController extends Controller
         
         if ($request->ajax()) {
             $data = PurchaseOrder::where('t_purchase_orders.type', $this->type)
-                ->with(['customer', 'statusOrder', 'activeRequest.typeAttribute', 'activeRequest.statusAttribute', 'latestInvoice'])
+                ->with(['customer', 'statusOrder', 'activeRequest.typeAttribute', 'activeRequest.statusAttribute', 'invoices' => function ($q) {
+                    $q->orderBy('created_at', 'desc')->select('id', 'po_id', 'invoice_no', 'type', 'grand_total', 'total_paid', 'unpaid_balance', 'created_at');
+                }])
                 ->select('t_purchase_orders.*')
                 ->leftJoin('m_attribute as status_attr', 'status_attr.id', '=', 't_purchase_orders.status_order_id')
                 ->leftJoin('m_customer', 'm_customer.id', '=', 't_purchase_orders.customer_id')
@@ -274,8 +276,32 @@ class PurchaseOrderController extends Controller
                         $label .= ' <br><span class="label label-warning"><i class="fa fa-clock-o"></i> Ada perubahan menunggu persetujuan</span>';
                     }
 
-                    $inv = $row->latestInvoice;
-                    if ($inv) {
+                    $invoices = $row->invoices ?? collect();
+
+                    // Ambil maksimal 2 invoice yang belum lunas (total_paid <= 0 atau unpaid_balance > 0)
+                    $unpaidInvoices = $invoices->filter(function ($inv) {
+                        return $inv->total_paid <= 0 || ($inv->unpaid_balance ?? 0) > 0;
+                    })->take(2);
+
+                    if ($unpaidInvoices->isNotEmpty()) {
+                        foreach ($unpaidInvoices as $inv) {
+                            if ($inv->unpaid_balance <= 0 && $inv->grand_total > 0) {
+                                $payClass = 'label-success';
+                                $payText  = 'LUNAS';
+                            } elseif ($inv->total_paid > 0) {
+                                $payClass = 'label-info';
+                                $payText  = 'SEBAGIAN';
+                            } else {
+                                $payClass = 'label-danger';
+                                $payText  = 'BELUM BAYAR';
+                            }
+                            $invNo = Auth::user()->can('view invoices')
+                                ? '<a href="' . route('invoices.show', $inv->id) . '" style="color:inherit;">' . $inv->invoice_no . '</a>'
+                                : $inv->invoice_no;
+                            $label .= ' <div class="mt-1"><span class="label ' . $payClass . '"><i class="fa fa-file-text-o"></i> ' . $invNo . ' &middot; ' . $payText . '</span></div>';
+                        }
+                    } elseif ($invoices->isNotEmpty()) {
+                        $inv = $invoices->first();
                         if ($inv->unpaid_balance <= 0 && $inv->grand_total > 0) {
                             $payClass = 'label-success';
                             $payText  = 'LUNAS';
