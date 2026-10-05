@@ -34,6 +34,7 @@ class DatabaseSeeder extends Seeder
             SampleRequestSeeder::class,
             SuperAdminSeeder::class,
             ProductApprovalSignoffPermissionsSeeder::class,
+            KopBatchRecordSeeder::class,
         ]);
     }
 }

@@ -18,6 +18,53 @@ class KopBatchRecordController extends Controller
                 'preparedBy', 'reviewedBy', 'approvedBy', 'replaces', 'creator'
             ])->select('kop_batch_records.*');
 
+            // Filter by type
+            if ($request->filled('type')) {
+                $query->where('type', $request->type);
+            }
+
+            // Filter by number
+            if ($request->filled('number')) {
+                $query->where('number', 'like', '%' . $request->number . '%');
+            }
+
+            // Filter by effective_date range
+            if ($request->filled('effective_date_from')) {
+                $query->whereDate('effective_date', '>=', $request->effective_date_from);
+            }
+            if ($request->filled('effective_date_to')) {
+                $query->whereDate('effective_date', '<=', $request->effective_date_to);
+            }
+
+            // Filter by status
+            if ($request->filled('is_active')) {
+                $query->where('is_active', $request->boolean('is_active'));
+            }
+
+            // Filter by prepared_by
+            if ($request->filled('prepared_by_id')) {
+                $query->where('prepared_by_id', $request->prepared_by_id);
+            }
+
+            // Filter by reviewed_by
+            if ($request->filled('reviewed_by_id')) {
+                $query->where('reviewed_by_id', $request->reviewed_by_id);
+            }
+
+            // Filter by approved_by
+            if ($request->filled('approved_by_id')) {
+                $query->where('approved_by_id', $request->approved_by_id);
+            }
+
+            // General search (applies to multiple columns)
+            if ($request->filled('search') && is_array($request->search) && $request->search['value']) {
+                $search = $request->search['value'];
+                $query->where(function ($q) use ($search) {
+                    $q->where('number', 'like', "%{$search}%")
+                        ->orWhere('type', 'like', "%{$search}%");
+                });
+            }
+
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->editColumn('effective_date', fn($r) => $r->effective_date ? \Carbon\Carbon::parse($r->effective_date)->locale('id')->isoFormat('D MMMM YYYY') : '-')
@@ -29,9 +76,13 @@ class KopBatchRecordController extends Controller
                 ->addColumn('approved_by', fn($r) => $r->approvedBy?->name ?? '-')
                 ->addColumn('replaces_number', fn($r) => $r->replaces?->number ?? '-')
                 ->addColumn('type_label', fn($r) => match($r->type) {
-                    'packaging'    => '<span class="label label-primary">Packaging</span>',
-                    'raw_material' => '<span class="label label-warning">Raw Material</span>',
-                    default        => '<span class="label label-default">' . $r->type . '</span>',
+                    'packaging'                    => '<span class="label label-primary">Catatan Pengemasan Batch</span>',
+                    'raw_material'                 => '<span class="label label-warning">Catatan Pengolahan Batch</span>',
+                    'facility_readiness_checklist' => '<span class="label label-info">Daftar Pemeriksaan Kesiapan Sarana</span>',
+                    'packaging_line_inspection'    => '<span class="label label-success">Catatan Inspeksi Jalur Pengemasan</span>',
+                    'batch_review_record'          => '<span class="label label-info">Catatan Pengkajian Batch</span>',
+                    'batch_weighing_record'        => '<span class="label label-danger">Catatan Penimbangan Batch</span>',
+                    default                        => '<span class="label label-default">' . $r->type . '</span>',
                 })
                 ->addColumn('is_active_label', fn($r) => $r->is_active
                     ? '<span class="label label-success">Active</span>'
@@ -94,7 +145,7 @@ class KopBatchRecordController extends Controller
     {
         $request->validate([
             'number'          => 'required|string|max:100',
-            'type'            => 'required|in:packaging,raw_material',
+            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record',
             'effective_date'  => 'required|date',
             'replaces_id'     => 'nullable|exists:kop_batch_records,id',
             'prepared_by_id'  => 'required|exists:users,id',
@@ -125,7 +176,7 @@ class KopBatchRecordController extends Controller
     {
         $request->validate([
             'number'          => 'required|string|max:100',
-            'type'            => 'required|in:packaging,raw_material',
+            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record',
             'effective_date'  => 'required|date',
             'replaces_id'     => 'nullable|exists:kop_batch_records,id',
             'prepared_by_id'  => 'required|exists:users,id',

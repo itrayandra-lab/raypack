@@ -25,8 +25,12 @@ class KopBatchRecord extends Model
     ];
 
     const TYPES = [
-        'packaging'    => 'Packaging',
-        'raw_material' => 'Raw Material',
+        'packaging'                    => 'Catatan Pengemasan Batch',
+        'raw_material'                 => 'Catatan Pengolahan Batch',
+        'facility_readiness_checklist' => 'Daftar Pemeriksaan Kesiapan Sarana',
+        'packaging_line_inspection'    => 'Catatan Inspeksi Jalur Pengemasan',
+        'batch_review_record'          => 'Catatan Pengkajian Batch',
+        'batch_weighing_record'        => 'Catatan Penimbangan Batch',
     ];
 
     protected function casts(): array
