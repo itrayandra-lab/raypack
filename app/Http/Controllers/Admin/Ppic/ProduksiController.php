@@ -1055,6 +1055,12 @@ class ProduksiController extends Controller
             'production.creator',
             'machine',
             'penimbangan',
+            'kopBatchRecords.batchWeighingRecord.replaces',
+            'kopBatchRecords.rawMaterial.replaces',
+            'kopBatchRecords.packaging.replaces',
+            'kopBatchRecords.facilityReadinessChecklist.replaces',
+            'kopBatchRecords.packagingLineInspection.replaces',
+            'kopBatchRecords.batchReviewRecord.replaces',
         ]);
 
         $uomSymbol = $item->production?->check?->uom?->symbol ?? 'gr';
@@ -1584,11 +1590,12 @@ class ProduksiController extends Controller
 
         $items = $this->buildPrintQuery($request)->get();
 
-        $kop = KopBatchRecord::with([
-            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'batch_weighing_record')->latest()->first();
-
+        // Preload kop relasi untuk setiap item
         $items->load([
+            'kopBatchRecords.batchWeighingRecord.preparedBy.employee',
+            'kopBatchRecords.batchWeighingRecord.reviewedBy.employee',
+            'kopBatchRecords.batchWeighingRecord.approvedBy.employee',
+            'kopBatchRecords.batchWeighingRecord.replaces',
             'production.formula.specification.packagingType',
             'production.check.formula.details.ingredientMaster',
             'production.check.formula.details.supplier',
@@ -1600,6 +1607,22 @@ class ProduksiController extends Controller
             'production.poItems.check.reserves.stock.uom',
             'production.poItems.check.purchaseOrder',
         ]);
+
+        // Ambil kop dari item pertama yang memiliki kop, fallback ke active terakhir
+        $kop = null;
+        if ($items->isNotEmpty()) {
+            $firstItem = $items->filter(function($i) {
+                return $i->kopBatchRecords && $i->kopBatchRecords->batchWeighingRecord;
+            })->first();
+            if ($firstItem) {
+                $kop = $firstItem->kopBatchRecords->batchWeighingRecord;
+            }
+        }
+        if (!$kop) {
+            $kop = KopBatchRecord::with([
+                'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+            ])->where('is_active', true)->where('type', 'batch_weighing_record')->latest()->first();
+        }
 
         $pdf = new \App\Fpdf\PenimbangBatchFpdf(
             $kop,
@@ -1621,14 +1644,6 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        $kop = KopBatchRecord::with([
-            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
-
-        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
-        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
-        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
-
         $batchNo = $request->query('batch');
         $item = null;
         if ($batchNo) {
@@ -1642,8 +1657,24 @@ class ProduksiController extends Controller
                 'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
                 'production.poItems.check.reserves.stock.uom',
                 'uom',
+                'kopBatchRecords.rawMaterial.preparedBy.employee',
+                'kopBatchRecords.rawMaterial.reviewedBy.employee',
+                'kopBatchRecords.rawMaterial.approvedBy.employee',
+                'kopBatchRecords.rawMaterial.replaces',
             ])->where('batch_no', $batchNo)->first();
         }
+
+        // Gunakan Kop dari record produksi, fallback ke active terakhir jika tidak ada
+        $kop = $item?->kopBatchRecords?->rawMaterial;
+        if (!$kop) {
+            $kop = KopBatchRecord::with([
+                'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+            ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        }
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
 
         $pdf = new \App\Fpdf\CatatanPengolahanBatchFpdf(
             $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
@@ -1661,14 +1692,6 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        $kop = KopBatchRecord::with([
-            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
-
-        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
-        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
-        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
-
         $batchNo = $request->query('batch');
         $item = null;
         if ($batchNo) {
@@ -1682,8 +1705,24 @@ class ProduksiController extends Controller
                 'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
                 'production.poItems.check.reserves.stock.uom',
                 'uom',
+                'kopBatchRecords.rawMaterial.preparedBy.employee',
+                'kopBatchRecords.rawMaterial.reviewedBy.employee',
+                'kopBatchRecords.rawMaterial.approvedBy.employee',
+                'kopBatchRecords.rawMaterial.replaces',
             ])->where('batch_no', $batchNo)->first();
         }
+
+        // Gunakan Kop dari record produksi, fallback ke active terakhir jika tidak ada
+        $kop = $item?->kopBatchRecords?->rawMaterial;
+        if (!$kop) {
+            $kop = KopBatchRecord::with([
+                'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+            ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        }
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
 
         $pdf = new \App\Fpdf\CatatanPengolahanBatchFpdfV2(
             $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
@@ -1701,14 +1740,6 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        $kop = KopBatchRecord::with([
-            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'facility_readiness_checklist')->latest()->first();
-
-        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
-        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
-        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
-
         $batchNo = $request->query('batch');
         $item = null;
         if ($batchNo) {
@@ -1722,8 +1753,24 @@ class ProduksiController extends Controller
                 'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
                 'production.poItems.check.reserves.stock.uom',
                 'uom',
+                'kopBatchRecords.facilityReadinessChecklist.preparedBy.employee',
+                'kopBatchRecords.facilityReadinessChecklist.reviewedBy.employee',
+                'kopBatchRecords.facilityReadinessChecklist.approvedBy.employee',
+                'kopBatchRecords.facilityReadinessChecklist.replaces',
             ])->where('batch_no', $batchNo)->first();
         }
+
+        // Gunakan Kop dari record produksi, fallback ke active terakhir jika tidak ada
+        $kop = $item?->kopBatchRecords?->facilityReadinessChecklist;
+        if (!$kop) {
+            $kop = KopBatchRecord::with([
+                'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+            ])->where('is_active', true)->where('type', 'facility_readiness_checklist')->latest()->first();
+        }
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
 
         $pdf = new \App\Fpdf\PemeriksaanKesiapanSaranaBatchFpdf(
             $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
@@ -1741,14 +1788,6 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        $kop = KopBatchRecord::with([
-            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'batch_review_record')->latest()->first();
-
-        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
-        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
-        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
-
         $batchNo = $request->query('batch');
         $item = null;
         if ($batchNo) {
@@ -1762,8 +1801,24 @@ class ProduksiController extends Controller
                 'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
                 'production.poItems.check.reserves.stock.uom',
                 'uom',
+                'kopBatchRecords.batchReviewRecord.preparedBy.employee',
+                'kopBatchRecords.batchReviewRecord.reviewedBy.employee',
+                'kopBatchRecords.batchReviewRecord.approvedBy.employee',
+                'kopBatchRecords.batchReviewRecord.replaces',
             ])->where('batch_no', $batchNo)->first();
         }
+
+        // Gunakan Kop dari record produksi, fallback ke active terakhir jika tidak ada
+        $kop = $item?->kopBatchRecords?->batchReviewRecord;
+        if (!$kop) {
+            $kop = KopBatchRecord::with([
+                'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+            ])->where('is_active', true)->where('type', 'batch_review_record')->latest()->first();
+        }
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
 
         $pdf = new \App\Fpdf\CatatanPengkajianBatchFpdf(
             $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
@@ -1781,14 +1836,6 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        $kop = KopBatchRecord::with([
-            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'packaging_line_inspection')->latest()->first();
-
-        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
-        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
-        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
-
         $batchNo = $request->query('batch');
         $item = null;
         if ($batchNo) {
@@ -1802,8 +1849,24 @@ class ProduksiController extends Controller
                 'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
                 'production.poItems.check.reserves.stock.uom',
                 'uom',
+                'kopBatchRecords.packagingLineInspection.preparedBy.employee',
+                'kopBatchRecords.packagingLineInspection.reviewedBy.employee',
+                'kopBatchRecords.packagingLineInspection.approvedBy.employee',
+                'kopBatchRecords.packagingLineInspection.replaces',
             ])->where('batch_no', $batchNo)->first();
         }
+
+        // Gunakan Kop dari record produksi, fallback ke active terakhir jika tidak ada
+        $kop = $item?->kopBatchRecords?->packagingLineInspection;
+        if (!$kop) {
+            $kop = KopBatchRecord::with([
+                'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+            ])->where('is_active', true)->where('type', 'packaging_line_inspection')->latest()->first();
+        }
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
 
         $pdf = new \App\Fpdf\CatatanInspeksiJalurPengemasanFpdf(
             $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
@@ -1820,14 +1883,6 @@ class ProduksiController extends Controller
     public function printCatatanPengemasanBatch(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
-
-        $kop = KopBatchRecord::with([
-            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'packaging')->latest()->first();
-
-        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
-        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
-        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
 
         $batchNo = $request->query('batch');
         $item = null;
@@ -1847,8 +1902,26 @@ class ProduksiController extends Controller
                 'production.poItems.check.details.formulaDetail.formula',
                 'production.poItems.check.details.stockReserve.stock',
                 'uom',
+                'kopBatchRecords.packaging.preparedBy.employee',
+                'kopBatchRecords.packaging.reviewedBy.employee',
+                'kopBatchRecords.packaging.approvedBy.employee',
+                'kopBatchRecords.packaging.replaces',
             ])->where('batch_no', $batchNo)->first();
+        }
 
+        // Gunakan Kop dari record produksi, fallback ke active terakhir jika tidak ada
+        $kop = $item?->kopBatchRecords?->packaging;
+        if (!$kop) {
+            $kop = KopBatchRecord::with([
+                'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+            ])->where('is_active', true)->where('type', 'packaging')->latest()->first();
+        }
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
+
+        if ($batchNo) {
             // Load packaging check details
             if ($item) {
                 $packagingDetails = collect();
@@ -1945,9 +2018,20 @@ class ProduksiController extends Controller
                 ])->values()->toArray();
             });
 
-        $kop = KopBatchRecord::with([
-            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        // Gunakan Kop dari record produksi jika ada batch_no, fallback ke active terakhir
+        $kop = null;
+        if ($request->filled('no_batch')) {
+            $item = ProductionItem::where('batch_no', $request->input('no_batch'))
+                ->with('kopBatchRecords.rawMaterial')->first();
+            if ($item) {
+                $kop = $item->kopBatchRecords->rawMaterial ?? null;
+            }
+        }
+        if (!$kop) {
+            $kop = KopBatchRecord::with([
+                'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+            ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        }
 
         $preparedBySignature = $kop?->preparedBy?->employee?->signature;
         $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
@@ -2033,9 +2117,20 @@ class ProduksiController extends Controller
                 ])->values()->toArray();
             });
 
-        $kop = KopBatchRecord::with([
-            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        // Gunakan Kop dari record produksi jika ada batch_no, fallback ke active terakhir
+        $kop = null;
+        if ($request->filled('no_batch')) {
+            $item = ProductionItem::where('batch_no', $request->input('no_batch'))
+                ->with('kopBatchRecords.rawMaterial')->first();
+            if ($item) {
+                $kop = $item->kopBatchRecords->rawMaterial ?? null;
+            }
+        }
+        if (!$kop) {
+            $kop = KopBatchRecord::with([
+                'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+            ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        }
 
         $preparedBySignature = $kop?->preparedBy?->employee?->signature;
         $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
@@ -2083,9 +2178,20 @@ class ProduksiController extends Controller
             abort(404, 'Tidak ada data produksi untuk filter ini.');
         }
 
-        $kop = KopBatchRecord::with([
-            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        // Gunakan Kop dari record produksi, fallback ke active terakhir
+        $kop = null;
+        if ($items->isNotEmpty()) {
+            $first = $items->first();
+            $prod = Production::find($first->production_id);
+            if ($prod) {
+                $kop = $prod->items()->first()?->kopBatchRecords?->rawMaterial ?? null;
+            }
+        }
+        if (!$kop) {
+            $kop = KopBatchRecord::with([
+                'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+            ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        }
 
         $preparedBySignature = $kop?->preparedBy?->employee?->signature;
         $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
