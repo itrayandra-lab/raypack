@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Admin\LogisticsLab;
 
 use App\Http\Controllers\Controller;
 use App\Models\IngredientsTechnical;
+use App\Models\IngredientBreakdown;
 use App\Models\IngredientMaster;
 use App\Models\IngredientFunction;
+use App\Models\IngredientHalalHistory;
+use App\Models\Stock;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class IngredientsTechnicalController extends Controller
@@ -16,10 +20,16 @@ class IngredientsTechnicalController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $ingredients = IngredientsTechnical::with(['ingredientMaster.functions', 'supplier']);
+            $ingredients = IngredientsTechnical::with(['ingredientMaster.functions', 'ingredientMaster.inciMaps', 'supplier'])
+                ->withCount('breakdowns');
             
             return DataTables::of($ingredients)
                 ->addIndexColumn()
+                ->filterColumn('inci_names', function($query, $keyword) {
+                    $query->whereHas('ingredientMaster.inciMaps', function($q) use ($keyword) {
+                        $q->where('inci_name', 'like', "%{$keyword}%");
+                    });
+                })
                 ->filterColumn('master_supplier', function($query, $keyword) {
                     $query->where(function($q) use ($keyword) {
                         $q->whereHas('ingredientMaster', function($subQ) use ($keyword) {
@@ -35,46 +45,45 @@ class IngredientsTechnicalController extends Controller
                         $q->where('function_name', 'like', "%{$keyword}%");
                     });
                 })
-                ->filterColumn('country_manufacturer', function($query, $keyword) {
-                    $query->where(function($q) use ($keyword) {
-                        $q->where('producer_country', 'like', "%{$keyword}%")
-                          ->orWhere('manufacturer', 'like', "%{$keyword}%");
-                    });
-                })
-                ->addColumn('ingredient_code', function($row) {
-                    return $row->ingredient_code;
+                ->addColumn('inci_names', function($row) {
+                    $names = $row->ingredientMaster && $row->ingredientMaster->inciMaps
+                        ? $row->ingredientMaster->inciMaps->unique('inci_name')
+                        : collect();
+
+                    if ($names->isEmpty()) {
+                        return '-';
+                    }
+
+                    $list = '<table class="func-names-table" style="font-size:12px;width:100%;">';
+                    foreach ($names as $inci) {
+                        $pct = $inci->percentage_breakdown;
+                        $pctLabel = is_null($pct) ? '' : ' ' . rtrim(rtrim(number_format((float)$pct, 12, '.', ''), '0'), '.') . '%';
+                        $list .= '<tr><td class="func-name-cell" style="white-space:nowrap;">';
+                        $list .= '<span class="func-name">' . e($inci->inci_name) . '</span><span class="func-pct">' . $pctLabel . '</span>';
+                        $list .= '<a href="javascript:void(0)" class="copy-func" data-func="' . e($inci->inci_name) . '" title="Salin nama INCI">';
+                        $list .= '<i class="fa fa-copy"></i>';
+                        $list .= '</a>';
+                        $list .= '</td></tr>';
+                    }
+                    $list .= '</table>';
+                    return $list;
                 })
                 ->addColumn('master_supplier', function($row) {
                     $masterName = $row->ingredientMaster ? $row->ingredientMaster->name : '-';
                     $supplierName = $row->supplier ? $row->supplier->getFullNameAttribute() : '-';
+                    $antaraBadge = ($row->breakdowns_count ?? 0) > 0
+                        ? ' <span class="badge" style="background:#6f42c1;color:#fff;"><i class="fa fa-flask"></i> Antara</span>'
+                        : '';
+                    $code = $row->ingredient_code ? '<small class="text-muted"><i class="fa fa-barcode"></i> ' . e($row->ingredient_code) . '</small><br>' : '';
                     return '<div style="line-height: 1.4;">
-                                <strong>' . $masterName . '</strong><br>
+                                <strong>' . $masterName . '</strong>' . $antaraBadge . '<br>
+                                ' . $code . '
                                 <small class="text-muted"><i class="fa fa-truck"></i> ' . $supplierName . '</small>
                             </div>';
                 })
                 ->addColumn('function_names', function($row) {
                     return $row->ingredientMaster && $row->ingredientMaster->functions ? 
                            $row->ingredientMaster->functions->pluck('function_name')->implode(', ') : '-';
-                })
-                ->addColumn('country_manufacturer', function($row) {
-                    // Get country full name from code
-                    $countryCode = $row->producer_country;
-                    $countryName = '-';
-                    if ($countryCode) {
-                        $countries = \App\Models\IngredientsTechnical::getAsianCountries();
-                        $countryName = $countries[$countryCode] ?? $countryCode;
-                    }
-                    
-                    $manufacturer = $row->manufacturer ?: '-';
-                    
-                    if ($countryName === '-' && $manufacturer === '-') {
-                        return '-';
-                    }
-                    
-                    return '<div style="line-height: 1.4;">
-                                <span><i class="fa fa-globe"></i> ' . $countryName . '</span><br>
-                                <small class="text-muted"><i class="fa fa-industry"></i> ' . $manufacturer . '</small>
-                            </div>';
                 })
                 ->addColumn('halal_status', function($row) {
                     return $row->halal_status == 'Halal' ? '<span class="badge badge-success">Halal</span>' : '<span class="badge badge-warning">Belum</span>';
@@ -114,7 +123,13 @@ class IngredientsTechnicalController extends Controller
                     
                     // View action - always available
                     $actions .= '<li><a href="'.route('ingredients-technical.show', $row->id).'"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
-                    
+
+                    // Bahan antara / breakdown management
+                    if (auth()->user()->can('edit ingredients technical')) {
+                        $antaraLabel = ($row->breakdowns_count ?? 0) > 0 ? 'Kelola Breakdown' : 'Jadikan Bahan Antara';
+                        $actions .= '<li><a href="'.route('ingredients-technical.breakdown', $row->id).'"><i class="fa fa-sitemap" style="color:#6f42c1;"></i> '.$antaraLabel.'</a></li>';
+                    }
+                                        
                     // Edit action
                     if (auth()->user()->can('edit ingredients technical')) {
                         $actions .= '<li><a href="'.route('ingredients-technical.edit', $row->id).'"><i class="fa fa-edit"></i> Edit</a></li>';
@@ -130,7 +145,7 @@ class IngredientsTechnicalController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['master_supplier', 'country_manufacturer', 'halal_status', 'type_stock', 'status', 'action'])
+                ->rawColumns(['inci_names', 'master_supplier', 'halal_status', 'type_stock', 'status', 'action'])
                 ->make(true);
         }
 
@@ -159,6 +174,7 @@ class IngredientsTechnicalController extends Controller
         $request->validate([
             'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
             'ingredient_name' => 'required|string|max:255',
+            'noi' => 'nullable|string|max:255',
             'supplier_id' => 'required|exists:m_supplier,id',
             'appearance' => 'nullable|string|max:255',
             'odor' => 'nullable|string|max:255',
@@ -167,6 +183,8 @@ class IngredientsTechnicalController extends Controller
             'halal_status' => 'required|in:Belum,Halal',
             'halal_certification_body' => 'nullable|string|max:255',
             'halal_certificate_number' => 'nullable|string|max:255',
+            'halal_certificate_start_date' => 'nullable|date',
+            'halal_certificate_expired_date' => 'nullable|date|after_or_equal:halal_certificate_start_date',
             'producer_country' => 'nullable|string|max:255',
             'manufacturer' => 'nullable|string|max:255',
             'technical_note' => 'nullable|string',
@@ -175,7 +193,12 @@ class IngredientsTechnicalController extends Controller
             'is_unlimited' => 'nullable|boolean',
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
-            'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
+            'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'halal_certificate_file' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'has_breakdown' => 'nullable|boolean',
+            'breakdown' => 'nullable|array',
+            'breakdown.*.child_ingredient_id' => 'required_with:breakdown|exists:m_ingredients_technical,id',
+            'breakdown.*.percentage' => 'required_with:breakdown|numeric|min:0|max:100',
         ]);
 
         $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
@@ -201,7 +224,14 @@ class IngredientsTechnicalController extends Controller
             $data['specification_file_path'] = $request->file('specification_file')->store('ingredients/specifications', 'public');
         }
 
-        IngredientsTechnical::create($data);
+        if ($request->hasFile('halal_certificate_file')) {
+            $data['halal_certificate_file_path'] = $request->file('halal_certificate_file')->store('ingredients/halal_certificates', 'public');
+        }
+
+        $ingredient = IngredientsTechnical::create($data);
+        $this->syncBreakdown($request, $ingredient);
+
+        $this->recordHalalHistory($ingredient, $ingredient->only($this->halalFields()), 'created');
 
         if ($request->ajax()) {
             return response()->json([
@@ -217,9 +247,26 @@ class IngredientsTechnicalController extends Controller
 
     public function show(IngredientsTechnical $ingredientsTechnical)
     {
-        $ingredientsTechnical->load(['ingredientMaster.functions', 'supplier']);
+        $ingredientsTechnical->load(['ingredientMaster.functions', 'supplier', 'breakdowns.childIngredient.supplier']);
         $page = 'Detail Bahan Teknis';
-        return view('pages.admin.logistics_lab.ingredients_technical.show', compact('ingredientsTechnical', 'page'));
+
+        $stockData = Stock::where('item_type', 'IngredientsTechnical')
+            ->where('item_id', $ingredientsTechnical->id)
+            ->where('status_qc', 'Release')
+            ->selectRaw('SUM(qty_available) as total_available, SUM(qty_total) as total_qty, SUM(qty_reserved) as total_reserved')
+            ->first();
+        $stockInfo = [
+            'total_available' => $stockData ? (float) $stockData->total_available : 0,
+            'total_qty'       => $stockData ? (float) $stockData->total_qty : 0,
+            'total_reserved'  => $stockData ? (float) $stockData->total_reserved : 0,
+        ];
+
+        $halalHistories = $ingredientsTechnical->halalHistories()
+            ->with('changedBy')
+            ->orderByDesc('version')
+            ->get();
+
+        return view('pages.admin.logistics_lab.ingredients_technical.show', compact('ingredientsTechnical', 'page', 'stockInfo', 'halalHistories'));
     }
 
     public function edit(IngredientsTechnical $ingredientsTechnical)
@@ -232,6 +279,7 @@ class IngredientsTechnicalController extends Controller
         $suppliers = Supplier::all();
         $page = 'Bahan Teknis';
         $ingredient = $ingredientsTechnical;
+        $ingredient->load('breakdowns.childIngredient.supplier');
         return view('pages.admin.logistics_lab.ingredients_technical.edit', compact('page', 'ingredientMasters', 'suppliers', 'ingredient'));
     }
 
@@ -244,6 +292,7 @@ class IngredientsTechnicalController extends Controller
         $request->validate([
             'ingredient_master_id' => 'required|exists:m_ingredient_master,id',
             'ingredient_name' => 'required|string|max:255',
+            'noi' => 'nullable|string|max:255',
             'supplier_id' => 'required|exists:m_supplier,id',
             'appearance' => 'nullable|string|max:255',
             'odor' => 'nullable|string|max:255',
@@ -252,6 +301,8 @@ class IngredientsTechnicalController extends Controller
             'halal_status' => 'required|in:Belum,Halal',
             'halal_certification_body' => 'nullable|string|max:255',
             'halal_certificate_number' => 'nullable|string|max:255',
+            'halal_certificate_start_date' => 'nullable|date',
+            'halal_certificate_expired_date' => 'nullable|date|after_or_equal:halal_certificate_start_date',
             'producer_country' => 'nullable|string|max:255',
             'manufacturer' => 'nullable|string|max:255',
             'technical_note' => 'nullable|string',
@@ -260,11 +311,18 @@ class IngredientsTechnicalController extends Controller
             'is_unlimited' => 'nullable|boolean',
             'msds_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
             'coa_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
-            'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240'
+            'specification_file' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'halal_certificate_file' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'has_breakdown' => 'nullable|boolean',
+            'breakdown' => 'nullable|array',
+            'breakdown.*.child_ingredient_id' => 'required_with:breakdown|exists:m_ingredients_technical,id',
+            'breakdown.*.percentage' => 'required_with:breakdown|numeric|min:0|max:100',
         ]);
 
         $data = $request->except(['msds_file', 'coa_file', 'specification_file']);
         $data['is_unlimited'] = $request->boolean('is_unlimited');
+
+        $oldHalal = $ingredientsTechnical->only($this->halalFields());
 
         if ($request->hasFile('msds_file')) {
             if ($ingredientsTechnical->msds_file_path) {
@@ -287,7 +345,26 @@ class IngredientsTechnicalController extends Controller
             $data['specification_file_path'] = $request->file('specification_file')->store('ingredients/specifications', 'public');
         }
 
+        if ($request->hasFile('halal_certificate_file')) {
+            $data['halal_certificate_file_path'] = $request->file('halal_certificate_file')->store('ingredients/halal_certificates', 'public');
+        }
+
         $ingredientsTechnical->update($data);
+
+        $newHalal = $ingredientsTechnical->only($this->halalFields());
+        $halalChanged = false;
+        foreach ($this->halalFields() as $field) {
+            if ((string) ($oldHalal[$field] ?? '') !== (string) ($newHalal[$field] ?? '')) {
+                $halalChanged = true;
+                break;
+            }
+        }
+
+        if ($halalChanged) {
+            $this->recordHalalHistory($ingredientsTechnical, $newHalal, 'updated');
+        }
+
+        $this->syncBreakdown($request, $ingredientsTechnical);
 
         if ($request->ajax()) {
             return response()->json([
@@ -301,10 +378,231 @@ class IngredientsTechnicalController extends Controller
             ->with('success', 'Bahan teknis berhasil diperbarui');
     }
 
+    public function searchIngredients(Request $request)
+    {
+        $q = trim((string) $request->get('q', ''));
+        $exclude = (int) $request->get('exclude', 0);
+
+        $query = IngredientsTechnical::query()->with('supplier:id,prefix,supplier_name');
+
+        if ($q !== '') {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('ingredient_name', 'like', "%{$q}%")
+                    ->orWhere('ingredient_code', 'like', "%{$q}%");
+            });
+        }
+
+        if ($exclude > 0) {
+            $query->where('id', '!=', $exclude);
+        }
+
+        $items = $query->orderBy('ingredient_name')->limit(20)->get();
+
+        return response()->json([
+            'results' => $items->map(fn($i) => [
+                'id' => $i->id,
+                'text' => ($i->ingredient_code ? $i->ingredient_code . ' — ' : '') . $i->ingredient_name . ($i->supplier?->full_name ? ' — ' . $i->supplier->full_name : ''),
+                'supplier_id' => $i->supplier_id,
+                'supplier_name' => $i->supplier?->full_name,
+            ]),
+        ]);
+    }
+
+    public function getCoaFiles(Request $request, IngredientsTechnical $ingredientsTechnical)
+    {
+        $perPage = min(100, max(1, (int) $request->get('per_page', 50)));
+        $page = max(1, (int) $request->get('page', 1));
+
+        $stocks = Stock::where('item_type', 'IngredientsTechnical')
+            ->where('item_id', $ingredientsTechnical->id)
+            ->whereHas('coa', fn($q) => $q->whereNotNull('file_path'))
+            ->with(['coa', 'warehouse', 'uom'])
+            ->orderBy('date_in', 'desc')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        $data = collect($stocks->items())->map(fn($stock) => [
+            'stock_id'          => $stock->id,
+            'batch_number'      => $stock->batch_number,
+            'date_in'           => optional($stock->date_in)->format('d/m/Y'),
+            'expiry_date'       => optional($stock->expiry_date)->format('d/m/Y'),
+            'coa_expired_date'  => optional($stock->coa->expired_date)->format('d/m/Y'),
+            'status_qc'         => $stock->status_qc,
+            'qty_available'     => (float) $stock->qty_available,
+            'uom_symbol'        => optional($stock->uom)->symbol ?? '',
+            'warehouse'         => optional($stock->warehouse)->wh_name ?? '-',
+            'file_url'          => $stock->coa->file_path ? asset('storage/' . $stock->coa->file_path) : null,
+            'file_name'         => $stock->coa->file_path ? basename($stock->coa->file_path) : null,
+        ])->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $data,
+            'pagination' => [
+                'total'        => $stocks->total(),
+                'per_page'     => $stocks->perPage(),
+                'current_page' => $stocks->currentPage(),
+                'last_page'    => $stocks->lastPage(),
+                'has_more'     => $stocks->hasMorePages(),
+            ],
+        ]);
+    }
+
+    public function breakdown($id)
+    {
+        if (!auth()->user()->can('view ingredients technical')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $ingredient = IngredientsTechnical::with(['ingredientMaster', 'supplier', 'breakdowns.childIngredient.supplier'])
+            ->findOrFail($id);
+
+        $existingRows = $ingredient->breakdowns->map(fn($b) => [
+            'id' => $b->child_ingredient_id,
+            'text' => ($b->childIngredient->ingredient_code ? $b->childIngredient->ingredient_code . ' - ' : '') . $b->childIngredient->ingredient_name,
+            'percentage' => (float) $b->percentage,
+            'supplier_name' => optional($b->childIngredient->supplier)->full_name,
+        ])->values()->all();
+
+        $parentStockQuery = Stock::where('item_type', 'IngredientsTechnical')
+            ->where('item_id', $id)
+            ->where('status_qc', 'Release')
+            ->with(['warehouse', 'uom']);
+
+        $parentStockInfo = [
+            'total_available' => (float) $parentStockQuery->clone()->sum('qty_available'),
+            'total_qty'       => (float) $parentStockQuery->clone()->sum('qty_total'),
+        ];
+        $parentStockBatches = $parentStockQuery->clone()
+            ->select('id', 'batch_number', 'qty_total', 'qty_available', 'qty_reserved', 'status_qc', 'warehouse_id', 'uom_id', 'date_in', 'expiry_date')
+            ->orderBy('date_in')
+            ->get();
+
+        $page = 'Bahan Antara';
+        return view('pages.admin.logistics_lab.ingredients_technical.breakdown', compact('page', 'ingredient', 'existingRows', 'parentStockInfo', 'parentStockBatches'));
+    }
+
+    public function storeBreakdown(Request $request, $id)
+    {
+        if (!auth()->user()->can('edit ingredients technical')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $request->validate([
+            'has_breakdown' => 'required|boolean',
+            'breakdown' => 'nullable|array',
+            'breakdown.*.child_ingredient_id' => 'required_with:breakdown|exists:m_ingredients_technical,id',
+            'breakdown.*.percentage' => 'required_with:breakdown|numeric|min:0|max:100',
+        ]);
+
+        $ingredient = IngredientsTechnical::findOrFail($id);
+
+        try {
+            $this->syncBreakdown($request, $ingredient);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first() ?? 'Validasi gagal.',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        $ingredient->load('breakdowns.childIngredient.supplier');
+        $total = $ingredient->breakdowns->sum(fn($b) => (float) $b->percentage);
+
+        return response()->json([
+            'success' => true,
+            'message' => $ingredient->breakdowns->isNotEmpty()
+                ? 'Breakdown bahan antara berhasil disimpan'
+                : 'Status bahan antara dinonaktifkan, breakdown dikosongkan',
+            'count' => $ingredient->breakdowns->count(),
+            'total' => round($total, 3),
+        ]);
+    }
+
+    protected function syncBreakdown(Request $request, IngredientsTechnical $ingredient): void
+    {
+        if (!$request->boolean('has_breakdown')) {
+            $ingredient->breakdowns()->delete();
+            return;
+        }
+
+        $rows = collect($request->input('breakdown', []))
+            ->filter(fn($r) => is_array($r) && !empty($r['child_ingredient_id']))
+            ->values();
+
+        if ($rows->isEmpty()) {
+            throw ValidationException::withMessages([
+                'breakdown' => ['Bahan antara minimal harus punya 1 komponen breakdown.'],
+            ]);
+        }
+
+        $selfRef = $rows->first(fn($r) => (int) $r['child_ingredient_id'] === $ingredient->id);
+        if ($selfRef) {
+            throw ValidationException::withMessages([
+                'breakdown' => ['Bahan antara tidak bisa menjadi komponen dirinya sendiri.'],
+            ]);
+        }
+
+        if ($rows->pluck('child_ingredient_id')->unique()->count() !== $rows->count()) {
+            throw ValidationException::withMessages([
+                'breakdown' => ['Komponen breakdown tidak boleh duplikat.'],
+            ]);
+        }
+
+        $total = $rows->sum(fn($r) => (float) $r['percentage']);
+        if (abs($total - 100) > 0.001) {
+            throw ValidationException::withMessages([
+                'breakdown' => ['Total persentase breakdown harus tepat 100% (saat ini: ' . rtrim(rtrim(number_format($total, 3, '.', ''), '0'), '.') . '%).'],
+            ]);
+        }
+
+        $payload = $rows->map(fn($r) => [
+            'parent_ingredient_id' => $ingredient->id,
+            'child_ingredient_id' => (int) $r['child_ingredient_id'],
+            'percentage' => (float) $r['percentage'],
+        ])->all();
+
+        $ingredient->breakdowns()->delete();
+        $ingredient->breakdowns()->createMany($payload);
+    }
+
+    private function halalFields(): array
+    {
+        return [
+            'halal_status',
+            'halal_certification_body',
+            'halal_certificate_number',
+            'halal_certificate_file_path',
+            'halal_certificate_start_date',
+            'halal_certificate_expired_date',
+        ];
+    }
+
+    private function recordHalalHistory(IngredientsTechnical $ingredient, array $snapshot, string $action): void
+    {
+        $nextVersion = (int) IngredientHalalHistory::where('ingredient_technical_id', $ingredient->id)->max('version') + 1;
+
+        IngredientHalalHistory::create(array_merge($snapshot, [
+            'ingredient_technical_id' => $ingredient->id,
+            'version' => $nextVersion,
+            'action' => $action,
+            'changed_by' => auth()->id(),
+        ]));
+    }
+
     public function destroy(IngredientsTechnical $ingredientsTechnical)
     {
         if (!auth()->user()->can('delete ingredients technical')) {
             abort(403, 'Unauthorized action.');
+        }
+
+        $usages = $ingredientsTechnical->usageList();
+        if (!empty($usages)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Bahan teknis tidak dapat dihapus karena masih digunakan di data lain.',
+                'usages'  => $usages,
+            ], 422);
         }
 
         if ($ingredientsTechnical->msds_file_path) {
@@ -317,6 +615,10 @@ class IngredientsTechnicalController extends Controller
 
         if ($ingredientsTechnical->specification_file_path) {
             Storage::disk('public')->delete($ingredientsTechnical->specification_file_path);
+        }
+
+        if ($ingredientsTechnical->halal_certificate_file_path) {
+            Storage::disk('public')->delete($ingredientsTechnical->halal_certificate_file_path);
         }
 
         $ingredientsTechnical->delete();

@@ -55,7 +55,7 @@
             <div class="col-md-6">
                 <table class="table table-condensed table-borderless">
                     <tr><td width="35%"><strong>Status</strong></td><td>: <span class="badge badge-{{ $data->status === 'release' ? 'success' : ($data->status === 'checking' ? 'warning' : 'default') }}">{{ $data->status_label }}</span></td></tr>
-                    <tr><td><strong>Total %</strong></td><td>: {{ rtrim(rtrim(number_format($data->total_percentage, 3, ',', '.'), '0'), ',') }}%</td></tr>
+                    <tr><td><strong>Total %</strong></td><td>: {{ rtrim(rtrim(number_format($data->total_percentage, 4, ',', '.'), '0'), ',') }}%</td></tr>
                     <tr><td><strong>Netto</strong></td><td>: {{ rtrim(rtrim(number_format($data->netto, 3), '0'), '.') }} {{ $data->unit }}</td></tr>
                     <tr><td><strong>Formulator</strong></td><td>: {{ $data->formulator->name ?? '-' }}</td></tr>
                     <tr><td><strong>Operator</strong></td><td>: {{ $data->operator->name ?? '-' }}</td></tr>
@@ -70,7 +70,7 @@
         @if($data->details->count() > 0)
         <h6 style="margin-top:12px;font-weight:bold;">Bahan Baku</h6>
         <table class="table table-bordered table-sm">
-            <thead><tr><th>No</th><th>Fase</th><th>Bahan</th><th>Fungsi</th><th>%</th></tr></thead>
+            <thead><tr><th>No</th><th>Fase</th><th>Bahan</th><th>Fungsi</th></tr></thead>
             <tbody>
                 @foreach($data->details->sortBy('phase') as $i => $d)
                 <tr>
@@ -78,7 +78,6 @@
                     <td><span class="badge badge-info">{{ $d->phase }}</span></td>
                     <td>{{ $d->ingredientMaster->name ?? '-' }}</td>
                     <td>{{ $d->function->function_name ?? '-' }}</td>
-                    <td class="text-right">{{ rtrim(rtrim(number_format($d->percentage, 3, ',', '.'), '0'), ',') }}%</td>
                 </tr>
                 @endforeach
             </tbody>
@@ -99,27 +98,91 @@
         <div class="row">
             <div class="col-md-6">
                 <table class="table table-condensed table-borderless">
-                    <tr><td width="35%"><strong>Bentuk</strong></td><td>: {{ $data->form_types ?? '-' }}</td></tr>
-                    <tr><td><strong>Warna</strong></td><td>: {{ $data->color ?? '-' }}</td></tr>
-                    <tr><td><strong>Aroma</strong></td><td>: {{ $data->odor ?? '-' }}</td></tr>
-                    <tr><td><strong>pH</strong></td><td>: {{ $data->ph_standard ?? '-' }} | {{ $data->ph_result ?? '-' }}</td></tr>
-                    <tr><td><strong>Viskositas</strong></td><td>: {{ $data->range_standard ?? '-' }} | {{ $data->range_result ?? '-' }}</td></tr>
+                    <tr><td width="35%"><strong>No. Formula</strong></td><td>: {{ $data->formula->formula_no ?? '-' }}</td></tr>
+                    <tr><td><strong>Nama Produk</strong></td><td>: {{ $data->formula->product_name ?? '-' }}</td></tr>
+                    <tr><td><strong>Customer</strong></td><td>: {{ $data->formula->customer->full_name ?? '-' }}</td></tr>
                 </table>
             </div>
             <div class="col-md-6">
                 <table class="table table-condensed table-borderless">
-                    <tr><td width="35%"><strong>Status</strong></td><td>: <span class="badge badge-{{ $data->status === 'FINISH' ? 'success' : ($data->status === 'PROCESS' ? 'info' : ($data->status === 'REVISION' ? 'warning' : 'default')) }}">{{ $data->status_label }}</span></td></tr>
-                    <tr><td><strong>Tgl Dev</strong></td><td>: {{ optional($data->dev_rnd_date)->format('d/m/Y') ?? '-' }}</td></tr>
-                    <tr><td><strong>Homogenitas</strong></td><td>: {{ $data->homogeneity ?? '-' }}</td></tr>
-                    <tr><td><strong>Density</strong></td><td>: {{ $data->density_standard ?? '-' }} | {{ $data->density_result ?? '-' }}</td></tr>
+                    <tr><td width="35%"><strong>Operator</strong></td><td>: {{ $data->formula->operator->name ?? '-' }}</td></tr>
+                    <tr><td><strong>Tgl Dev R&D</strong></td><td>: {{ optional($data->dev_rnd_date)->format('d/m/Y') ?? '-' }}</td></tr>
+                    <tr><td><strong>Status</strong></td><td>: <span class="badge {{ $data->status_color }}">{{ $data->status_label }}</span></td></tr>
                 </table>
             </div>
         </div>
+
+        <h5 style="margin-top:14px;font-weight:bold;"><i class="fa fa-eye"></i> Spesifikasi Fisik</h5>
+        <table class="table table-bordered">
+            <tbody>
+                <tr><td width="20%" class="bg-light"><strong>Warna</strong></td><td>{{ $data->color ?: '-' }}</td></tr>
+                <tr><td class="bg-light"><strong>Bentuk</strong></td><td>{{ $data->form_types ?: '-' }}</td></tr>
+                <tr><td class="bg-light"><strong>Bau</strong></td><td>{{ $data->odor ?: '-' }}</td></tr>
+                <tr><td class="bg-light"><strong>Kemasan</strong></td><td>{{ $data->packagingType->package_name ?? '-' }}</td></tr>
+                <tr><td class="bg-light"><strong>Homogenitas</strong></td><td>{{ $data->homogeneity ?: '-' }}</td></tr>
+            </tbody>
+        </table>
+
+        <h5 style="margin-top:14px;font-weight:bold;"><i class="fa fa-flask"></i> Parameter Uji</h5>
+        <table class="table table-bordered">
+            <thead class="bg-dark text-white">
+                <tr>
+                    <th colspan="2">Parameter Uji</th>
+                    <th width="30%">Standar</th>
+                    <th width="30%">Hasil Pemeriksaan</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td colspan="2" class="bg-light"><strong>pH</strong></td>
+                    <td>{{ $data->ph_standard ?: '-' }}</td>
+                    <td>{{ $data->ph_result ?: '-' }}</td>
+                </tr>
+                <tr>
+                    <td rowspan="5" class="bg-light" style="vertical-align: middle;"><strong>Viskositas</strong></td>
+                    <td class="bg-light"><strong>Rotor</strong></td>
+                    <td>{{ $data->viscosity_standard_rotor ?: '-' }}</td>
+                    <td>{{ $data->viscosity_result_rotor ?: '-' }}</td>
+                </tr>
+                <tr>
+                    <td class="bg-light"><strong>Revs</strong></td>
+                    <td>{{ $data->revs_standard ?: '-' }}</td>
+                    <td>{{ $data->revs_result ?: '-' }}</td>
+                </tr>
+                <tr>
+                    <td class="bg-light"><strong>Time</strong></td>
+                    <td>{{ $data->viscosity_time_standard ?: '-' }}</td>
+                    <td>{{ $data->viscosity_time_result ?: '-' }}</td>
+                </tr>
+                <tr>
+                    <td class="bg-light"><strong>Angel</strong></td>
+                    <td>{{ $data->angle_standard ?: '-' }}</td>
+                    <td>{{ $data->angle_result ?: '-' }}</td>
+                </tr>
+                <tr>
+                    <td class="bg-light"><strong>Range</strong></td>
+                    <td>{{ $data->range_standard ?: '-' }}</td>
+                    <td>{{ $data->range_result ?: '-' }}</td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="bg-light"><strong>Berat Jenis</strong></td>
+                    <td>{{ $data->density_standard ?: '-' }}</td>
+                    <td>{{ $data->density_result ?: '-' }}</td>
+                </tr>
+            </tbody>
+        </table>
+
         @if($data->note)
-        <div class="alert alert-warning" style="margin-top:8px;margin-bottom:0;padding:8px 12px;font-size:12px;">
-            <i class="fa fa-sticky-note"></i> {{ $data->note }}
+        <div class="well" style="margin-top:12px;margin-bottom:0;">
+            <strong>Catatan:</strong><br>
+            {{ $data->note }}
         </div>
         @endif
+
+        <style>
+            .bg-dark { background-color: #343a40 !important; color: white !important; }
+            .bg-light { background-color: #f8f9fa !important; }
+        </style>
     @else
         <div class="text-muted text-center">Belum ada data Spesifikasi.</div>
     @endif
@@ -185,6 +248,7 @@
     @endif
 
 @elseif($step === 'bpom')
+    <h4 style="font-size:14px;font-weight:700;margin:0 0 10px;"><i class="fa fa-file-text-o"></i> Submissions Bpom</h4>
     @if($data && $data->count() > 0)
         @foreach($data as $bp)
             <div style="margin-bottom:12px;padding:12px;background:#fff;border:1px solid #e0e0e0;border-radius:6px;">
@@ -211,8 +275,29 @@
             </div>
         @endforeach
     @else
-        <div class="text-muted text-center">Belum ada data BPOM.</div>
+        <div class="text-muted text-center">Belum ada data Submissions Bpom.</div>
     @endif
+
+    <hr>
+    @include('pages.admin.master_data.products.partials.monitoring-legal-current', ['product' => $product, 'type' => 'bpom'])
+    <h4 style="font-size:14px;font-weight:700;margin:0 0 10px;"><i class="fa fa-history"></i> History No. BPOM</h4>
+    <div id="monitoring-bpom-history">
+        <div class="text-muted text-center"><i class="fa fa-spinner fa-spin"></i> Memuat history...</div>
+    </div>
+
+@elseif($step === 'halal')
+    @include('pages.admin.master_data.products.partials.monitoring-legal-current', ['product' => $product, 'type' => 'halal'])
+    <h4 style="font-size:14px;font-weight:700;margin:0 0 10px;"><i class="fa fa-history"></i> History No. Halal</h4>
+    <div id="monitoring-halal-history">
+        <div class="text-muted text-center"><i class="fa fa-spinner fa-spin"></i> Memuat history...</div>
+    </div>
+
+@elseif($step === 'kemenkes')
+    @include('pages.admin.master_data.products.partials.monitoring-legal-current', ['product' => $product, 'type' => 'kemenkes'])
+    <h4 style="font-size:14px;font-weight:700;margin:0 0 10px;"><i class="fa fa-history"></i> History No. Kemenkes</h4>
+    <div id="monitoring-kemenkes-history">
+        <div class="text-muted text-center"><i class="fa fa-spinner fa-spin"></i> Memuat history...</div>
+    </div>
 
 @elseif($step === 'delivery')
     @if($data && $data->count() > 0)
@@ -248,114 +333,20 @@
     @endif
 
 @elseif($step === 'purchase-order')
-    @if($data && $data->count() > 0)
-        @foreach($data->groupBy('purchase_order_id') as $poId => $items)
-            @php $po = $items->first()->purchaseOrder; @endphp
-            <div style="margin-bottom:12px;padding:12px;background:#fff;border:1px solid #e0e0e0;border-radius:6px;">
-                <div class="row">
-                    <div class="col-md-6">
-                        <table class="table table-condensed table-borderless" style="margin:0;">
-                            <tr><td width="35%"><strong>No. PO</strong></td><td>: <strong class="text-primary">{{ $po->po_number ?? $po->order_number ?? '-' }}</strong></td></tr>
-                            <tr><td><strong>Customer</strong></td><td>: {{ $po->customer->full_name ?? '-' }}</td></tr>
-                        </table>
-                    </div>
-                    <div class="col-md-6">
-                        <table class="table table-condensed table-borderless" style="margin:0;">
-                            <tr><td width="35%"><strong>Status</strong></td><td>: <span class="badge badge-info">{{ $po->statusOrder->name ?? '-' }}</span></td></tr>
-                            <tr><td><strong>Tgl PO</strong></td><td>: {{ optional($po->po_date)->format('d/m/Y') ?? '-' }}</td></tr>
-                        </table>
-                    </div>
-                </div>
-
-                @if($po->invoices && $po->invoices->count() > 0)
-                    <h6 style="margin:10px 0 6px;font-weight:bold;font-size:12px;"><i class="fa fa-file-text-o"></i> Invoice</h6>
-                    @foreach($po->invoices as $inv)
-                        @php
-                            $payStatus = 'BELUM BAYAR';
-                            $payBadge = 'danger';
-                            if ($inv->unpaid_balance <= 0) {
-                                $payStatus = 'LUNAS';
-                                $payBadge = 'success';
-                            } elseif ($inv->total_paid > 0) {
-                                $payStatus = 'SEBAGIAN';
-                                $payBadge = 'warning';
-                            }
-                        @endphp
-                        <div style="margin-bottom:8px;padding:8px 10px;background:#f9f9f9;border:1px solid #e8e8e8;border-radius:4px;">
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <table class="table table-condensed table-borderless" style="margin:0;font-size:11px;">
-                                        <tr><td width="40%"><strong>No. Invoice</strong></td><td>: {{ $inv->invoice_no }}</td></tr>
-                                        <tr>
-                                            <td><strong>Tipe</strong></td>
-                                            <td>:
-                                                @if($inv->type === 'PROFORMA')
-                                                    <span class="badge badge-warning">PROFORMA</span>
-                                                @else
-                                                    <span class="badge badge-primary">FINAL</span>
-                                                @endif
-                                                @if($inv->type === 'PROFORMA' && $inv->dp_percentage > 0)
-                                                    (DP {{ $inv->dp_percentage }}%)
-                                                @endif
-                                            </td>
-                                        </tr>
-                                        @can('view purchase order prices')
-                                        <tr><td><strong>Grand Total</strong></td><td>: Rp {{ number_format($inv->grand_total, 0, ',', '.') }}</td></tr>
-                                        @else
-                                        <tr><td><strong>Grand Total</strong></td><td>: <span style="filter:blur(5px);user-select:none;">Rp xxx.xxx</span></td></tr>
-                                        @endcan
-                                    </table>
-                                </div>
-                                <div class="col-md-6">
-                                    <table class="table table-condensed table-borderless" style="margin:0;font-size:11px;">
-                                        @can('view purchase order prices')
-                                        <tr><td width="40%"><strong>Total Bayar</strong></td><td>: Rp {{ number_format($inv->total_paid, 0, ',', '.') }}</td></tr>
-                                        <tr><td><strong>Sisa</strong></td><td>: <span class="{{ $inv->unpaid_balance > 0 ? 'text-danger' : 'text-success' }}">Rp {{ number_format($inv->unpaid_balance, 0, ',', '.') }}</span></td></tr>
-                                        @else
-                                        <tr><td><strong>Total Bayar</strong></td><td>: <span style="filter:blur(5px);user-select:none;">Rp xxx.xxx</span></td></tr>
-                                        <tr><td><strong>Sisa</strong></td><td>: <span style="filter:blur(5px);user-select:none;">Rp xxx.xxx</span></td></tr>
-                                        @endcan
-                                        <tr><td><strong>Status Bayar</strong></td><td>: <span class="badge badge-{{ $payBadge }}">{{ $payStatus }}</span></td></tr>
-                                    </table>
-                                </div>
-                            </div>
-                            @if($inv->due_date)
-                            <div style="font-size:11px;color:#888;margin-top:4px;">
-                                <i class="fa fa-calendar"></i> Jatuh tempo: {{ $inv->due_date->format('d/m/Y') }}
-                                @if($inv->due_date->isPast() && $inv->unpaid_balance > 0)
-                                    <span class="label label-danger">Lewat</span>
-                                @elseif($inv->due_date->diffInDays(now()) <= 7 && $inv->unpaid_balance > 0)
-                                    <span class="label label-warning">Segera</span>
-                                @endif
-                            </div>
-                            @endif
-                            @if($inv->paymentLogs && $inv->paymentLogs->count() > 0)
-                            <div style="font-size:11px;margin-top:4px;">
-                                <i class="fa fa-history"></i> Pembayaran:
-                                @foreach($inv->paymentLogs as $log)
-                                    @can('view purchase order prices')
-                                    <span class="label label-{{ $log->verified_at ? 'success' : 'default' }}" style="margin-right:3px;">
-                                        Rp {{ number_format($log->amount_paid, 0, ',', '.') }}
-                                        @if($log->verified_at) <i class="fa fa-check"></i> @endif
-                                    </span>
-                                    @else
-                                    <span class="label label-{{ $log->verified_at ? 'success' : 'default' }}" style="margin-right:3px;filter:blur(4px);user-select:none;">
-                                        Rp xxx.xxx
-                                    </span>
-                                    @endcan
-                                @endforeach
-                            </div>
-                            @endif
-                        </div>
-                    @endforeach
-                @endif
-
-                <div class="text-muted" style="margin-top:8px;padding-top:6px;border-top:1px solid #e0e0e0;font-size:11px;">
-                    <i class="fa fa-user-plus"></i> Dibuat oleh: <strong>{{ $po->creator->name ?? '-' }}</strong> &middot; {{ optional($po->created_at)->format('d/m/Y H:i') }}
-                </div>
-            </div>
-        @endforeach
-    @else
-        <div class="text-muted text-center">Belum ada Purchase Order.</div>
-    @endif
+    <div class="table-responsive">
+        <table id="monitoring-po-table" class="table table-striped table-bordered" style="width:100%">
+            <thead>
+                <tr>
+                    <th width="3%" style="text-align:center;"></th>
+                    <th width="4%">No</th>
+                    <th>PO Number</th>
+                    <th>Kategori</th>
+                    <th style="text-align:center;">Invoice</th>
+                    <th style="text-align:right;">Grand Total PO</th>
+                    <th style="text-align:right;">Dibayar</th>
+                    <th style="text-align:right;">Sisa</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
 @endif

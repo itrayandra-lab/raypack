@@ -40,6 +40,97 @@
                     @endcan
                 </div>
 
+                <!-- Advanced Filters -->
+                <div class="panel panel-default" style="margin-bottom: 15px;">
+                    <div class="panel-heading">
+                        <h4 class="panel-title">
+                            <a data-toggle="collapse" href="#advancedFilters" aria-expanded="false" class="collapsed">
+                                <i class="fa fa-filter"></i> Advanced Search
+                                <span class="pull-right"><i class="fa fa-chevron-down"></i></span>
+                            </a>
+                        </h4>
+                    </div>
+                    <div id="advancedFilters" class="panel-collapse collapse">
+                        <div class="panel-body">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <label>Nomor Dokumen:</label>
+                                    <input type="text" id="filter-number" class="form-control" placeholder="Cari Nomor...">
+                                </div>
+                                <div class="col-md-2">
+                                    <label>Type:</label>
+                                    <select id="filter-type" class="form-control">
+                                        <option value="">Semua Type</option>
+                                        <option value="packaging">Catatan Pengemasan Batch</option>
+                                        <option value="raw_material">Catatan Pengolahan Batch</option>
+                                        <option value="facility_readiness_checklist">Daftar Pemeriksaan Kesiapan Sarana</option>
+                                        <option value="packaging_line_inspection">Catatan Inspeksi Jalur Pengemasan</option>
+                                        <option value="batch_review_record">Catatan Pengkajian Batch</option>
+                                        <option value="batch_weighing_record">Catatan Penimbangan Batch</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label>Status:</label>
+                                    <select id="filter-status" class="form-control">
+                                        <option value="">Semua</option>
+                                        <option value="1">Active</option>
+                                        <option value="0">Inactive</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label>Disusun Oleh:</label>
+                                    <select id="filter-prepared-by" class="form-control select2" style="width:100%">
+                                        <option value="">Semua</option>
+                                        @foreach($users as $u)
+                                        <option value="{{ $u->id }}">{{ $u->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row" style="margin-top:10px">
+                                <div class="col-md-2">
+                                    <label>Tanggal Berlaku Dari:</label>
+                                    <input type="date" id="filter-date-from" class="form-control">
+                                </div>
+                                <div class="col-md-2">
+                                    <label>Tanggal Berlaku Sampai:</label>
+                                    <input type="date" id="filter-date-to" class="form-control">
+                                </div>
+                                <div class="col-md-2">
+                                    <label>Diperiksa Oleh:</label>
+                                    <select id="filter-reviewed-by" class="form-control select2" style="width:100%">
+                                        <option value="">Semua</option>
+                                        @foreach($users as $u)
+                                        <option value="{{ $u->id }}">{{ $u->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label>Disetujui Oleh:</label>
+                                    <select id="filter-approved-by" class="form-control select2" style="width:100%">
+                                        <option value="">Semua</option>
+                                        @foreach($users as $u)
+                                        <option value="{{ $u->id }}">{{ $u->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row" style="margin-top:10px">
+                                <div class="col-md-2">
+                                    <button type="button" id="apply-filters" class="btn btn-primary btn-block">
+                                        <i class="fa fa-search"></i> Terapkan
+                                    </button>
+                                </div>
+                                <div class="col-md-2">
+                                    <button type="button" id="reset-filters" class="btn btn-default btn-block">
+                                        <i class="fa fa-refresh"></i> Reset
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <table id="kop-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
                         <tr>
@@ -94,8 +185,12 @@
                             <div class="form-group">
                                 <label>Type <span class="text-danger">*</span></label>
                                 <select name="type" class="form-control" required>
-                                    <option value="packaging">Packaging</option>
-                                    <option value="raw_material">Raw Material</option>
+                                    <option value="packaging">Catatan Pengemasan Batch</option>
+                                    <option value="raw_material">Catatan Pengolahan Batch</option>
+                                    <option value="facility_readiness_checklist">Daftar Pemeriksaan Kesiapan Sarana</option>
+                                    <option value="packaging_line_inspection">Catatan Inspeksi Jalur Pengemasan</option>
+                                    <option value="batch_review_record">Catatan Pengkajian Batch</option>
+                                    <option value="batch_weighing_record">Catatan Penimbangan Batch</option>
                                 </select>
                             </div>
                         </div>
@@ -213,8 +308,12 @@
                             <div class="form-group">
                                 <label>Type <span class="text-danger">*</span></label>
                                 <select name="type" id="edit_type" class="form-control" required>
-                                    <option value="packaging">Packaging</option>
-                                    <option value="raw_material">Raw Material</option>
+                                    <option value="packaging">Catatan Pengemasan Batch</option>
+                                    <option value="raw_material">Catatan Pengolahan Batch</option>
+                                    <option value="facility_readiness_checklist">Daftar Pemeriksaan Kesiapan Sarana</option>
+                                    <option value="packaging_line_inspection">Catatan Inspeksi Jalur Pengemasan</option>
+                                    <option value="batch_review_record">Catatan Pengkajian Batch</option>
+                                    <option value="batch_weighing_record">Catatan Penimbangan Batch</option>
                                 </select>
                             </div>
                         </div>
@@ -357,10 +456,26 @@ $(document).ready(function() {
     @endcan
 
     @can('view kop-batch-record')
+    let advFilters = {
+        type: '',
+        number: '',
+        effective_date_from: '',
+        effective_date_to: '',
+        is_active: '',
+        prepared_by_id: '',
+        reviewed_by_id: '',
+        approved_by_id: '',
+    };
+
     const table = $('#kop-table').DataTable({
         processing: true,
         serverSide: true,
-        ajax: '{{ route('qc.kop-batch-records.index') }}',
+        ajax: {
+            url: '{{ route('qc.kop-batch-records.index') }}',
+            data: function(d) {
+                $.extend(d, advFilters);
+            }
+        },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'number', name: 'number' },
@@ -375,6 +490,41 @@ $(document).ready(function() {
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
         ]
+    });
+
+    // Apply filters
+    $('#apply-filters').on('click', function() {
+        advFilters = {
+            type: $('#filter-type').val(),
+            number: $('#filter-number').val(),
+            effective_date_from: $('#filter-date-from').val(),
+            effective_date_to: $('#filter-date-to').val(),
+            is_active: $('#filter-status').val(),
+            prepared_by_id: $('#filter-prepared-by').val(),
+            reviewed_by_id: $('#filter-reviewed-by').val(),
+            approved_by_id: $('#filter-approved-by').val(),
+        };
+        table.ajax.reload();
+    });
+
+    // Reset filters
+    $('#reset-filters').on('click', function() {
+        $('#filter-number').val('');
+        $('#filter-type').val('').trigger('change');
+        $('#filter-status').val('').trigger('change');
+        $('#filter-date-from, #filter-date-to').val('');
+        $('.select2').val('').trigger('change');
+        advFilters = {
+            type: '',
+            number: '',
+            effective_date_from: '',
+            effective_date_to: '',
+            is_active: '',
+            prepared_by_id: '',
+            reviewed_by_id: '',
+            approved_by_id: '',
+        };
+        table.ajax.reload();
     });
     @endcan
 

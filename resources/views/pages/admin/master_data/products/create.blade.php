@@ -10,7 +10,7 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <form id="productForm" action="{{ route('products.store') }}" method="POST">
+                <form id="productForm" action="{{ route('products.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     
                     <!-- Basic Information -->
@@ -97,31 +97,81 @@
                                 </div>
                             </div>
 
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="pendaftar_bpom">Pendaftar BPOM <span class="text-danger">*</span></label>
-                                        <input type="text" 
-                                               class="form-control" 
-                                               id="pendaftar_bpom" 
-                                               name="pendaftar_bpom" 
-                                               list="pendaftar-list"
-                                               placeholder="Ketik atau pilih nama pendaftar"
-                                               required>
-                                        <datalist id="pendaftar-list">
-                                            @foreach($companies as $company)
-                                                <option value="{{ $company->nama }}">
-                                            @endforeach
-                                        </datalist>
-                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Ketik nama pendaftar atau pilih dari saran yang muncul</small>
-                                    </div>
+                            <!-- Nomor Legal Produk (Pendaftar + Nomor + Masa Berlaku & Bukti File) -->
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <h4 class="panel-title"><i class="fa fa-certificate"></i> Nomor Legal Produk</h4>
                                 </div>
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="no_bpom">No BPOM</label>
-                                        <input type="text" class="form-control" id="no_bpom" name="no_bpom" 
-                                               placeholder="Masukkan nomor BPOM">
-                                    </div>
+                                <div class="panel-body">
+                                    @php
+                                        $legalTypes = [
+                                            'bpom' => ['label' => 'No BPOM', 'placeholder' => 'Masukkan nomor BPOM'],
+                                            'halal' => ['label' => 'No Halal', 'placeholder' => 'Masukkan nomor Halal'],
+                                            'kemenkes' => ['label' => 'No Kemenkes', 'placeholder' => 'Masukkan nomor Kemenkes'],
+                                        ];
+                                    @endphp
+
+                                    @foreach($legalTypes as $vtype => $vconf)
+                                        <div class="row" style="border-top:1px solid #eee;padding-top:12px;margin-top:12px;">
+                                            <div class="col-md-12">
+                                                <strong class="text-primary" @if($vtype === 'bpom') id="no-bpom-heading" @endif><i class="fa fa-certificate" style="margin-right:3px;"></i>{{ $vconf['label'] }}</strong>
+                                            </div>
+                                            @if($vtype === 'bpom')
+                                                <div class="col-md-6">
+                                                    <div class="form-group" style="margin-bottom:10px;">
+                                                        <label for="pendaftar_bpom">Pabrik/Manufactured <span class="text-danger">*</span></label>
+                                                        <input type="text" class="form-control" id="pendaftar_bpom" name="pendaftar_bpom"
+                                                               list="pendaftar-list" placeholder="Ketik atau pilih nama pabrik/manufactured" required>
+                                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Ketik nama pabrik/manufactured atau pilih dari saran yang muncul</small>
+                                                        <datalist id="pendaftar-list">
+                                                            @foreach($companies as $company)
+                                                                <option value="{{ $company->nama }}">
+                                                            @endforeach
+                                                        </datalist>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <div class="form-group" style="margin-bottom:10px;">
+                                                        <label for="notification_applicant_company">Perusahaan Pemohon Notifikasi</label>
+                                                        <input type="text" class="form-control" id="notification_applicant_company" name="notification_applicant_company"
+                                                               list="notification-applicant-list" placeholder="Ketik atau pilih nama perusahaan pemohon">
+                                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Ketik nama perusahaan pemohon notifikasi</small>
+                                                        <datalist id="notification-applicant-list">
+                                                            @foreach($companies as $company)
+                                                                <option value="{{ $company->nama }}">
+                                                            @endforeach
+                                                        </datalist>
+                                                    </div>
+                                                </div>
+                                            @endif
+                                            <div class="col-md-4">
+                                                <div class="form-group" style="margin-bottom:10px;">
+                                                    <label for="no_{{ $vtype }}">Nomor</label>
+                                                    <input type="text" class="form-control" id="no_{{ $vtype }}" name="no_{{ $vtype }}"
+                                                           placeholder="{{ $vconf['placeholder'] }}">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <div class="form-group" style="margin-bottom:10px;">
+                                                    <label for="{{ $vtype }}_start_date">Mulai Berlaku</label>
+                                                    <input type="date" class="form-control" id="{{ $vtype }}_start_date" name="{{ $vtype }}_start_date">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <div class="form-group" style="margin-bottom:10px;">
+                                                    <label for="{{ $vtype }}_end_date">Sampai Dengan</label>
+                                                    <input type="date" class="form-control" id="{{ $vtype }}_end_date" name="{{ $vtype }}_end_date">
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="form-group" style="margin-bottom:10px;">
+                                                    <label for="{{ $vtype }}_attachment">Bukti File</label>
+                                                    <input type="file" class="form-control" id="{{ $vtype }}_attachment" name="{{ $vtype }}_attachment" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                                                    <small class="text-muted">PDF/DOC/JPG - max 10MB</small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endforeach
                                 </div>
                             </div>
                             
@@ -723,6 +773,12 @@ $(document).ready(function() {
                 break;
             }
         }
+
+        if (isValid && $('#status').val() === 'Selesai BPOM' && !$('#no_bpom').val()) {
+            isValid = false;
+            errorMessage = 'Nomor BPOM wajib diisi (status Selesai BPOM)';
+            $('#no_bpom').focus();
+        }
         
         if (isValid) {
             let hasValidVariant = false;
@@ -767,7 +823,9 @@ $(document).ready(function() {
         $.ajax({
             url: $form.attr('action'),
             method: 'POST',
-            data: $form.serialize(),
+            data: new FormData($form[0]),
+            processData: false,
+            contentType: false,
             success: function (res) {
                 if (res.redirect) {
                     window.location.href = res.redirect;
@@ -808,16 +866,21 @@ $(document).ready(function() {
             $('#brand_id').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
             $('#category_id').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
             $('#pendaftar_bpom').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
-            
+            $('#name').attr('required', true);
+
             $('#no_bpom').attr('required', false);
+            $('#no-bpom-heading span.text-danger').remove();
         } else {
             // Selesai BPOM
             $('#brand_id').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
             $('#category_id').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
-            
+
             $('#formulation_id').attr('required', false);
-            $('#no_bpom').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+            $('#pendaftar_bpom').attr('required', false).parent().find('label span.text-danger').remove();
             $('#name').attr('required', true).parent().find('label').append(' <span class="text-danger">*</span>');
+
+            $('#no_bpom').attr('required', true);
+            $('#no-bpom-heading').append(' <span class="text-danger">*</span>');
         }
     }
 
@@ -835,6 +898,10 @@ $(document).ready(function() {
     });
 
     $('#pendaftar_bpom').on('input', function() {
+        $(this).val($(this).val().toUpperCase());
+    });
+
+    $('#notification_applicant_company').on('input', function() {
         $(this).val($(this).val().toUpperCase());
     });
 

@@ -339,10 +339,152 @@ $(document).ready(function () {
             if (r.isConfirmed) {
                 $.ajax({ url: "{{ url('portal/procurement-orders') }}/" + id, type: 'DELETE', data: { _token: "{{ csrf_token() }}" } })
                     .done(res => { table.ajax.reload(); Swal.fire('Dihapus', res.message, 'success'); })
-                    .fail(xhr => Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error'));
+                    .fail(xhr => {
+                        const res = xhr.responseJSON;
+                        if (res?.blockers?.length) {
+                            showBlockerAlert(id, res);
+                        } else {
+                            Swal.fire('Error', res?.message || 'Terjadi kesalahan', 'error');
+                        }
+                    });
             }
         });
     };
+
+    function showBlockerAlert(id, res) {
+        const canForce = res.can_force_delete === true;
+        const c = res.force_delete_scope?.counts || {};
+
+        let html = '<div style="text-align:left;max-height:55vh;overflow-y:auto;">';
+        html += '<div class="alert alert-warning" style="margin-bottom:12px;padding:9px 12px;font-size:13px;">';
+        html += '<i class="fa fa-exclamation-triangle"></i> ';
+        html += 'Stok dari PO ini <b>sudah masuk ke gudang</b>, jadi datanya tidak bisa langsung dihapus.';
+        html += canForce
+            ? ' Stok tidak dipakai untuk produksi/manufacture, jadi bisa dihapus paksa berikut.'
+            : ' Hapus dulu data penerimaan di bawah ini.';
+        html += '</div>';
+
+        res.blockers.forEach(b => {
+            html += '<div style="border-left:3px solid #d9534f;padding:0 0 0 10px;margin-bottom:14px;">';
+            html += '<div style="font-weight:600;font-size:13px;color:#a94442;">';
+            html += (b.count > 1 ? '(' + b.count + ') ' : '') + escapeHtml(b.label);
+            html += '</div>';
+
+            if (b.rows?.length) {
+                html += '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:5px;">';
+                html += '<thead><tr style="background:#f5f5f5;color:#555;">';
+                html += '<th style="text-align:left;padding:3px 5px;">Batch</th>';
+                html += '<th style="text-align:left;padding:3px 5px;">Status</th>';
+                html += '<th style="text-align:right;padding:3px 5px;">Total</th>';
+                html += '<th style="text-align:right;padding:3px 5px;">Tersedia</th>';
+                html += '<th style="text-align:right;padding:3px 5px;">Booking</th>';
+                html += '<th style="text-align:left;padding:3px 5px;">Keterangan</th>';
+                html += '</tr></thead><tbody>';
+                b.rows.forEach(r => {
+                    html += '<tr style="border-top:1px solid #eee;">';
+                    html += '<td style="padding:3px 5px;">' + escapeHtml(r.batch) + '</td>';
+                    html += '<td style="padding:3px 5px;">' + stockBadge(r) + '</td>';
+                    html += '<td style="padding:3px 5px;text-align:right;">' + escapeHtml(r.total) + '</td>';
+                    html += '<td style="padding:3px 5px;text-align:right;">' + escapeHtml(r.available) + '</td>';
+                    html += '<td style="padding:3px 5px;text-align:right;">' + escapeHtml(r.reserved) + '</td>';
+                    html += '<td style="padding:3px 5px;">' + escapeHtml(r.flags.length ? r.flags.join(' + ') : (r.trashed ? 'Sudah dihapus dari gudang' : 'Aman dikembalikan')) + '</td>';
+                    html += '</tr>';
+                });
+                html += '</tbody></table>';
+            } else {
+                html += '<ul style="margin:4px 0 0;padding-left:18px;font-size:12.5px;color:#555;">';
+                (b.lines || []).forEach(l => { html += '<li>' + escapeHtml(l) + '</li>'; });
+                html += '</ul>';
+            }
+
+            if (b.total) {
+                html += '<div style="font-size:12.5px;color:#555;margin-top:3px;"><b>' + escapeHtml(b.total) + '</b></div>';
+            }
+            html += '</div>';
+        });
+
+        html += '</div>';
+
+        if (canForce) {
+            html += '<div class="alert alert-danger" style="margin:0 0 4px;padding:9px 12px;font-size:12.5px;text-align:left;">';
+            html += '<b>Hapus Saja</b> akan menghapus permanen:';
+            html += '<ul style="margin:4px 0 0;padding-left:18px;">';
+            html += '<li>' + (c.penerimaan || 0) + ' data Penerimaan Barang (GRN) + file COA</li>';
+            html += '<li>' + (c.stok || 0) + ' batch stok (beserta riwayat movement &amp; COA)</li>';
+            html += '<li>' + (c.item_po || 0) + ' item PO dan biaya internalnya</li>';
+            html += '</ul></div>';
+        }
+
+        Swal.fire({
+            title: 'PO Tidak Dapat Dihapus',
+            html: html,
+            icon: 'warning',
+            showConfirmButton: canForce,
+            showCancelButton: canForce,
+            showCloseButton: !canForce,
+            confirmButtonText: '<i class="fa fa-trash"></i> Hapus Saja',
+            confirmButtonColor: '#d33',
+            cancelButtonText: 'Batal',
+            width: 720,
+            customClass: { htmlContainer: 'text-left' }
+        }).then(r => {
+            if (r.isConfirmed) {
+                forceDeletePO(id);
+            }
+        });
+    }
+
+    function forceDeletePO(id) {
+        Swal.fire({
+            title: 'Yakin Hapus Paksa?',
+            html: 'PO, penerimaan, dan stok terkait akan <b>dihapus permanen</b> dan tidak dapat dikembalikan.<br><br>Lanjutkan?',
+            icon: 'error',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Hapus Paksa',
+            confirmButtonColor: '#d33',
+            cancelButtonText: 'Batal'
+        }).then(r => {
+            if (!r.isConfirmed) return;
+
+            Swal.fire({ title: 'Menghapus...', allowOutsideClick: false, didOpen: () => Swal.showLoading(), showConfirmButton: false });
+
+            $.ajax({
+                url: "{{ url('portal/procurement-orders') }}/" + id + "/force-destroy",
+                type: 'DELETE',
+                data: { _token: "{{ csrf_token() }}" }
+            })
+            .done(res => {
+                table.ajax.reload();
+                Swal.fire('Dihapus', res.message, 'success');
+            })
+            .fail(xhr => {
+                const res = xhr.responseJSON;
+                if (res?.blockers?.length) {
+                    showBlockerAlert(id, { ...res, can_force_delete: false });
+                } else {
+                    Swal.fire('Error', res?.message || 'Gagal menghapus paksa', 'error');
+                }
+            });
+        });
+    }
+
+    function stockBadge(r) {
+        const base = 'display:inline-block;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:bold;margin-right:3px;';
+        let s = '';
+        if (r.trashed) {
+            s += '<span style="' + base + 'background:#eee;color:#777;border:1px solid #ccc;">DIHAPUS</span>';
+        }
+        s += r.qc === 'Release'
+            ? '<span style="' + base + 'background:#dff0d8;color:#3c763d;border:1px solid #d6e9c6;">RELEASE</span>'
+            : '<span style="' + base + 'background:#fcf8e3;color:#8a6d3b;border:1px solid #faebcc;">CHECK QC</span>';
+        return s;
+    }
+
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
 
     // Handle tombol "Sedang di Antar" — buka modal quick delivery
     $(document).on('click', '.btn-delivery-quick', function() {

@@ -30,10 +30,12 @@ class PurchaseOrderItem extends Model
         'no_halal',
         'no_kemenkes',
         'manufacture_id',
+        'notification_applicant_company',
         'status_pembayaran',
         'status_harga',
         'status_po_ingredient',
         'status_po_packaging',
+        'is_scaleup',
     ];
 
     protected $casts = [
@@ -142,14 +144,6 @@ class PurchaseOrderItem extends Model
     public function verificationLogs()
     {
         return $this->hasMany(FormulaVerificationLog::class, 'purchase_order_item_id')->orderByDesc('id');
-    }
-
-    /**
-     * Relasi ke riwayat legal (no_bpom, no_halal, no_kemenkes).
-     */
-    public function legalHistories()
-    {
-        return $this->hasMany(LegalHistory::class, 'purchase_order_item_id')->orderByDesc('id');
     }
 
     public static function getDescById($id)

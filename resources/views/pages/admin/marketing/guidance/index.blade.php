@@ -35,6 +35,7 @@
                             <th>No</th>
                             <th>Doc Number</th>
                             <th>Brand</th>
+                            <th>Customer</th>
                             <th>Produk</th>
                             <th>Tanggal Berlaku</th>
                             <th>Dibuat Oleh</th>
@@ -94,6 +95,7 @@ $(document).ready(function() {
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'doc_number', name: 'doc_number' },
             { data: 'brand_name', name: 'brand_name', orderable: false },
+            { data: 'customer_name', name: 'customer_name', orderable: false },
             { data: 'product_name', name: 'product_name', orderable: false },
             { data: 'effective_date', name: 'effective_date' },
             { data: 'created_by_name', name: 'created_by_name', orderable: false },

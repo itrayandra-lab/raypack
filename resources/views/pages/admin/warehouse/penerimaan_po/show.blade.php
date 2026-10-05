@@ -201,6 +201,9 @@
                     <a href="{{ route('warehouse.penerimaan-po.edit-batch', $penerimaanPo->id) }}" class="btn btn-warning">
                         <i class="fa fa-edit"></i> Edit Batch
                     </a>
+                    <button type="button" class="btn btn-danger" id="btn-hapus-penerimaan">
+                        <i class="fa fa-trash"></i> Hapus Penerimaan
+                    </button>
                     @php
                         $isPackagingReceipt = $penerimaanPo->items->contains(fn($i) => $i->procurementOrderItem?->item_type === 'PACKAGING');
                     @endphp
@@ -245,6 +248,54 @@ $(document).ready(function() {
             }
         });
     });
+
+    $('#btn-hapus-penerimaan').on('click', function(e) {
+        e.preventDefault();
+
+        Swal.fire({
+            title: 'Hapus Penerimaan',
+            html: 'Apakah Anda yakin ingin menghapus penerimaan ini?<br><small class="text-danger"><i class="fa fa-exclamation-triangle"></i> Semua stok terkait akan dihapus dan qty PO akan dikembalikan.</small>',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: '<i class="fa fa-trash"></i> Ya, Hapus',
+            cancelButtonText: '<i class="fa fa-times"></i> Batal',
+            reverseButtons: true,
+            input: undefined,
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ route("warehouse.penerimaan-po.destroy", $penerimaanPo->id) }}',
+                    type: 'POST',
+                    data: {
+                        _method: 'DELETE',
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            Swal.fire({
+                                title: 'Berhasil!',
+                                text: response.message,
+                                icon: 'success',
+                                confirmButtonText: 'OK'
+                            }).then(() => {
+                                window.location.href = '{{ $isPackagingReceipt ? route("warehouse.gudang-bk.pembelian") : route("warehouse.gudang-bb.pembelian") }}';
+                            });
+                        } else {
+                            Swal.fire('Gagal', response.message, 'error');
+                        }
+                    },
+                    error: function(xhr) {
+                        var msg = 'Terjadi kesalahan.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+                        Swal.fire('Gagal', msg, 'error');
+                    }
+                });
+            }
+        });
+    });
 });
-</script>
 @endpush

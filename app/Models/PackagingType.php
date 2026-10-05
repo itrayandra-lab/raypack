@@ -54,20 +54,17 @@ class PackagingType extends Model
     public static function formatDisplayName($pt): string
     {
         $parts = [];
-        if ($pt->product && $pt->product->brand) {
-            $parts[] = strtolower($pt->product->brand->brand_name);
-        }
-        $parts[] = strtolower($pt->package_name);
         if ($pt->product) {
+            if ($pt->product->brand) {
+                $parts[] = strtolower($pt->product->brand->brand_name);
+            }
             $parts[] = strtolower($pt->product->name);
         }
+        $parts[] = strtolower($pt->package_name);
         if ($pt->netto && $pt->uom) {
             $netto = $pt->netto;
             if (floor($netto) == $netto) $netto = (int) $netto;
             $parts[] = $netto . ' ' . $pt->uom->symbol;
-        }
-        if ($pt->supplier) {
-            $parts[] = strtolower($pt->supplier->supplier_name);
         }
         return implode(' ', $parts);
     }

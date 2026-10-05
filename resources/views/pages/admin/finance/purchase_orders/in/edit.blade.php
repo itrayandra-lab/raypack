@@ -230,6 +230,7 @@
     </div>
 </div>
 
+@include('pages.admin.finance.purchase_orders.in.partials.product-picker-modal')
 @endsection
 
 @push('scripts')
@@ -546,9 +547,8 @@ $(document).ready(function() {
         }
     }
 
-    $(document).on('select2:select', '.product-select', function(e) {
-        var data = e.params.data;
-        var row = $(this).closest('tr');
+    function applyProductData($select, data) {
+        var row = $select.closest('tr');
         var nettoSelect = row.find('.netto-select');
 
         if (data.item_type === 'INGREDIENT' || data.item_type === 'PACKAGING') {
@@ -589,11 +589,96 @@ $(document).ready(function() {
             }
             initFormulaSelect(formulaSelect);
         }
+    }
+
+    $(document).on('select2:select', '.product-select', function(e) {
+        applyProductData($(this), e.params.data);
     });
 
     $(document).on('select2:clear', '.product-select', function() {
         var row = $(this).closest('tr');
         row.find('.item-type-h, .item-id-h').val('');
+    });
+
+    var pickerDataTable = null;
+
+    function openProductPicker($select) {
+        $('#modalPilihProduk').data('target-select', $select);
+        $('#product-picker-table').off('preXhr.dt').on('preXhr.dt', function(e, settings, data) {
+            data.category = $('select[name="po_category"]').val();
+            data.customer_id = $('select[name="customer_id"]').val();
+            data.brand_id = $('select[name="brand_id"]').val();
+
+            var row = $select.closest('tr');
+            var selectedType = row.find('.item-type-h').val() || 'PRODUCT';
+            var selectedId = row.find('.item-id-h').val() || $select.val();
+            data.selected_type = selectedType;
+            data.selected_id = selectedId;
+        });
+        if (pickerDataTable) {
+            pickerDataTable.destroy();
+            pickerDataTable = null;
+        }
+        pickerDataTable = $('#product-picker-table').DataTable({
+            processing: true,
+            serverSide: true,
+            autoWidth: false,
+            pageLength: 10,
+            lengthMenu: [[10, 25, 50], [10, 25, 50]],
+            ajax: {
+                url: '{{ route("purchase-orders-in.data-products-picker") }}',
+                type: 'GET'
+            },
+            columns: [
+                { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+                { data: 'product_name', name: 'product_name', orderable: false, searchable: false },
+                { data: 'brand_name', name: 'brand_name', orderable: false, searchable: false },
+                { data: 'variants_info', name: 'variants_info', orderable: false, searchable: false },
+                { data: 'factory_info', name: 'factory_info', orderable: false, searchable: false, defaultContent: '-' },
+                { data: 'notification_company', name: 'notification_company', orderable: false, searchable: false, defaultContent: '-' },
+                { data: 'formula_info', name: 'formula_info', orderable: false, searchable: false },
+                { data: 'action', name: 'action', orderable: false, searchable: false }
+            ]
+        });
+        $('#modalPilihProduk').modal('show');
+    }
+
+    // Klik pada product-select → buka modal, bukan dropdown select2
+    $(document).on('select2:opening', '.product-select', function(e) {
+        e.preventDefault();
+        openProductPicker($(this));
+    });
+
+    // Pilih produk dari modal → set ke product-select di baris aktif
+    $(document).on('click', '.btn-pick-product', function() {
+        var $btn = $(this);
+        var $select = $('#modalPilihProduk').data('target-select');
+        if (!$select || $select.length === 0) return;
+
+        var variantsRaw = $btn.data('variants') || [];
+        if (typeof variantsRaw === 'string' && variantsRaw) {
+            try { variantsRaw = JSON.parse(variantsRaw); } catch (err) { variantsRaw = []; }
+        }
+        var data = {
+            id: $btn.data('id'),
+            text: $btn.data('text'),
+            item_type: $btn.data('type'),
+            brand_id: $btn.data('brand-id') || null,
+            variants: variantsRaw,
+            formula_id: $btn.data('formula-id') || null,
+            formula_text: $btn.data('formula-text') || ''
+        };
+
+        if ($select.find('option[value="' + data.id + '"]').length === 0) {
+            $select.append(new Option(data.text, data.id, true, true));
+        } else {
+            $select.val(data.id);
+        }
+        $select.trigger('change');
+
+        applyProductData($select, data);
+
+        $('#modalPilihProduk').modal('hide');
     });
 
     $(document).on('change', '.netto-select', function() {
@@ -631,7 +716,11 @@ $(document).ready(function() {
         } else {
             $('.description-input').prop('readonly', false).css('background', '');
             if (categoryCode) {
-                $('.description-input').val(categoryCode);
+                $('.description-input').each(function() {
+                    if (!$(this).val()) {
+                        $(this).val(categoryCode);
+                    }
+                });
             }
         }
 

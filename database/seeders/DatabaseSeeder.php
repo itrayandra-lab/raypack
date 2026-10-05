@@ -35,6 +35,7 @@ class DatabaseSeeder extends Seeder
             SuperAdminSeeder::class,
             ProductApprovalSignoffPermissionsSeeder::class,
             SuratJalanSeeder::class,
+            KopBatchRecordSeeder::class,
         ]);
     }
 }

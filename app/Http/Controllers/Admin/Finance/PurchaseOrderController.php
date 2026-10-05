@@ -3,18 +3,28 @@
 namespace App\Http\Controllers\Admin\Finance;
 
 use App\Http\Controllers\Controller;
+use App\Models\BankAccount;
 use App\Models\Brand;
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Division;
 use App\Models\Formula;
+use App\Models\FormulaVerificationLog;
+use App\Models\IngredientsTechnical;
 use App\Models\MasterData\Attribute;
 use App\Models\Notification;
+use App\Models\PackagingType;
+use App\Models\PoChangeRequest;
+use App\Models\PoChangeRequestDetail;
+use App\Models\PoSignoff;
+use App\Models\PpicMaterialCheck;
 use App\Models\Price;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
+use App\Models\StockReserve;
 use App\Models\Supplier;
 use App\Models\Uom;
 use Carbon\Carbon;
@@ -23,12 +33,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Yajra\DataTables\Facades\DataTables;
 
 class PurchaseOrderController extends Controller
@@ -63,7 +73,9 @@ class PurchaseOrderController extends Controller
         
         if ($request->ajax()) {
             $data = PurchaseOrder::where('t_purchase_orders.type', $this->type)
-                ->with(['customer', 'statusOrder', 'activeRequest.typeAttribute', 'activeRequest.statusAttribute', 'latestInvoice'])
+                ->with(['customer', 'statusOrder', 'activeRequest.typeAttribute', 'activeRequest.statusAttribute', 'invoices' => function ($q) {
+                    $q->orderBy('created_at', 'desc')->select('id', 'po_id', 'invoice_no', 'type', 'grand_total', 'total_paid', 'unpaid_balance', 'created_at');
+                }])
                 ->select('t_purchase_orders.*')
                 ->leftJoin('m_attribute as status_attr', 'status_attr.id', '=', 't_purchase_orders.status_order_id')
                 ->leftJoin('m_customer', 'm_customer.id', '=', 't_purchase_orders.customer_id')
@@ -85,7 +97,7 @@ class PurchaseOrderController extends Controller
 
             // PRD division only sees FG category POs
             if ($user->division_code === 'PRD') {
-                $fgCategoryId = \App\Models\MasterData\Attribute::where('code', 'FG')->value('id');
+                $fgCategoryId = Attribute::where('code', 'FG')->value('id');
                 $data->where('t_purchase_orders.po_category', $fgCategoryId);
             }
 
@@ -180,7 +192,7 @@ class PurchaseOrderController extends Controller
                     $requestPerm = "request purchase orders {$this->type}";
 
                     $hasActiveRequest = $row->activeRequest !== null;
-                    $hasPendingCR = \App\Models\PoChangeRequest::where('purchase_order_id', $row->id)
+                    $hasPendingCR = PoChangeRequest::where('purchase_order_id', $row->id)
                         ->where('status', 'pending')->exists();
                     $isDraft = $row->statusOrder?->code == 'DRAFT_PO';
                     $isPending = $row->statusOrder?->code == 'PENDING_PO';
@@ -258,14 +270,38 @@ class PurchaseOrderController extends Controller
                 ->addColumn('customer_name', fn($row) => $row->customer ? $row->customer->full_name : '-')
                 ->addColumn('status_label', function ($row) {
                     $label = $row->statusOrder ? $row->statusOrder->name : '-';
-                    $hasPendingCR = \App\Models\PoChangeRequest::where('purchase_order_id', $row->id)
+                    $hasPendingCR = PoChangeRequest::where('purchase_order_id', $row->id)
                         ->where('status', 'pending')->exists();
                     if ($hasPendingCR) {
                         $label .= ' <br><span class="label label-warning"><i class="fa fa-clock-o"></i> Ada perubahan menunggu persetujuan</span>';
                     }
 
-                    $inv = $row->latestInvoice;
-                    if ($inv) {
+                    $invoices = $row->invoices ?? collect();
+
+                    // Ambil maksimal 2 invoice yang belum lunas (total_paid <= 0 atau unpaid_balance > 0)
+                    $unpaidInvoices = $invoices->filter(function ($inv) {
+                        return $inv->total_paid <= 0 || ($inv->unpaid_balance ?? 0) > 0;
+                    })->take(2);
+
+                    if ($unpaidInvoices->isNotEmpty()) {
+                        foreach ($unpaidInvoices as $inv) {
+                            if ($inv->unpaid_balance <= 0 && $inv->grand_total > 0) {
+                                $payClass = 'label-success';
+                                $payText  = 'LUNAS';
+                            } elseif ($inv->total_paid > 0) {
+                                $payClass = 'label-info';
+                                $payText  = 'SEBAGIAN';
+                            } else {
+                                $payClass = 'label-danger';
+                                $payText  = 'BELUM BAYAR';
+                            }
+                            $invNo = Auth::user()->can('view invoices')
+                                ? '<a href="' . route('invoices.show', $inv->id) . '" style="color:inherit;">' . $inv->invoice_no . '</a>'
+                                : $inv->invoice_no;
+                            $label .= ' <div class="mt-1"><span class="label ' . $payClass . '"><i class="fa fa-file-text-o"></i> ' . $invNo . ' &middot; ' . $payText . '</span></div>';
+                        }
+                    } elseif ($invoices->isNotEmpty()) {
+                        $inv = $invoices->first();
                         if ($inv->unpaid_balance <= 0 && $inv->grand_total > 0) {
                             $payClass = 'label-success';
                             $payText  = 'LUNAS';
@@ -291,7 +327,7 @@ class PurchaseOrderController extends Controller
                     $query->where('m_customer.nama_customer', 'like', "%{$keyword}%");
                 })
                 ->setRowClass(function ($row) {
-                    $hasPendingCR = \App\Models\PoChangeRequest::where('purchase_order_id', $row->id)
+                    $hasPendingCR = PoChangeRequest::where('purchase_order_id', $row->id)
                         ->where('status', 'pending')->exists();
                     return $hasPendingCR ? 'warning' : '';
                 })
@@ -311,7 +347,7 @@ class PurchaseOrderController extends Controller
 
         // PRD division only sees FG category POs
         if ($user->division_code === 'PRD') {
-            $fgCategoryId = \App\Models\MasterData\Attribute::where('code', 'FG')->value('id');
+            $fgCategoryId = Attribute::where('code', 'FG')->value('id');
             $baseQuery->where('po_category', $fgCategoryId);
         }
 
@@ -331,10 +367,10 @@ class PurchaseOrderController extends Controller
         $taxes = [];
         $defaultTaxId = null;
         if ($this->type == 'in') {
-            $bankAccounts = \App\Models\BankAccount::with('bank')->get();
-            $taxes = \App\Models\MasterData\Attribute::whereHas('group', fn($q) => $q->where('code', 'TAX'))->get();
+            $bankAccounts = BankAccount::with('bank')->get();
+            $taxes = Attribute::whereHas('group', fn($q) => $q->where('code', 'TAX'))->get();
             if ($taxes->isEmpty()) {
-                $taxes = \App\Models\MasterData\Attribute::where('name', 'like', '%PPN%')->get();
+                $taxes = Attribute::where('name', 'like', '%PPN%')->get();
             }
             $defaultTaxId = $taxes->filter(fn($t) => str_contains(strtoupper($t->name), 'PPN'))->first()?->id;
         }
@@ -342,7 +378,7 @@ class PurchaseOrderController extends Controller
         $filterCustomers = Customer::orderBy('nama_customer')->get();
         $filterBrands = Brand::orderBy('brand_name')->get();
         $filterSuppliers = Supplier::orderBy('supplier_name')->get();
-        $filterCompanies = \App\Models\Company::orderBy('nama')->get();
+        $filterCompanies = Company::orderBy('nama')->get();
 
         return view($this->viewPath . '.index', [
             'page' => 'Purchase Order ' . ucfirst($this->type),
@@ -631,11 +667,11 @@ class PurchaseOrderController extends Controller
 
         // Auto-create signoff records jika belum ada
         $userDivision = auth()->user()->division_name ?? 'Finance';
-        \App\Models\PoSignoff::firstOrCreate(
+        PoSignoff::firstOrCreate(
             ['purchase_order_id' => $id, 'role' => $userDivision],
             ['sign_status' => 'pending', 'order' => 1]
         );
-        \App\Models\PoSignoff::firstOrCreate(
+        PoSignoff::firstOrCreate(
             ['purchase_order_id' => $id, 'role' => 'customer'],
             ['sign_status' => 'pending', 'order' => 2]
         );
@@ -849,7 +885,7 @@ class PurchaseOrderController extends Controller
             if (!empty($headerDiff) && !empty($itemDiffs)) $scope = 'mixed';
             elseif (!empty($itemDiffs)) $scope = 'item';
 
-            $cr = \App\Models\PoChangeRequest::create([
+            $cr = PoChangeRequest::create([
                 'purchase_order_id'  => $purchaseOrder->id,
                 'scope'              => $scope,
                 'status'             => 'pending',
@@ -859,7 +895,7 @@ class PurchaseOrderController extends Controller
 
             // Simpan detail header
             foreach ($headerDiff as $field => $vals) {
-                \App\Models\PoChangeRequestDetail::create([
+                PoChangeRequestDetail::create([
                     'change_request_id' => $cr->id,
                     'scope'             => 'header',
                     'field_name'        => $field,
@@ -873,7 +909,7 @@ class PurchaseOrderController extends Controller
             foreach ($itemDiffs as $itemId => $fields) {
                 $realItemId = is_numeric($itemId) ? $itemId : null;
                 foreach ($fields as $field => $vals) {
-                    \App\Models\PoChangeRequestDetail::create([
+                    PoChangeRequestDetail::create([
                         'change_request_id' => $cr->id,
                         'scope'             => 'item',
                         'item_id'           => $realItemId,
@@ -925,6 +961,15 @@ class PurchaseOrderController extends Controller
     {
         try {
             $salesOrder = PurchaseOrder::findOrFail($id);
+
+            $materialCheckCount = PpicMaterialCheck::where('po_id', $salesOrder->id)->count();
+            if ($materialCheckCount > 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "PO tidak dapat dihapus karena sudah ada {$materialCheckCount} data pengecekan bahan baku (PPIC Material Check), konfirmasi PPIC untuk unbooking PO."
+                ]);
+            }
+
             $salesOrder->items()->delete();
             $salesOrder->delete();
 
@@ -964,7 +1009,7 @@ class PurchaseOrderController extends Controller
             return response()->json(['error' => 'Missing parameters'], 400);
         }
 
-        $poCategory = \App\Models\MasterData\Attribute::where('code', $poCategoryCode)->value('id');
+        $poCategory = Attribute::where('code', $poCategoryCode)->value('id');
 
         $date = Carbon::parse($poDate);
         $year = $date->year;
@@ -1058,7 +1103,7 @@ class PurchaseOrderController extends Controller
 
         if ($category === 'BB') {
             // === INGREDIENT (Bahan Baku) ===
-            $query = \App\Models\IngredientsTechnical::with('supplier');
+            $query = IngredientsTechnical::with('supplier');
             if ($search) {
                 $query->where('ingredient_name', 'like', "%{$search}%");
             }
@@ -1079,7 +1124,7 @@ class PurchaseOrderController extends Controller
             ]);
         } elseif (in_array($category, ['KMS', 'PACK'])) {
             // === PACKAGING ===
-            $query = \App\Models\PackagingType::with(['supplier', 'product.brand', 'uom'])
+            $query = PackagingType::with(['supplier', 'product.brand', 'uom'])
                 ->whereIn('type', ['Primary', 'Secondary', 'Tertiary', 'Packaging Features']);
             if ($search) {
                 $query->where(function ($q) use ($search) {
@@ -1097,7 +1142,7 @@ class PurchaseOrderController extends Controller
 
             $results = $items->map(fn($i) => [
                 'id'            => $i->id,
-                'text'          => \App\Models\PackagingType::formatDisplayName($i),
+                'text'          => PackagingType::formatDisplayName($i),
                 'item_type'     => 'PACKAGING',
                 'brand_id'      => null,
                 'variants'      => [[
@@ -1169,6 +1214,169 @@ class PurchaseOrderController extends Controller
             'results' => $results,
             'pagination' => ['more' => ($page * $perPage) < $total]
         ]);
+    }
+
+    public function dataProductsPicker(Request $request)
+    {
+        $category = $request->get('category', '');
+        $customerId = $request->get('customer_id');
+        $brandId = $request->get('brand_id');
+        $selectedType = $request->get('selected_type');
+        $selectedId = $request->get('selected_id');
+
+        if ($category === 'BB') {
+            $query = IngredientsTechnical::with('supplier');
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('product_name', function ($i) {
+                    return '<strong>' . e($i->ingredient_name) . '</strong>'
+                        . ($i->supplier ? '<br><small class="text-muted"><i class="fa fa-building"></i> ' . e($i->supplier->supplier_name ?? '') . '</small>' : '');
+                })
+                ->addColumn('brand_name', fn() => '-')
+                ->addColumn('variants_info', fn() => '-')
+                ->addColumn('formula_info', fn() => '-')
+                ->addColumn('action', function ($i) use ($selectedType, $selectedId) {
+                    if ($selectedType === 'INGREDIENT' && (string)$i->id === (string)$selectedId) {
+                        return '<span class="badge badge-success"><i class="fa fa-check"></i> Sudah Dipilih</span>';
+                    }
+                    return '<button type="button" class="btn btn-success btn-xs btn-pick-product"'
+                        . ' data-id="' . $i->id . '"'
+                        . ' data-text="' . e($i->ingredient_name) . '"'
+                        . ' data-type="INGREDIENT"'
+                        . ' data-brand-id=""'
+                        . ' data-variants=""'
+                        . ' data-formula-id=""'
+                        . ' data-formula-text="">Pilih</button>';
+                })
+                ->filter(function ($query) use ($request) {
+                    if ($keyword = $request->input('search.value')) {
+                        $query->where('ingredient_name', 'like', "%{$keyword}%")
+                            ->orWhereHas('supplier', fn($sq) => $sq->where('supplier_name', 'like', "%{$keyword}%"));
+                    }
+                })
+                ->rawColumns(['product_name', 'action'])
+                ->make(true);
+        } elseif (in_array($category, ['KMS', 'PACK'])) {
+            $query = PackagingType::with(['product.brand', 'uom'])
+                ->whereIn('type', ['Primary', 'Secondary', 'Tertiary', 'Packaging Features']);
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('product_name', function ($p) {
+                    return '<strong>' . e(PackagingType::formatDisplayName($p)) . '</strong>'
+                        . ($p->product && $p->product->brand ? '<br><small class="text-muted"><i class="fa fa-tag"></i> ' . e($p->product->brand->brand_name) . '</small>' : '');
+                })
+                ->addColumn('brand_name', fn($p) => $p->product && $p->product->brand ? e($p->product->brand->brand_name) : '-')
+                ->addColumn('variants_info', fn($p) => $p->netto ? number_format((float)$p->netto, 0, ',', '.') . ' ' . ($p->uom->symbol ?? '') : '-')
+                ->addColumn('formula_info', fn() => '-')
+                ->addColumn('action', function ($p) use ($selectedType, $selectedId) {
+                    $variants = [[
+                        'id' => $p->id,
+                        'netto' => $p->netto,
+                        'uom_id' => $p->uom_id,
+                        'uom_symbol' => $p->uom->symbol ?? '',
+                    ]];
+                    if ($selectedType === 'PACKAGING' && (string)$p->id === (string)$selectedId) {
+                        return '<span class="badge badge-success"><i class="fa fa-check"></i> Sudah Dipilih</span>';
+                    }
+                    return '<button type="button" class="btn btn-success btn-xs btn-pick-product"'
+                        . ' data-id="' . $p->id . '"'
+                        . ' data-text="' . e(PackagingType::formatDisplayName($p)) . '"'
+                        . ' data-type="PACKAGING"'
+                        . ' data-brand-id=""'
+                        . ' data-variants="' . e(json_encode($variants)) . '"'
+                        . ' data-formula-id=""'
+                        . ' data-formula-text="">Pilih</button>';
+                })
+                ->filter(function ($query) use ($request) {
+                    if ($keyword = $request->input('search.value')) {
+                        $query->where('package_name', 'like', "%{$keyword}%")
+                            ->orWhereHas('product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"));
+                    }
+                })
+                ->rawColumns(['product_name', 'brand_name', 'variants_info', 'action'])
+                ->make(true);
+        }
+
+        $query = Product::with(['brand.customer', 'category', 'formulation', 'variants.uom'])
+            ->select('m_products.*');
+
+        if ($customerId && $brandId) {
+            $query->where(function ($q) use ($brandId, $customerId) {
+                $q->where('brand_id', $brandId)
+                  ->where(function ($sq) use ($customerId) {
+                      $sq->whereHas('brand', fn($bq) => $bq->where('customer_id', $customerId))
+                        ->orWhereHas('brand.customers', fn($cq) => $cq->where('customer_id', $customerId));
+                  });
+            });
+        } elseif ($brandId) {
+            $query->where('brand_id', $brandId);
+        } elseif ($customerId) {
+            $brandIds = Brand::where('customer_id', $customerId)
+                ->orWhereHas('customers', fn($q) => $q->where('customer_id', $customerId))
+                ->pluck('id');
+            $query->whereIn('brand_id', $brandIds);
+        }
+
+        return DataTables::of($query)
+            ->addIndexColumn()
+            ->addColumn('product_name', function ($row) {
+                return '<strong>' . e($row->name ?: '-') . '</strong>'
+                    . ($row->sku_code ? '<br><span class="badge badge-secondary">' . e($row->sku_code) . '</span>' : '')
+                    . ($row->category ? '<br><small class="text-muted">' . e($row->category->category_name ?? '') . '</small>' : '');
+            })
+            ->addColumn('brand_name', function ($row) {
+                return $row->brand ? '<strong>' . e($row->brand->brand_name) . '</strong><br>'
+                    . '<small class="text-muted">' . e($row->brand->customer->nama_customer ?? '-') . '</small>' : '-';
+            })
+            ->addColumn('variants_info', function ($row) {
+                if ($row->variants->count() === 0) return '-';
+                return $row->variants->take(3)->map(function ($v) {
+                    return '<span class="badge badge-info">' . e($v->display_name) . '</span>';
+                })->implode(' ');
+            })
+            ->addColumn('factory_info', function ($row) {
+                return '<span class="text-muted"><i class="fa fa-industry"></i></span> '
+                    . (e($row->pendaftar_bpom ?: '-'));
+            })
+            ->addColumn('notification_company', function ($row) {
+                return e($row->notification_applicant_company ?: '-');
+            })
+            ->addColumn('formula_info', function ($row) {
+                return $row->formulation ? '<strong>' . e($row->formulation->formula_no) . '</strong><br>'
+                    . '<small class="text-muted">' . e($row->formulation->product_name) . '</small>' : '-';
+            })
+            ->addColumn('action', function ($row) use ($selectedType, $selectedId) {
+                $variants = $row->variants->map(fn($v) => [
+                    'id' => $v->id,
+                    'netto' => $v->netto,
+                    'uom_id' => $v->uom_id,
+                    'uom_symbol' => $v->uom->symbol ?? '',
+                ])->values();
+                if ($selectedType === 'PRODUCT' && (string)$row->id === (string)$selectedId) {
+                    return '<span class="badge badge-success"><i class="fa fa-check"></i> Sudah Dipilih</span>';
+                }
+                return '<button type="button" class="btn btn-success btn-xs btn-pick-product"'
+                    . ' data-id="' . $row->id . '"'
+                    . ' data-text="' . e(($row->brand->brand_name ?? '') . ' ' . ($row->name ?: '-')) . '"'
+                    . ' data-type="PRODUCT"'
+                    . ' data-brand-id="' . $row->brand_id . '"'
+                    . ' data-variants="' . e(json_encode($variants)) . '"'
+                    . ' data-formula-id="' . ($row->formulation->id ?? '') . '"'
+                    . ' data-formula-text="' . e($row->formulation ? ($row->formulation->formula_no . ' - ' . $row->formulation->product_name) : '') . '">Pilih</button>';
+            })
+            ->filter(function ($query) use ($request) {
+                if ($keyword = $request->input('search.value')) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->where('m_products.name', 'like', "%{$keyword}%")
+                          ->orWhere('m_products.sku_code', 'like', "%{$keyword}%")
+                          ->orWhereHas('brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"))
+                          ->orWhereHas('formulation', fn($fq) => $fq->where('formula_no', 'like', "%{$keyword}%")
+                              ->orWhere('product_name', 'like', "%{$keyword}%"));
+                    });
+                }
+            })
+            ->rawColumns(['product_name', 'brand_name', 'variants_info', 'factory_info', 'notification_company', 'formula_info', 'action'])
+            ->make(true);
     }
 
     public function searchFormulas(Request $request)
@@ -1273,22 +1481,199 @@ class PurchaseOrderController extends Controller
                 }
             }
 
+            // Auto-verify formulasi yang dipakai 3x berturut-turut pada produk sama
+            $verifiedItems = $this->autoVerifyRepeatFormulas($po);
+
+            if ($verifiedItems->isNotEmpty()) {
+                $rndDiv = Division::where('code_div', 'RND')->first();
+                if ($rndDiv) {
+                    Notification::create([
+                        'title'          => 'Verifikasi Formulasi Otomatis',
+                        'message'        => "Purchase Order {$poType} #{$po->po_number} diverifikasi otomatis oleh system ({$verifiedItems->count()} item, formulasi sama 3x berturut-turut)",
+                        'type'           => 'success',
+                        'redirect_url'   => route('formulation-verification.show', $verifiedItems->first()->id),
+                        'from_user_id'   => Auth::id(),
+                        'to_division_id' => $rndDiv->id,
+                    ]);
+
+                    Log::info('[AUTO_VERIFY] Notifikasi terkirim ke divisi RND', [
+                        'po_id' => $po->id,
+                        'po_number' => $po->po_number,
+                        'jumlah_item' => $verifiedItems->count(),
+                        'to_division_id' => $rndDiv->id,
+                    ]);
+                } else {
+                    Log::warning('[AUTO_VERIFY] Divisi RND tidak ditemukan, notifikasi tidak terkirim', [
+                        'po_id' => $po->id,
+                        'po_number' => $po->po_number,
+                    ]);
+                }
+            }
+
             return redirect()->back()->with('success', 'Purchase Order confirmed successfully.');
         }
 
         return redirect()->back()->with('error', 'Status CONFIRM_PO not found.');
     }
 
-    public function setPending($id)
+    private function autoVerifyRepeatFormulas(PurchaseOrder $po)
+    {
+        $statusCodes = ['CONFIRM_PO', 'CONFIRMED_PO', 'PROCESS_PO', 'PROCESSING_PO', 'DONE_PO'];
+        $verifiedItems = collect();
+
+        Log::info('[AUTO_VERIFY] Mulai cek repeat formula untuk PO', [
+            'po_id' => $po->id,
+            'po_number' => $po->po_number,
+            'jumlah_item' => $po->items->count(),
+            'user_id' => Auth::id(),
+        ]);
+
+        foreach ($po->items as $item) {
+            if (empty($item->product_id)) {
+                Log::info('[AUTO_VERIFY] Item dilewati: tanpa product_id', ['item_id' => $item->id]);
+                continue;
+            }
+
+            if (!empty($item->status_verif) && !in_array($item->status_verif, ['', 'PENDING_FORM'])) {
+                Log::info('[AUTO_VERIFY] Item dilewati: status_verif sudah diisi manual', [
+                    'item_id' => $item->id,
+                    'status_verif' => $item->status_verif,
+                ]);
+                continue;
+            }
+
+            $history = PurchaseOrderItem::query()
+                ->where('product_id', $item->product_id)
+                ->where('purchase_orders_id', '!=', $po->id)
+                ->whereHas('purchaseOrder.statusOrder', function ($q) use ($statusCodes) {
+                    $q->whereIn('code', $statusCodes);
+                })
+                ->orderBy(PurchaseOrder::select('po_date')->whereColumn('id', 't_purchase_orders_items.purchase_orders_id'), 'desc')
+                ->orderBy('t_purchase_orders_items.id', 'desc')
+                ->limit(3)
+                ->get(['id', 'purchase_orders_id', 'product_id', 'formula_id']);
+
+            Log::info('[AUTO_VERIFY] Riwayat 3 PO terakhir produk sama', [
+                'item_id' => $item->id,
+                'product_id' => $item->product_id,
+                'riwayat' => $history->map(fn ($h) => ['item_id' => $h->id, 'po_id' => $h->purchase_orders_id, 'formula_id' => $h->formula_id])->all(),
+            ]);
+
+            if ($history->count() < 3) {
+                Log::info('[AUTO_VERIFY] Item dilewati: riwayat kurang dari 3', [
+                    'item_id' => $item->id,
+                    'product_id' => $item->product_id,
+                    'riwayat_count' => $history->count(),
+                ]);
+                continue;
+            }
+
+            if ($history->contains(function ($h) {
+                return empty($h->formula_id);
+            })) {
+                Log::info('[AUTO_VERIFY] Item dilewati: ada riwayat tanpa formulasi', [
+                    'item_id' => $item->id,
+                    'product_id' => $item->product_id,
+                ]);
+                continue;
+            }
+
+            $formulaIds = $history->pluck('formula_id')->unique();
+            if ($formulaIds->count() !== 1) {
+                Log::info('[AUTO_VERIFY] Item dilewati: formula riwayat tidak sama semua', [
+                    'item_id' => $item->id,
+                    'product_id' => $item->product_id,
+                    'formula_ids' => $formulaIds->all(),
+                ]);
+                continue;
+            }
+
+            $formulaId = (int) $formulaIds->first();
+
+            if (!empty($item->formula_id) && (int) $item->formula_id !== $formulaId) {
+                Log::info('[AUTO_VERIFY] Item dilewati: formula item berbeda dari streak riwayat', [
+                    'item_id' => $item->id,
+                    'product_id' => $item->product_id,
+                    'formula_item' => (int) $item->formula_id,
+                    'formula_riwayat' => $formulaId,
+                ]);
+                continue;
+            }
+
+            $oldFormulaId = $item->formula_id;
+
+            $item->status_verif = 'VERIFIED_FORM';
+            if (empty($item->formula_id)) {
+                $item->formula_id = $formulaId;
+            }
+            if (empty($item->notes)) {
+                $item->notes = 'Diverifikasi Oleh System';
+            }
+            $item->save();
+
+            Log::info('[AUTO_VERIFY] Item terverifikasi otomatis', [
+                'item_id' => $item->id,
+                'product_id' => $item->product_id,
+                'formula_lama' => $oldFormulaId,
+                'formula_dipakai' => $formulaId,
+                'formula_diisi_system' => empty($oldFormulaId),
+                'status_verif' => $item->status_verif,
+            ]);
+
+            FormulaVerificationLog::create([
+                'purchase_order_item_id' => $item->id,
+                'old_formula_id'         => $oldFormulaId,
+                'new_formula_id'         => $formulaId,
+                'product_id'             => $item->product_id,
+                'action'                 => 'AUTO_VERIFY',
+                'status_verif'           => 'VERIFIED_FORM',
+                'notes'                  => 'Diverifikasi Oleh System',
+                'changed_by'             => Auth::id(),
+            ]);
+
+            Log::info('[AUTO_VERIFY] Log audit t_formula_verification_log dibuat', [
+                'item_id' => $item->id,
+                'new_formula_id' => $formulaId,
+            ]);
+
+            $verifiedItems->push($item);
+        }
+
+        Log::info('[AUTO_VERIFY] Selesai', [
+            'po_id' => $po->id,
+            'po_number' => $po->po_number,
+            'total_terverifikasi' => $verifiedItems->count(),
+        ]);
+
+        return $verifiedItems;
+    }
+
+    public function setPending(Request $request, $id)
     {
         $salesOrder = PurchaseOrder::findOrFail($id);
-        
+
+        $bookingCount = StockReserve::whereIn(
+            'ppic_material_check_id',
+            PpicMaterialCheck::where('po_id', $salesOrder->id)->select('id')
+        )->where('status', '!=', 'Cancelled')->count();
+
+        if ($bookingCount > 0) {
+            $msg = "PO tidak dapat ditunda karena sudah ada {$bookingCount} booking stok (PPIC Material Check), konfirmasi PPIC untuk unbooking PO.";
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            return redirect()->back()->with('error', $msg);
+        }
+
         $statusPending = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'STS_ORDER');
         })->where('code', 'PENDING_PO')->first();
 
         if ($statusPending) {
-            $salesOrder->update(['status_order_id' => $statusPending->id]);
+            $salesOrder->update([
+                'status_order_id' => $statusPending->id,
+                'note'            => $request->input('note'),
+            ]);
 
             $poType = $salesOrder->type == 'in' ? 'Internal' : 'Eksternal';
             if ($salesOrder->created_by) {
@@ -1302,7 +1687,15 @@ class PurchaseOrderController extends Controller
                 ]);
             }
 
+            if ($request->wantsJson()) {
+                return response()->json(['success' => true, 'message' => 'Purchase Order berhasil di-set ke Pending.']);
+            }
+
             return redirect()->back()->with('success', 'Sales Order set to pending.');
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => false, 'message' => 'Status PENDING_PO not found.'], 422);
         }
 
         return redirect()->back()->with('error', 'Status PENDING_SO not found.');
@@ -1351,8 +1744,10 @@ class PurchaseOrderController extends Controller
         return redirect()->back()->with('error', 'Status PROCESS_SO not found.');
     }
 
-    public function completeOrder($id)
+    public function completeOrder(Request $request, $id)
     {
+        $skipNotification = $request->boolean('skip_notification');
+        
         $salesOrder = PurchaseOrder::findOrFail($id);
         
         $statusDone = Attribute::whereHas('group', function ($q) {
@@ -1361,9 +1756,18 @@ class PurchaseOrderController extends Controller
 
         if ($statusDone) {
             $salesOrder->update(['status_order_id' => $statusDone->id]);
+            
+            if ($request->wantsJson()) {
+                return response()->json(['success' => true, 'message' => 'Purchase Order completed.']);
+            }
+            
             return redirect()->back()->with('success', 'Sales Order completed.');
         }
 
+        if ($request->wantsJson()) {
+            return response()->json(['success' => false, 'message' => 'Status DONE_SO not found.'], 422);
+        }
+        
         return redirect()->back()->with('error', 'Status DONE_SO not found.');
     }
 
@@ -1456,6 +1860,18 @@ class PurchaseOrderController extends Controller
     public function cancelPO(Request $request, $id)
     {
         $po = PurchaseOrder::findOrFail($id);
+
+        $bookingCount = StockReserve::whereIn(
+            'ppic_material_check_id',
+            PpicMaterialCheck::where('po_id', $po->id)->select('id')
+        )->where('status', '!=', 'Cancelled')->count();
+
+        if ($bookingCount > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => "PO tidak dapat di-cancel karena sudah ada {$bookingCount} booking stok (PPIC Material Check), konfirmasi PPIC untuk unbooking PO."
+            ], 422);
+        }
 
         $statusCanceled = Attribute::whereHas('group', function ($q) {
             $q->where('code', 'STS_ORDER');

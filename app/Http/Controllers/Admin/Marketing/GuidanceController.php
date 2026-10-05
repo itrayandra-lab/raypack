@@ -27,7 +27,7 @@ class GuidanceController extends Controller
         }
 
         if ($request->ajax()) {
-            $query = Guidance::with(['brand', 'product', 'creator'])
+            $query = Guidance::with(['brand', 'product', 'customer', 'creator'])
                 ->select('t_guidance.*')
                 ->orderBy('created_at', 'desc');
 
@@ -41,6 +41,7 @@ class GuidanceController extends Controller
                 ->addIndexColumn()
                 ->addColumn('brand_name', fn($row) => $row->brand?->brand_name ?? '-')
                 ->addColumn('product_name', fn($row) => $row->product?->name ?? '-')
+                ->addColumn('customer_name', fn($row) => $row->customer?->full_name ?? '-')
                 ->addColumn('created_by_name', fn($row) => $row->creator?->name ?? '-')
                 ->editColumn('effective_date', fn($row) => $row->effective_date ? $row->effective_date->translatedFormat('j F Y') : '-')
                 ->addColumn('action', function ($row) {
@@ -77,6 +78,7 @@ class GuidanceController extends Controller
         $page = 'Buat Guidance Kemasan';
         $defaultTemplate = Guidance::defaultTemplate();
         $effectiveDate = now()->format('Y-m-d');
+        $signatureDefaults = $this->signatureDefaults();
 
         $activeCompany = auth()->user()->getActiveCompany();
         $companyName = $activeCompany?->nama ?? 'PT Nama Perusahaan';
@@ -85,7 +87,7 @@ class GuidanceController extends Controller
             : asset('assets/logo.png');
 
         return view('pages.admin.marketing.guidance.form', compact(
-            'page', 'brands', 'defaultTemplate', 'effectiveDate', 'companyName', 'companyLogo'
+            'page', 'brands', 'defaultTemplate', 'effectiveDate', 'signatureDefaults', 'companyName', 'companyLogo'
         ));
     }
 
@@ -150,9 +152,10 @@ class GuidanceController extends Controller
             ? asset('storage/' . $activeCompany->logo_path)
             : asset('assets/logo.png');
         $defaultTemplate = Guidance::defaultTemplate();
+        $signatureDefaults = $this->signatureDefaults();
 
         return view('pages.admin.marketing.guidance.form', compact(
-            'page', 'guidance', 'brands', 'companyName', 'companyLogo', 'defaultTemplate'
+            'page', 'guidance', 'brands', 'companyName', 'companyLogo', 'defaultTemplate', 'signatureDefaults'
         ));
     }
 
@@ -188,6 +191,7 @@ class GuidanceController extends Controller
             'effective_date' => 'nullable|date',
             'brand_id' => 'required|exists:m_brand,id',
             'product_id' => 'required|exists:m_products,id',
+            'customer_id' => 'nullable|exists:m_customer,id',
         ]);
 
         $data = [
@@ -195,6 +199,7 @@ class GuidanceController extends Controller
             'effective_date' => $request->effective_date,
             'brand_id' => $request->brand_id,
             'product_id' => $request->product_id,
+            'customer_id' => $request->customer_id,
             'no_bpom' => $request->no_bpom,
         ];
 
@@ -504,6 +509,36 @@ class GuidanceController extends Controller
         }
 
         return response()->json(['success' => true, 'message' => 'Berhasil dibagikan ke ' . count($userIds) . ' user.']);
+    }
+
+    private function signatureDefaults()
+    {
+        $user = auth()->user();
+
+        return [
+            'name' => $user->name ?? '',
+            'position' => $user->employee?->division?->division_name ?? '',
+            'date' => now()->format('Y-m-d'),
+            'signature_image' => $user->employee?->signature
+                ? str_replace('storage/', '', $user->employee->signature)
+                : '',
+        ];
+    }
+
+    public function getCustomersByBrand($brandId)
+    {
+        $brand = Brand::with('customer', 'customers')->findOrFail($brandId);
+
+        $customers = collect();
+        if ($brand->customer) {
+            $customers->push($brand->customer);
+        }
+        foreach ($brand->customers as $customer) {
+            $customers->push($customer);
+        }
+        $customers = $customers->unique('id')->values();
+
+        return response()->json($customers);
     }
 
     public function getProductsByBrand($brandId)

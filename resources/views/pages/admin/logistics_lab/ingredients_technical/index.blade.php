@@ -54,14 +54,20 @@
                     @endcan
                 </div>
 
+                <div class="row" style="margin-bottom:10px;">
+                    <div class="col-sm-4">
+                        <label style="font-weight:600;">Cari Bahan / INCI / Fungsi</label>
+                        <input type="text" id="filter-bahan" class="form-control input-sm" placeholder="Ketik kata kunci...">
+                    </div>
+                </div>
+
                 <table id="ingredients-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
                         <tr>
                             <th>No</th>
-                            <th>Kode Bahan</th>
                             <th>Master Bahan / Supplier</th>
+                            <th>INCI Name</th>
                             <th>Fungsi</th>
-                            <th>Negara / Produsen</th>
                             <th>Status Halal</th>
                             <th>Tipe Stok</th>
                             <th>Status Bahan</th>
@@ -79,6 +85,57 @@
 @endsection
 
 @push('scripts')
+<style>
+#ingredients-table .func-name-cell {
+    white-space: nowrap;
+}
+#ingredients-table .func-name-cell .copy-func {
+    display: none;
+    margin-left: 5px;
+    color: #4a90d9;
+    cursor: pointer;
+    font-size: 12px;
+    vertical-align: middle;
+}
+#ingredients-table .func-name-cell:hover .copy-func {
+    display: inline-block;
+}
+#ingredients-table .func-name-cell .copy-func:hover {
+    color: #2a4b7a;
+}
+#ingredients-table .func-name-cell .copy-func.copied {
+    color: #28a745;
+}
+#ingredients-table .func-names-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+#ingredients-table .func-names-table td {
+    padding: 1px 4px;
+    border-bottom: 1px dashed #e8e8e8;
+}
+#ingredients-table .func-name-cell .func-name {
+    float: left;
+    max-width: 70%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#ingredients-table .func-name-cell .func-pct {
+    float: right;
+    color: #666;
+}
+#ingredients-table .func-names-table tr:last-child td {
+    border-bottom: none;
+}
+#ingredients-table tbody mark {
+    background: #ffe066;
+    color: #333;
+    padding: 0 1px;
+    border-radius: 2px;
+    font-weight: 600;
+}
+</style>
 <script>
 $(document).ready(function() {
     @can('view ingredients technical')
@@ -98,10 +155,9 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'ingredient_code', name: 'ingredient_code' },
-            { data: 'master_supplier', name: 'master_supplier', orderable: false },
+            { data: 'master_supplier', name: 'master_supplier', orderable: false, searchable: true },
+            { data: 'inci_names', name: 'inci_names', orderable: false, searchable: true },
             { data: 'function_names', name: 'function_names', orderable: false },
-            { data: 'country_manufacturer', name: 'country_manufacturer', orderable: false },
             { data: 'halal_status', name: 'halal_status', orderable: false, searchable: false },
             { data: 'type_stock', name: 'type_stock', orderable: false, searchable: false },
             { data: 'status', name: 'status', orderable: false, searchable: false }
@@ -110,7 +166,84 @@ $(document).ready(function() {
             @endcanany
         ]
     });
+
+    // Column-wide search (bahan, INCI, fungsi)
+    $('#filter-bahan').on('keyup change', function() {
+        table.search(this.value).draw();
+    });
+
+    // Highlight matching search terms
+    function highlightMatches() {
+        const terms = [];
+        const searchVal = table.search();
+        if (searchVal) terms.push(searchVal);
+        if ($('#filter-bahan').val()) terms.push($('#filter-bahan').val());
+
+        $('#ingredients-table tbody mark').each(function() {
+            const parent = $(this).parent();
+            $(this).replaceWith(document.createTextNode($(this).text()));
+            parent.contents().unwrap();
+        });
+
+        if (!terms.length) return;
+
+        const walker = document.createTreeWalker(
+            document.getElementById('ingredients-table').querySelector('tbody'),
+            NodeFilter.SHOW_TEXT,
+            { acceptNode: function(node) {
+                return node.parentElement.closest('a, button, script, style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+            }}
+        );
+        const textNodes = [];
+        while (walker.nextNode()) textNodes.push(walker.currentNode);
+
+        const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const joined = terms.map(esc).join('|');
+        const re = new RegExp('(' + joined + ')', 'gi');
+
+        textNodes.forEach(function(node) {
+            if (node.nodeValue && re.test(node.nodeValue)) {
+                re.lastIndex = 0;
+                const frag = document.createDocumentFragment();
+                const tmp = document.createElement('div');
+                tmp.innerHTML = node.nodeValue.replace(re, '<mark>$1</mark>');
+                while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+                node.parentNode.replaceChild(frag, node);
+            }
+        });
+    }
+
+    table.on('draw', highlightMatches);
     @endcan
+
+    $(document).on('click', '.copy-func', function(e) {
+        e.preventDefault();
+        const name = $(this).data('func');
+        const btn = $(this);
+        const copyText = () => {
+            if (navigator.clipboard && window.isSecureContext) {
+                return navigator.clipboard.writeText(name);
+            }
+            const ta = document.createElement('textarea');
+            ta.value = name;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try { document.execCommand('copy'); } catch (err) {}
+            document.body.removeChild(ta);
+            return Promise.resolve();
+        };
+        copyText().then(() => {
+            btn.addClass('copied');
+            btn.find('i').removeClass('fa-copy').addClass('fa-check');
+            setTimeout(() => {
+                btn.removeClass('copied');
+                btn.find('i').addClass('fa-copy').removeClass('fa-check');
+            }, 1200);
+        });
+    });
 
     @can('delete ingredients technical')
     $(document).on('click', '.delete-ingredient', function(e) {
@@ -144,10 +277,19 @@ $(document).ready(function() {
                         });
                     },
                     error: function(xhr) {
+                        const res = xhr.responseJSON || {};
+                        const msg = res.message || 'Gagal menghapus data';
+                        let html = msg;
+                        if (res.usages && res.usages.length) {
+                            html = msg +
+                                '<ul class="text-left" style="margin-top:10px;padding-left:20px;">' +
+                                res.usages.map(u => '<li>' + u + '</li>').join('') +
+                                '</ul>';
+                        }
                         Swal.fire({
                             icon: 'error',
-                            title: 'Error',
-                            text: xhr.responseJSON?.message || 'Gagal menghapus data'
+                            title: 'Gagal menghapus',
+                            html: html
                         });
                     }
                 });

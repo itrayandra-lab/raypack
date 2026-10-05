@@ -115,3 +115,35 @@
 
 ## QR CODE GLOBAL
 77. `scan-qr-global.view` — halaman Scan QR (AI ERP)
+
+## R&D — STABILITY TEST
+78. `view stability headers` — akses halaman index, detail (show) stability test
+79. `create stability headers` — membuat stability test baru (halaman create & store)
+80. `edit stability headers` — mengedit stability test (halaman edit & update)
+81. `delete stability headers` — menghapus stability test (tombol hapus)
+
+## EXPORT
+82. `export marketing sample requests` — export data marketing sample requests
+83. `export sample feedback` — export data sample feedback
+84. `export purchase orders in` — export data purchase orders in
+85. `export invoices` — export data invoices
+
+## R&D — HALAL
+86. `view halal` — akses halaman index dan detail (show) data halal
+87. `view halal produk` — akses data halal produk
+88. `view halal bahan baku` — akses data halal bahan baku
+89. `view formula bahan produk` — akses data formula bahan produk
+90. `update halal produk` — mengubah data halal produk
+91. `update halal bahan baku` — mengubah data halal bahan baku
+
+## REPORT GUDANG BB
+92. `view report wh-ing` — Akses menu & lihat Report Gudang BB (Rekap, Mutasi, Pergerakan, Opname, grafik) + cetak PDF
+93. `export report wh-ing` — Export/download data Report Gudang BB (Export Excel)
+
+## REPORT REGISTRASI
+94. `view report registrasi` — Akses menu Report Registrasi (pengajuan BPOM): list & grafik, export Excel (index & export)
+95. `export report registrasi` — Export/download data Report Registrasi (Export Excel)
+
+## REPORT PURCHASING
+96. `view report purchasing` — Akses menu Report Purchasing (analisis procurement): list header & list item, grafik (tren nominal, top barang, top supplier, top BB), filter supplier/item nama (index & export)
+97. `export report purchasing` — Export/download data Report Purchasing (Export Excel: Daftar PO, Top Barang, Top Supplier, Top Bahan Baku)

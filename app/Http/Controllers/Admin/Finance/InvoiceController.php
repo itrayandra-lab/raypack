@@ -264,6 +264,10 @@ class InvoiceController extends Controller
                 'numberFormat' => ['formatCode' => '#,##0'],
                 'alignment' => ['horizontal' => Alignment::HORIZONTAL_RIGHT],
             ],
+            'link' => [
+                'font' => ['color' => ['rgb' => '1F4E79'], 'size' => 10, 'underline' => true],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ],
         ];
 
         $hdrCols = [

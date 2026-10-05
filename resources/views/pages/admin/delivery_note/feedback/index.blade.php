@@ -89,7 +89,9 @@
                     <div style="display:flex;gap:6px;">
                         <button type="button" id="btn-filter" class="btn btn-info"><i class="fa fa-filter"></i> Filter</button>
                         <button type="button" id="btn-reset" class="btn btn-default"><i class="fa fa-refresh"></i> Reset</button>
-                        <a href="{{ route('delivery-note.feedback.export-excel') }}" id="btn-export-excel" class="btn btn-primary disabled"><i class="fa fa-file-excel-o"></i> Export</a>
+                        @can('export sample feedback')
+                            <a href="{{ route('delivery-note.feedback.export-excel') }}" id="btn-export-excel" class="btn btn-primary disabled"><i class="fa fa-file-excel-o"></i> Export</a>
+                        @endcan
                     </div>
                 </div>
             </div>

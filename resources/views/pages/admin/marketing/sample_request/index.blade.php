@@ -73,7 +73,9 @@
                             <div style="display:flex;gap:6px;">
                                 <button id="btn-apply-filter" class="btn btn-info"><i class="fa fa-filter"></i> Filter</button>
                                 <button id="btn-reset-filter" class="btn btn-default"><i class="fa fa-refresh"></i> Reset</button>
+                                @can('export marketing sample requests')
                                 <a href="javascript:void(0)" id="btn-export-excel" class="btn btn-primary"><i class="fa fa-file-excel-o"></i> Export</a>
+                                @endcan
                             </div>
                         </div>
                     </div>

@@ -95,21 +95,11 @@
                                 <td>
                                     @php
                                         $brandName = '-';
-                                        if ($item->formula_id && $item->formula) {
-                                            $bpomProduct = DB::table('t_bpom_product')
-                                                ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
-                                                ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
-                                                ->where('t_bpom_product.formula_id', $item->formula_id)
-                                                ->select('m_brand.brand_name')
-                                                ->first();
-
-                                            if ($bpomProduct) {
-                                                $brandName = $bpomProduct->brand_name;
-                                            }
-                                        }
-
-                                        if ($brandName === '-' && $item->purchaseOrder && $item->purchaseOrder->brand) {
+                                        if ($item->purchaseOrder && $item->purchaseOrder->brand) {
                                             $brandName = $item->purchaseOrder->brand->brand_name;
+                                        }
+                                        if ($brandName === '-' && $item->product && $item->product->brand) {
+                                            $brandName = $item->product->brand->brand_name;
                                         }
                                     @endphp
                                     {{ $brandName }}
@@ -180,6 +170,14 @@
                                             <label>Keterangan</label>
                                             <textarea name="notes" id="notes" class="form-control" rows="3"
                                                       placeholder="Catatan atau keterangan tambahan...">{{ $item->notes }}</textarea>
+                                        </div>
+
+                                        <div class="form-group">
+                                            <label>Scale Up <span class="text-danger">*</span></label>
+                                            <select name="is_scaleup" id="is_scaleup" class="form-control" required>
+                                                <option value="0" {{ !$item->is_scaleup ? 'selected' : '' }}>Tidak</option>
+                                                <option value="1" {{ $item->is_scaleup ? 'selected' : '' }}>Ya</option>
+                                            </select>
                                         </div>
 
                                         <div class="form-group" style="margin-top: 20px;">
@@ -307,10 +305,26 @@
                 </div>
                 @endif
 
-                <div class="form-group" style="margin-top: 20px;">
-                    <a href="{{ route('formulation-verification.index') }}" class="btn btn-default">
-                        <i class="fa fa-arrow-left"></i> Kembali ke List
-                    </a>
+                {{-- Status Konfirmasi Pesan --}}
+                <div class="row" style="margin-top: 24px;">
+                    <div class="col-md-12" id="diskusi" style="display:flex;flex-direction:column;">
+                        <h4 class="text-primary" style="margin:0;"><i class="fa fa-comments"></i> Diskusi</h4>
+                        <hr style="margin-top:5px;">
+                        <div style="margin-bottom:12px;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden;">
+                            <div style="background:#f8f9fa;padding:8px 14px;">
+                                <strong style="font-size:13px;"><i class="fa fa-history text-info"></i> Status Konfirmasi Pesan</strong>
+                            </div>
+                            <div style="padding:12px;background:#fafafa;">
+                                <div id="aksi-status-list"><div class="text-muted" style="font-size:12px;">Memuat...</div></div>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 8px;">
+                            <a href="{{ route('formulation-verification.index') }}" class="btn btn-default">
+                                <i class="fa fa-arrow-left"></i> Kembali ke List
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -333,6 +347,16 @@
         margin-bottom: 20px;
     }
 }
+.bubble-wrap:hover .bubble-chevron { display: flex !important; }
+#chat-box { background: #e5ddd5 !important; }
+@media (max-width: 991px) {
+    #chat-box { height: 350px !important; }
+    .col-md-6 { width: 100% !important; }
+}
+.bubble-chevron { display:none;position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,0.25);align-items:center;justify-content:center;cursor:pointer;z-index:10;font-size:12px;color:#555;border:none;padding:0;line-height:1; }
+.bubble-dropdown { position:absolute;top:26px;background:#fff;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,0.18);min-width:130px;z-index:100;overflow:hidden; }
+.bubble-dropdown a { display:flex;align-items:center;gap:10px;padding:9px 14px;font-size:13px;color:#333;text-decoration:none; }
+.bubble-dropdown a:hover { background:#f5f5f5; }
 </style>
 @endpush
 
@@ -365,6 +389,7 @@ $(document).ready(function() {
         var statusVerif = $('#status_verif').val();
         var notes = $('#notes').val();
         var formulaId = $('#formula_id').val();
+        var isScaleup = $('#is_scaleup').val();
 
         if (!statusVerif) {
             Swal.fire({
@@ -408,6 +433,7 @@ $(document).ready(function() {
                         status_verif: statusVerif,
                         notes: notes,
                         formula_id: formulaId || '',
+                        is_scaleup: isScaleup,
                     },
                     success: function(response) {
                         if (response.success) {
@@ -482,5 +508,76 @@ $(document).ready(function() {
         });
     });
 });
+</script>
+@endpush
+
+@push('scripts')
+<script>
+(function() {
+    var CONTEXT_TYPE = 'App\\Models\\PurchaseOrderItem';
+    var CONTEXT_ID   = {{ $item->id }};
+
+    function escHtml(str) { return $('<div>').text(str || '').html(); }
+
+    function stripMd(s) { return (s || '').replace(/\*/g, '').trim(); }
+
+    function formatNotes(notes) {
+        if (!notes) return '';
+        var lines = String(notes).split(/\r?\n/).map(function(l) { return l.trim(); }).filter(function(l) { return l; });
+        if (!lines.length) return '';
+        var plain = lines.map(function(l) { return stripMd(l); }).join('\n');
+        return '<pre style="background:#f5f5f5;border:1px solid #e8e8e8;border-radius:4px;padding:8px;margin:6px 0 0;font-family:inherit;font-size:11px;line-height:1.6;color:#444;white-space:pre-wrap;">' + escHtml(plain) + '</pre>';
+    }
+
+    function statusBadge(s) {
+        if (s === 'pending') return '<span class="label label-warning" style="font-size:11px;">⏳ Menunggu Konfirmasi</span>';
+        if (s === 'approved') return '<span class="label label-success" style="font-size:11px;">✅ Sudah Dikonfirmasi</span>';
+        if (s === 'rejected') return '<span class="label label-danger" style="font-size:11px;">❌ Tidak Dikonfirmasi</span>';
+        if (s === 'cancelled') return '<span class="label label-default" style="font-size:11px;">🚫 Dibatalkan</span>';
+        return '<span class="label label-default" style="font-size:11px;">' + (s || '-') + '</span>';
+    }
+
+    function loadAksiStatus() {
+        var $list = $('#aksi-status-list');
+        $list.html('<div class="text-muted" style="font-size:12px;">Memuat...</div>');
+        $.get('{{ route("discussion.action-request.status") }}', {
+            context_type: CONTEXT_TYPE,
+            context_id: CONTEXT_ID
+        }).done(function(res) {
+            var actions = (res && res.actions) ? res.actions : [];
+            if (!actions.length) {
+                $list.html('<div class="text-muted" style="font-size:12px;">Belum ada pesan konfirmasi.</div>');
+                return;
+            }
+            var rows = '';
+            actions.forEach(function(a) {
+                var resolved = a.resolved_by_name ? (a.status === 'approved'
+                    ? '<span class="label label-success" style="font-size:10px;">✓ Dikonfirmasi</span>'
+                    : escHtml(a.resolved_by_name)) : '';
+                var note = a.notes ? formatNotes(a.notes) : '';
+                var ket = (a.status === 'rejected' && a.keterangan) ? '<div style="font-size:11px;color:#c0392b;margin-top:4px;"><b>Keterangan:</b> ' + escHtml(a.keterangan) + '</div>' : '';
+                rows += '<tr>'
+                    + '<td style="vertical-align:top;white-space:nowrap;">' + statusBadge(a.status) + '</td>'
+                    + '<td style="vertical-align:top;white-space:nowrap;">' + escHtml(a.requester_name||'-') + '</td>'
+                    + '<td style="vertical-align:top;white-space:nowrap;">' + escHtml(a.created_at||'') + '</td>'
+                    + '<td style="vertical-align:top;white-space:nowrap;">' + (a.resolved_at ? escHtml(a.resolved_at) : '') + (resolved ? '<div style="font-size:11px;color:#555;margin-top:2px;">' + resolved + '</div>' : '') + '</td>'
+                    + '<td style="vertical-align:top;">' + note + ket + '</td>'
+                    + '</tr>';
+            });
+            $list.html('<table class="table table-bordered table-condensed" style="margin:0;font-size:12px;">'
+                + '<thead><tr>'
+                + '<th style="width:14%;">Status</th>'
+                + '<th style="width:18%;">Pengirim</th>'
+                + '<th style="width:14%;">Waktu Kirim</th>'
+                + '<th style="width:16%;">Waktu Respon</th>'
+                + '<th>Detail Pesan</th>'
+                + '</tr></thead><tbody>' + rows + '</tbody></table>');
+        }).fail(function() {
+            $list.html('<span class="text-danger" style="font-size:12px;">Gagal memuat status konfirmasi.</span>');
+        });
+    }
+
+    loadAksiStatus();
+})();
 </script>
 @endpush

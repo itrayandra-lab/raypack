@@ -99,9 +99,10 @@ class GudangBKController extends Controller
 
         $po = $item->procurementOrder;
 
-        // Cek apakah item masih ada sisa yang belum diterima
+        // Cek apakah item masih ada sisa yang belum diterima.
+        // PO Return tidak bisa diterima langsung — pengganti harus lewat PO pengganti baru.
         $sisa = max(0, $item->quantity - $item->qty_received);
-        $canReceive = $sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return']);
+        $canReceive = $sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial']);
 
         // Load stok yang sudah masuk untuk item ini
         $stocks = Stock::where('po_reference', $po->po_number)
@@ -204,14 +205,13 @@ class GudangBKController extends Controller
                     ->addColumn('action', function($item) {
                         $po = $item->procurementOrder;
                         $sisa = max(0, $item->quantity - $item->qty_received);
-                        
+
                         $btn = '';
-                        if ($sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return'])) {
+                        // PO Return tidak bisa diterima langsung — pengganti harus lewat PO pengganti baru
+                        if ($sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial'])) {
                             if (auth()->user()->can('wh-bk.purchase.receive')) {
-                                $label = '<i class="fa fa-inbox"></i> Terima';
-                                $btnClass = $po->status === 'Return' ? 'btn-warning' : 'btn-primary';
-                                $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $po->id, 'item_id' => $item->id]) . '" class="btn btn-xs ' . $btnClass . '">';
-                                $btn .= $label . '</a> ';
+                                $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $po->id, 'item_id' => $item->id]) . '" class="btn btn-xs btn-primary">';
+                                $btn .= '<i class="fa fa-inbox"></i> Terima</a> ';
                             }
                         }
                         
@@ -305,6 +305,16 @@ class GudangBKController extends Controller
 
             if ($request->filled('date_to')) {
                 $query->whereDate('date_in', '<=', $request->date_to);
+            }
+
+            // Default: sembunyikan stok habis (qty_available <= 0 & qty_reserved <= 0)
+            // Kecuali user secara eksplisit minta lihat stok habis
+            $showHabis = $request->input('show_habis', '0') === '1';
+            if (!$showHabis && !$request->filled('stock_condition')) {
+                $query->where(function ($q) {
+                    $q->where('qty_available', '>', 0)
+                      ->orWhere('qty_reserved', '>', 0);
+                });
             }
 
             // Filter kondisi stok (per batch — seperti aslinya)
@@ -1394,10 +1404,10 @@ class GudangBKController extends Controller
                     return implode(' ', $parts);
                 })
                 ->addColumn('total_available_display', function ($row) {
-                    return number_format($row->total_available, 3, ',', '.');
+                    return fmt_qty($row->total_available);
                 })
                 ->addColumn('total_reserved_display', function ($row) {
-                    return number_format($row->total_reserved, 3, ',', '.');
+                    return fmt_qty($row->total_reserved);
                 })
                 ->addColumn('badge', function ($row) {
                     if ($row->total_available <= 0 && $row->total_reserved <= 0) {

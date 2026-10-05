@@ -97,7 +97,7 @@
                                     <td>{{ $batch->batch_no === '-' ? '-' : $batch->batch_no }}</td>
                                     <td class="text-right">{{ $fmt($batch->qty_required) }} {{ $uom }}</td>
                                     <td class="text-right">{{ $fmt($batch->qty_actual) }} {{ $uom }}</td>
-                                    <td class="text-right">{{ $fmt($batch->qty_actual - $batch->qty_required) }} {{ $uom }}</td>
+                                    <td class="text-right">{{ $fmt(\App\Helpers\QuantityFormatter::roundToTwoDecimals($batch->qty_actual) - \App\Helpers\QuantityFormatter::roundToTwoDecimals($batch->qty_required)) }} {{ $uom }}</td>
                                     <td>{{ $batch->operator_name ?? '-' }}</td>
                                     <td>
                                         @if($batch->status === 'SudahDitimbang')

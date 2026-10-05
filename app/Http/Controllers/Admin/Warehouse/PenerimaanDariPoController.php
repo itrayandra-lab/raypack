@@ -102,7 +102,14 @@ class PenerimaanDariPoController extends Controller
      */
     public function create(Request $request)
     {
-        $po = ProcurementOrder::with(['supplier', 'items.uom', 'items.ingredientTechnical.ingredientMaster', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier'])->findOrFail($request->po_id);
+        $po = ProcurementOrder::with(['supplier', 'items.uom', 'items.ingredientTechnical.ingredientMaster', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier'])
+            ->findOrFail($request->po_id);
+        // PO Return tidak bisa diterima langsung — barang pengganti harus lewat PO pengganti baru
+        abort_unless(
+            in_array($po->status, ['Sent', 'InDelivery', 'Partial']),
+            403,
+            "PO {$po->po_number} berstatus {$po->status} dan tidak dapat menerima barang. Barang pengganti harus dibuatkan PO pengganti dari menu Retur."
+        );
 
         // Jika ada item_id, filter hanya item tersebut
         if ($request->filled('item_id')) {
@@ -208,6 +215,10 @@ class PenerimaanDariPoController extends Controller
         ]);
 
         $po = ProcurementOrder::with('items')->findOrFail($request->procurement_order_id);
+        // Guard status: PO Return tidak bisa diterima langsung — pengganti harus lewat PO baru
+        if (!in_array($po->status, ['Sent', 'InDelivery', 'Partial'])) {
+            return back()->withInput()->with('error', "PO dengan status {$po->status} tidak dapat menerima barang. Barang pengganti harus dibuatkan PO pengganti dari retur.");
+        }
         $userId = Auth::id();
 
 
@@ -468,6 +479,126 @@ class PenerimaanDariPoController extends Controller
     }
 
     /**
+     * Hapus penerimaan PO — kembalikan qty_received, hapus stock + movement + coa, dan recalculate status PO.
+     */
+    public function destroy(GoodsReceipt $penerimaanPo)
+    {
+        abort_unless(auth()->user()->can('wh-ing.purchase.view'), 403);
+
+        DB::beginTransaction();
+        try {
+            $po = $penerimaanPo->procurementOrder;
+
+            // Load items dengan relasi yang dibutuhkan
+            $penerimaanPo->load('items.procurementOrderItem');
+
+            // 1. Kumpulkan semua stock dari batch_number di goods_receipt_items
+            $allStocks = collect();
+            foreach ($penerimaanPo->items as $item) {
+                $batchNums = array_filter(array_map('trim', explode(',', $item->batch_number ?? '')));
+                if (!empty($batchNums)) {
+                    $stocks = \App\Models\Stock::whereIn('batch_number', $batchNums)->get();
+                    $allStocks = $allStocks->concat($stocks);
+                }
+            }
+
+            // 2. CEK KEAMANAN — tolak jika ada aktivitas pada stock
+            foreach ($allStocks as $stock) {
+                // Ada booking aktif
+                if ($stock->qty_reserved > 0) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Stok batch {$stock->batch_number} masih memiliki booking aktif. Batalkan booking terlebih dahulu.",
+                    ], 422);
+                }
+                // Sudah ada pengeluaran (qty_available < qty_total setelah Release)
+                if ($stock->status_qc === 'Release' && $stock->qty_available < $stock->qty_total) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Stok batch {$stock->batch_number} sudah pernah ada pengeluaran. Tidak dapat menghapus penerimaan ini.",
+                    ], 422);
+                }
+                // Sudah di-sampling
+                if ($stock->qty_total < $stock->converted_qty) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Stok batch {$stock->batch_number} sudah pernah di-sampling. Tidak dapat menghapus penerimaan ini.",
+                    ], 422);
+                }
+            }
+
+            // 3. Decrement qty_received di PO items
+            foreach ($penerimaanPo->items as $item) {
+                if ($item->procurement_order_item_id && $item->qty > 0) {
+                    $poItem = $item->procurementOrderItem;
+                    if ($poItem) {
+                        $newQtyReceived = max(0, $poItem->qty_received - $item->qty);
+                        $poItem->update(['qty_received' => $newQtyReceived]);
+                    }
+                }
+            }
+
+            // 4. Hapus semua stock (cascade: movement, coa, reserve ikut terhapus)
+            foreach ($allStocks as $stock) {
+                // Hapus file COA dari filesystem
+                if ($stock->coa && $stock->coa->file_path) {
+                    $coaPath = storage_path('app/public/' . $stock->coa->file_path);
+                    if (file_exists($coaPath)) {
+                        @unlink($coaPath);
+                    }
+                }
+                $stock->delete();
+            }
+
+            // 5. Hapus COA files dari goods_receipt_items
+            foreach ($penerimaanPo->items as $item) {
+                if ($item->coa_file) {
+                    $coaPath = storage_path('app/public/' . $item->coa_file);
+                    if (file_exists($coaPath)) {
+                        @unlink($coaPath);
+                    }
+                }
+            }
+
+            // 6. Hapus goods_receipt_items dan goods_receipts
+            $penerimaanPo->items()->delete();
+            $penerimaanPo->delete();
+
+            // 7. Recalculate status PO
+            if ($po) {
+                $po->refresh();
+                $po->load('items');
+                $allFull     = $po->items->every(fn($i) => $i->qty_received >= $i->quantity);
+                $anyReceived = $po->items->some(fn($i) => $i->qty_received > 0);
+
+                if ($allFull) {
+                    $po->update(['status' => 'Received']);
+                } elseif ($anyReceived) {
+                    $po->update(['status' => 'Partial']);
+                } else {
+                    $po->update(['status' => 'Sent']);
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Penerimaan berhasil dihapus. Qty PO dan stok telah dikembalikan.',
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghapus penerimaan: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Tampilkan form edit batch.
      */
     public function editBatch(GoodsReceipt $penerimaanPo)
@@ -664,4 +795,128 @@ class PenerimaanDariPoController extends Controller
         }
     }
     */
+
+    /**
+     * Hapus semua penerimaan untuk 1 item PO — kembalikan qty_received, hapus semua stock, dan recalculate status PO.
+     */
+    public function destroyAllForItem($poItemId)
+    {
+        abort_unless(auth()->user()->can('wh-ing.purchase.view'), 403);
+
+        DB::beginTransaction();
+        try {
+            $poItem = ProcurementOrderItem::with('procurementOrder')->findOrFail($poItemId);
+            $po = $poItem->procurementOrder;
+
+            // 1. Cari semua goods_receipt_items untuk item ini
+            $receiptItems = GoodsReceiptItem::where('procurement_order_item_id', $poItemId)->get();
+
+            if ($receiptItems->isEmpty()) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Tidak ada penerimaan untuk item ini.',
+                ], 404);
+            }
+
+            // 2. Kumpulkan semua goods_receipt_ids
+            $receiptIds = $receiptItems->pluck('goods_receipt_id')->unique();
+
+            // 3. Kumpulkan semua stock terkait
+            $stockItemType = $poItem->item_type === 'PACKAGING' ? 'PackagingType' : 'IngredientsTechnical';
+            $allStocks = \App\Models\Stock::where('po_reference', $po->po_number)
+                ->where('item_id', $poItem->item_id)
+                ->where('item_type', $stockItemType)
+                ->get();
+
+            // 4. CEK KEAMANAN — tolak jika ada aktivitas
+            foreach ($allStocks as $stock) {
+                if ($stock->qty_reserved > 0) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Stok batch {$stock->batch_number} masih memiliki booking aktif.",
+                    ], 422);
+                }
+                if ($stock->status_qc === 'Release' && $stock->qty_available < $stock->qty_total) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Stok batch {$stock->batch_number} sudah pernah ada pengeluaran.",
+                    ], 422);
+                }
+                if ($stock->qty_total < $stock->converted_qty) {
+                    DB::rollBack();
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Stok batch {$stock->batch_number} sudah pernah di-sampling.",
+                    ], 422);
+                }
+            }
+
+            // 5. Decrement qty_received di PO item
+            $totalReceived = $receiptItems->sum('qty');
+            $newQtyReceived = max(0, $poItem->qty_received - $totalReceived);
+            $poItem->update(['qty_received' => $newQtyReceived]);
+
+            // 6. Hapus semua stock (cascade: movement, coa, reserve)
+            foreach ($allStocks as $stock) {
+                if ($stock->coa && $stock->coa->file_path) {
+                    $coaPath = storage_path('app/public/' . $stock->coa->file_path);
+                    if (file_exists($coaPath)) {
+                        @unlink($coaPath);
+                    }
+                }
+                $stock->delete();
+            }
+
+            // 7. Hapus receipt items (COA files)
+            foreach ($receiptItems as $ri) {
+                if ($ri->coa_file) {
+                    $coaPath = storage_path('app/public/' . $ri->coa_file);
+                    if (file_exists($coaPath)) {
+                        @unlink($coaPath);
+                    }
+                }
+            }
+            $receiptItems->each->delete();
+
+            // 8. Hapus goods_receipts yang sudah kosong
+            foreach ($receiptIds as $rid) {
+                $gr = GoodsReceipt::find($rid);
+                if ($gr && $gr->items()->count() === 0) {
+                    $gr->delete();
+                }
+            }
+
+            // 9. Recalculate status PO
+            if ($po) {
+                $po->refresh();
+                $po->load('items');
+                $allFull     = $po->items->every(fn($i) => $i->qty_received >= $i->quantity);
+                $anyReceived = $po->items->some(fn($i) => $i->qty_received > 0);
+
+                if ($allFull) {
+                    $po->update(['status' => 'Received']);
+                } elseif ($anyReceived) {
+                    $po->update(['status' => 'Partial']);
+                } else {
+                    $po->update(['status' => 'Sent']);
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Semua penerimaan untuk item ini berhasil dihapus. Qty PO dikembalikan.',
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghapus penerimaan: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
 }

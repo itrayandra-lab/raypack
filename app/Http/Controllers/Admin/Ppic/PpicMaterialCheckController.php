@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Admin\Ppic;
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Division;
+use App\Models\PenimbanganItem;
+use App\Models\ProductionItem;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\FormulaSpecification;
 use App\Models\GoodsReceipt;
+use App\Models\IngredientBreakdown;
 use App\Models\IngredientMaster;
 use App\Models\IngredientsTechnical;
 use App\Models\Notification;
@@ -17,6 +20,7 @@ use App\Models\PpicMaterialCheckDetail;
 use App\Models\PpicMaterialCheckDetailHistory;
 use App\Models\ProcurementOrder;
 use App\Models\Product;
+use App\Models\ProductHistory;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseRequest;
@@ -34,6 +38,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Yajra\DataTables\Facades\DataTables;
 use App\Models\ChatActionRequest;
+use App\Helpers\QuantityFormatter;
 
 class PpicMaterialCheckController extends Controller
 {
@@ -52,12 +57,20 @@ class PpicMaterialCheckController extends Controller
         if ($request->ajax()) {
             $query = PurchaseOrderItem::with(['purchaseOrder.customer', 'product.brand', 'formula', 'uom', 'materialChecks.reserves.stock.ingredientTechnical', 'materialChecks.creator', 'materialChecks.uom'])
                 ->whereHas('purchaseOrder.category', function ($q) {
-                    $q->where('code', 'LIKE', '%FG%')->orWhere('name', 'LIKE', '%Finish Good%');
+                    $q->where('code', 'FG')->orWhere('name', 'Finish Good');
                 })
                 ->whereHas('purchaseOrder.statusOrder', function ($q) {
                     $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
                 });
-            $query->orderByRaw("CASE WHEN status_po_ingredient IN ('process', 'pending') THEN 0 ELSE 1 END");
+            $query->orderByRaw("
+                CASE
+                    WHEN status_po_ingredient IN ('process', 'pending')
+                         AND NOT EXISTS (SELECT 1 FROM t_ppic_material_check mc WHERE mc.po_item_id = t_purchase_orders_items.id)
+                    THEN 0
+                    WHEN status_po_ingredient IN ('process', 'pending') THEN 1
+                    ELSE 2
+                END
+            ");
             $orderDir = $request->input('sort_order') === 'terlama' ? 'asc' : 'desc';
             $query->orderBy(PurchaseOrder::select('po_date')->whereColumn('id', 't_purchase_orders_items.purchase_orders_id')->limit(1), $orderDir);
 
@@ -157,7 +170,8 @@ class PpicMaterialCheckController extends Controller
                     $nettoFormatted = $netto == floor($netto) ? number_format($netto, 0, ',', '.') : rtrim(number_format($netto, 3, ',', '.'), '0');
                     $satuan = $item->uom ? $item->uom->symbol : '';
 
-                    $produkHtml = '<i class="fa fa-cube" style="color:#999;"></i> <strong>' . e($display) . '</strong>';
+                    $produkHtml = '<i class="fa fa-cube" style="color:#999;"></i> <strong>' . e($display) . '</strong>'
+                        . ' <button type="button" class="btn btn-default btn-xs btn-repeat-history" data-po-item="' . $item->id . '" title="Lihat Repeat Order" style="padding:1px 5px;font-size:11px;"><i class="fa fa-history" style="color:#8bc34a;"></i></button>';
 
                     $statusIcon = match ($item->status_po_ingredient) {
                         'pending' => '<i class="fa fa-clock-o" style="color:#6c757d;"></i> Pending',
@@ -173,7 +187,11 @@ class PpicMaterialCheckController extends Controller
                     $formulaNo = $item->formula ? $item->formula->formula_no : '-';
                     $isVerified = $item->status_verif === 'VERIFIED_FORM';
                     $badge = $isVerified ? '<span class="label label-success">Terverifikasi</span>' : '<span class="label label-warning">Verifikasi RND</span>';
-                    return '<small class="text-muted">' . e($formulaNo) . '</small><br>' . $badge;
+                    $scaleUpBadge = !empty($item->is_scaleup) ? ' <span class="label label-info">Scale Up</span>' : '';
+                    $noteHtml = !empty($item->notes)
+                        ? '<div style="margin-top:4px;font-size:10px;font-style:italic;color:#3c763d;background:#f0f9ec;border-left:3px solid #5cb85c;padding:3px 8px;border-radius:0 3px 3px 0;"><i class="fa fa-quote-left" style="margin-right:4px;opacity:.6;"></i>' . e($item->notes) . '</div>'
+                        : '';
+                    return '<small class="text-muted">' . e($formulaNo) . '</small><br>' . $badge . $scaleUpBadge . $noteHtml;
                 })
                 ->addColumn('progress', function ($item) {
                     $checks = $item->materialChecks;
@@ -182,11 +200,11 @@ class PpicMaterialCheckController extends Controller
                     $selisih = $poQty - $checked;
 
                     if ($selisih > 0) {
-                        return '<span style="color:#856404;">Sisa ' . number_format($selisih, 0, ',', '.') . ' gr</span>';
+                        return '<span style="color:#856404;">Sisa ' . number_format($selisih, 0, ',', '.') . ' pcs</span>';
                     } elseif ($selisih == 0) {
                         return '<span style="color:#28a745;">Pas</span>';
                     } else {
-                        return '<span style="color:#d9534f;">Lebih ' . number_format(abs($selisih), 0, ',', '.') . ' gr</span>';
+                        return '<span style="color:#d9534f;">Lebih ' . number_format(abs($selisih), 0, ',', '.') . ' pcs</span>';
                     }
                 })
                 ->addColumn('cek_bahan', function ($item) {
@@ -199,7 +217,7 @@ class PpicMaterialCheckController extends Controller
                         $totalItems = $ingredientIds->count();
                         foreach ($checks as $i => $c) {
                             $reserves = $c->reserves->where('status', '!=', 'Cancelled');
-                            $bookedItems = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->count() + $unlimitedIds->count();
+                            $bookedItems = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->merge($unlimitedIds)->unique()->intersect($ingredientIds)->count();
                             $consumedCount = $reserves->where('status', 'Consumed')->count();
 
                             $allBooked = $bookedItems >= $totalItems;
@@ -299,7 +317,7 @@ class PpicMaterialCheckController extends Controller
         $page = 'PPIC - Cek Kebutuhan Bahan Baku';
 
         $baseQuery = PurchaseOrderItem::whereHas('purchaseOrder.category', function ($q) {
-            $q->where('code', 'LIKE', '%FG%')->orWhere('name', 'LIKE', '%Finish Good%');
+            $q->where('code', 'FG')->orWhere('name', 'Finish Good');
         })->whereHas('purchaseOrder.statusOrder', function ($q) {
             $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
         });
@@ -408,7 +426,88 @@ class PpicMaterialCheckController extends Controller
         $formula = $poItem->formula;
         $page = 'PPIC - Detail Pengecekan Bahan Baku';
 
-        return view('pages.admin.ppic.material_check.show', compact('data', 'po', 'poItem', 'formula', 'page'));
+        $ingredientMasterIds = $formula->details->pluck('ingredient_master_id')->filter()->unique()->toArray();
+
+        $breakdownMap = [];
+        if (!empty($ingredientMasterIds)) {
+            $technicals = \App\Models\IngredientsTechnical::with(['breakdowns.childIngredient.supplier', 'supplier'])
+                ->whereIn('ingredient_master_id', $ingredientMasterIds)
+                ->get();
+
+            // Collect all child ingredient IDs for stock lookup
+            $childTechIds = [];
+            foreach ($technicals as $tech) {
+                foreach ($tech->breakdowns as $bd) {
+                    if ($bd->child_ingredient_id) {
+                        $childTechIds[] = $bd->child_ingredient_id;
+                    }
+                }
+            }
+            $childTechIds = array_unique($childTechIds);
+
+            // Query stock for all child ingredients
+            $childStockMap = [];
+            if (!empty($childTechIds)) {
+                $childStocks = \App\Models\Stock::where('item_type', 'IngredientsTechnical')
+                    ->where('status_qc', 'Release')
+                    ->whereIn('item_id', $childTechIds)
+                    ->where('qty_available', '>', 0)
+                    ->selectRaw('item_id, SUM(qty_available) as total_available')
+                    ->groupBy('item_id')
+                    ->pluck('total_available', 'item_id')
+                    ->toArray();
+                $childStockMap = $childStocks;
+            }
+
+            // Also need parent kebutuhan to calculate child kebutuhan
+            $totalProduksiGram = (float) ($data->total_produksi ?? 0);
+
+            foreach ($technicals as $tech) {
+                if ($tech->breakdowns->isNotEmpty()) {
+                    $masterId = $tech->ingredient_master_id;
+                    if (!isset($breakdownMap[$masterId])) {
+                        $breakdownMap[$masterId] = [];
+                    }
+
+                    // Find parent formula detail for kebutuhan calculation
+                    $parentFd = $formula->details->firstWhere('ingredient_master_id', $masterId);
+                    $parentPercentage = $parentFd ? (float) $parentFd->percentage : 0;
+                    $parentKebutuhan = round($totalProduksiGram * $parentPercentage / 100, 3);
+                    $parentKebutuhanRounded = \App\Helpers\QuantityFormatter::roundToTwoDecimals($parentKebutuhan);
+
+                    $breakdownMap[$masterId][] = [
+                        'technical_id'     => $tech->id,
+                        'technical_name' => $tech->ingredient_name,
+                        'supplier_name' => optional($tech->supplier)->full_name ?? '-',
+                        'parent_kebutuhan' => $parentKebutuhan,
+                        'breakdowns' => $tech->breakdowns->map(function ($bd) use ($childStockMap, $parentKebutuhanRounded) {
+                            $childTechId = $bd->child_ingredient_id;
+                            $childStock = (float) ($childStockMap[$childTechId] ?? 0);
+                            $childPercentage = (float) $bd->percentage;
+                            $childKebutuhan = round($parentKebutuhanRounded * $childPercentage / 100, 2);
+                            $status = $childStock >= $childKebutuhan ? 'CUKUP' : 'KURANG';
+                            $kekurangan = max(0, round($childKebutuhan - $childStock, 3));
+
+                            return [
+                                'child_id'         => $childTechId,
+                                'child_name'       => optional($bd->childIngredient)->ingredient_name ?? '-',
+                                'child_supplier'   => optional(optional($bd->childIngredient)->supplier)->full_name ?? '-',
+                                'percentage'       => $childPercentage,
+                                'kebutuhan'        => $childKebutuhan,
+                                'stok_tersedia'    => $childStock,
+                                'status'           => $status,
+                                'kekurangan'       => $kekurangan,
+                                'pr_submitted'     => false,
+                                'pr_item_id'       => null,
+                                'po_sent'          => false,
+                            ];
+                        }),
+                    ];
+                }
+            }
+        }
+
+        return view('pages.admin.ppic.material_check.show', compact('data', 'po', 'poItem', 'formula', 'page', 'breakdownMap'));
     }
 
     public function calculatorPrint(Request $request)
@@ -528,6 +627,106 @@ class PpicMaterialCheckController extends Controller
         return response()->json($history);
     }
 
+    public function getRepeatOrders(Request $request)
+    {
+        $request->validate([
+            'po_item_id' => 'required|integer',
+        ]);
+
+        $poItem = PurchaseOrderItem::with('purchaseOrder.category', 'purchaseOrder.statusOrder', 'purchaseOrder.customer')
+            ->find($request->po_item_id);
+        if (!$poItem) {
+            return response()->json(['error' => 'PO item tidak ditemukan'], 404);
+        }
+
+        $statusCodes = ['CONFIRMED_PO', 'PROCESSING_PO', 'DONE_PO', 'CONFIRM_PO', 'PROCESS_PO'];
+        $emptyResponse = [
+            'match_by' => null,
+            'match_label' => null,
+            'pos' => [],
+        ];
+
+        if ($poItem->product?->name && trim($poItem->product->name) !== '') {
+            $currentName = trim($poItem->product->name);
+        } elseif ($poItem->description && trim($poItem->description) !== '') {
+            $currentName = trim($poItem->description);
+        } else {
+            return response()->json($emptyResponse);
+        }
+
+        $matchBy = 'name';
+        $matchLabel = 'nama produk sama';
+
+        $maxRows = 1000;
+        $otherItems = PurchaseOrderItem::query()
+            ->select('t_purchase_orders_items.*')
+            ->leftJoin('m_products', 'm_products.id', '=', 't_purchase_orders_items.product_id')
+            ->whereRaw('LOWER(TRIM(COALESCE(m_products.name, t_purchase_orders_items.description))) = ?', [mb_strtolower($currentName)])
+            ->whereHas('purchaseOrder.statusOrder', function ($q) use ($statusCodes) {
+                $q->whereIn('code', $statusCodes);
+            })
+            ->orderBy(PurchaseOrder::select('po_date')->whereColumn('id', 't_purchase_orders_items.purchase_orders_id'), 'desc')
+            ->with(['purchaseOrder.customer', 'purchaseOrder.statusOrder', 'purchaseOrder.category', 'product.brand', 'formula', 'uom'])
+            ->limit($maxRows)
+            ->get();
+
+        $productIds = $otherItems->pluck('product_id')->filter()->unique()->values();
+        if ($otherItems->isEmpty()) {
+            return response()->json($emptyResponse + ['match_by' => $matchBy, 'match_label' => $matchLabel]);
+        }
+        $latestHistory = $productIds->isNotEmpty()
+            ? ProductHistory::whereIn('product_id', $productIds)
+                ->select('product_id', 'status', 'no_bpom', 'no_halal', 'no_kemenkes', 'created_at')
+                ->orderBy('id')
+                ->get()
+                ->keyBy('product_id')
+            : collect();
+
+        $pos = $otherItems
+            ->groupBy(fn ($i) => $i->purchase_orders_id)
+            ->map(function ($items) use ($latestHistory, $poItem) {
+                $first = $items->first();
+                $po = $first->purchaseOrder;
+                $prod = $first->product;
+                $brandName = $prod && $prod->brand ? $prod->brand->brand_name : null;
+                $productName = $prod ? $prod->name : ($first->description ?: '-');
+                $produkDisplay = trim(($brandName ? $brandName . ' ' : '') . $productName);
+
+                $hist = $first->product_id ? ($latestHistory[$first->product_id] ?? null) : null;
+                $notifStatus = $hist?->status ?? $prod?->status;
+                $notifNo = $hist?->no_bpom ?: ($prod?->no_bpom ?: ($prod?->no_halal ?: ($hist?->no_halal ?: $prod?->no_kemenkes)));
+
+                return [
+                    'purchase_order_id' => $po->id,
+                    'is_current' => $po->id === (int) $poItem->purchase_orders_id,
+                    'po_number' => $po->po_number,
+                    'po_date_raw' => optional($po->po_date)->format('Y-m-d'),
+                    'po_date' => optional($po->po_date)->format('d/m/Y'),
+                    'customer' => $po->customer ? $po->customer->full_name : '-',
+                    'qty' => (float) $items->sum('qty'),
+                    'netto' => (float) $first->netto,
+                    'uom' => optional($first->uom)->symbol,
+                    'produk' => $produkDisplay,
+                    'formula_no' => optional($first->formula)->formula_no,
+                    'status_verif' => $first->status_verif,
+                    'verif_note' => $first->notes,
+                    'notif_status' => $notifStatus,
+                    'notif_no' => $notifNo,
+                    'notif_date' => optional($hist?->created_at)->format('d/m/Y'),
+                    'kategori' => optional($po->category)->code ?: optional($po->category)->name,
+                    'status' => $po->statusOrder ? $po->statusOrder->name : '-',
+                    'url' => route('purchase-orders-in.show', $po->id),
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'match_by' => $matchBy,
+            'match_label' => $matchLabel,
+            'pos' => $pos,
+        ]);
+    }
+
     public function getFormulaSpec($formulaId)
     {
         abort_unless(auth()->user()->can('ppic.material-check.create'), 403);
@@ -568,23 +767,6 @@ class PpicMaterialCheckController extends Controller
 
         $data = PpicMaterialCheck::findOrFail($check);
 
-        $hasPending = $data->reserves()->where('status', 'Pending')->exists();
-        $hasConsumed = $data->reserves()->where('status', 'Consumed')->exists();
-        $hasPr = PpicMaterialCheckDetail::where('check_id', $data->id)
-            ->whereNotNull('pr_item_id')
-            ->exists();
-
-        if ($hasPending || $hasConsumed || $hasPr) {
-            $reasons = [];
-            if ($hasPending) $reasons[] = 'booking stok aktif';
-            if ($hasConsumed) $reasons[] = 'bahan sudah diturunkan';
-            if ($hasPr) $reasons[] = 'pengajuan pembelian aktif';
-            return response()->json([
-                'success' => false,
-                'message' => 'Tidak dapat mengubah qty produksi karena masih memiliki ' . implode(' dan ', $reasons) . '. Batalkan terlebih dahulu.'
-            ], 422);
-        }
-
         $data->update([
             'qty_produksi' => $request->qty_produksi,
             'netto_produk' => $request->netto_produk,
@@ -602,6 +784,7 @@ class PpicMaterialCheckController extends Controller
 
         $request->validate([
             'detail_id' => 'required|integer|exists:t_formula_detail,id',
+            'child_ingredient_id' => 'nullable|integer',
             'supplier_id' => 'nullable|exists:m_supplier,id',
             'qty' => 'required|numeric|min:0.001',
             'required_date' => 'required|date',
@@ -613,18 +796,42 @@ class PpicMaterialCheckController extends Controller
             $formulaDetail = FormulaDetail::with('ingredientMaster')->findOrFail($request->detail_id);
             $checkData = PpicMaterialCheck::with(['purchaseOrder', 'poItem.product.brand'])->findOrFail($check);
 
-            if (!$formulaDetail->ingredientMaster) {
+            // Determine which ingredient to use (child or parent)
+            $ingredientMaster = null;
+            $ingredientName = '';
+            $ingTechForPr = null;
+            $childIngMasterId = null;
+            if ($request->child_ingredient_id) {
+                $childIngTech = IngredientsTechnical::with('ingredientMaster', 'supplier')
+                    ->where('id', $request->child_ingredient_id)
+                    ->first();
+                if ($childIngTech) {
+                    $ingredientName = $childIngTech->ingredient_name ?? '-';
+                    $ingTechForPr = $childIngTech;
+                    $ingredientMaster = $childIngTech->ingredientMaster;
+                    $childIngMasterId = $childIngTech->ingredient_master_id;
+                } else {
+                    $ingredientMaster = $formulaDetail->ingredientMaster;
+                    $ingredientName = $ingredientMaster?->name ?? '-';
+                }
+            } else {
+                $ingredientMaster = $formulaDetail->ingredientMaster;
+                $ingredientName = $ingredientMaster?->name ?? '-';
+            }
+
+            if (!$ingredientMaster) {
                 return response()->json(['success' => false, 'message' => 'Bahan baku tidak ditemukan.'], 404);
             }
 
             $detail = PpicMaterialCheckDetail::firstOrNew([
                 'check_id' => $checkData->id,
                 'formula_detail_id' => $formulaDetail->id,
+                'ingredient_master_id' => $childIngMasterId ?? $formulaDetail->ingredient_master_id,
             ]);
             if (!$detail->exists) {
                 $detail
                     ->fill([
-                        'ingredient_master_id' => $formulaDetail->ingredient_master_id,
+                        'ingredient_master_id' => $childIngMasterId ?? $formulaDetail->ingredient_master_id,
                         'original_ingredient_master_id' => $formulaDetail->ingredient_master_id,
                         'supplier_id' => $formulaDetail->supplier_id,
                         'percentage' => $formulaDetail->percentage,
@@ -643,7 +850,7 @@ class PpicMaterialCheckController extends Controller
             $brandName = $checkData->poItem?->product?->brand?->brand_name;
             $prodDisplay = $prodName . ($brandName ? ' (' . $brandName . ')' : '');
 
-            DB::transaction(function () use ($request, $formulaDetail, $detail, &$prItem, &$prNumber) {
+            DB::transaction(function () use ($request, $formulaDetail, $detail, $ingredientMaster, $ingredientName, $ingTechForPr, &$prItem, &$prNumber) {
                 $prefix = 'PR/' . date('Y/m');
                 $last = PurchaseRequest::where('request_number', 'like', $prefix . '/%')
                     ->orderBy('id', 'desc')
@@ -660,18 +867,20 @@ class PpicMaterialCheckController extends Controller
                 ]);
 
                 $ingTechId = null;
-                if ($formulaDetail->ingredientMaster) {
-                    $ingTech = $formulaDetail->ingredientMaster->technicalIngredients()
+                if ($ingTechForPr) {
+                    $ingTechId = $ingTechForPr->id;
+                } elseif ($ingredientMaster) {
+                    $ingTech = $ingredientMaster->technicalIngredients()
                         ->when($formulaDetail->supplier_id, fn($q) => $q->where('supplier_id', $formulaDetail->supplier_id))
                         ->first();
-                    $ingTechId = $ingTech?->id ?? $formulaDetail->ingredient_master_id;
+                    $ingTechId = $ingTech?->id ?? $ingredientMaster->id;
                 }
 
                 $prItem = $pr->items()->create([
                     'item_type'      => 'INGREDIENT',
                     'item_model'     => 'IngredientsTechnical',
                     'item_id'        => $ingTechId,
-                    'item_name'      => $formulaDetail->ingredientMaster?->name ?? '-',
+                    'item_name'      => $ingredientName,
                     'supplier_id'    => $request->supplier_id,
                     'quantity'       => $request->qty,
                     'uom_id'         => 1,
@@ -685,7 +894,7 @@ class PpicMaterialCheckController extends Controller
 
             // Notify divisi terkait
             $notifTitle = 'PR Baru dari PPIC — Perlu Review Purchasing';
-            $notifMsg = Auth::user()->name . ' mengajukan pembelian <strong>' . ($formulaDetail->ingredientMaster?->name ?? '-') . '</strong> untuk Produk ' . $prodDisplay . ' (PO: ' . $checkData->purchaseOrder->po_number . ', No. PR: ' . ($prNumber ?? '-') . '). Silakan proses pembelian.';
+            $notifMsg = Auth::user()->name . ' mengajukan pembelian <strong>' . $ingredientName . '</strong> untuk Produk ' . $prodDisplay . ' (PO: ' . $checkData->purchaseOrder->po_number . ', No. PR: ' . ($prNumber ?? '-') . '). Silakan proses pembelian.';
             $targetDivs = Division::whereIn('code_div', ['PUR', 'BLS'])->get();
             foreach ($targetDivs as $targetDiv) {
                 Notification::create([
@@ -738,20 +947,6 @@ class PpicMaterialCheckController extends Controller
         abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
 
         $data = PpicMaterialCheck::findOrFail($check);
-
-        $hasPending = $data->reserves()->where('status', 'Pending')->exists();
-        $hasConsumed = $data->reserves()->where('status', 'Consumed')->exists();
-        $hasPr = PpicMaterialCheckDetail::where('check_id', $data->id)
-            ->whereNotNull('pr_item_id')
-            ->exists();
-
-        if ($hasPending || $hasConsumed || $hasPr) {
-            $reasons = [];
-            if ($hasPending) $reasons[] = 'booking stok aktif';
-            if ($hasConsumed) $reasons[] = 'bahan sudah diturunkan';
-            if ($hasPr) $reasons[] = 'pengajuan pembelian aktif';
-            return redirect()->back()->with('error', 'Tidak dapat menghapus karena masih memiliki ' . implode(' dan ', $reasons) . '. Batalkan terlebih dahulu.');
-        }
 
         $data->delete();
 
@@ -1033,8 +1228,7 @@ class PpicMaterialCheckController extends Controller
             $formulaDetail = FormulaDetail::findOrFail($request->formula_detail_id);
             $userId = Auth::id();
 
-            $reserves = StockReserve::where('reference_no', $checkData->purchaseOrder->po_number)
-                ->where('status', 'Pending')
+            $reserves = StockReserve::where('status', 'Pending')
                 ->where('ppic_material_check_id', $checkData->id)
                 ->whereHas('stock.ingredientTechnical', function ($q) use ($formulaDetail) {
                     $q->where('ingredient_master_id', $formulaDetail->ingredient_master_id);
@@ -1104,7 +1298,6 @@ class PpicMaterialCheckController extends Controller
         $consumedIngredientIds = collect();
         $bookedPendingDetails = collect();
         $bookedConsumedDetails = collect();
-        $poNumber = null;
         if ($request->check_id) {
             $existingDetails = PpicMaterialCheckDetail::with('prItem.procurementOrderItems.procurementOrder')
                 ->where('check_id', $request->check_id)
@@ -1113,10 +1306,8 @@ class PpicMaterialCheckController extends Controller
                 ->keyBy('formula_detail_id');
 
             $check = PpicMaterialCheck::find($request->check_id);
-            if ($check && $check->purchaseOrder) {
-                $poNumber = $check->purchaseOrder->po_number;
-                $reserves = StockReserve::where('reference_no', $poNumber)
-                    ->whereIn('status', ['Pending', 'Consumed'])
+            if ($check) {
+                $reserves = StockReserve::whereIn('status', ['Pending', 'Consumed'])
                     ->where('ppic_material_check_id', $request->check_id)
                     ->whereHas('stock.ingredientTechnical')
                     ->with('stock.ingredientTechnical')
@@ -1139,6 +1330,7 @@ class PpicMaterialCheckController extends Controller
                         return $group->map(fn($r) => [
                             'batch_number'   => $r->stock->batch_number ?? '-',
                             'qty'            => (float) $r->qty_number,
+                            'qty_formatted'  => QuantityFormatter::formatGoogleSheet($r->qty_number),
                         ]);
                     });
 
@@ -1148,6 +1340,7 @@ class PpicMaterialCheckController extends Controller
                         return $group->map(fn($r) => [
                             'batch_number'   => $r->stock->batch_number ?? '-',
                             'qty'            => (float) $r->qty_number,
+                            'qty_formatted'  => QuantityFormatter::formatGoogleSheet($r->qty_number),
                         ]);
                     });
             }
@@ -1173,17 +1366,67 @@ class PpicMaterialCheckController extends Controller
             ->unique()
             ->toArray();
 
-        $actionRequests = collect();
-        if ($request->check_id) {
-            $actionRequests = ChatActionRequest::where('context_type', PpicMaterialCheck::class)
-                ->where('context_id', $request->check_id)
-                ->get()
-                ->groupBy(fn($a) => $a->payload['detail_id'] ?? null);
+        // Load breakdown data for ingredients with children
+        $ingredientMasterIds = $materialNeeds->pluck('ingredient_master_id')->unique()->toArray();
+
+        // Get IngredientsTechnical IDs for these ingredient_master_ids
+        $techRecords = IngredientsTechnical::whereIn('ingredient_master_id', $ingredientMasterIds)
+            ->select('id', 'ingredient_master_id')
+            ->get();
+        $techIdsByMasterId = $techRecords->groupBy('ingredient_master_id')->map(fn($g) => $g->pluck('id')->toArray())->toArray();
+        $allTechIds = $techRecords->pluck('id')->toArray();
+
+        // Load breakdowns by parent_ingredient_id (= IngredientsTechnical.id)
+        $breakdowns = IngredientBreakdown::whereIn('parent_ingredient_id', $allTechIds)
+            ->with('childIngredient')
+            ->get()
+            ->groupBy('parent_ingredient_id');
+        $childIngredientIds = $breakdowns->flatten()->pluck('child_ingredient_id')->unique()->toArray();
+
+        // Query stock for child ingredients (Stock.item_id = IngredientsTechnical.id)
+        $childStockMap = [];
+        $today = Carbon::today()->toDateString();
+        if (!empty($childIngredientIds)) {
+            $childStocks = Stock::where('item_type', 'IngredientsTechnical')
+                ->where('status_qc', 'Release')
+                ->whereIn('item_id', $childIngredientIds)
+                ->where(function ($q) use ($today) {
+                    $q->whereNull('expiry_date')
+                      ->orWhere('expiry_date', '>=', $today);
+                })
+                ->selectRaw('item_id, SUM(qty_available) as total_available')
+                ->groupBy('item_id')
+                ->pluck('total_available', 'item_id')
+                ->toArray();
+            $childStockMap = $childStocks;
         }
 
-        $today = Carbon::today()->toDateString();
+        // Unlimited child IDs
+        $unlimitedChildIds = IngredientsTechnical::whereIn('id', $childIngredientIds)
+            ->where('is_unlimited', true)
+            ->pluck('id')
+            ->unique()
+            ->toArray();
 
-        $details = $materialNeeds->map(function ($need) use ($poItem, $existingDetails, $unlimitedIds, $sampleIds, $bookedIngredientIds, $consumedIngredientIds, $bookedPendingDetails, $bookedConsumedDetails, $actionRequests, $today) {
+        // Map: IngredientsTechnical.id → parent_ingredient_id breakdowns
+        // We also need a map from ingredient_master_id → breakdowns
+        $breakdownsByMasterId = [];
+        foreach ($breakdowns as $techId => $bdList) {
+            $techRec = $techRecords->firstWhere('id', $techId);
+            if ($techRec) {
+                $breakdownsByMasterId[$techRec->ingredient_master_id] = $bdList;
+            }
+        }
+
+        $actionRequests = collect();
+        if ($request->check_id) {
+            $allActionRequests = ChatActionRequest::where('context_type', PpicMaterialCheck::class)
+                ->where('context_id', $request->check_id)
+                ->get();
+            $actionRequests = $allActionRequests->groupBy(fn($a) => $a->payload['detail_id'] ?? null);
+        }
+
+        $details = $materialNeeds->map(function ($need) use ($poItem, $existingDetails, $unlimitedIds, $sampleIds, $bookedIngredientIds, $consumedIngredientIds, $bookedPendingDetails, $bookedConsumedDetails, $actionRequests, $today, $breakdownsByMasterId, $childStockMap, $unlimitedChildIds) {
             $formulaDetail = $poItem->formula->details->firstWhere('id', $need['formula_detail_id']);
             $existing = $existingDetails->get($need['formula_detail_id']);
             $poSent = false;
@@ -1202,9 +1445,18 @@ class PpicMaterialCheckController extends Controller
             $consumedQty = (float) ($consumedIngredientIds->get($need['ingredient_master_id']) ?? 0);
             $totalBooked = $pendingQty + $consumedQty;
             $isBooked = $totalBooked >= round($need['qty_kebutuhan'], 3);
+            $isPartiallyBooked = !$isBooked && !$isUnlimited && $totalBooked > 0;
             if ($isBooked) {
                 $status = 'CUKUP';
                 $kekurangan = 0;
+            } elseif ($isPartiallyBooked) {
+                $sisaKebutuhan = round($need['qty_kebutuhan'], 3) - $totalBooked;
+                if ($sisaKebutuhan <= round((float) $need['stok_gudang'], 3)) {
+                    $status = 'CUKUP';
+                    $kekurangan = 0;
+                } else {
+                    $kekurangan = round($sisaKebutuhan - (float) $need['stok_gudang'], 3);
+                }
             }
 
             $pendingDetails = $bookedPendingDetails ? $bookedPendingDetails->get($need['ingredient_master_id']) : collect();
@@ -1217,22 +1469,98 @@ class PpicMaterialCheckController extends Controller
                 'supplier' => optional($formulaDetail->supplier)->full_name ?? '-',
                 'percentage' => (float) $need['percentage'],
                 'qty_kebutuhan' => round($need['qty_kebutuhan'], 3),
+                'qty_kebutuhan_formatted' => QuantityFormatter::formatGoogleSheet($need['qty_kebutuhan']),
                 'stok_gudang' => $isUnlimited ? null : round($need['stok_gudang'], 3),
+                'stok_gudang_formatted' => $isUnlimited ? null : QuantityFormatter::formatGoogleSheet($need['stok_gudang']),
                 'status_ketersediaan' => $status,
                 'selisih_kekurangan' => $kekurangan,
+                'selisih_kekurangan_formatted' => QuantityFormatter::formatGoogleSheet($kekurangan),
+                'sisa_kebutuhan' => $totalBooked > 0 ? round(max(0, $need['qty_kebutuhan'] - $totalBooked), 3) : null,
                 'is_unlimited' => $isUnlimited,
                 'is_sample' => $isSample,
                 'pr_submitted' => !is_null($existing),
                 'pr_item_id' => $existing?->pr_item_id,
                 'po_sent' => $poSent,
                 'is_booked' => $isBooked,
+                'is_partially_booked' => $isPartiallyBooked,
                 'booked_pending_qty' => $pendingQty,
+                'booked_pending_qty_formatted' => QuantityFormatter::formatGoogleSheet($pendingQty),
                 'booked_consumed_qty' => $consumedQty,
+                'booked_consumed_qty_formatted' => QuantityFormatter::formatGoogleSheet($consumedQty),
                 'booked_pending_details' => $pendingDetails?->toArray() ?? [],
                 'booked_consumed_details' => $consumedDetails?->toArray() ?? [],
                 'action_requests' => (function () use ($actionRequests, $need) {
                     $items = $actionRequests->get($need['formula_detail_id'], collect());
                     return ['total' => $items->count()];
+                })(),
+                'pr_count' => (function () use ($existing) {
+                    if (!$existing) return 0;
+                    return PurchaseRequestItem::where('id', $existing->pr_item_id)->count();
+                })(),
+                'breakdown' => (function () use ($breakdownsByMasterId, $childStockMap, $unlimitedChildIds, $need, $status, $kekurangan, $pendingQty, $consumedQty, $totalBooked, $isBooked, $isPartiallyBooked, $existing, $poSent, $isUnlimited, $actionRequests) {
+                    $ingredientBreakdowns = $breakdownsByMasterId[$need['ingredient_master_id']] ?? null;
+                    if (!$ingredientBreakdowns || $ingredientBreakdowns->isEmpty()) {
+                        return null;
+                    }
+                    return [
+                        'parent' => [
+                            'ingredient_master_id' => $need['ingredient_master_id'],
+                            'qty_kebutuhan' => round($need['qty_kebutuhan'], 3),
+                            'qty_kebutuhan_formatted' => QuantityFormatter::formatGoogleSheet($need['qty_kebutuhan']),
+                            'stok_gudang' => $isUnlimited ? null : round($need['stok_gudang'], 3),
+                            'stok_gudang_formatted' => $isUnlimited ? null : QuantityFormatter::formatGoogleSheet($need['stok_gudang']),
+                            'status_ketersediaan' => $status,
+                            'selisih_kekurangan' => $kekurangan,
+                            'selisih_kekurangan_formatted' => QuantityFormatter::formatGoogleSheet($kekurangan),
+                            'is_unlimited' => $isUnlimited,
+                            'is_booked' => $isBooked,
+                            'is_partially_booked' => $isPartiallyBooked,
+                            'booked_pending_qty' => $pendingQty,
+                            'booked_pending_qty_formatted' => QuantityFormatter::formatGoogleSheet($pendingQty),
+                            'booked_consumed_qty' => $consumedQty,
+                            'booked_consumed_qty_formatted' => QuantityFormatter::formatGoogleSheet($consumedQty),
+                            'pr_submitted' => !is_null($existing),
+                            'pr_item_id' => $existing?->pr_item_id,
+                            'po_sent' => $poSent,
+                        ],
+                        'children' => $ingredientBreakdowns->map(function ($bd) use ($childStockMap, $unlimitedChildIds, $need, $actionRequests) {
+                            $childIngId = $bd->child_ingredient_id;
+                            $childStock = (float) ($childStockMap[$childIngId] ?? 0);
+                            $isChildUnlimited = in_array($childIngId, $unlimitedChildIds);
+                            $parentKebutuhanRounded = QuantityFormatter::roundToTwoDecimals($need['qty_kebutuhan']);
+                            $childKebutuhan = round($parentKebutuhanRounded * $bd->percentage / 100, 2);
+                            if ($isChildUnlimited) {
+                                $childStatus = 'CUKUP';
+                                $childKekurangan = 0;
+                            } elseif ($childKebutuhan <= $childStock) {
+                                $childStatus = 'CUKUP';
+                                $childKekurangan = 0;
+                            } else {
+                                $childStatus = 'KURANG';
+                                $childKekurangan = round($childKebutuhan - $childStock, 3);
+                            }
+                            $childActionRequests = $actionRequests->get(-$childIngId, collect());
+                            return [
+                                'child_ingredient_id' => $childIngId,
+                                'child_name' => optional($bd->childIngredient)->ingredient_name ?? '-',
+                                'child_supplier' => optional(optional($bd->childIngredient)->supplier)->full_name ?? '-',
+                                'percentage' => $bd->percentage,
+                                'kebutuhan' => $childKebutuhan,
+                                'kebutuhan_formatted' => QuantityFormatter::formatGoogleSheet($childKebutuhan),
+                                'stock' => $isChildUnlimited ? null : round($childStock, 3),
+                                'stock_formatted' => $isChildUnlimited ? null : QuantityFormatter::formatGoogleSheet($childStock),
+                                'status' => $childStatus,
+                                'kekurangan' => $childKekurangan,
+                                'kekurangan_formatted' => QuantityFormatter::formatGoogleSheet($childKekurangan),
+                                'is_unlimited' => $isChildUnlimited,
+                                'action_requests' => ['total' => $childActionRequests->count()],
+                                'pr_count' => 0,
+                                'pr_submitted' => false,
+                                'pr_item_id' => null,
+                                'po_sent' => false,
+                            ];
+                        }),
+                    ];
                 })(),
             ];
         });
@@ -1252,12 +1580,25 @@ class PpicMaterialCheckController extends Controller
 
         $request->validate([
             'detail_id' => 'required|integer|exists:t_formula_detail,id',
+            'child_ingredient_id' => 'nullable|integer',
         ]);
 
         try {
             $formulaDetail = FormulaDetail::findOrFail($request->detail_id);
 
-            $detail = PpicMaterialCheckDetail::where('check_id', $check)->where('formula_detail_id', $formulaDetail->id)->whereNotNull('pr_item_id')->first();
+            $ingMasterId = $formulaDetail->ingredient_master_id;
+            if ($request->child_ingredient_id) {
+                $childIngTech = IngredientsTechnical::where('id', $request->child_ingredient_id)->first();
+                if ($childIngTech) {
+                    $ingMasterId = $childIngTech->ingredient_master_id;
+                }
+            }
+
+            $detail = PpicMaterialCheckDetail::where('check_id', $check)
+                ->where('formula_detail_id', $formulaDetail->id)
+                ->where('ingredient_master_id', $ingMasterId)
+                ->whereNotNull('pr_item_id')
+                ->first();
 
             if (!$detail) {
                 return response()->json(['success' => false, 'message' => 'Tidak ada pengajuan yang bisa dibatalkan.'], 422);
@@ -1281,7 +1622,7 @@ class PpicMaterialCheckController extends Controller
             foreach ($targetDivs as $targetDiv) {
                 Notification::create([
                     'title' => 'PR Dibatalkan — ' . ($prNumber ?? '-'),
-                    'message' => Auth::user()->name . ' membatalkan pengajuan pembelian <strong>' . ($formulaDetail->ingredientMaster?->name ?? '-') . '</strong>. PR ' . ($prNumber ?? '-') . ' telah dihapus.',
+                    'message' => Auth::user()->name . ' membatalkan pengajuan pembelian <strong>' . ($detail->ingredientMaster?->name ?? '-') . '</strong>. PR ' . ($prNumber ?? '-') . ' telah dihapus.',
                     'type' => 'warning',
                     'redirect_url' => route('purchase-requests.index'),
                     'from_user_id' => Auth::id(),
@@ -1298,6 +1639,7 @@ class PpicMaterialCheckController extends Controller
     public function searchIngredientUsage(Request $request)
     {
         $ingredientId = $request->input('ingredient_id');
+        $stockId = $request->input('stock_id');
         $statusBooking = $request->input('status_booking');
         $dateFrom = $request->input('date_from');
         $dateTo = $request->input('date_to');
@@ -1311,6 +1653,12 @@ class PpicMaterialCheckController extends Controller
             'stockReserve.stock',
             'stockReserve.requester',
         ])->where('ingredient_master_id', $ingredientId);
+
+        if ($stockId) {
+            $detailQuery->whereHas('stockReserve', function ($q) use ($stockId) {
+                $q->where('stock_id', $stockId);
+            });
+        }
 
         if ($dateFrom) {
             $detailQuery->whereHas('check', function ($q) use ($dateFrom) {
@@ -1347,6 +1695,8 @@ class PpicMaterialCheckController extends Controller
             return [
                 'source'         => 'detail',
                 'check_id'       => $check?->id,
+                'reserve_id'     => $reserve?->id,
+                'is_weighed'     => $reserve ? $this->isReserveWeighed($reserve) : false,
                 'tanggal'        => $check ? $check->created_at->format('d/m/Y') : '-',
                 'po_produk'      => '<div><strong style="font-size:13px;">' . e($productName) . '</strong></div>'
                               . '<div style="font-size:11px;color:#888;"><i class="fa fa-file-text-o"></i> ' . e($po ? $po->po_number : '-') . '</div>',
@@ -1369,9 +1719,11 @@ class PpicMaterialCheckController extends Controller
                     $sq->where('ingredient_master_id', $ingredientId);
                 })->with('stock.ingredientTechnical.ingredientMaster', 'requester');
             },
-        ])->whereHas('reserves', function ($q) use ($ingredientId) {
+        ])->whereHas('reserves', function ($q) use ($ingredientId, $stockId) {
             $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
                 $sq->where('ingredient_master_id', $ingredientId);
+            })->when($stockId, function ($qq) use ($stockId) {
+                $qq->where('stock_id', $stockId);
             });
         });
 
@@ -1383,15 +1735,19 @@ class PpicMaterialCheckController extends Controller
         }
 
         if ($statusBooking === 'booked') {
-            $reserveQuery->whereHas('reserves', function ($q) use ($ingredientId) {
+            $reserveQuery->whereHas('reserves', function ($q) use ($ingredientId, $stockId) {
                 $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
                     $sq->where('ingredient_master_id', $ingredientId);
+                })->when($stockId, function ($qq) use ($stockId) {
+                    $qq->where('stock_id', $stockId);
                 })->where('status', '!=', 'Cancelled');
             });
         } elseif ($statusBooking === 'unbooked') {
-            $reserveQuery->whereDoesntHave('reserves', function ($q) use ($ingredientId) {
+            $reserveQuery->whereDoesntHave('reserves', function ($q) use ($ingredientId, $stockId) {
                 $q->whereHas('stock.ingredientTechnical', function ($sq) use ($ingredientId) {
                     $sq->where('ingredient_master_id', $ingredientId);
+                })->when($stockId, function ($qq) use ($stockId) {
+                    $qq->where('stock_id', $stockId);
                 })->where('status', '!=', 'Cancelled');
             });
         }
@@ -1438,6 +1794,8 @@ class PpicMaterialCheckController extends Controller
                 return [
                     'source'         => 'reserve',
                     'check_id'       => $check->id,
+                    'reserve_id'     => $r->id,
+                    'is_weighed'     => $this->isReserveWeighed($r),
                     'tanggal'        => $check->created_at->format('d/m/Y'),
                     'po_produk'      => '<div><strong style="font-size:13px;">' . e($productName) . '</strong></div>'
                               . '<div style="font-size:11px;color:#888;"><i class="fa fa-file-text-o"></i> ' . e($po ? $po->po_number : '-') . '</div>',
@@ -1481,6 +1839,31 @@ class PpicMaterialCheckController extends Controller
             'Cancelled' => 'Dibatalkan',
             default     => 'Belum Dibooking',
         };
+    }
+
+    /**
+     * Cek apakah batch milik reserve ini sudah ditimbang pada penimbangan
+     * (t_penimbangan_item status SudahDitimbang) untuk produksi terkait check.
+     */
+    private function isReserveWeighed(StockReserve $reserve): bool
+    {
+        $checkId = (int) $reserve->ppic_material_check_id;
+        if (!$checkId) return false;
+
+        $productionItemIds = ProductionItem::where(function ($q) use ($checkId) {
+            $q->whereHas('production', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            })->orWhereHas('production.poItems', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            });
+        })->pluck('id');
+
+        if ($productionItemIds->isEmpty()) return false;
+
+        return PenimbanganItem::where('status', 'SudahDitimbang')
+            ->where('stock_id', $reserve->stock_id)
+            ->whereIn('production_item_id', $productionItemIds)
+            ->exists();
     }
 
     public function getIngredientMasters(Request $request)
@@ -2081,8 +2464,7 @@ class PpicMaterialCheckController extends Controller
                     $formulaDetail = FormulaDetail::with('ingredientMaster')->find($detailId);
                     if (!$formulaDetail) { $errors[] = 'Detail #' . $detailId . ' tidak ditemukan.'; continue; }
 
-                    $reserves = StockReserve::where('reference_no', $checkData->purchaseOrder->po_number)
-                        ->where('status', 'Pending')
+                    $reserves = StockReserve::where('status', 'Pending')
                         ->where('ppic_material_check_id', $checkData->id)
                         ->whereHas('stock.ingredientTechnical', function ($q) use ($formulaDetail) {
                             $q->where('ingredient_master_id', $formulaDetail->ingredient_master_id);
@@ -2326,7 +2708,7 @@ class PpicMaterialCheckController extends Controller
                         ->where('status', '!=', 'Cancelled')
                         ->pluck('stock.ingredientTechnical.ingredient_master_id')
                         ->unique();
-                    $terbooking = $bookedIngredientIds->count() + $unlimitedIds->count();
+                    $terbooking = $bookedIngredientIds->filter()->merge($unlimitedIds)->unique()->intersect($allIds)->count();
                     $kurang = $total - $terbooking;
                     $cukup = $terbooking;
 
@@ -2347,7 +2729,7 @@ class PpicMaterialCheckController extends Controller
                         : collect();
                     $activeReserves = $check->reserves->where('status', '!=', 'Cancelled');
                     $bookedIds = $activeReserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique();
-                    $terbooking = $bookedIds->count() + $unlimitedIds->count();
+                    $terbooking = $bookedIds->filter()->merge($unlimitedIds)->unique()->intersect($allIds)->count();
                     $pct = $total > 0 ? round(($terbooking / $total) * 100) : 0;
                     $warna = $pct >= 100 ? '#4caf50' : ($pct > 0 ? '#f0ad4e' : '#999');
 
@@ -2376,7 +2758,7 @@ class PpicMaterialCheckController extends Controller
                         ? IngredientsTechnical::whereIn('ingredient_master_id', $allIds)->where('is_unlimited', true)->pluck('ingredient_master_id')->unique()
                         : collect();
                     $reserves = $check->reserves->where('status', '!=', 'Cancelled');
-                    $bookedCount = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->count() + $unlimitedIds->count();
+                    $bookedCount = $reserves->pluck('stock.ingredientTechnical.ingredient_master_id')->unique()->filter()->merge($unlimitedIds)->unique()->intersect($allIds)->count();
                     $totalCount = $allIds->count();
                     $consumedCount = $reserves->where('status', 'Consumed')->count();
                     $allBooked = $bookedCount >= $totalCount;
@@ -2466,6 +2848,304 @@ class PpicMaterialCheckController extends Controller
             'hanya_cek'   => $hanyaCek,
             'ada_booking' => $adaBooking,
             'selesai'     => $selesai,
+        ]);
+    }
+
+    public function syncStockData($checkId)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.view'), 403);
+
+        $check = PpicMaterialCheck::with(['purchaseOrder', 'poItem.product.brand', 'formula', 'uom'])->find($checkId);
+        if (!$check) return response()->json(['error' => 'Material check tidak ditemukan'], 404);
+
+        $poItem = $check->poItem;
+        $formula = $poItem->formula ?? $check->formula;
+        $formulaDetails = $formula ? $formula->details()->with('ingredientMaster')->get() : collect();
+        $totalProduksi = (float) $check->total_produksi;
+        $uomSymbol = $check->uom->symbol ?? 'gr';
+
+        // Find production & batch number
+        $production = \App\Models\Production::whereHas('poItems', function ($q) use ($check) {
+            $q->where('po_item_id', $check->po_item_id);
+        })->first();
+        $batchNo = null;
+        $prodTotal = 0;
+        $splitRatio = 1;
+        if ($production) {
+            $prodItem = \App\Models\ProductionItem::where('production_id', $production->id)->orderBy('id')->first();
+            $batchNo = $prodItem?->batch_no;
+            $prodTotal = (float) $production->total_production;
+            $splitRatio = $prodTotal > 0 ? $totalProduksi / $prodTotal : 1;
+        }
+
+        // Reserves for this check
+        $reserves = StockReserve::whereIn('status', ['Pending', 'Consumed'])
+            ->where('ppic_material_check_id', $checkId)
+            ->with('stock.ingredientTechnical.ingredientMaster')
+            ->get();
+
+        $reserveByIng = [];
+        foreach ($reserves as $r) {
+            $master = $r->stock?->ingredientTechnical?->ingredientMaster;
+            if ($master) {
+                $reserveByIng[$master->id][] = [
+                    'status'  => $r->status,
+                    'qty'     => (float) $r->converted_qty,
+                    'batch'   => $r->stock?->batch_number ?? '-',
+                ];
+            }
+        }
+
+        // Manual movements (Keluar, no reserve, reference = batch)
+        $manualByIng = [];
+        if ($batchNo) {
+            $movements = \DB::table('t_stock_movement as m')
+                ->join('t_stock as s', 's.id', '=', 'm.stock_id')
+                ->leftJoin('m_ingredients_technical as it', 'it.id', '=', 's.item_id')
+                ->leftJoin('m_ingredient_master as im', 'im.id', '=', 'it.ingredient_master_id')
+                ->where('m.movement_type', 'Keluar')
+                ->where('m.reference_no', $batchNo)
+                ->whereNull('m.stock_reserve_id')
+                ->whereNotNull('im.id')
+                ->select(['im.id as ingredient_master_id', 'm.converted_qty as qty', 's.batch_number as batch'])
+                ->get();
+
+            foreach ($movements as $m) {
+                $manualByIng[$m->ingredient_master_id][] = [
+                    'qty'   => (float) $m->qty,
+                    'batch' => $m->batch ?? '-',
+                ];
+            }
+        }
+
+        // Build rows
+        $rows = [];
+        $no = 0;
+        foreach ($formulaDetails as $fd) {
+            $no++;
+            $mid = $fd->ingredient_master_id;
+            $need = (float) $fd->percentage / 100 * $totalProduksi;
+
+            $resArr = $reserveByIng[$mid] ?? [];
+            $mnlArr = $manualByIng[$mid] ?? [];
+
+            $consumedRes = array_filter($resArr, fn($r) => $r['status'] === 'Consumed');
+            $pendingRes  = array_filter($resArr, fn($r) => $r['status'] === 'Pending');
+
+            $releasedQty = 0;
+            $infoParts = [];
+            foreach ($consumedRes as $r) {
+                $releasedQty += $r['qty'];
+                $infoParts[] = 'B:' . $r['batch'];
+            }
+            foreach ($mnlArr as $m) {
+                $releasedQty += $m['qty'] * $splitRatio;
+                $infoParts[] = 'M:' . $m['batch'];
+            }
+
+            if (count($mnlArr) > 0) {
+                $status = 'DITURUNKAN MANUAL';
+            } elseif (count($consumedRes) > 0) {
+                $status = 'DITURUNKAN';
+            } elseif (count($pendingRes) > 0) {
+                $status = 'DIBOOKING';
+            } else {
+                $status = 'BELUM';
+            }
+
+            $rows[] = [
+                'no'           => $no,
+                'bahan'        => $fd->ingredientMaster->name ?? '-',
+                'pct'          => (float) $fd->percentage,
+                'kebutuhan'    => $need,
+                'status'       => $status,
+                'turun'        => $releasedQty,
+                'keterangan'   => implode('; ', $infoParts),
+            ];
+        }
+
+        $po = $check->purchaseOrder;
+        $product = $poItem->product ?? null;
+        $brand = $product?->brand;
+        $productName = trim(($brand->brand_name ?? '') . ' ' . ($product->name ?? '-'));
+
+        return response()->json([
+            'check_id'     => $check->id,
+            'po_number'    => $po->po_number ?? '-',
+            'product_name' => $productName,
+            'qty_produksi' => $check->qty_produksi,
+            'total_produksi' => $totalProduksi,
+            'uom'          => $uomSymbol,
+            'overhead'     => $check->overhead_type . ($check->overhead_value ? ' ' . $check->overhead_value . '%' : ''),
+            'batch'        => $batchNo ?? '-',
+            'merge'        => $prodTotal != $totalProduksi,
+            'prod_total'   => $prodTotal,
+            'split_ratio'  => round($splitRatio * 100, 0),
+            'formula_no'   => $formula->formula_no ?? '-',
+            'rows'         => $rows,
+        ]);
+    }
+
+    /**
+     * SYNC STOK — tentukan penurunan manual menjadi booking (Consumed reserve).
+     *
+     * Logika identik dengan skrip olahdata/link_stok_check_76.php:
+     *  1. Ingredient yang punya movement manual (Keluar, reference_no=batch,
+     *     stock_reserve_id NULL) dan belum punya reserve Consumed utk check ini,
+     *     dibuatkan reserve 'Consumed' (qty alokasi = kebutuhan check, dipecah per
+     *     batch sesuai rasio qty fisik × split ratio).
+     *  2. Reserve dibuat lengkap spt booking normal (reference_no=PO,
+     *     referensi_product, product_id, ppic_material_check_id, requester, keterangan).
+     *  3. Movement manual di-LINK ke reserve (stock_reserve_id = reserve.id)
+     *     sehingga halaman show menghitung status dari reserve (SUDAH DIBOOKING).
+     *  Stok TIDAK diubah karena fisik sudah keluar duluan via movement manual.
+     */
+    public function syncStock(Request $request, $check)
+    {
+        abort_unless(auth()->user()->can('ppic.material-check.manage'), 403);
+
+        $check = PpicMaterialCheck::with(['purchaseOrder', 'poItem.product', 'formula', 'uom'])->find($check);
+        if (!$check) return response()->json(['success' => false, 'message' => 'Material check tidak ditemukan'], 404);
+
+        $poItem = $check->poItem;
+        $formula = $poItem->formula ?? $check->formula;
+        $formulaDetails = $formula ? $formula->details()->with('ingredientMaster')->get() : collect();
+        $totalProduksi = (float) $check->total_produksi;
+        $checkId = $check->id;
+
+        // Production & batch (sama spt syncStockData)
+        $production = \App\Models\Production::whereHas('poItems', function ($q) use ($check) {
+            $q->where('po_item_id', $check->po_item_id);
+        })->first();
+        $batchNo = null;
+        $prodTotal = 0;
+        if ($production) {
+            $prodItem = \App\Models\ProductionItem::where('production_id', $production->id)->orderBy('id')->first();
+            $batchNo = $prodItem?->batch_no;
+            $prodTotal = (float) $production->total_production;
+        }
+
+        if (!$batchNo) {
+            return response()->json(['success' => false, 'message' => 'Batch produksi tidak ditemukan, sync tidak bisa dilakukan.'], 422);
+        }
+
+        // Kebutuhan per ingredient = % x total_produksi
+        $needByMid = [];
+        foreach ($formulaDetails as $fd) {
+            $needByMid[(int) $fd->ingredient_master_id] = round((float) $fd->percentage / 100 * $totalProduksi, 3);
+        }
+
+        // Movement manual masih tanpa reserve (Keluar, ref=batch)
+        $movements = DB::table('t_stock_movement as m')
+            ->join('t_stock as s', 's.id', '=', 'm.stock_id')
+            ->leftJoin('m_ingredients_technical as it', 'it.id', '=', 's.item_id')
+            ->where('m.movement_type', 'Keluar')
+            ->where('m.reference_no', $batchNo)
+            ->whereNull('m.stock_reserve_id')
+            ->whereNotNull('it.ingredient_master_id')
+            ->select('m.id as movement_id', 'm.stock_id', 'm.converted_qty', 'm.converted_uom_id',
+                'it.ingredient_master_id as mid', 's.batch_number')
+            ->orderBy('m.id')
+            ->get();
+
+        $byMid = [];
+        foreach ($movements as $m) {
+            $byMid[(int) $m->mid][] = $m;
+        }
+
+        if (!$byMid) {
+            return response()->json(['success' => false, 'message' => 'Tidak ada penurunan manual (tanpa booking) yang perlu disinkron.'], 422);
+        }
+
+        $product = $poItem?->product;
+        $productName = $product?->name ?? '-';
+        $productFullName = trim(($product?->brand?->brand_name ?? '') . ' ' . $productName);
+        $poNumber = $check->purchaseOrder?->po_number ?? '-';
+        $requesterId = auth()->id();
+
+        $created = [];
+        $skipped = [];
+
+        DB::transaction(function () use ($byMid, $needByMid, $checkId, $product, $productName, $productFullName, $poNumber, $requesterId, &$created, &$skipped) {
+            foreach ($byMid as $mid => $rows) {
+                $need = $needByMid[$mid] ?? null;
+                if (!$need || $need <= 0) {
+                    $skipped[] = $mid;
+                    continue;
+                }
+
+                // Sudah ada reserve Consumed utk ingredient ini? -> skip
+                $exists = StockReserve::query()
+                    ->join('t_stock as s', 's.id', '=', 't_stock_reserve.stock_id')
+                    ->join('m_ingredients_technical as it', 'it.id', '=', 's.item_id')
+                    ->where('t_stock_reserve.ppic_material_check_id', $checkId)
+                    ->where('t_stock_reserve.status', 'Consumed')
+                    ->where('it.ingredient_master_id', $mid)
+                    ->exists();
+                if ($exists) {
+                    $skipped[] = $mid;
+                    continue;
+                }
+
+                $manualTotal = 0.0;
+                foreach ($rows as $r) {
+                    $manualTotal += (float) $r->converted_qty;
+                }
+                $allocated = 0.0;
+                $count = count($rows);
+                foreach ($rows as $i => $r) {
+                    $qty = ($i === $count - 1)
+                        ? round($need - $allocated, 3)
+                        : round(((float) $r->converted_qty) / $manualTotal * $need, 3);
+                    $allocated += $qty;
+                    if ($qty <= 0) continue;
+
+                    $reserve = StockReserve::create([
+                        'stock_id'                => $r->stock_id,
+                        'qty_number'              => $qty,
+                        'original_uom_id'         => $r->converted_uom_id,
+                        'converted_uom_id'        => $r->converted_uom_id,
+                        'original_qty'            => $qty,
+                        'converted_qty'           => $qty,
+                        'requester_id'            => $requesterId,
+                        'status'                  => 'Consumed',
+                        'reference_no'            => $poNumber,
+                        'referensi_product'       => $productName,
+                        'product_id'              => $product?->id,
+                        'ppic_material_check_id'  => $checkId,
+                        'keterangan'              => 'Booking dari PPIC untuk ' . $productFullName,
+                    ]);
+
+                    // Link movement manual -> reserve
+                    DB::table('t_stock_movement')
+                        ->where('id', $r->movement_id)
+                        ->update(['stock_reserve_id' => $reserve->id, 'updated_at' => now()]);
+
+                    $created[] = [
+                        'mid'        => $mid,
+                        'reserve_id' => $reserve->id,
+                        'stock_id'   => $r->stock_id,
+                        'batch'      => $r->batch_number ?? '-',
+                        'qty'        => $qty,
+                        'movement_id'=> $r->movement_id,
+                    ];
+                }
+            }
+        });
+
+        $countCreated = count($created);
+        $countSkipped = count($skipped);
+        $message = $countCreated > 0
+            ? "<strong>{$countCreated} reserve</strong> dibuat dan di-link ke penurunan manual berhasil."
+            : 'Tidak ada data baru yang disinkron.';
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'created' => $created,
+            'skipped' => $skipped,
+            'total_created' => $countCreated,
+            'total_skipped' => $countSkipped,
         ]);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Ppic;
 
 use App\Http\Controllers\Controller;
+use App\Helpers\QuantityFormatter;
 use App\Models\Penimbangan;
 use App\Models\PenimbanganItem;
 use App\Models\ProductionItem;
@@ -80,11 +81,7 @@ class PenimbanganController extends Controller
         $uomSymbol = $check?->uom?->symbol ?? 'gr';
 
         $fmt = function($v) {
-            $v = (float) $v;
-            if ($v == (int)$v) {
-                return number_format($v, 0, ',', '.');
-            }
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
 
         $daftarTimbang = $this->buildDaftarTimbang($item, $prod, $check, $uomSymbol);
@@ -137,6 +134,32 @@ class PenimbanganController extends Controller
                 ->pluck('total', 'item_id');
         }
 
+        // Candidate stocks per ingredient (for batch switching)
+        $availableStocksByIng = collect();
+        if (!empty($ingMasterIds)) {
+            $candidateStocks = \App\Models\Stock::where('item_type', 'IngredientsTechnical')
+                ->whereHas('ingredientTechnical', function ($q) use ($ingMasterIds) {
+                    $q->whereIn('ingredient_master_id', $ingMasterIds);
+                })
+                ->with('uom', 'originalUom', 'ingredientTechnical')
+                ->get();
+            foreach ($ingMasterIds as $ingId) {
+                $reservedStockIds = $reserves
+                    ->filter(fn($r) => $r->stock?->ingredientTechnical?->ingredient_master_id == $ingId)
+                    ->pluck('stock_id')
+                    ->map(fn($v) => (int) $v)
+                    ->values();
+                $availableStocksByIng[$ingId] = $candidateStocks
+                    ->filter(function ($s) use ($ingId, $reservedStockIds) {
+                        if ((int) $s->ingredientTechnical?->ingredient_master_id !== (int) $ingId) return false;
+                        if ((float) $s->qty_available > 0 && $s->status_qc === 'Release') return true;
+                        return $reservedStockIds->contains((int) $s->id);
+                    })
+                    ->sortBy('batch_number')
+                    ->values();
+            }
+        }
+
         $totalProduksiGram = (float) ($check->total_produksi ?? 0);
         $reservesByIng = $reserves->groupBy(function ($r) {
             return $r->stock->ingredientTechnical->ingredient_master_id;
@@ -146,7 +169,7 @@ class PenimbanganController extends Controller
             return $fd->ingredient_master_id . '|' . ($fd->supplier?->supplier_name ?? '-');
         });
 
-        return $detailGroups->map(function ($group) use ($reservesByIng, $existByStock, $existByKey, $uomSymbol, $unlimitedIngIds, $stockAvailMap, $totalProduksiGram) {
+        return $detailGroups->map(function ($group) use ($reservesByIng, $existByStock, $existByKey, $uomSymbol, $unlimitedIngIds, $stockAvailMap, $totalProduksiGram, $availableStocksByIng) {
             $first = $group->first();
             $ingId = $first->ingredient_master_id;
             $supplierName = $first->supplier?->supplier_name ?? '-';
@@ -173,6 +196,7 @@ class PenimbanganController extends Controller
                 return (object)[
                     'stock_id'             => $stock->id,
                     'reserve_id'           => $r->id,
+                    'reserve_status'       => $r->status,
                     'ingredient_master_id' => $stock->ingredientTechnical->ingredient_master_id,
                     'supplier_name'        => $stock->supplier?->supplier_name ?? '-',
                     'batch_no'             => $stock->batch_number ?? '-',
@@ -222,6 +246,7 @@ class PenimbanganController extends Controller
                     : '-',
                 'uom'                  => $batches->first()->uom,
                 'batches'              => $batches->values()->all(),
+                'available_stocks'     => $availableStocksByIng->get($ingId, collect()),
                 'batch_count'          => $batches->count(),
                 'qty_required_total'   => $batches->sum('qty_required'),
                 'qty_actual_total'     => $batches->sum('qty_actual'),
@@ -487,6 +512,124 @@ class PenimbanganController extends Controller
         ]);
     }
 
+    /**
+     * Pindahkan booking ke stok/batch lain dari halaman penimbangan.
+     * Booking lama dikembalikan ke stok asal, lalu di-reservasi ulang
+     * pada stok tujuan. Jika bahan sudah ditimbang, data penimbangan
+     * (t_penimbangan_item) ikut diperbarui.
+     */
+    public function updateBatch(Request $request, ProductionItem $item)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $request->validate([
+            'reserve_id' => 'required|integer|exists:t_stock_reserve,id',
+            'stock_id'   => 'required|integer|exists:t_stock,id',
+        ]);
+
+        $reserveId  = (int) $request->reserve_id;
+        $newStockId = (int) $request->stock_id;
+
+        try {
+            $result = DB::transaction(function () use ($item, $reserveId, $newStockId) {
+                $reserve = StockReserve::findOrFail($reserveId);
+
+                $prod = $item->production;
+                $check = $prod?->check ?? $prod?->poItems->first()?->check;
+                if (!$check || (int) $reserve->ppic_material_check_id !== (int) $check->id) {
+                    throw new \Exception('Reservasi tidak terkait dengan produksi ini.');
+                }
+
+                if ($reserve->status !== 'Pending') {
+                    throw new \Exception('Booking sudah tidak berstatus Pending, batch tidak dapat dipindah.');
+                }
+
+                $oldStockId = (int) $reserve->stock_id;
+
+                if ($newStockId !== $oldStockId) {
+                    $this->switchReserveStock($reserve, $newStockId);
+                }
+
+                // Jika sudah ditimbang, perbarui data penimbangan agar menunjuk ke batch baru
+                $weighedUpdated = false;
+                $job = $item->penimbangan;
+                if ($job && $newStockId !== $oldStockId) {
+                    $penimbanganItem = PenimbanganItem::where('penimbangan_id', $job->id)
+                        ->where('stock_id', $oldStockId)
+                        ->first();
+                    if ($penimbanganItem) {
+                        $newStock = Stock::with('ingredientTechnical.ingredientMaster', 'supplier')->find($newStockId);
+                        if ($newStock && $newStock->ingredientTechnical) {
+                            $penimbanganItem->update([
+                                'stock_id'       => $newStock->id,
+                                'nama_bahan'     => $newStock->ingredientTechnical->ingredientMaster?->name ?? $penimbanganItem->nama_bahan,
+                                'supplier_name'  => $newStock->supplier?->supplier_name ?? $penimbanganItem->supplier_name,
+                                'batch_no'       => $newStock->batch_number ?? '-',
+                            ]);
+                            $weighedUpdated = true;
+                        }
+                    }
+                }
+
+                $reserve->refresh();
+                $reserve->load('stock');
+
+                return [
+                    'stock_id'        => (int) $reserve->stock_id,
+                    'batch_number'    => $reserve->stock?->batch_number ?? '-',
+                    'qty_available'   => (float) ($reserve->stock?->qty_available ?? 0),
+                    'weighed_updated' => $weighedUpdated,
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => $result['weighed_updated']
+                    ? 'Batch berhasil diubah, data penimbangan ikut diperbarui.'
+                    : 'Batch berhasil diubah.',
+                'data'    => $result,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Kembalikan reservasi ke stok asal, lalu reservasi ulang pada stok tujuan.
+     */
+    private function switchReserveStock(StockReserve $reserve, int $newStockId): void
+    {
+        $newStock = Stock::lockForUpdate()->findOrFail($newStockId);
+        if ($newStock->id === (int) $reserve->stock_id) return;
+
+        if ($newStock->status_qc !== 'Release') {
+            throw new \Exception("Stok batch {$newStock->batch_number} belum berstatus Release.");
+        }
+
+        $tech = \App\Models\IngredientsTechnical::where('is_unlimited', true)
+            ->where('id', $newStock->item_id)
+            ->first();
+        if (!$tech && $newStock->qty_available < $reserve->qty_number) {
+            throw new \Exception("Stok batch {$newStock->batch_number} tidak mencukupi. Tersedia: {$newStock->qty_available}.");
+        }
+
+        $origStock = Stock::lockForUpdate()->find($reserve->stock_id);
+        if ($origStock) {
+            $origStock->qty_reserved  -= $reserve->qty_number;
+            $origStock->qty_available += $reserve->qty_number;
+            $origStock->last_updated   = now();
+            $origStock->save();
+        }
+
+        $newStock->qty_reserved  += $reserve->qty_number;
+        $newStock->qty_available -= $reserve->qty_number;
+        $newStock->last_updated   = now();
+        $newStock->save();
+
+        $reserve->stock_id = $newStock->id;
+        $reserve->save();
+    }
+
     private function hitungDurasiPenimbangan($activities)
     {
         $start = null;
@@ -521,11 +664,7 @@ class PenimbanganController extends Controller
         $statusFilter = $request->get('status', 'all');
 
         $fmt = function($v) {
-            $v = (float) $v;
-            if ($v == (int)$v) {
-                return number_format($v, 0, ',', '.');
-            }
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
 
         if ($request->ajax()) {
@@ -677,11 +816,7 @@ class PenimbanganController extends Controller
         $daftarTimbang = $this->buildDaftarTimbang($item, $prod, $check, $uomSymbol);
 
         $fmt = function($v) {
-            $v = (float) $v;
-            if ($v == (int)$v) {
-                return number_format($v, 0, ',', '.');
-            }
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
 
         $page = 'QC - Detail Penimbangan';
@@ -715,11 +850,7 @@ class PenimbanganController extends Controller
         $daftarTimbang = $this->buildDaftarTimbang($item, $prod, $check, $uomSymbol);
 
         $fmt = function($v) {
-            $v = (float) $v;
-            if ($v == (int)$v) {
-                return number_format($v, 0, ',', '.');
-            }
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
 
         $page = 'Detail Penimbangan';

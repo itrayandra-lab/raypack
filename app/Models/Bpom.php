@@ -43,7 +43,7 @@ class Bpom extends Model
         return $this->request_date ? $this->request_date->format('d/m/Y') : '-';
     }
 
-    public static function generateCode($brandId)
+    public static function generateCode($brandId, $year = null)
     {
         $brand = Brand::find($brandId);
         if (!$brand) {
@@ -51,22 +51,39 @@ class Bpom extends Model
         }
 
         $brandCode = $brand->brand_code;
-        $year = date('Y');
+        $year = $year ? (int) $year : (int) date('Y');
 
-        $lastBpom = self::where('brand_id', $brandId)
-            ->whereYear('request_date', $year)
-            ->orderBy('id', 'desc')
+        $prefix = $brandCode . '/BPOM/' . $year . '/';
+
+        $lastBpom = self::where('code', 'like', $prefix . '%')
+            ->orderByRaw('CAST(SUBSTRING_INDEX(code, "/", -1) AS UNSIGNED) DESC')
             ->first();
 
-        if ($lastBpom) {
-            $parts = explode('/', $lastBpom->code);
-            $lastNumber = (int) end($parts);
-            $newNumber = $lastNumber + 1;
-        } else {
-            $newNumber = 1;
+        $newNumber = $lastBpom ? ((int) basename($lastBpom->code) + 1) : 1;
+
+        return sprintf('%s%03d', $prefix, $newNumber);
+    }
+
+    public static function createWithUniqueCode(array $attributes)
+    {
+        $brandId = $attributes['brand_id'] ?? null;
+        $year = isset($attributes['request_date'])
+            ? (int) Carbon::parse($attributes['request_date'])->year
+            : (int) date('Y');
+
+        for ($i = 0; $i < 5; $i++) {
+            $attributes['code'] = self::generateCode($brandId, $year);
+            try {
+                return self::create($attributes);
+            } catch (\Illuminate\Database\QueryException $e) {
+                $sqlState = $e->errorInfo[1] ?? null;
+                if ($sqlState !== 1062) {
+                    throw $e;
+                }
+            }
         }
 
-        return sprintf('%s/BPOM/%s/%03d', $brandCode, $year, $newNumber);
+        throw new \RuntimeException('Gagal membuat kode BPOM yang unik, silakan coba lagi.');
     }
 
     public function scopeByBrand($query, $brandId)

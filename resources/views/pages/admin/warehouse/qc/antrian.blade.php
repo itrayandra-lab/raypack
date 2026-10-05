@@ -57,62 +57,6 @@
 
 @section('content')
 
-{{-- Status Cards --}}
-<div class="row" style="margin-bottom:12px;">
-    <div class="col-md-12">
-        <div class="status-nav-wrapper">
-            <ul class="status-nav">
-                <li class="status-item">
-                    <a href="{{ request()->fullUrlWithQuery(['status_filter' => 'antrian']) }}" class="status-link {{ ($statusFilter ?? 'antrian') === 'antrian' ? 'active' : '' }}">
-                        <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
-                        <div class="status-info">
-                            <span class="status-label">Antrian QC</span>
-                            <span class="status-count">{{ $totalCount }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li class="status-item">
-                    <a href="{{ request()->fullUrlWithQuery(['status_filter' => 'Check QC']) }}" class="status-link {{ ($statusFilter ?? '') === 'Check QC' ? 'active' : '' }}">
-                        <span class="status-icon bg-warning"><i class="fa fa-clock-o"></i></span>
-                        <div class="status-info">
-                            <span class="status-label">CHECK QC</span>
-                            <span class="status-count">{{ $statusCounts['check_qc'] }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li class="status-item">
-                    <a href="{{ request()->fullUrlWithQuery(['status_filter' => 'Karantina']) }}" class="status-link {{ ($statusFilter ?? '') === 'Karantina' ? 'active' : '' }}">
-                        <span class="status-icon bg-info"><i class="fa fa-exclamation-triangle"></i></span>
-                        <div class="status-info">
-                            <span class="status-label">KARANTINA</span>
-                            <span class="status-count">{{ $statusCounts['karantina'] }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li class="status-item">
-                    <a href="{{ request()->fullUrlWithQuery(['status_filter' => 'Release']) }}" class="status-link {{ ($statusFilter ?? '') === 'Release' ? 'active' : '' }}">
-                        <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
-                        <div class="status-info">
-                            <span class="status-label">RELEASE</span>
-                            <span class="status-count">{{ $statusCounts['release'] }}</span>
-                        </div>
-                    </a>
-                </li>
-                <li class="status-item">
-                    <a href="{{ request()->fullUrlWithQuery(['status_filter' => 'Tolak']) }}" class="status-link {{ ($statusFilter ?? '') === 'Tolak' ? 'active' : '' }}">
-                        <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
-                        <div class="status-info">
-                            <span class="status-label">TOLAK</span>
-                            <span class="status-count">{{ $statusCounts['tolak'] }}</span>
-                        </div>
-                    </a>
-                </li>
-            </ul>
-        </div>
-    </div>
-</div>
-
-
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -120,6 +64,57 @@
                 <h3 class="panel-title">Antrian Quality Control</h3>
             </div>
             <div class="panel-body">
+
+                {{-- Status Cards --}}
+                <div class="status-nav-wrapper">
+                    <ul class="status-nav">
+                        <li class="status-item">
+                            <a href="javascript:void(0)" data-status="antrian" class="status-link status-filter-link {{ ($statusFilter ?? 'antrian') === 'antrian' ? 'active' : '' }}">
+                                <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Antrian QC</span>
+                                    <span class="status-count">{{ $totalCount }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" data-status="Check QC" class="status-link status-filter-link {{ ($statusFilter ?? '') === 'Check QC' ? 'active' : '' }}">
+                                <span class="status-icon bg-warning"><i class="fa fa-clock-o"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">CHECK QC</span>
+                                    <span class="status-count">{{ $statusCounts['check_qc'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" data-status="Karantina" class="status-link status-filter-link {{ ($statusFilter ?? '') === 'Karantina' ? 'active' : '' }}">
+                                <span class="status-icon bg-info"><i class="fa fa-exclamation-triangle"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">KARANTINA</span>
+                                    <span class="status-count">{{ $statusCounts['karantina'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" data-status="Release" class="status-link status-filter-link {{ ($statusFilter ?? '') === 'Release' ? 'active' : '' }}">
+                                <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">RELEASE</span>
+                                    <span class="status-count">{{ $statusCounts['release'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" data-status="Tolak" class="status-link status-filter-link {{ ($statusFilter ?? '') === 'Tolak' ? 'active' : '' }}">
+                                <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">TOLAK</span>
+                                    <span class="status-count">{{ $statusCounts['tolak'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
 
                 @if(session('success'))
                     <div class="alert alert-success">{{ session('success') }}</div>
@@ -234,9 +229,31 @@ $(document).ready(function () {
         }, 500);
     });
 
+    // Filter status via AJAX (tanpa reload halaman)
+    $(document).on('click', '.status-filter-link', function () {
+        $('.status-filter-link').removeClass('active');
+        $(this).addClass('active');
+        currentStatus = $(this).data('status');
+
+        var url = new URL(window.location.href);
+        url.searchParams.set('status_filter', currentStatus);
+        window.history.replaceState({}, '', url);
+
+        table.ajax.reload(null, false);
+    });
+
     // Reset filter
     $('#btn-reset').on('click', function () {
-        window.location.href = "{{ url()->current() }}";
+        $('#filter-search').val('');
+        currentStatus = 'antrian';
+        $('.status-filter-link').removeClass('active');
+        $('.status-filter-link[data-status="antrian"]').addClass('active');
+
+        var url = new URL(window.location.href);
+        url.searchParams.set('status_filter', 'antrian');
+        window.history.replaceState({}, '', url);
+
+        table.ajax.reload(null, false);
     });
 });
 </script>

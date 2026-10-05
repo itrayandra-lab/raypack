@@ -57,7 +57,14 @@ class CatatanPengemasanBatchFpdf extends Fpdf
 
     public function getFilename()
     {
-        return 'Catatan_Pengemasan_Batch_' . date('Ymd') . '.pdf';
+        return 'CATATAN-PENGEMASAN-BATCH-' . date('dmy') . '.pdf';
+    }
+
+    protected function fmt($v): string
+    {
+        $v = (float) $v;
+        if ($v == (int) $v) return number_format($v, 0, ',', '.');
+        return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
     }
 
     protected function drawKopTable()
@@ -65,12 +72,12 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $kop = $this->kop;
         $item = $this->item;
 
-        $kopNumber = $kop->number ?? 'Lamp.PD.144.1.R3';
+        $kopNumber = $kop->number ?? 'Lamp.PD.145.1.R3';
         $kopEffectiveDate = $kop ? \Carbon\Carbon::parse($kop->effective_date)->locale('id')->isoFormat('D MMMM YYYY') : '10 Oktober 2024';
         $kopPreparedBy = $kop->preparedBy?->name ?? '-';
         $kopReviewedBy = $kop->reviewedBy?->name ?? '-';
         $kopApprovedBy = $kop->approvedBy?->name ?? '-';
-        $kopReplacesNumber = $kop->replaces->number ?? 'Lamp.PD.144.1.R2';
+        $kopReplacesNumber = $kop->replaces->number ?? 'Lamp.PD.145.1.R2';
         $preparedBySignature = $this->preparedBySignature;
         $reviewedBySignature = $this->reviewedBySignature;
         $approvedBySignature = $this->approvedBySignature;
@@ -214,10 +221,10 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $m = $this->margin;
 
         $productName = $item?->production?->product?->name ?? '';
-        $brandName = $item?->production?->product?->brand?->brand_name ?? '';
+        $brandName = mb_strtoupper($item?->production?->product?->brand?->brand_name ?? '');
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';
-        $batchSize = $item ? $item->qty . ' gr' : '';
+        $batchSize = '';
         $formType = $item?->production?->formula?->specification?->form_types ?? '';
         $packaging = $item?->production?->formula?->specification?->packagingType?->package_name ?? '';
         $productionDate = $item?->production_date ? \Carbon\Carbon::parse($item->production_date)->locale('id')->isoFormat('D MMMM YYYY') : '';
@@ -322,7 +329,8 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $formulaDetails = $formula?->details ?? collect();
         $procedures = $formula?->procedures ?? collect();
         $uomSymbol = $item?->uom?->symbol ?? 'gr';
-        $batchSize = $item ? $item->qty . ' gr' : '150000 gr';
+        $batchSizeVal = $item?->production?->total_production ?: ($item->qty ?: 0);
+        $batchSize = $batchSizeVal ? $this->fmt($batchSizeVal) . ' gr' : '150000 gr';
 
         $pageW = $this->pageW;
         $margin = $this->margin;
@@ -470,7 +478,7 @@ class CatatanPengemasanBatchFpdf extends Fpdf
                 $colData = [
                     $pkgCode,    // Kode bahan
                     $pkgName,    // Nama bahan pengemas
-                    $qtyButuhkan, // Di butuhkan
+                    '',          // Di butuhkan
                     '',          // Di terima
                     '',          // Di tolak
                     '',          // Di pakai
@@ -923,16 +931,19 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         // Kolom No — kosong
         $this->Rect($margin, $yKes, $mutuCols[0], $rowKesH);
 
-        // Kolom Pengecekan — "Kesimpulan"
+        // Kolom Pengecekan — "Kesimpulan" (bold)
         $xPck = $margin + $mutuCols[0];
         $this->Rect($xPck, $yKes, $mutuCols[1], $rowKesH);
-        $this->SetFont('Arial', '', 8);
+        $this->SetFont('Arial', 'B', 8);
         $this->SetXY($xPck + 1, $yKes + ($rowKesH - 5) / 2);
         $this->Cell($mutuCols[1] - 2, 5, 'Kesimpulan', 0, 0, 'L');
 
-        // Kolom Standar — kosong
+        // Kolom Standar — "Hasil" (bold)
         $xStd = $xPck + $mutuCols[1];
         $this->Rect($xStd, $yKes, $mutuCols[2], $rowKesH);
+        $this->SetFont('Arial', 'B', 8);
+        $this->SetXY($xStd + 1, $yKes + ($rowKesH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Hasil', 0, 0, 'L');
 
         // Kolom Hasil — ☐ Diluluskan
         $xHasil = $xStd + $mutuCols[2];
@@ -951,39 +962,69 @@ class CatatanPengemasanBatchFpdf extends Fpdf
 
         $this->SetY($yKes + $rowKesH);
 
-        // Baris keterangan: No(kosong) | Pengecekan(teks italic 2 baris) | Standar(kosong) | Hasil(kosong) | Ket(kosong)
-        $this->checkPageBreak(14);
-        $yKet    = $this->GetY();
-        $ketLineH = 4;
-        $ketLines = ['- Ditolak, mengisi lampiran penyimpangan.', '- Diluluskan, diserahkan ke gudang produk jadi.'];
-        $rowKetH  = count($ketLines) * $ketLineH + 4;
+        // Baris tambahan: "Paraf QC"
+        $this->checkPageBreak(10);
+        $yParafQC = $this->GetY();
+        $rowParafH = 8;
 
         // Kolom No — kosong
-        $this->Rect($margin, $yKet, $mutuCols[0], $rowKetH);
+        $this->Rect($margin, $yParafQC, $mutuCols[0], $rowParafH);
 
-        // Kolom Pengecekan — teks italic
+        // Kolom Pengecekan — "- Ditolak, mengisi lampiran penyimpangan."
         $xPck = $margin + $mutuCols[0];
-        $this->Rect($xPck, $yKet, $mutuCols[1], $rowKetH);
+        $this->Rect($xPck, $yParafQC, $mutuCols[1], $rowParafH);
         $this->SetFont('Arial', 'I', 7);
-        $this->SetXY($xPck + 1, $yKet + 2);
-        foreach ($ketLines as $kl) {
-            $this->Cell($mutuCols[1] - 2, $ketLineH, $kl, 0, 1, 'L');
-            $this->SetX($xPck + 1);
-        }
+        $this->SetXY($xPck + 1, $yParafQC + ($rowParafH - 4) / 2);
+        $this->Cell($mutuCols[1] - 2, 4, '- Ditolak, mengisi lampiran penyimpangan.', 0, 0, 'L');
 
-        // Kolom Standar — kosong
+        // Kolom Standar — "Paraf QC"
         $xStd = $xPck + $mutuCols[1];
-        $this->Rect($xStd, $yKet, $mutuCols[2], $rowKetH);
+        $this->Rect($xStd, $yParafQC, $mutuCols[2], $rowParafH);
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xStd + 1, $yParafQC + ($rowParafH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Paraf QC', 0, 0, 'L');
 
         // Kolom Hasil — kosong
         $xHasil = $xStd + $mutuCols[2];
-        $this->Rect($xHasil, $yKet, $mutuCols[3], $rowKetH);
+        $this->Rect($xHasil, $yParafQC, $mutuCols[3], $rowParafH);
 
         // Kolom Ket — kosong
         $xKet = $xHasil + $mutuCols[3];
-        $this->Rect($xKet, $yKet, $mutuCols[4], $rowKetH);
+        $this->Rect($xKet, $yParafQC, $mutuCols[4], $rowParafH);
 
-        $this->SetY($yKet + $rowKetH);
+        $this->SetY($yParafQC + $rowParafH);
+
+        // Baris tambahan: "Penyerahan ke gudang ruahan"
+        $this->checkPageBreak(10);
+        $yPenyerahan = $this->GetY();
+        $rowPenyerahanH = 8;
+
+        // Kolom No — kosong
+        $this->Rect($margin, $yPenyerahan, $mutuCols[0], $rowPenyerahanH);
+
+        // Kolom Pengecekan — "- Diluluskan, diserahkan ke gudang ruahan."
+        $xPck = $margin + $mutuCols[0];
+        $this->Rect($xPck, $yPenyerahan, $mutuCols[1], $rowPenyerahanH);
+        $this->SetFont('Arial', 'I', 7);
+        $this->SetXY($xPck + 1, $yPenyerahan + ($rowPenyerahanH - 4) / 2);
+        $this->Cell($mutuCols[1] - 2, 4, '- Diluluskan, diserahkan ke produk jadi', 0, 0, 'L');
+
+        // Kolom Standar — "Penyerahan ke produk jadi"
+        $xStd = $xPck + $mutuCols[1];
+        $this->Rect($xStd, $yPenyerahan, $mutuCols[2], $rowPenyerahanH);
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xStd + 1, $yPenyerahan + ($rowPenyerahanH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke produk jadi', 0, 0, 'L');
+
+        // Kolom Hasil — kosong
+        $xHasil = $xStd + $mutuCols[2];
+        $this->Rect($xHasil, $yPenyerahan, $mutuCols[3], $rowPenyerahanH);
+
+        // Kolom Ket — kosong
+        $xKet = $xHasil + $mutuCols[3];
+        $this->Rect($xKet, $yPenyerahan, $mutuCols[4], $rowPenyerahanH);
+
+        $this->SetY($yPenyerahan + $rowPenyerahanH);
 
         // 5. Rekonsiliasi
         $this->checkPageBreak(44);

@@ -27,7 +27,10 @@ class FormulationVerificationController extends Controller
             ->select('t_purchase_orders_items.*')
             ->with([
                 'purchaseOrder' => function($q) {
-                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id', 'brand_id');
+                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id', 'brand_id', 'supplier_id');
+                },
+                'purchaseOrder.supplier' => function($q) {
+                    $q->select('id', 'supplier_code', 'prefix', 'supplier_name');
                 },
                 'purchaseOrder.customer' => function($q) {
                     $q->select('id', 'nama_customer', 'greeting');
@@ -45,8 +48,12 @@ class FormulationVerificationController extends Controller
                     $q->select('id', 'formula_no', 'product_name');
                 },
                 'product' => function($q) {
-                    $q->select('id', 'name');
+                    $q->select('id', 'name', 'brand_id');
                 },
+                'product.brand' => function($q) {
+                    $q->select('id', 'brand_name');
+                },
+                'uom',
                 'statusVerifAttribute' => function($q) {
                     $q->select('id', 'code', 'name');
                 }
@@ -87,6 +94,13 @@ class FormulationVerificationController extends Controller
                                 $cust->where('nama_customer', 'like', "%{$searchValue}%")
                                      ->orWhere('greeting', 'like', "%{$searchValue}%");
                             })
+                            ->orWhereHas('purchaseOrder.supplier', function($sup) use ($searchValue) {
+                                $sup->where('supplier_name', 'like', "%{$searchValue}%")
+                                    ->orWhere('prefix', 'like', "%{$searchValue}%")
+                                    ->orWhere('supplier_code', 'like', "%{$searchValue}%")
+                                    // agar "PT Lunaray" (prefix + nama digabung) ikut cocok
+                                    ->orWhereRaw("CONCAT_WS(' ', prefix, supplier_name) like ?", ["%{$searchValue}%"]);
+                            })
                             ->orWhereHas('formula', function($formula) use ($searchValue) {
                                 $formula->where('formula_no', 'like', "%{$searchValue}%")
                                         ->orWhere('product_name', 'like', "%{$searchValue}%");
@@ -117,17 +131,6 @@ class FormulationVerificationController extends Controller
                                 $fromRnd = true;
                             }
                         }
-
-                        $bpomProduct = DB::table('t_bpom_product')
-                            ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
-                            ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
-                            ->where('t_bpom_product.formula_id', $row->formula_id)
-                            ->select('t_bpom_product.product_name as bpom_product_name', 'm_brand.brand_name')
-                            ->first();
-
-                        if ($bpomProduct) {
-                            $brandName = $bpomProduct->brand_name;
-                        }
                     }
 
                     // Priority 3: description
@@ -135,9 +138,12 @@ class FormulationVerificationController extends Controller
                         $productName = $row->description;
                     }
 
-                    // PO brand — berlaku untuk semua item (dengan atau tanpa formula)
-                    if (!$brandName && $row->purchaseOrder && $row->purchaseOrder->brand) {
+                    // Brand — PO terlebih dahulu, fallback brand pada produk (m_products)
+                    if ($row->purchaseOrder && $row->purchaseOrder->brand) {
                         $brandName = $row->purchaseOrder->brand->brand_name;
+                    }
+                    if (!$brandName && $row->product && $row->product->brand) {
+                        $brandName = $row->product->brand->brand_name;
                     }
 
                     if ($row->purchaseOrder && $row->purchaseOrder->customer) {
@@ -164,7 +170,32 @@ class FormulationVerificationController extends Controller
                     return $html;
                 })
                 ->addColumn('po_number', function($row) {
-                    return $row->purchaseOrder ? e($row->purchaseOrder->po_number) : '-';
+                    if (!$row->purchaseOrder) {
+                        return '<span class="text-muted">-</span>';
+                    }
+
+                    $html = '<div style="line-height:1.8;">';
+                    $html .= '<strong class="text-primary">' . e($row->purchaseOrder->po_number) . '</strong>';
+
+                    $supplier = $row->purchaseOrder->supplier;
+                    if ($supplier && $supplier->supplier_name) {
+                        $displayName = trim(($supplier->prefix ? $supplier->prefix . ' ' : '') . $supplier->supplier_name);
+                        $title = collect([$supplier->prefix, $supplier->supplier_code])
+                            ->filter()
+                            ->implode(' - ')
+                            . ' - ' . $supplier->supplier_name;
+                        $html .= '<br><span class="label label-info" style="font-size:10px; font-weight:500;" title="' . e($title) . '">'
+                            . '<i class="fa fa-truck"></i> ' . e($displayName)
+                        . '</span>';
+                    } else {
+                        $html .= '<br><span class="label label-default" style="font-size:10px; font-weight:500;">'
+                            . '<i class="fa fa-truck"></i> Tanpa Supplier'
+                        . '</span>';
+                    }
+
+                    $html .= '</div>';
+
+                    return $html;
                 })
                 ->addColumn('status_info', function($row) {
                     $html = '';
@@ -223,10 +254,59 @@ class FormulationVerificationController extends Controller
                     $html = '<a href="' . route('formulation-verification.show', $row->id) . '" class="btn btn-primary btn-xs">
                                 <i class="fa fa-eye"></i> Detail
                               </a>';
-                    
+
+                    $produk = $row->product->name ?? '-';
+                    $brand  = ($row->purchaseOrder && $row->purchaseOrder->brand)
+                        ? $row->purchaseOrder->brand->brand_name
+                        : ($row->product && $row->product->brand ? $row->product->brand->brand_name : '');
+                    $poNo   = $row->purchaseOrder ? $row->purchaseOrder->po_number : '-';
+                    $formulaNo = $row->formula ? $row->formula->formula_no : '-';
+                    $netto = $row->netto !== null ? (float) $row->netto : null;
+                    $nettoFmt = $netto === null ? '' : ($netto == floor($netto) ? number_format($netto, 0, '.', '') : rtrim(rtrim(number_format($netto, 3, '.', ''), '0'), '.'));
+                    $uomSym = $row->uom ? $row->uom->symbol : '';
+
+                    $statusLabel = 'Tertunda';
+                    if ($row->status_verif == 'VERIFIED_FORM') $statusLabel = 'Terverifikasi';
+                    elseif ($row->status_verif == 'CANCELED_FORM') $statusLabel = 'Dibatalkan';
+                    elseif ($row->status_verif == 'PENDING_FORM') $statusLabel = 'Tertunda';
+
+                    $pendingCount = \App\Models\ChatActionRequest::where('context_type', \App\Models\PurchaseOrderItem::class)
+                        ->where('context_id', $row->id)
+                        ->where('action_type', 'formulation_verification_message')
+                        ->where('status', 'pending')
+                        ->count();
+                    $confirmedCount = \App\Models\ChatActionRequest::where('context_type', \App\Models\PurchaseOrderItem::class)
+                        ->where('context_id', $row->id)
+                        ->where('action_type', 'formulation_verification_message')
+                        ->where('status', 'approved')
+                        ->count();
+
+                    $badge = '';
+                    if ($pendingCount > 0) {
+                        $badge .= '<span class="label label-warning" style="margin-left:4px;" title="' . $pendingCount . ' pesan belum dikonfirmasi">' . $pendingCount . '</span>';
+                    }
+                    if ($confirmedCount > 0) {
+                        $badge .= '<span class="label label-success" style="margin-left:4px;" title="' . $confirmedCount . ' pesan sudah dikonfirmasi"><i class="fa fa-check"></i> ' . $confirmedCount . '</span>';
+                    }
+
+                    $dataAttrs = ' data-item-id="' . e($row->id) . '"'
+                        . ' data-produk="' . e($produk) . '"'
+                        . ' data-brand="' . e($brand) . '"'
+                        . ' data-po="' . e($poNo) . '"'
+                        . ' data-formula="' . e($formulaNo) . '"'
+                        . ' data-qty="' . e($row->qty) . '"'
+                        . ' data-netto="' . e($nettoFmt) . '"'
+                        . ' data-uom="' . e($uomSym) . '"'
+                        . ' data-status="' . e($statusLabel) . '"'
+                        . ' data-notes="' . e($row->notes ?? '') . '"';
+
+                    $html .= ' <button type="button" class="btn btn-info btn-xs btn-kirim-pesan"' . $dataAttrs . '>
+                                <i class="fa fa-comments"></i> Kirim Pesan' . $badge . '
+                              </button>';
+
                     return $html;
                 })
-                ->rawColumns(['item_info', 'status_info', 'notes_info', 'action'])
+                ->rawColumns(['item_info', 'po_number', 'status_info', 'notes_info', 'action'])
                 ->make(true);
         }
 
@@ -314,6 +394,7 @@ class FormulationVerificationController extends Controller
             'purchaseOrder.brand',
             'formula',
             'product',
+            'product.brand',
             'uom',
             'statusVerifAttribute',
             'verificationLogs.oldFormula',
@@ -408,6 +489,7 @@ class FormulationVerificationController extends Controller
             'status_verif' => 'required|string',
             'notes'        => 'nullable|string',
             'formula_id'   => 'nullable|exists:t_formula,id',
+            'is_scaleup'   => 'required|boolean',
         ]);
 
         $item = PurchaseOrderItem::with(['product', 'formula'])->findOrFail($id);
@@ -419,6 +501,7 @@ class FormulationVerificationController extends Controller
                 'status_verif' => $request->status_verif,
                 'notes'        => $request->notes,
                 'formula_id'   => $newFormulaId,
+                'is_scaleup'   => $request->boolean('is_scaleup'),
             ]);
 
             $productId = $item->product_id;

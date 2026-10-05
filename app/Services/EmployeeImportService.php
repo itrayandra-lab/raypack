@@ -84,8 +84,9 @@ class EmployeeImportService
             'Baris pertama adalah header (jangan diubah)',
             'Kolom wajib: NIK, Nama Lengkap, Kode Divisi, Kode Perusahaan, Status',
             'NIK harus unik dan belum terdaftar',
-            'Gunakan dropdown untuk memastikan data valid',
-            'Tanggal bergabung opsional, format: YYYY-MM-DD',
+            'Jenis Kelamin diisi L (Laki-laki) atau P (Perempuan)',
+            'Agama, Pendidikan: pilih dari dropdown yang tersedia',
+            'Tanggal Lahir, Tanggal Bergabung, Tanggal Selesai Kontrak: format YYYY-MM-DD',
             'Email harus format yang valid jika diisi',
             'Hapus data contoh sebelum mengisi data sebenarnya'
         ];

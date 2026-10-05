@@ -241,7 +241,12 @@ class ProcurementOrderController extends Controller
                     $html .= '<li><a href="' . route('procurement-orders.show', $r->id) . '"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
                     $html .= '<li><a href="' . route('procurement-orders.pdf', $r->id) . '" target="_blank"><i class="fa fa-file-pdf-o text-danger"></i> Print PDF</a></li>';
 
-                    if ($user->can('edit procurement orders') && in_array($r->status, ['Draft', 'Received'])) {
+                    // Menu Retur Barang — hanya untuk PO yang eligible diretur
+                    if (in_array($r->status, ['Partial', 'Received', 'Return']) && $user->can('wh-ing.return.create')) {
+                        $html .= '<li><a href="' . route('warehouse.retur-barang.create', ['po_id' => $r->id]) . '"><i class="fa fa-undo text-warning"></i> Retur Barang</a></li>';
+                    }
+
+                    if ($user->can('edit procurement orders')) {
                         $html .= '<li><a href="' . route('procurement-orders.edit', $r->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
                     }
                     
@@ -257,7 +262,7 @@ class ProcurementOrderController extends Controller
                             $html .= '<li><a href="' . route('warehouse.retur-barang.show', $retur->id) . '"><i class="fa fa-undo text-warning"></i> Lihat Retur</a></li>';
                         }
                     }
-                    if ($user->can('delete procurement orders') && $r->status === 'Draft') {
+                    if ($user->can('delete procurement orders')) {
                         $html .= '<li class="divider"></li>';
                         $html .= '<li><a href="#" onclick="deletePO(' . $r->id . ')" class="text-danger"><i class="fa fa-trash"></i> Hapus</a></li>';
                     }
@@ -443,24 +448,516 @@ class ProcurementOrderController extends Controller
     {
         abort_unless(auth()->user()->can('view procurement orders'), 403);
         $procurementOrder->load(['supplier', 'createdBy', 'items.uom', 'items.converter.fromCurrency', 'items.purchaseRequestItem.purchaseRequest', 'additionalCosts', 'items.ingredientTechnical', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
-        
+        // Rantai retur & penggantian
+        $procurementOrder->load([
+            'originalPo',
+            'sourceReturn',
+            'replacements.supplier',
+            'returBarang.items.procurementOrderItem.uom',
+            'returBarang.items.stock.convertedUom',
+            'returBarang.items.resolutions.replacementPo',
+        ]);
+
         // Hitung qty retur per item
         foreach ($procurementOrder->items as $item) {
             $item->qty_retur = \App\Models\ReturBarangItem::where('procurement_order_item_id', $item->id)->sum('qty_retur');
         }
 
+        // Ringkasan alur qty (satuan item PO)
+        $qtySummary = [
+            'dibeli'     => (float) $procurementOrder->items->sum('quantity'),
+            'diterima'   => (float) $procurementOrder->items->sum('qty_received'),
+            'diretur'    => 0.0,
+            'diganti'    => 0.0,
+            'refundQty'  => 0.0,
+            'refundRp'   => 0.0,
+        ];
+        foreach ($procurementOrder->returBarang as $retur) {
+            foreach ($retur->items as $ri) {
+                $qtySummary['diretur'] += $ri->konversiKeSatuanPo((float) $ri->qty_retur);
+                foreach ($ri->resolutions as $res) {
+                    $konv = $ri->konversiKeSatuanPo((float) $res->qty);
+                    if ($res->resolution_type === \App\Models\ReturnResolution::TYPE_REPLACEMENT) {
+                        $qtySummary['diganti']   += $konv;
+                    } elseif ($res->resolution_type === \App\Models\ReturnResolution::TYPE_REFUND) {
+                        $qtySummary['refundQty'] += $konv;
+                        $qtySummary['refundRp']  += (float) ($res->refund_amount ?? 0);
+                    }
+                }
+            }
+        }
+        $qtySummary['lolosQc'] = max(0, $qtySummary['diterima'] - $qtySummary['diretur']);
+
         return view('pages.admin.purchasing.procurement_order.show', [
-            'page' => 'Detail Pesanan Pembelian',
-            'po'   => $procurementOrder,
+            'page'       => 'Detail Pesanan Pembelian',
+            'po'         => $procurementOrder,
+            'qtySummary' => $qtySummary,
         ]);
     }
 
     public function destroy(ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('delete procurement orders'), 403);
-        abort_unless($procurementOrder->status === 'Draft', 403);
+
+        $blockers = $this->collectDeleteBlockers($procurementOrder);
+
+        if (!empty($blockers)) {
+            $hardBlockers = $this->collectHardBlockers($procurementOrder);
+
+            return response()->json([
+                'success'            => false,
+                'message'            => 'PO ' . $procurementOrder->po_number . ' tidak dapat dihapus karena sudah terhubung dengan data di bawah ini.',
+                'blockers'           => $blockers,
+                'can_force_delete'   => empty($hardBlockers),
+                'hard_blockers'      => $hardBlockers,
+                'force_delete_scope' => $this->forceDeleteScope($procurementOrder),
+            ], 422);
+        }
+
         $procurementOrder->delete();
         return response()->json(['success' => true, 'message' => 'Pesanan Pembelian berhasil dihapus.']);
+    }
+
+    /**
+     * Hapus paksa: PO + penerimaan + stok, tanpa caring soal status PO.
+     * Hanya boleh jalan bila tidak ada data yang tidak bisa dibatalkan
+     * (booking stok, pengeluaran, sampling, retur, arus kas, PO pengganti).
+     */
+    public function forceDestroy(ProcurementOrder $procurementOrder)
+    {
+        abort_unless(auth()->user()->can('delete procurement orders'), 403);
+
+        $po = $procurementOrder;
+
+        DB::beginTransaction();
+        try {
+            $hardBlockers = $this->collectHardBlockers($po);
+
+            if (!empty($hardBlockers)) {
+                DB::rollBack();
+                return response()->json([
+                    'success'  => false,
+                    'message'  => 'PO ' . $po->po_number . ' tidak bisa dihapus paksa karena ada data yang tidak dapat dibatalkan.',
+                    'blockers' => $hardBlockers,
+                ], 422);
+            }
+
+            $scope    = $this->forceDeleteScope($po);
+            $summary  = [];
+
+            // 1. Hapus file COA yang menempel di item penerimaan
+            $receiptItems = \App\Models\GoodsReceiptItem::whereIn('goods_receipt_id', $scope['goods_receipt_ids'])->get();
+            foreach ($receiptItems as $ri) {
+                $this->unlinkStoredFile($ri->coa_file);
+            }
+            $summary['penerimaan_item'] = $receiptItems->count();
+            $receiptItems->each->delete();
+
+            // 2. Hapus penerimaan (GRN)
+            foreach ($scope['goods_receipt_ids'] as $grId) {
+                \App\Models\GoodsReceipt::whereKey($grId)->delete();
+            }
+            $summary['penerimaan'] = count($scope['goods_receipt_ids']);
+
+            // 3. Hapus stok (force delete agar cascade movement/reserve/COA ikut terhapus)
+            foreach ($scope['stock_ids'] as $stockId) {
+                $stock = \App\Models\Stock::withTrashed()->find($stockId);
+                if (! $stock) {
+                    continue;
+                }
+                $this->unlinkStoredFile($stock->coa?->file_path);
+                $stock->forceDelete();
+            }
+            $summary['stok'] = count($scope['stock_ids']);
+
+            // 4. Hapus file lampiran pengiriman
+            $this->unlinkStoredFile($po->delivery_attachment);
+
+            // 5. Bersihkan notifikasi yang menaut ke PO ini
+            $notifIds = DB::table('notifications')
+                ->where('redirect_url', 'like', '%procurement-orders%' . $po->id . '%')
+                ->pluck('id');
+            if ($notifIds->isNotEmpty()) {
+                DB::table('notifications')->whereIn('id', $notifIds)->delete();
+            }
+            $summary['notifikasi'] = $notifIds->count();
+
+            // 6. Hapus PO (item + biaya internal ikut cascade)
+            $summary['item_po'] = $po->items()->count();
+            $po->delete();
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'PO ' . $po->po_number . ' beserta penerimaan dan stoknya berhasil dihapus.',
+                'summary' => $summary,
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghapus paksa: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /** Data turunan yang TIDAK bisa dibatalkan, sehingga force delete ditolak. */
+    private function collectHardBlockers(ProcurementOrder $po): array
+    {
+        $blockers = [];
+
+        // 1. Batch stok yang sudah punya aktivitas
+        foreach ($this->collectStockStatuses($po) as $row) {
+            if (!empty($row['flags'])) {
+                $blockers[] = [
+                    'type'  => 'stock_activity',
+                    'label' => 'Stok sudah punya aktivitas',
+                    'count' => 1,
+                    'lines' => [$row['batch'] . ' - ' . implode(' + ', $row['flags'])],
+                    'total' => null,
+                ];
+            }
+        }
+
+        // 2. Retur Barang
+        $returs = $po->returBarang()->get();
+        if ($returs->isNotEmpty()) {
+            $blockers[] = [
+                'type'  => 'retur',
+                'label' => 'Retur Barang ke Supplier',
+                'count' => $returs->count(),
+                'lines' => $returs->pluck('nomor_retur')->all(),
+                'total' => 'Hapus retur barang lebih dulu lewat menu Retur Barang.',
+            ];
+        }
+
+        // 3. Return Resolution yang menunjuk PO ini
+        $resolutions = \App\Models\ReturnResolution::where('replacement_po_id', $po->id)->get();
+        if ($resolutions->isNotEmpty()) {
+            $blockers[] = [
+                'type'  => 'return_resolution',
+                'label' => 'Dipakai sebagai Barang Pengganti pada Retur',
+                'count' => $resolutions->count(),
+                'lines' => $resolutions->map(fn($r) => $r->retur_barang_id . ' - ' . $r->resolution_type)->all(),
+                'total' => 'Resolusi retur akan terkunci selamanya. Batalkan resolusinya dulu.',
+            ];
+        }
+
+        // 4. Arus Kas
+        $cashflows = DB::table('t_cash_flows')
+            ->where('cashflowable_type', \App\Models\ProcurementOrder::class)
+            ->where('cashflowable_id', $po->id)
+            ->count();
+        if ($cashflows > 0) {
+            $blockers[] = [
+                'type'  => 'cash_flow',
+                'label' => 'Arus Kas / Pembayaran',
+                'count' => $cashflows,
+                'lines' => [],
+                'total' => 'Sudah ada transaksi kas. Batalkan pembayarannya dulu.',
+            ];
+        }
+
+        // 5. PO Pengganti turunan
+        if ($po->replacements()->exists()) {
+            $blockers[] = [
+                'type'  => 'replacement',
+                'label' => 'PO Pengganti yang berasal dari PO ini',
+                'count' => $po->replacements()->count(),
+                'lines' => $po->replacements()->pluck('po_number')->all(),
+                'total' => 'Hapus PO penggantinya lebih dulu.',
+            ];
+        }
+
+        return $blockers;
+    }
+
+    /** Ringkasan apa yang akan ikut terhapus saat force delete. */
+    private function forceDeleteScope(ProcurementOrder $po): array
+    {
+        $goodsReceiptIds = \App\Models\GoodsReceipt::where('procurement_order_id', $po->id)->pluck('id')->all();
+        $stockIds        = $this->poStocks($po)->pluck('id')->all();
+
+        return [
+            'goods_receipt_ids' => $goodsReceiptIds,
+            'stock_ids'         => $stockIds,
+            'counts'            => [
+                'penerimaan' => count($goodsReceiptIds),
+                'stok'       => count($stockIds),
+                'item_po'    => $po->items()->count(),
+            ],
+        ];
+    }
+
+    /** Hapus file di storage/public, abaikan kalau tidak ada. */
+    private function unlinkStoredFile(?string $relativePath): void
+    {
+        if (! $relativePath) {
+            return;
+        }
+
+        $path = storage_path('app/public/' . ltrim($relativePath, '/'));
+        if (is_file($path)) {
+            @unlink($path);
+        }
+    }
+
+    /**
+     * Kumpulkan seluruh data turunan yang membuat sebuah PO tidak aman dihapus.
+     * Dipakai untuk memberi keterangan detail, bukan sekadar penolakan kosong.
+     */
+    private function collectDeleteBlockers(ProcurementOrder $po): array
+    {
+        $blockers = [];
+
+        // 1. Penerimaan Barang (GRN) - stok sudah masuk ke gudang
+        $receipts = \App\Models\GoodsReceipt::with('items.unit')
+            ->where('procurement_order_id', $po->id)
+            ->orderBy('id')
+            ->get();
+
+        if ($receipts->isNotEmpty()) {
+            $lines     = [];
+            $stokMasuk = 0;
+
+            foreach ($receipts as $gr) {
+                $items = [];
+                foreach ($gr->items as $gi) {
+                    $qty       = (float) $gi->qty;
+                    $stokMasuk += $qty;
+                    $uom       = $gi->unit?->name;
+                    $batch     = ($gi->batch_number && $gi->batch_number !== '-') ? $gi->batch_number : null;
+                    $items[]   = trim(
+                        ($gi->description ?: '-')
+                        . ' ' . $this->trimNum($qty, 3)
+                        . ($uom ? ' ' . $uom : '')
+                        . ($batch ? ' (Batch ' . $batch . ')' : '')
+                    );
+                }
+
+                $lines[] = $gr->receipt_number
+                    . ($gr->destination ? ' - ' . $gr->destination : '')
+                    . ($items ? ': ' . implode(', ', $items) : '');
+            }
+
+            $blockers[] = [
+                'type'  => 'goods_receipt',
+                'label' => 'Penerimaan Barang (GRN) - stok sudah masuk ke gudang',
+                'count' => $receipts->count(),
+                'lines' => $lines,
+                'total' => 'Total stok masuk: ' . $this->trimNum($stokMasuk, 3),
+            ];
+        }
+
+        // 2. Status stok gudang untuk batch yang berasal dari PO ini
+        $stockRows = $this->collectStockStatuses($po);
+
+        if (!empty($stockRows)) {
+            $lines = array_map(function ($r) {
+                $ket = $r['flags']
+                    ? implode(' + ', $r['flags'])
+                    : ($r['trashed'] ? 'sudah dihapus dari gudang' : 'masih utuh, aman dikembalikan');
+
+                return $r['batch'] . ' - ' . $r['qc'] . ' | ' . $r['warehouse']
+                    . ' | total ' . $r['total'] . ', tersedia ' . $r['available'] . ', booking ' . $r['reserved']
+                    . ' -> ' . $ket;
+            }, $stockRows);
+
+            $bermasalah = array_filter($stockRows, fn($r) => !empty($r['flags']));
+
+            $blockers[] = [
+                'type'  => 'stock',
+                'label' => 'Status Stok Gudang',
+                'count' => count($stockRows),
+                'lines' => $lines,
+                'rows'  => $stockRows,
+                'total' => $bermasalah
+                    ? count($bermasalah) . ' dari ' . count($stockRows) . ' batch sudah punya aktivitas (stok tidak bisa dikembalikan).'
+                    : null,
+            ];
+        }
+
+        // 3. Qty received di item PO (bisa tanpa GRN, mis. data tidak konsisten)
+        $receivedItems = $po->items()
+            ->where('qty_received', '>', 0)
+            ->get(['item_name', 'quantity', 'qty_received']);
+
+        if ($receivedItems->isNotEmpty()) {
+            $lines = $receivedItems->map(function ($i) {
+                return ($i->item_name ?: '-') . ' - diterima ' . $this->trimNum((float) $i->qty_received, 4)
+                    . ' dari ' . $this->trimNum((float) $i->quantity, 4);
+            })->all();
+
+            $blockers[] = [
+                'type'  => 'qty_received',
+                'label' => 'Item PO yang sudah tercatat diterima',
+                'count' => $receivedItems->count(),
+                'lines' => $lines,
+                'total' => null,
+            ];
+        }
+
+        // 4. Retur Barang
+        $returs = $po->returBarang()->with('items')->orderBy('id')->get();
+
+        if ($returs->isNotEmpty()) {
+            $lines = $returs->map(function ($r) {
+                $qty = (float) $r->items->sum('qty_retur');
+                return $r->nomor_retur
+                    . ' - ' . $r->items->count() . ' item'
+                    . ($qty > 0 ? ', ' . $this->trimNum($qty, 4) . ' diretur' : '');
+            })->all();
+
+            $blockers[] = [
+                'type'  => 'retur',
+                'label' => 'Retur Barang ke Supplier',
+                'count' => $returs->count(),
+                'lines' => $lines,
+                'total' => null,
+            ];
+        }
+
+        // 5. PO ini dipakai sebagai barang pengganti pada Return Resolution
+        $resolutions = \App\Models\ReturnResolution::with('returBarang')
+            ->where('replacement_po_id', $po->id)
+            ->get();
+
+        if ($resolutions->isNotEmpty()) {
+            $lines = $resolutions->map(function ($res) {
+                return trim(($res->returBarang?->nomor_retur ?? 'Retur #?') . ' - ' . $res->resolution_type);
+            })->all();
+
+            $blockers[] = [
+                'type'  => 'return_resolution',
+                'label' => 'Dipakai sebagai Barang Pengganti pada Retur',
+                'count' => $resolutions->count(),
+                'lines' => $lines,
+                'total' => null,
+            ];
+        }
+
+        // 6. Rantai PO pengganti
+        if ($po->replacements()->exists()) {
+            $lines = $po->replacements()->pluck('po_number')->all();
+
+            $blockers[] = [
+                'type'  => 'replacement',
+                'label' => 'PO Pengganti yang berasal dari PO ini',
+                'count' => count($lines),
+                'lines' => $lines,
+                'total' => null,
+            ];
+        }
+
+        if ($po->original_po_id) {
+            $blockers[] = [
+                'type'  => 'replacement_origin',
+                'label' => 'PO ini adalah barang pengganti dari PO lain',
+                'count' => 1,
+                'lines' => [($po->originalPo?->po_number ?? 'PO #' . $po->original_po_id)],
+                'total' => null,
+            ];
+        }
+
+        // 7. Arus Kas (polimorfik)
+        $cashflows = DB::table('t_cash_flows')
+            ->where('cashflowable_type', \App\Models\ProcurementOrder::class)
+            ->where('cashflowable_id', $po->id)
+            ->get();
+
+        if ($cashflows->isNotEmpty()) {
+            $lines = $cashflows->map(function ($c) {
+                $desc = trim($c->description ?: 'Arus Kas #' . $c->id);
+                return $desc . ' - Rp ' . number_format((float) $c->amount, 0, ',', '.')
+                    . ' (' . $c->flow_type . ', ' . $c->status . ')';
+            })->all();
+
+            $blockers[] = [
+                'type'  => 'cash_flow',
+                'label' => 'Arus Kas / Pembayaran',
+                'count' => $cashflows->count(),
+                'lines' => $lines,
+                'total' => null,
+            ];
+        }
+
+        // 8. Status terminal: sudah diterima / sudah retur
+        if (in_array($po->status, ['Received', 'Return'], true) && empty($blockers)) {
+            $blockers[] = [
+                'type'  => 'status',
+                'label' => 'Status PO',
+                'count' => 1,
+                'lines' => ['Status saat ini: ' . (ProcurementOrder::$statusMap[$po->status]['label'] ?? $po->status)],
+                'total' => $po->status === 'Received'
+                    ? 'Seluruh item PO sudah diterima penuh dari supplier.'
+                    : 'Barang pada PO ini sudah pernah diretur ke supplier.',
+            ];
+        }
+
+        return $blockers;
+    }
+
+    /**
+     * Semua stok (termasuk yang sudah soft delete) yang berasal dari PO ini.
+     * Discope lewat po_reference karena isinya sama persis dengan po_number,
+     * sedangkan nomor batch bisa dipakai ulang antar supplier dan item_id
+     * di stok tidak selalu sama dengan item_id di item PO.
+     */
+    private function poStocks(ProcurementOrder $po)
+    {
+        return \App\Models\Stock::withTrashed()
+            ->where('po_reference', $po->po_number)
+            ->orderBy('batch_number');
+    }
+
+    /**
+     * Status stok gudang untuk batch yang berasal dari PO ini.
+     * Menandai batch yang sudah punya aktivitas sehingga stok tidak bisa dikembalikan.
+     */
+    private function collectStockStatuses(ProcurementOrder $po): array
+    {
+        $rows = [];
+
+        foreach ($this->poStocks($po)->get() as $s) {
+            $flags = [];
+
+            if ((float) $s->qty_reserved > 0) {
+                $flags[] = 'ada booking aktif';
+            }
+            if ($s->status_qc === 'Release' && (float) $s->qty_available < (float) $s->qty_total) {
+                $flags[] = 'sudah pernah ada pengeluaran';
+            }
+            if ((float) $s->qty_total < (float) $s->converted_qty) {
+                $flags[] = 'sudah pernah di-sampling';
+            }
+            if ($s->returBarangItems()->exists()) {
+                $flags[] = 'sudah pernah diretur';
+            }
+
+            $rows[] = [
+                'batch'     => ($s->batch_number && $s->batch_number !== '-') ? $s->batch_number : 'Tanpa nomor batch',
+                'qc'        => $s->status_qc ?: '-',
+                'warehouse' => $s->warehouses_category ?: ($s->warehouse?->wh_name ?? '-'),
+                'total'     => $this->trimNum((float) $s->qty_total, 3),
+                'available' => $this->trimNum((float) $s->qty_available, 3),
+                'reserved'  => $this->trimNum((float) $s->qty_reserved, 3),
+                'trashed'   => (bool) $s->deleted_at,
+                'flags'     => $flags,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** Buang nol di belakang koma: 100.000 -> 100, 3.500 -> 3,5 */
+    private function trimNum(float $value, int $decimals): string
+    {
+        $formatted = number_format($value, $decimals, ',', '.');
+        $formatted = rtrim(rtrim($formatted, '0'), ',');
+
+        return $formatted === '' || $formatted === '-' ? '0' : $formatted;
     }
 
     /**
@@ -735,7 +1232,6 @@ class ProcurementOrderController extends Controller
     public function edit(ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('edit procurement orders'), 403);
-        abort_unless(in_array($procurementOrder->status, ['Draft', 'Received']), 403);
 
         $procurementOrder->load(['items.uom', 'items.converter.fromCurrency', 'additionalCosts', 'items.packagingType.product.brand', 'items.packagingType.uom', 'items.packagingType.supplier']);
 
@@ -987,7 +1483,7 @@ class ProcurementOrderController extends Controller
         return response()->json(['message' => 'Info pengiriman berhasil diupdate.']);
     }
 
-    private function generatePoNumber(): string
+    public function generatePoNumber(): string
     {
         // Ambil code company dari session active_company_id
         $companyCode = 'PCO';

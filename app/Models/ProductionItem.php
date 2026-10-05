@@ -69,4 +69,9 @@ class ProductionItem extends Model
     {
         return $this->hasOne(QcFinishGoods::class, 'production_item_id');
     }
+
+    public function kopBatchRecords()
+    {
+        return $this->hasOne(ProductionKopBatchRecord::class, 'production_item_id');
+    }
 }

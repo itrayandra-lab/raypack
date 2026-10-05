@@ -13,6 +13,11 @@
                 {{-- Filter --}}
                 <div class="panel panel-default" style="margin-bottom:15px;">
                     <div class="panel-body" style="padding:12px 15px;">
+                        <div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #eee;">
+                            <h4 class="panel-title" style="font-size:13px; font-weight:600;">
+                                <i class="fa fa-filter"></i> Filter Laporan
+                            </h4>
+                        </div>
                         <div class="row">
                             <div class="col-md-2">
                                 <label class="control-label" style="font-size:11px;">Company</label>
@@ -62,9 +67,11 @@
                                 <button id="btn-reset" class="btn btn-default btn-sm">
                                     <i class="fa fa-refresh"></i> Reset
                                 </button>
-                                <button id="btn-export-excel" class="btn btn-success btn-sm">
-                                    <i class="fa fa-file-excel-o"></i> Export
-                                </button>
+                                @can('export report formulasi')
+                                    <button id="btn-export-excel" class="btn btn-success btn-sm">
+                                        <i class="fa fa-file-excel-o"></i> Export
+                                    </button>
+                                @endcan
                             </div>
                         </div>
                         <div class="row" style="margin-top:10px; border-top:1px solid #eee; padding-top:10px;">
@@ -105,37 +112,48 @@
                 <div id="view-chart" style="display:none;">
 
                     {{-- Summary Cards --}}
-                    <div class="row" id="summary-cards" style="margin-bottom:20px;"></div>
+                    <div class="row" id="summary-cards" style="margin-bottom:20px; display:flex; flex-wrap:wrap;"></div>
 
                     {{-- 2 Grafik --}}
                     <div class="row">
                         <div class="col-md-7">
-                            <div class="panel panel-default">
-                                <div class="panel-heading">
-                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
-                                        <i class="fa fa-line-chart text-primary"></i>
-                                        Tren Formulasi per Bulan
+                                <div class="panel panel-default">
+                                    <div class="panel-heading">
+                                        <div style="display:flex; align-items:center; justify-content:space-between;">
+                                            <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                                <i class="fa fa-line-chart text-primary"></i>
+                                                Tren Formulasi per Bulan
+                                            </h4>
+                                            <button id="btn-download-bar" class="btn btn-primary btn-xs btn-download-chart">
+                                                <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                            </button>
+                                        </div>
                                         <small class="text-muted" id="chart-period-label" style="font-weight:400;"></small>
                                         <small class="text-muted" id="chart-bar-company-label" style="font-weight:400; margin-left:6px;"></small>
-                                    </h4>
-                                </div>
-                                <div class="panel-body">
-                                    <canvas id="chart-bar" height="120"></canvas>
-                                    <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
-                                        <i class="fa fa-info-circle"></i> <span id="chart-bar-info">Menampilkan total formulasi per bulan dalam periode yang dipilih</span>
-                                    </p>
+                                    </div>
+                                    <div class="panel-body">
+                                        <canvas id="chart-bar" height="120"></canvas>
+                                        <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
+                                            <i class="fa fa-info-circle"></i> <span id="chart-bar-info">Menampilkan total formulasi per bulan dalam periode yang dipilih</span>
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
 
                         <div class="col-md-5">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
-                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
-                                        <i class="fa fa-pie-chart text-success"></i>
-                                        Distribusi Berdasarkan Status
-                                        <small class="text-muted" id="chart-doughnut-company-label" style="font-weight:400; margin-left:6px;"></small>
-                                    </h4>
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-pie-chart text-success"></i>
+                                            Distribusi Berdasarkan Status
+                                        </h4>
+                                        <button id="btn-download-doughnut" class="btn btn-success btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-doughnut-company-label" style="font-weight:400; margin-left:6px;"></small>
+                                    <small class="text-muted" id="chart-doughnut-period-label" style="font-weight:400;"></small>
                                 </div>
                                 <div class="panel-body">
                                     <div style="max-width:220px; margin:0 auto;">
@@ -150,18 +168,127 @@
                         </div>
                     </div>
 
+                    {{-- Grafik Formula APPROVED_REG per Bulan --}}
+                    <div class="row" style="margin-top:20px;">
+                        <div class="col-md-12">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-shield text-danger"></i>
+                                            Jumlah Formula Approved Registration per Bulan
+                                        </h4>
+                                        <button id="btn-download-approved" class="btn btn-danger btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-approved-period-label" style="font-weight:400;"></small>
+                                </div>
+                                <div class="panel-body">
+                                    <canvas id="chart-approved" height="90"></canvas>
+                                    <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
+                                        <i class="fa fa-info-circle"></i> <span id="chart-approved-info">Menampilkan jumlah item formula berstatus notifikasi Approved Registration (Diterima) per bulan berdasarkan tanggal PO (t_purchase_orders)</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Grafik Formula ACC Marketing tapi BELUM Approved Registration per Bulan --}}
+                    <div class="row" style="margin-top:20px;">
+                        <div class="col-md-12">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-hourglass-half text-warning"></i>
+                                            Formulasi ACC Marketing Belum Approved Registration per Bulan
+                                        </h4>
+                                        <button id="btn-download-pending-reg" class="btn btn-warning btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-pending-reg-period-label" style="font-weight:400;"></small>
+                                </div>
+                                <div class="panel-body">
+                                    <canvas id="chart-pending-reg" height="90"></canvas>
+                                    <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
+                                        <i class="fa fa-info-circle"></i> <span id="chart-pending-reg-info">Jumlah formulasi yang sudah di-ACC oleh Marketing namun belum berstatus notifikasi Approved Registration (Diterima), per bulan berdasarkan tanggal PO (t_purchase_orders), khusus PO kategori registrasi (REG / HKI / ADMIN / UJI / HALAL / LEGAL)</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Tabel Formulator per Bulan --}}
                     <div class="row" style="margin-top:20px;">
                         <div class="col-md-12">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
-                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
-                                        <i class="fa fa-table text-info"></i>
-                                        Jumlah Formulasi per Formulator per Bulan
-                                    </h4>
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-table text-info"></i>
+                                            Jumlah Formulasi per Formulator per Bulan
+                                        </h4>
+                                        <button id="btn-download-formulator" class="btn btn-info btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Tabel</span>
+                                        </button>
+                                    </div>
                                 </div>
                                 <div class="panel-body" style="padding:10px; overflow-x:auto;">
                                     <div id="formulator-table-wrapper">
+                                        <p class="text-muted text-center" style="padding:20px;">
+                                            <i class="fa fa-spinner fa-spin"></i> Memuat data...
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Tabel Operator per Bulan --}}
+                    <div class="row" style="margin-top:20px;">
+                        <div class="col-md-12">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-user text-primary"></i>
+                                            Jumlah Formulasi per Operator per Bulan
+                                        </h4>
+                                        <button id="btn-download-operator" class="btn btn-primary btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Tabel</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="panel-body" style="padding:10px; overflow-x:auto;">
+                                    <div id="operator-table-wrapper">
+                                        <p class="text-muted text-center" style="padding:20px;">
+                                            <i class="fa fa-spinner fa-spin"></i> Memuat data...
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Tabel Created By per Bulan --}}
+                    <div class="row" style="margin-top:20px;">
+                        <div class="col-md-12">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-user-plus text-success"></i>
+                                            Jumlah Formulasi per Pembuat per Bulan
+                                        </h4>
+                                        <button id="btn-download-creator" class="btn btn-success btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Tabel</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="panel-body" style="padding:10px; overflow-x:auto;">
+                                    <div id="creator-table-wrapper">
                                         <p class="text-muted text-center" style="padding:20px;">
                                             <i class="fa fa-spinner fa-spin"></i> Memuat data...
                                         </p>
@@ -192,11 +319,27 @@
 .summary-card .card-value { font-size: 28px; font-weight: 700; line-height: 1; }
 .summary-card .card-label { font-size: 12px; opacity: .85; margin-top: 4px; }
 .summary-card .card-icon  { font-size: 32px; opacity: .3; float: right; margin-top: -10px; }
+.btn-download-chart { white-space: nowrap; overflow: hidden; }
+.btn-download-chart .btn-download-label {
+    display: inline-block;
+    max-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    vertical-align: middle;
+    opacity: 0;
+    transition: max-width .3s ease, opacity .3s ease, margin-left .3s ease;
+}
+.btn-download-chart:hover .btn-download-label {
+    max-width: 150px;
+    opacity: 1;
+    margin-left: 5px;
+}
 </style>
 @endpush
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
@@ -282,13 +425,83 @@ $(document).ready(function() {
     // ── Chart instances ──────────────────────────────────────────────────────
     let barChart      = null;
     let doughnutChart = null;
+    let chartApproved = null;
+    let chartPendingReg = null;
 
     const monthLabels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+    function formatDateId(dateStr) {
+        if (!dateStr) return '';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const d = parseInt(parts[2], 10);
+        const m = parseInt(parts[1], 10) - 1;
+        return d + ' ' + monthLabels[m] + ' ' + parts[0];
+    }
+
     const statusConfig = {
         draft:    { label: 'Draft',     color: '#95a5a6' },
         checking: { label: 'Checking',  color: '#f39c12' },
         release:  { label: 'Release',   color: '#27ae60' },
         update:   { label: 'Update',    color: '#3498db' },
+    };
+
+    // Label angka di atas batang (Chart.js inline plugin, tanpa CDN tambahan)
+    const barValueLabels = {
+        id: 'barValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const ctx = chart.ctx;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+            const values = chart.data.datasets[0].data;
+
+            ctx.save();
+            ctx.font = '600 11px "Helvetica Neue", Arial, sans-serif';
+            ctx.fillStyle = opts.color || '#2c3e50';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+
+            meta.data.forEach((bar, i) => {
+                const v = values[i];
+                if (!v) return;
+                ctx.fillText(v, bar.x, bar.y - 4);
+            });
+
+            ctx.restore();
+        }
+    };
+
+    // Label jumlah di dalam slice doughnut (hanya slice >= minPercent)
+    const doughnutValueLabels = {
+        id: 'doughnutValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+
+            const values = chart.data.datasets[0].data;
+            const total  = values.reduce((a, b) => a + b, 0);
+            if (!total) return;
+
+            const minPercent = opts.minPercent || 5;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = '700 12px "Helvetica Neue", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = opts.color || '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.35)';
+            ctx.shadowBlur = 3;
+
+            meta.data.forEach((arc, i) => {
+                const v = values[i];
+                if (!v) return;
+                if ((v / total) * 100 < minPercent) return;
+                const pos = arc.getCenterPoint();
+                ctx.fillText(v, pos.x, pos.y);
+            });
+
+            ctx.restore();
+        }
     };
 
     function loadCharts() {
@@ -309,7 +522,9 @@ $(document).ready(function() {
             const grandTotal = totals.reduce((a,b) => a+b, 0);
 
             const s = $('#filter-start').val(), e = $('#filter-end').val();
-            $('#chart-period-label').text(s && e ? ' — ' + s + ' s/d ' + e : '');
+            const periodText = s && e ? ' — ' + formatDateId(s) + ' s/d ' + formatDateId(e) : '';
+            $('#chart-period-label').text(periodText);
+            $('#chart-doughnut-period-label').text(periodText);
 
             const companyText = (function() {
                 const sel = $('#filter-company').select2('data');
@@ -335,7 +550,7 @@ $(document).ready(function() {
                     ? grandTotal
                     : res.data.reduce((a,r) => a + (r[c.key]||0), 0);
                 cardHtml += `
-                    <div class="col-md-3 col-sm-6">
+                    <div style="flex:1; min-width:170px; margin:5px;">
                         <div class="summary-card" style="background:${c.color};">
                             <i class="fa ${c.icon} card-icon"></i>
                             <div class="card-value">${val}</div>
@@ -362,15 +577,18 @@ $(document).ready(function() {
                 },
                 options: {
                     responsive: true,
+                    layout: { padding: { top: 16 } },
                     plugins: {
                         legend: { display: false },
-                        tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' formulasi' } }
+                        tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' formulasi' } },
+                        barValueLabels: { color: '#2c3e50' }
                     },
                     scales: {
                         y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } },
                         x: { grid: { display: false } }
                     }
-                }
+                },
+                plugins: [barValueLabels]
             });
 
             // ── Doughnut Chart ───────────────────────────────────────────────
@@ -396,9 +614,11 @@ $(document).ready(function() {
                                 label: ctx => ' ' + ctx.label + ': ' + ctx.parsed + ' (' +
                                     (grandTotal > 0 ? Math.round(ctx.parsed/grandTotal*100) : 0) + '%)'
                             }
-                        }
+                        },
+                        doughnutValueLabels: { color: '#ffffff', minPercent: 5 }
                     }
-                }
+                },
+                plugins: [doughnutValueLabels]
             });
 
             // Custom legend
@@ -413,46 +633,155 @@ $(document).ready(function() {
             legendHtml += '</div>';
             $('#status-legend').html(legendHtml);
 
-            // ── Formulator Table ─────────────────────────────────────────────
-            const fParams = { ...baseParams, formulator_monthly: 1 };
-            $.get("{{ route('report.formulasi.index') }}", fParams)
-                .done(function(fRes) {
-                    var html = '<table class="table table-bordered table-condensed" style="font-size:12px;min-width:900px;">';
-                    // Header
-                    html += '<thead><tr style="background:#1a3a5c;">';
-                    html += '<th style="padding:6px 8px;color:#fff;">Formulator</th>';
-                    fRes.months.forEach(function(m) {
-                        html += '<th style="padding:6px 8px;text-align:center;min-width:60px;color:#fff;">' + m + '</th>';
-                    });
-                    html += '<th style="padding:6px 8px;text-align:center;background:#e91e63;color:#fff;min-width:70px;">Jumlah</th>';
-                    html += '</tr></thead><tbody>';
+            // ── Tabel per Person (Formulator / Operator / Created By) ─────────
+            function buildMonthlyTable(res, listKey, columnLabel) {
+                var html = '<table class="table table-bordered table-condensed" style="font-size:12px;min-width:900px;">';
+                // Header
+                html += '<thead><tr style="background:#1a3a5c;">';
+                html += '<th style="padding:6px 8px;color:#fff;">' + columnLabel + '</th>';
+                res.months.forEach(function(m) {
+                    html += '<th style="padding:6px 8px;text-align:center;min-width:60px;color:#fff;">' + m + '</th>';
+                });
+                html += '<th style="padding:6px 8px;text-align:center;background:#e91e63;color:#fff;min-width:70px;">Jumlah</th>';
+                html += '</tr></thead><tbody>';
 
-                    // Data rows
-                    fRes.formulators.forEach(function(f, idx) {
-                        var bg = idx % 2 === 0 ? '#eaf2fb' : '#fff';
-                        html += '<tr style="background:' + bg + ';">';
-                        html += '<td style="padding:5px 8px;font-weight:600;">' + f.name + '</td>';
-                        for (var m = 1; m <= 12; m++) {
-                            var val = f.data[m] || 0;
-                            html += '<td style="padding:5px 8px;text-align:center;">' + val + '</td>';
-                        }
-                        html += '<td style="padding:5px 8px;text-align:center;font-weight:700;">' + f.total + '</td>';
-                        html += '</tr>';
-                    });
-
-                    // Total row
-                    html += '<tr style="background:#fce4ec;font-weight:700;">';
-                    html += '<td style="padding:5px 8px;">Total Formulasi (Bulan)</td>';
-                    var gt = 0;
+                (res[listKey] || []).forEach(function(f, idx) {
+                    var bg = idx % 2 === 0 ? '#eaf2fb' : '#fff';
+                    html += '<tr style="background:' + bg + ';">';
+                    html += '<td style="padding:5px 8px;font-weight:600;">' + (f.name || '-') + '</td>';
                     for (var m = 1; m <= 12; m++) {
-                        var mt = fRes.monthTotals[m] || 0;
-                        html += '<td style="padding:5px 8px;text-align:center;">' + mt + '</td>';
-                        gt += mt;
+                        var val = f.data[m] || 0;
+                        html += '<td style="padding:5px 8px;text-align:center;">' + val + '</td>';
                     }
-                    html += '<td style="padding:5px 8px;text-align:center;background:#e91e63;color:#fff;">' + gt + '</td>';
-                    html += '</tr></tbody></table>';
+                    html += '<td style="padding:5px 8px;text-align:center;font-weight:700;">' + (f.total || 0) + '</td>';
+                    html += '</tr>';
+                });
 
-                    $('#formulator-table-wrapper').html(html);
+                // Total row
+                html += '<tr style="background:#fce4ec;font-weight:700;">';
+                html += '<td style="padding:5px 8px;">Total Formulasi (Bulan)</td>';
+                var gt = 0;
+                for (var m = 1; m <= 12; m++) {
+                    var mt = res.monthTotals[m] || 0;
+                    html += '<td style="padding:5px 8px;text-align:center;">' + mt + '</td>';
+                    gt += mt;
+                }
+                html += '<td style="padding:5px 8px;text-align:center;background:#e91e63;color:#fff;">' + gt + '</td>';
+                html += '</tr></tbody></table>';
+                return html;
+            }
+
+            $.get("{{ route('report.formulasi.index') }}", { ...baseParams, formulator_monthly: 1 })
+                .done(function(fRes) {
+                    $('#formulator-table-wrapper').html(buildMonthlyTable(fRes, 'formulators', 'Formulator'));
+                });
+
+            $.get("{{ route('report.formulasi.index') }}", { ...baseParams, operator_monthly: 1 })
+                .done(function(oRes) {
+                    $('#operator-table-wrapper').html(buildMonthlyTable(oRes, 'operators', 'Operator'));
+                });
+
+            $.get("{{ route('report.formulasi.index') }}", { ...baseParams, createdby_monthly: 1 })
+                .done(function(cRes) {
+                    $('#creator-table-wrapper').html(buildMonthlyTable(cRes, 'creators', 'Pembuat'));
+                });
+
+            // ── Grafik Formula APPROVED_REG per Bulan ────────────────────────
+            $.get("{{ route('report.formulasi.index') }}", { ...baseParams, approved_monthly: 1 })
+                .done(function(aRes) {
+                    const aTotals = aRes.data.map(r => r.total);
+                    const aTotal  = aTotals.reduce((a,b) => a+b, 0);
+                    $('#chart-approved-period-label').text(periodText);
+                    $('#chart-approved-info').text('Menampilkan jumlah item formula berstatus notifikasi Approved Registration (Diterima) per bulan berdasarkan tanggal PO (t_purchase_orders)' + (companyText ? companyInfo : ''));
+
+                    $('#summary-cards').find('#card-approved').remove();
+                    $('#summary-cards').append(`
+                        <div id="card-approved" style="flex:1; min-width:170px; margin:5px;">
+                            <div class="summary-card" style="background:#c0392b;">
+                                <i class="fa fa-shield card-icon"></i>
+                                <div class="card-value">${aTotal}</div>
+                                <div class="card-label">Approved Registration</div>
+                            </div>
+                        </div>`);
+
+                    if (chartApproved) chartApproved.destroy();
+                    chartApproved = new Chart(document.getElementById('chart-approved'), {
+                        type: 'bar',
+                        data: {
+                            labels: monthLabels,
+                            datasets: [{
+                                label: 'APPROVED_REG',
+                                data: aTotals,
+                                backgroundColor: aTotals.map(v => v > 0 ? 'rgba(231,76,60,0.75)' : 'rgba(231,76,60,0.2)'),
+                                borderColor: 'rgba(231,76,60,1)',
+                                borderWidth: 1,
+                                borderRadius: 4,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            layout: { padding: { top: 16 } },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' formula' } },
+                                barValueLabels: { color: '#2c3e50' }
+                            },
+                            scales: {
+                                y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } },
+                                x: { grid: { display: false } }
+                            }
+                        },
+                        plugins: [barValueLabels]
+                    });
+                });
+
+            // ── Grafik Formula ACC Marketing tapi BELUM Approved Registration ──
+            $.get("{{ route('report.formulasi.index') }}", { ...baseParams, pending_reg_monthly: 1 })
+                .done(function(pRes) {
+                    const pTotals = pRes.data.map(r => r.total);
+                    const pTotal  = pRes.grand_total != null ? pRes.grand_total : pTotals.reduce((a,b) => a+b, 0);
+                    $('#chart-pending-reg-period-label').text(periodText);
+                    $('#chart-pending-reg-info').text('Jumlah formulasi yang sudah di-ACC oleh Marketing namun belum berstatus notifikasi Approved Registration (Diterima), per bulan berdasarkan tanggal PO (t_purchase_orders), khusus PO kategori registrasi (REG / HKI / ADMIN / UJI / HALAL / LEGAL)' + (companyText ? companyInfo : ''));
+
+                    $('#summary-cards').find('#card-pending-reg').remove();
+                    $('#summary-cards').append(`
+                        <div id="card-pending-reg" style="flex:1; min-width:170px; margin:5px;">
+                            <div class="summary-card" style="background:#b9770e;">
+                                <i class="fa fa-hourglass-half card-icon"></i>
+                                <div class="card-value">${pTotal}</div>
+                                <div class="card-label">Belum Approved Registration</div>
+                            </div>
+                        </div>`);
+
+                    if (chartPendingReg) chartPendingReg.destroy();
+                    chartPendingReg = new Chart(document.getElementById('chart-pending-reg'), {
+                        type: 'bar',
+                        data: {
+                            labels: monthLabels,
+                            datasets: [{
+                                label: 'ACC Marketing, Belum Approved Reg',
+                                data: pTotals,
+                                backgroundColor: pTotals.map(v => v > 0 ? 'rgba(243,156,18,0.75)' : 'rgba(243,156,18,0.2)'),
+                                borderColor: 'rgba(243,156,18,1)',
+                                borderWidth: 1,
+                                borderRadius: 4,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            layout: { padding: { top: 16 } },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' formula belum registrasi' } },
+                                barValueLabels: { color: '#2c3e50' }
+                            },
+                            scales: {
+                                y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } },
+                                x: { grid: { display: false } }
+                            }
+                        },
+                        plugins: [barValueLabels]
+                    });
                 });
         })
         .fail(function(xhr) {
@@ -461,6 +790,94 @@ $(document).ready(function() {
             }
         });
     }
+
+    // ── Download card as PNG ─────────────────────────────────────────────────
+    function downloadPanel(button, fileName) {
+        const panel = $(button).closest('.panel');
+        const btn   = $(button);
+        const originalHtml = btn.html();
+        btn.html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...').prop('disabled', true);
+        html2canvas(panel[0], {
+            backgroundColor: '#fff',
+            scale: 2,
+            ignoreElements: function(el) { return el === btn[0]; }
+        }).then(function(canvas) {
+            const a = document.createElement('a');
+            a.href = canvas.toDataURL('image/png');
+            a.download = fileName;
+            a.click();
+            btn.html(originalHtml).prop('disabled', false);
+        }).catch(function() {
+            btn.html(originalHtml).prop('disabled', false);
+        });
+    }
+
+    $('#btn-download-bar').on('click', function() {
+        if (!barChart) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'tren-formulasi-per-bulan.png');
+    });
+
+    $('#btn-download-doughnut').on('click', function() {
+        if (!doughnutChart) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'distribusi-status-formulasi.png');
+    });
+
+    $('#btn-download-approved').on('click', function() {
+        if (!chartApproved) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'formula-approved-registration-per-bulan.png');
+    });
+
+    $('#btn-download-pending-reg').on('click', function() {
+        if (!chartPendingReg) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'formula-acc-marketing-belum-registrasi-per-bulan.png');
+    });
+
+    function downloadWideTable(button, wrapperSel, fileName) {
+        if ($(wrapperSel + ' table').length === 0) {
+            alert('Data tabel belum dimuat. Buka tampilan Grafik terlebih dahulu.');
+            return;
+        }
+        const panel = $(wrapperSel).closest('.panel');
+        const btn   = $(button);
+        const originalHtml = btn.html();
+        btn.html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...').prop('disabled', true);
+
+        const $clone = panel.clone(true).css({
+            position: 'fixed',
+            top: '0',
+            left: '-99999px',
+            width: '1300px',
+            'z-index': '-1'
+        });
+        $clone.find('.btn-download-chart').hide();
+        $('body').append($clone);
+
+        html2canvas($clone[0], { backgroundColor: '#fff', scale: 2 })
+            .then(function(canvas) {
+                const a = document.createElement('a');
+                a.href = canvas.toDataURL('image/png');
+                a.download = fileName;
+                a.click();
+                $clone.remove();
+                btn.html(originalHtml).prop('disabled', false);
+            })
+            .catch(function() {
+                $clone.remove();
+                btn.html(originalHtml).prop('disabled', false);
+            });
+    }
+
+    $('#btn-download-formulator').on('click', function() {
+        downloadWideTable(this, '#formulator-table-wrapper', 'formulasi-per-formulator.png');
+    });
+
+    $('#btn-download-operator').on('click', function() {
+        downloadWideTable(this, '#operator-table-wrapper', 'formulasi-per-operator.png');
+    });
+
+    $('#btn-download-creator').on('click', function() {
+        downloadWideTable(this, '#creator-table-wrapper', 'formulasi-per-createdby.png');
+    });
 
     // ── Toggle view ──────────────────────────────────────────────────────────
     $('#btn-view-list').on('click', function() {

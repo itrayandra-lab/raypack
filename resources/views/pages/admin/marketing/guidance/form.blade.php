@@ -14,19 +14,14 @@
                     <!-- Hidden fields for backend -->
                     <input type="hidden" name="effective_date" id="effective_date" value="{{ old('effective_date', isset($guidance) && $guidance->effective_date ? $guidance->effective_date->format('Y-m-d') : ($effectiveDate ?? '')) }}">
                     <input type="hidden" name="brand_id" id="brand_id" value="{{ old('brand_id', $guidance->brand_id ?? '') }}">
+                    <input type="hidden" name="customer_id" id="customer_id" value="{{ old('customer_id', $guidance->customer_id ?? '') }}">
                     <input type="hidden" name="product_id" id="product_id" value="{{ old('product_id', $guidance->product_id ?? '') }}">
 
                     <!-- Document Header (KOP) -->
                     <div style="border: 2px solid #333; padding: 0; margin-bottom: 30px;">
                         <table style="width: 100%; border-collapse: collapse;">
                             <tr>
-                                <td style="width: 25%; border-right: 2px solid #333; padding: 20px; text-align: center; vertical-align: middle;">
-                                    <div id="logo-placeholder" style="width: 120px; height: 120px; border: 1px dashed #999; margin: 0 auto; display: flex; align-items: center; justify-content: center; background: #f9f9f9;">
-                                        <img src="{{ $companyLogo ?? asset('assets/logo.png') }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
-                                    </div>
-                                    <div style="margin-top: 10px; font-size: 11px; font-weight: bold; color: #333;" id="company-name">PT Lunaray Beauty Factory</div>
-                                </td>
-                                <td style="width: 45%; border-right: 2px solid #333; padding: 20px; text-align: center; vertical-align: middle;">
+                                <td style="width: 70%; border-right: 2px solid #333; padding: 20px; text-align: center; vertical-align: middle;">
                                     <h3 style="margin: 0; font-size: 24px; font-weight: bold;">GUIDANCE KEMASAN</h3>
                                 </td>
                                 <td style="width: 30%; padding: 15px; vertical-align: top;">
@@ -66,6 +61,20 @@
                                     @foreach($brands as $b)
                                         <option value="{{ $b->id }}" data-customer="{{ $b->customer?->full_name ?? '' }}" data-code="{{ $b->customer?->code_cust ?? '' }}" {{ (old('brand_id', $guidance->brand_id ?? '') == $b->id) ? 'selected' : '' }}>{{ $b->brand_name }}</option>
                                     @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row" style="margin-top: 10px;">
+                            <div class="col-md-2" style="padding-top: 7px;">
+                                <strong>Customer</strong>
+                            </div>
+                            <div class="col-md-1" style="padding-top: 7px; text-align: center;">
+                                <strong>:</strong>
+                            </div>
+                            <div class="col-md-9">
+                                <select id="customer_id_select" class="form-control select2" style="width:100%;">
+                                    <option value="">-- Pilih Customer --</option>
                                 </select>
                             </div>
                         </div>
@@ -160,14 +169,15 @@
                     </div>
                     <div id="signatures-container">
                         <div class="row" style="margin-bottom:8px;">
-                            <div class="col-md-3"><strong>Peran</strong></div>
+                            <div class="col-md-2"><strong>Tanda Tangan</strong></div>
+                            <div class="col-md-3"><strong>Dibuat Oleh</strong></div>
                             <div class="col-md-3"><strong>Nama</strong></div>
-                            <div class="col-md-3"><strong>Jabatan</strong></div>
-                            <div class="col-md-2"><strong>Tanggal</strong></div>
+                            <div class="col-md-2"><strong>Jabatan</strong></div>
+                            <div class="col-md-1"><strong>Tanggal</strong></div>
                             <div class="col-md-1"></div>
                         </div>
                     </div>
-                    <button type="button" class="btn btn-success btn-sm" onclick="addSignature()"><i class="fa fa-plus"></i> Tambah Tanda Tangan</button>
+                    <button type="button" class="btn btn-success btn-sm" onclick="addSignature()" style="display:none;"><i class="fa fa-plus"></i> Tambah Tanda Tangan</button>
 
                     <div style="margin-top: 40px; padding-top: 30px; border-top: 2px solid #ddd;">
                         <div class="row">
@@ -209,12 +219,37 @@
 @push('scripts')
 <script src="{{ asset('dist/plugins/select2/js/select2.min.js') }}"></script>
 <script>
+let signatureDefaults = @json($signatureDefaults ?? []);
 $(document).ready(function() {
     $('.select2').select2({ placeholder: 'Pilih...', allowClear: true, width: '100%', theme: 'bootstrap' });
 
     let allProducts = {};
+    let allCustomers = {};
     let initialNoBpom = $('#no_bpom').val();
+    let initialCustomerId = '{{ $guidance->customer_id ?? '' }}';
     let isInitProductChange = false;
+    let isInitBrandChange = false;
+
+    function loadCustomersByBrand(brandId, preserveCustomer) {
+        const $customer = $('#customer_id_select');
+        $customer.empty().append('<option value="">-- Pilih Customer --</option>');
+        $('#customer_id').val('');
+
+        if (!brandId) {
+            return;
+        }
+
+        $.get("{{ route('marketing.guidance.customers-by-brand', ':id') }}".replace(':id', brandId), function(customers) {
+            customers.forEach(function(c) {
+                allCustomers[c.id] = c;
+                $customer.append('<option value="' + c.id + '">' + (c.full_name || c.nama_customer || '') + '</option>');
+            });
+
+            if (preserveCustomer && initialCustomerId) {
+                $customer.val(initialCustomerId).trigger('change');
+            }
+        });
+    }
 
     $('#brand_id_select').on('change', function() {
         const brandId = $(this).val();
@@ -225,6 +260,8 @@ $(document).ready(function() {
         $product.empty().append('<option value="">-- Pilih Produk --</option>');
         $('#product_id').val('');
         $('#no_bpom').val('');
+
+        loadCustomersByBrand(brandId, isInitBrandChange);
 
         if (!brandId) {
             $('#doc_number').val('');
@@ -272,6 +309,10 @@ $(document).ready(function() {
         }
     });
 
+    $('#customer_id_select').on('change', function() {
+        $('#customer_id').val($(this).val());
+    });
+
     $('#effective_date_input').on('change', function() {
         const date = $(this).val();
         $('#effective_date').val(date);
@@ -279,7 +320,9 @@ $(document).ready(function() {
 
     @if(isset($guidance))
         // Set initial values for edit mode
+        isInitBrandChange = true;
         $('#brand_id_select').trigger('change');
+        isInitBrandChange = false;
         loadJSONData();
     @else
         loadDefaultTemplate();
@@ -583,9 +626,21 @@ function loadJSONData() {
         });
     }
 
-    if (data.signatures) {
+    if (data.signatures && Array.isArray(data.signatures)) {
         data.signatures.forEach(function(sig) {
             addSignature(sig.role, sig.name, sig.position, sig.date, sig.signature_image);
+        });
+    }
+
+    var existingRoles = $('#signatures-container .sig-row').map(function() {
+        return $(this).find('.sig-role-input').val() ? $(this).find('.sig-role-input').val().trim() : '';
+    }).get();
+    var defaultSigs = @json($defaultTemplate);
+    if (defaultSigs.signatures && Array.isArray(defaultSigs.signatures)) {
+        defaultSigs.signatures.forEach(function(sig) {
+            if (existingRoles.indexOf(String(sig.role)) === -1) {
+                addSignature(sig.role, sig.name, sig.position, sig.date);
+            }
         });
     }
 }
@@ -821,24 +876,36 @@ function addSampleApproval(sampleType, formulaCode, formulaDate, accDate) {
 }
 
 function addSignature(role, name, position, date, signatureImage) {
+    if ((role === 'Dibuat Oleh' || role === '') && signatureDefaults) {
+        if (!name) name = signatureDefaults.name || '';
+        if (!position) position = signatureDefaults.position || '';
+        if (!date) date = signatureDefaults.date || '';
+        if (!signatureImage) signatureImage = signatureDefaults.signature_image || '';
+    }
+
     const container = $('#signatures-container');
     const sigId = 'sig-' + Date.now();
+    const isMaker = role === 'Dibuat Oleh';
     const hasSig = signatureImage && signatureImage.trim() !== '';
     const sigPreview = hasSig
         ? '<img src="{{ asset('storage') }}/' + signatureImage + '" style="max-width:100%; max-height:100%; object-fit:contain;">'
         : '<span style="color:#999;font-size:10px;">Tanda Tangan</span>';
 
+    const sigClick = isMaker ? '' : `onclick="document.getElementById('sig-input-${sigId}').click()"`;
+    const sigCursor = isMaker ? 'cursor:default;' : 'cursor:pointer;';
+    const sigFileDisabled = isMaker ? ' disabled' : '';
+
     const html = `
         <div class="row sig-row" style="margin-bottom:10px; padding:10px; border:1px solid #eee; border-radius:4px;">
             <div class="col-md-2 text-center" style="padding-top:5px;">
-                <div id="sig-preview-${sigId}" style="width:100px; height:50px; border:1px dashed #ccc; display:flex; align-items:center; justify-content:center; background:#fafafa; border-radius:3px; margin:0 auto 4px; overflow:hidden; cursor:pointer;" onclick="document.getElementById('sig-input-${sigId}').click()">
+                <div id="sig-preview-${sigId}" style="width:100px; height:50px; border:1px dashed #ccc; display:flex; align-items:center; justify-content:center; background:#fafafa; border-radius:3px; margin:0 auto 4px; overflow:hidden; ${sigCursor}" ${sigClick}>
                     ${sigPreview}
                 </div>
-                <input type="file" id="sig-input-${sigId}" accept="image/*" style="display:none;">
+                <input type="file" id="sig-input-${sigId}" accept="image/*" style="display:none;"${sigFileDisabled}>
                 <input type="hidden" name="sig_images[]" class="sig-image-path" value="${signatureImage || ''}">
             </div>
             <div class="col-md-3">
-                <input type="text" name="sig_roles[]" class="form-control input-sm" placeholder="Peran" value="${role || ''}">
+                <input type="text" name="sig_roles[]" class="form-control input-sm sig-role-input" placeholder="Dibuat Oleh" value="${role || ''}" onclick="this.select()" readonly>
             </div>
             <div class="col-md-3">
                 <input type="text" name="sig_names[]" class="form-control input-sm" placeholder="Nama" value="${name || ''}">
@@ -849,9 +916,7 @@ function addSignature(role, name, position, date, signatureImage) {
             <div class="col-md-1">
                 <input type="date" name="sig_dates[]" class="form-control input-sm" value="${date || ''}">
             </div>
-            <div class="col-md-1">
-                <button type="button" class="btn btn-danger btn-xs" onclick="$(this).closest('.sig-row').remove()"><i class="fa fa-times"></i></button>
-            </div>
+            <div class="col-md-1"></div>
         </div>
     `;
     container.append(html);

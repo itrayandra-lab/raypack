@@ -164,6 +164,9 @@ class MonitoringRnDController extends Controller
                     return $html;
                 })
                 ->addColumn('percentage_info', function ($row) {
+                    if (!Auth::user()->can('view formulas percentage')) {
+                        return '-';
+                    }
                     return '<strong>' . rtrim(rtrim(number_format($row->percentage, 3), '0'), '.') . '%</strong>';
                 })
                 ->addColumn('supplier_info', function ($row) {
@@ -248,10 +251,10 @@ class MonitoringRnDController extends Controller
         $this->applyCompanyFilterToFormula($statsQuery, $user);
         
         $statusCounts = [
-            'draft' => (clone $statsQuery)->where('status', 'draft')->count(),
-            'checking' => (clone $statsQuery)->where('status', 'checking')->count(),
-            'release' => (clone $statsQuery)->where('status', 'release')->count(),
-            'update' => (clone $statsQuery)->where('status', 'update')->count()
+            'draft' => (clone $statsQuery)->where('t_formula.status', 'draft')->count(),
+            'checking' => (clone $statsQuery)->where('t_formula.status', 'checking')->count(),
+            'release' => (clone $statsQuery)->where('t_formula.status', 'release')->count(),
+            'update' => (clone $statsQuery)->where('t_formula.status', 'update')->count()
         ];
 
         $totalCount = $statsQuery->count();

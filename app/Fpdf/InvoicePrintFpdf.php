@@ -69,7 +69,7 @@ class InvoicePrintFpdf extends Fpdf
 
     public function getFilename()
     {
-        return 'Invoice_' . str_replace(['/', '\\', ' '], '_', $this->invoice->invoice_no) . '.pdf';
+        return '' . str_replace(['/', '\\', ' '], '_', $this->invoice->invoice_no) . '.pdf';
     }
 
     protected function drawHeader()

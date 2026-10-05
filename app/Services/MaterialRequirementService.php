@@ -40,8 +40,8 @@ class MaterialRequirementService
     {
         $query = \App\Models\PurchaseOrder::query()
             ->whereHas('category', function ($q) {
-                $q->where('code', 'LIKE', '%FG%')
-                  ->orWhere('name', 'LIKE', '%Finish Good%');
+                $q->where('code', 'FG')
+                  ->orWhere('name', 'Finish Good');
             })
             ->whereHas('statusOrder', function ($q) {
                 $q->where('code', 'PROCESS_PO');

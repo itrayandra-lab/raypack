@@ -251,7 +251,7 @@
             <th style="width: 20%;">Persentase</th>
         </tr>
         @forelse($formulaDetails as $fd)
-        <tr><td class="center">{{ $loop->iteration }}</td><td class="center">{{ $fd->phase }}</td><td>{{ $fd->ingredientMaster->name ?? $fd->ingredient_master_id }}</td><td class="center">{{ rtrim(rtrim(number_format((float) $fd->percentage, 3, ',', '.'), '0'), ',') }}%</td></tr>
+        <tr><td class="center">{{ $loop->iteration }}</td><td class="center">{{ $fd->phase }}</td><td>{{ $fd->ingredientMaster->name ?? $fd->ingredient_master_id }}</td><td class="center">{{ rtrim(rtrim(number_format((float) $fd->percentage, 4, ',', '.'), '0'), ',') }}%</td></tr>
         @empty
         @endforelse
     </table>
@@ -261,12 +261,12 @@
         <tr><td style="width: 40%;">Bentuk</td><td>{{ $spec->form_types ?? 'krim' }}</td></tr>
         <tr><td>Warna</td><td>{{ $spec->color ?? 'putih' }}</td></tr>
         <tr><td>Homogenitas</td><td>{{ $spec->homogeneity ?? 'homogen' }}</td></tr>
-        <tr><td>Viscosity</td><td>{{ $spec->viscosity_standard_rotor ?? '130000-230000' }} {{ $spec->revs_standard ? '@ ' . $spec->revs_standard . ' RPM' : '' }}</td></tr>
+        <tr><td>Viscosity</td><td>{{ $spec->range_standard ?: ($spec->viscosity_standard_rotor ?? '130000-230000') . ' ' . ($spec->revs_standard ? '@ ' . preg_replace('/\s*rpm$/i', '', $spec->revs_standard) . ' RPM' : '') }}</td></tr>
         <tr><td>Waktu Viscosity</td><td>{{ $spec->viscosity_time_standard ?? '' }}</td></tr>
         <tr><td>pH</td><td>{{ $spec->ph_standard ?? '6-7' }}</td></tr>
         <tr><td>Berat jenis (g/mL)</td><td>{{ $spec->density_standard ?? '' }}</td></tr>
-        <tr><td>Rotor visco/rpm</td><td class="center">{{ $spec->viscosity_standard_rotor ? $spec->viscosity_standard_rotor . ', ' . $spec->revs_standard . ' rpm' : 'R4, 1,5 rpm' }}</td></tr>
-        <tr><td>Torq/Angle</td><td class="center">{{ $spec->angle_standard ? '> ' . $spec->angle_standard . '%' : '>10%' }}</td></tr>
+        <tr><td>Rotor visco/rpm</td><td class="center">{{ $spec->viscosity_standard_rotor ? $spec->viscosity_standard_rotor . ', ' . preg_replace('/\s*rpm$/i', '', $spec->revs_standard) . ' rpm' : 'R4, 1,5 rpm' }}</td></tr>
+        <tr><td>Torq/Angle</td><td class="center">{{ $spec->angle_standard ? preg_replace('/%+$/', '', $spec->angle_standard) . '%' : '10%' }}</td></tr>
         <tr><td>Bau</td><td class="center">{{ $spec->odor ?? 'khas bb' }}</td></tr>
     </table>
 
@@ -347,12 +347,12 @@
                 ['Bentuk', $spec?->form_types],
                 ['Warna', $spec?->color],
                 ['Homogenitas', $spec?->homogeneity],
-                ['Viscosity', $spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor . ' mPa.s' : ''],
+                ['Viscosity', $spec?->range_standard ?: ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor . ' mPa.s' : '')],
                 ['Waktu Viscosity', $spec?->viscosity_time_standard],
                 ['pH', $spec?->ph_standard],
                 ['Berat jenis (g/mL)', $spec?->density_standard],
-                ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : '') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : '')],
-                ['Torq/Angle', $spec?->angle_standard ? '> ' . $spec->angle_standard . '%' : ''],
+                ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : '') . ($spec?->revs_standard ? ', ' . preg_replace('/\s*rpm$/i', '', $spec->revs_standard) . ' rpm' : '')],
+                ['Torq/Angle', $spec?->angle_standard ? preg_replace('/%+$/', '', $spec->angle_standard) . '%' : ''],
                 ['Bau', $spec?->odor],
             ];
         @endphp

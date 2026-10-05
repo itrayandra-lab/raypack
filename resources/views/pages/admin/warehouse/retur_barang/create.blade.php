@@ -70,7 +70,7 @@
                                             data-supplier="{{ $po->supplier?->full_name ?? '-' }}"
                                             data-date="{{ \Carbon\Carbon::parse($po->po_date)->format('d/m/Y') }}"
                                             data-status="{{ $po->status }}"
-                                            {{ old('procurement_order_id') == $po->id ? 'selected' : '' }}>
+                                            {{ (old('procurement_order_id', $selectedPoId) ?? '') == $po->id ? 'selected' : '' }}>
                                             {{ $po->po_number }} — {{ $po->supplier?->full_name ?? '-' }}
                                         </option>
                                     @endforeach
@@ -303,6 +303,11 @@ $(document).ready(function () {
         const checked = $(this).is(':checked');
         $('.item-check').prop('checked', checked).trigger('change');
     });
+
+    // Auto-select dari query param (?po_id=...) — dipanggil SETELAH semua handler terdaftar
+    if ($('#select-po').val()) {
+        $('#select-po').trigger('change');
+    }
 
     // Toggle item row
     $(document).on('change', '.item-check', function () {

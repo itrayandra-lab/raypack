@@ -3,6 +3,7 @@
 namespace App\Fpdf;
 
 use Codedge\Fpdf\Fpdf\Fpdf;
+use App\Helpers\QuantityFormatter;
 
 class CatatanPengolahanBatchFpdf extends Fpdf
 {
@@ -57,7 +58,22 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
     public function getFilename()
     {
-        return 'Catatan_Pengolahan_Batch_' . date('Ymd') . '.pdf';
+        return 'CATATAN-PENGOLAHAN-BATCH-' . date('dmy') . '.pdf';
+    }
+
+    protected function fmt($v): string
+    {
+        return QuantityFormatter::formatGoogleSheet($v);
+    }
+
+    protected function fmtRevs($revs): string
+    {
+        return trim(preg_replace('/\s*rpm$/i', '', (string) ($revs ?? '')));
+    }
+
+    protected function fmtAngle($angle): string
+    {
+        return trim(preg_replace('/%+$/', '', (string) ($angle ?? '')));
     }
 
     protected function drawKopTable()
@@ -224,7 +240,8 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $brandName = $item?->production?->product?->brand?->brand_name ?? '';
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';
-        $batchSize = $item ? $item->qty . ' gr' : '';
+        $batchSizeVal = $item?->production?->total_production ?: ($item->qty ?: 0);
+        $batchSize = $batchSizeVal ? $this->fmt($batchSizeVal) . ' gr' : '';
         $formType = $item?->production?->formula?->specification?->form_types ?? '';
         $packaging = $item?->production?->formula?->specification?->packagingType?->package_name ?? '';
         $productionDate = $item?->production_date ? \Carbon\Carbon::parse($item->production_date)->locale('id')->isoFormat('D MMMM YYYY') : '';
@@ -284,11 +301,18 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $formula = $item?->production?->formula;
         $spec = $formula?->specification;
         $check = $item?->production?->check ?? $item?->production?->poItems->first()?->check;
+        $prod = $item?->production;
 
-        // Build from StockReserve grouped by ingredient_master_id (like printBatch)
-        $reserves = $check?->reserves()->where('status', '!=', 'Cancelled')
+        // Collect ALL reserves from ALL checks (merged batches may have multiple checks)
+        $allCheckIds = collect();
+        if ($prod?->check_id) $allCheckIds->push($prod->check_id);
+        $prod->poItems->each(fn($pi) => $allCheckIds->push($pi->check_id));
+        $allCheckIds = $allCheckIds->filter()->unique()->values()->toArray();
+
+        $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
+            ->where('status', '!=', 'Cancelled')
             ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom')
-            ->get() ?? collect();
+            ->get();
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
 
         $formulaDetails = $formula?->details ?? collect();
@@ -323,15 +347,15 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $colW = $pageW - $margin * 2;
 
         $fmt = function($v) {
-            $v = (float)$v;
-            if ($v == (int)$v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
 
         $uomSymbol = $item?->uom?->symbol ?? 'gr';
         $batchQty = (float) ($item->qty ?? 0);
         $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
-        $totalProduksiGram = $batchQty / $kgFactor;
+        $totalProduksiGram = (float) ($item?->production?->total_production ?? 0) > 0
+            ? (float) $item->production->total_production
+            : ($batchQty / $kgFactor);
         $batchSize = $item ? $fmt($totalProduksiGram) . ' ' . $uomSymbol : '150000 gr';
 
         $this->checkPageBreak(60);
@@ -375,11 +399,11 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             ['Bentuk', $spec?->form_types ?? 'krim'],
             ['Warna', $spec?->color ?? 'putih'],
             ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
-            ['Viscosity', ($spec?->viscosity_standard_rotor ?? '130000-230000') . ' ' . ($spec?->revs_standard ? '@ ' . $spec->revs_standard . ' RPM' : '')],
+            ['Viscosity', $spec?->range_standard ?: (($spec?->viscosity_standard_rotor ?? '130000-230000') . ' ' . ($spec?->revs_standard ? '@ ' . $this->fmtRevs($spec->revs_standard) . ' RPM' : ''))],
             ['pH', $spec?->ph_standard ?? '6-7'],
             ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
-            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : ', 1,5 rpm')],
-            ['Torq/Angle', $spec?->angle_standard ? '> ' . $spec->angle_standard . '%' : '>10%'],
+            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $this->fmtRevs($spec->revs_standard) . ' rpm' : ', 1,5 rpm')],
+            ['Torq/Angle', $spec?->angle_standard ? $this->fmtAngle($spec->angle_standard) . '%' : '10%'],
             ['Bau', $spec?->odor ?? 'khas bb'],
         ];
 
@@ -409,7 +433,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Cell(0, 6, '4.  Penimbangan', 0, 1, 'L');
         $this->Ln(2);
 
-        $timbangCols = [7, 7, 65, 25, 20, 20, 24, 13, 13];
+        $timbangCols = [7, 7, 89, 25, 20, 20, 13, 13];
         $this->SetFont('Arial', 'B', 7);
         $this->SetFillColor(230, 230, 230);
         $headerY = $this->GetY();
@@ -459,23 +483,18 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Cell($timbangCols[5], 3, 'Ditimbang', 0, 0, 'C');
         $xCurr += $timbangCols[5];
 
-        // Kolom 6: Keterangan
-        $this->SetXY($xCurr, $headerY + ($headerH - 5) / 2);
-        $this->Cell($timbangCols[6], 5, 'Keterangan', 0, 0, 'C');
+        // Kolom 6: Paraf / Operator — 2 baris teks
+        $this->SetXY($xCurr, $headerY + 1);
+        $this->Cell($timbangCols[6], 3, 'Paraf', 0, 0, 'C');
+        $this->SetXY($xCurr, $headerY + 4);
+        $this->Cell($timbangCols[6], 3, 'Operator', 0, 0, 'C');
         $xCurr += $timbangCols[6];
 
-        // Kolom 7: Paraf / Operator — 2 baris teks
+        // Kolom 7: Paraf / QC — 2 baris teks
         $this->SetXY($xCurr, $headerY + 1);
         $this->Cell($timbangCols[7], 3, 'Paraf', 0, 0, 'C');
         $this->SetXY($xCurr, $headerY + 4);
-        $this->Cell($timbangCols[7], 3, 'Operator', 0, 0, 'C');
-        $xCurr += $timbangCols[7];
-
-        // Kolom 8: Paraf / QC — 2 baris teks
-        $this->SetXY($xCurr, $headerY + 1);
-        $this->Cell($timbangCols[8], 3, 'Paraf', 0, 0, 'C');
-        $this->SetXY($xCurr, $headerY + 4);
-        $this->Cell($timbangCols[8], 3, 'QC', 0, 0, 'C');
+        $this->Cell($timbangCols[7], 3, 'QC', 0, 0, 'C');
 
         $this->SetY($headerY + $headerH);
 
@@ -550,16 +569,12 @@ class CatatanPengolahanBatchFpdf extends Fpdf
                 }
                 $xCurr += $timbangCols[5];
 
-                // Keterangan
+                // Paraf Operator
                 $this->Rect($xCurr, $y0, $timbangCols[6], $rowH);
                 $xCurr += $timbangCols[6];
 
-                // Paraf Operator
-                $this->Rect($xCurr, $y0, $timbangCols[7], $rowH);
-                $xCurr += $timbangCols[7];
-
                 // Paraf QC
-                $this->Rect($xCurr, $y0, $timbangCols[8], $rowH);
+                $this->Rect($xCurr, $y0, $timbangCols[7], $rowH);
             }
 
             $this->SetY($yStart + $totalH);
@@ -639,11 +654,11 @@ class CatatanPengolahanBatchFpdf extends Fpdf
             ['Bentuk', $spec?->form_types ?? 'krim'],
             ['Warna', $spec?->color ?? 'putih'],
             ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
-            ['Viscosity', ($spec?->viscosity_standard_rotor ?? '130000-230000') . ' mPa.s'],
+            ['Viscosity', $spec?->range_standard ?: (($spec?->viscosity_standard_rotor ?? '130000-230000') . ' mPa.s')],
             ['pH', $spec?->ph_standard ?? '6-7'],
             ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
-            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : '')],
-            ['Torq/Angle', $spec?->angle_standard ? '> ' . $spec->angle_standard . '%' : '>10%'],
+            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $this->fmtRevs($spec->revs_standard) . ' rpm' : '')],
+            ['Torq/Angle', $spec?->angle_standard ? $this->fmtAngle($spec->angle_standard) . '%' : '10%'],
             ['Bau', $spec?->odor ?? 'khas bb'],
         ];
 
@@ -672,13 +687,16 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         // Kolom Pengecekan — "Kesimpulan"
         $xPck = $margin + $mutuCols[0];
         $this->Rect($xPck, $yKes, $mutuCols[1], $rowKesH);
-        $this->SetFont('Arial', '', 8);
+        $this->SetFont('Arial', 'B', 8);
         $this->SetXY($xPck + 1, $yKes + ($rowKesH - 5) / 2);
         $this->Cell($mutuCols[1] - 2, 5, 'Kesimpulan', 0, 0, 'L');
 
-        // Kolom Standar — kosong
+        // Kolom Standar — "Hasil"
         $xStd = $xPck + $mutuCols[1];
         $this->Rect($xStd, $yKes, $mutuCols[2], $rowKesH);
+        $this->SetFont('Arial', 'B', 8);
+        $this->SetXY($xStd + 1, $yKes + ($rowKesH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Hasil', 0, 0, 'L');
 
         // Kolom Hasil — ☐ Diluluskan
         $xHasil = $xStd + $mutuCols[2];
@@ -697,39 +715,72 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
         $this->SetY($yKes + $rowKesH);
 
-        // Baris keterangan: No(kosong) | Pengecekan(teks italic 2 baris) | Standar(kosong) | Hasil(kosong) | Ket(kosong)
-        $this->checkPageBreak(14);
-        $yKet2    = $this->GetY();
-        $ketLineH = 4;
-        $ketLines = ['- Ditolak, mengisi lampiran penyimpangan.', '- Diluluskan, diserahkan ke gudang produk jadi.'];
-        $rowKetH  = count($ketLines) * $ketLineH + 4;
+        // Baris tambahan: "Paraf QC"
+        $this->checkPageBreak(10);
+        $yParafQC = $this->GetY();
+        $rowParafH = 8;
 
         // Kolom No — kosong
-        $this->Rect($margin, $yKet2, $mutuCols[0], $rowKetH);
+        $this->Rect($margin, $yParafQC, $mutuCols[0], $rowParafH);
 
-        // Kolom Pengecekan — teks italic
+        // Kolom Pengecekan — "- Ditolak, mengisi lampiran penyimpangan."
         $xPck = $margin + $mutuCols[0];
-        $this->Rect($xPck, $yKet2, $mutuCols[1], $rowKetH);
+        $this->Rect($xPck, $yParafQC, $mutuCols[1], $rowParafH);
         $this->SetFont('Arial', 'I', 7);
-        $this->SetXY($xPck + 1, $yKet2 + 2);
-        foreach ($ketLines as $kl) {
-            $this->Cell($mutuCols[1] - 2, $ketLineH, $kl, 0, 1, 'L');
-            $this->SetX($xPck + 1);
-        }
+        $this->SetXY($xPck + 1, $yParafQC + ($rowParafH - 4) / 2);
+        $this->Cell($mutuCols[1] - 2, 4, '- Ditolak, mengisi lampiran penyimpangan.', 0, 0, 'L');
 
-        // Kolom Standar — kosong
+        // Kolom Standar — "Paraf QC"
         $xStd = $xPck + $mutuCols[1];
-        $this->Rect($xStd, $yKet2, $mutuCols[2], $rowKetH);
+        $this->Rect($xStd, $yParafQC, $mutuCols[2], $rowParafH);
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xStd + 1, $yParafQC + ($rowParafH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Paraf QC', 0, 0, 'L');
 
         // Kolom Hasil — kosong
         $xHasil = $xStd + $mutuCols[2];
-        $this->Rect($xHasil, $yKet2, $mutuCols[3], $rowKetH);
+        $this->Rect($xHasil, $yParafQC, $mutuCols[3], $rowParafH);
 
         // Kolom Ket — kosong
         $xKet = $xHasil + $mutuCols[3];
-        $this->Rect($xKet, $yKet2, $mutuCols[4], $rowKetH);
+        $this->Rect($xKet, $yParafQC, $mutuCols[4], $rowParafH);
 
-        $this->SetY($yKet2 + $rowKetH);
+        $this->SetY($yParafQC + $rowParafH);
+
+        // Baris tambahan: "Penyerahan ke gudang ruahan"
+        $this->checkPageBreak(10);
+        $yPenyerahan = $this->GetY();
+        $rowPenyerahanH = 8;
+
+        // Kolom No — kosong
+        $this->Rect($margin, $yPenyerahan, $mutuCols[0], $rowPenyerahanH);
+
+        // Kolom Pengecekan — "- Diluluskan, diserahkan ke gudang ruahan."
+        $xPck = $margin + $mutuCols[0];
+        $this->Rect($xPck, $yPenyerahan, $mutuCols[1], $rowPenyerahanH);
+        $this->SetFont('Arial', 'I', 7);
+        $this->SetXY($xPck + 1, $yPenyerahan + ($rowPenyerahanH - 4) / 2);
+        $this->Cell($mutuCols[1] - 2, 4, '- Diluluskan, diserahkan ke gudang ruahan.', 0, 0, 'L');
+
+        // Kolom Standar — "Penyerahan ke gudang ruahan"
+        $xStd = $xPck + $mutuCols[1];
+        $this->Rect($xStd, $yPenyerahan, $mutuCols[2], $rowPenyerahanH);
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xStd + 1, $yPenyerahan + ($rowPenyerahanH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke gudang ruahan', 0, 0, 'L');
+        $this->SetFont('Arial', '', 8);
+        $this->SetXY($xStd + 1, $yPenyerahan + ($rowPenyerahanH - 5) / 2);
+        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke gudang ruahan', 0, 0, 'L');
+
+        // Kolom Hasil — kosong
+        $xHasil = $xStd + $mutuCols[2];
+        $this->Rect($xHasil, $yPenyerahan, $mutuCols[3], $rowPenyerahanH);
+
+        // Kolom Ket — kosong
+        $xKet = $xHasil + $mutuCols[3];
+        $this->Rect($xKet, $yPenyerahan, $mutuCols[4], $rowPenyerahanH);
+
+        $this->SetY($yPenyerahan + $rowPenyerahanH);
 
         // 7. Rekonsiliasi
         $this->checkPageBreak(44);
@@ -751,6 +802,7 @@ class CatatanPengolahanBatchFpdf extends Fpdf
 
         $m = $margin;
         $dataY = $this->GetY();
+        $splitW = 60;
 
         $this->SetX($m);
         $this->Cell($rekonCols[0], 6, 'Hasil teoritis : ' . $batchSize, 1, 0, 'L');
@@ -758,7 +810,8 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Ln();
 
         $this->SetX($m);
-        $this->Cell($rekonCols[0], 6, 'Hasil nyata : ................ gr', 1, 0, 'L');
+        $this->Cell($splitW, 6, 'Hasil nyata : ................ gr', 1, 0, 'L');
+        $this->Cell($rekonCols[0] - $splitW, 6, '..............', 1, 0, 'C');
         $this->SetX($m + $rekonCols[0] + $rekonCols[1] + $rekonCols[2]);
         $this->Ln();
 

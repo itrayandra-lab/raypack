@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 @section('title', 'Edit ' . $page)
 @section('content')
 <div class="row">
@@ -41,7 +41,7 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label>Ingredient Name / Nama Bahan <span class="text-danger">*</span></label>
-                                    <input type="text" name="ingredient_name" class="form-control" placeholder="Pilih Master Bahan terlebih dahulu" value="{{ old('ingredient_name', $ingredient->ingredient_name) }}" readonly required>
+                                    <input type="text" name="ingredient_name" class="form-control" placeholder="Pilih Master Bahan terlebih dahulu" value="{{ old('ingredient_name', $ingredient->ingredient_name) }}" required>
                                     @error('ingredient_name')
                                         <small class="text-danger">{{ $message }}</small>
                                     @enderror
@@ -109,12 +109,24 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>NOI / NO</label>
+                                    <input type="text" name="noi" class="form-control" placeholder="Nomor / NO" value="{{ old('noi', $ingredient->noi) }}">
+                                    @error('noi')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
 
                     <div class="form-section">
                         <h4 class="section-title"><i class="fa fa-truck"></i> Informasi Supplier</h4>
                         <hr class="section-divider">
-
+                        
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group">
@@ -244,6 +256,52 @@
                                     <label>Halal Certificate Number / Nomor Sertifikat Halal</label>
                                     <input type="text" name="halal_certificate_number" class="form-control" placeholder="Nomor sertifikat halal" value="{{ old('halal_certificate_number', $ingredient->halal_certificate_number) }}">
                                     @error('halal_certificate_number')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Halal Certificate Start Date / Tanggal Terbit Sertifikat</label>
+                                    <input type="date" name="halal_certificate_start_date" class="form-control" value="{{ old('halal_certificate_start_date', $ingredient->halal_certificate_start_date ? $ingredient->halal_certificate_start_date->format('Y-m-d') : '') }}">
+                                    @error('halal_certificate_start_date')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Halal Certificate Expired Date / Tanggal Kedaluwarsa Sertifikat</label>
+                                    <input type="date" name="halal_certificate_expired_date" class="form-control" value="{{ old('halal_certificate_expired_date', $ingredient->halal_certificate_expired_date ? $ingredient->halal_certificate_expired_date->format('Y-m-d') : '') }}">
+                                    @error('halal_certificate_expired_date')
+                                        <small class="text-danger">{{ $message }}</small>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Halal Certificate File / File Sertifikat Halal</label>
+                                    @if($ingredient->halal_certificate_file_path)
+                                        <div class="mb-2" style="margin-bottom:6px;">
+                                            <small class="text-info">
+                                                <i class="fa fa-paperclip"></i>
+                                                <a href="{{ asset('storage/' . $ingredient->halal_certificate_file_path) }}" target="_blank">
+                                                    {{ basename($ingredient->halal_certificate_file_path) }}
+                                                </a>
+                                            </small>
+                                        </div>
+                                    @endif
+                                    <div class="file-upload-wrapper">
+                                        <input type="file" name="halal_certificate_file" class="form-control file-input" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                                        <small class="text-muted"><i class="fa fa-upload"></i> Upload file sertifikat halal baru (PDF, DOC, DOCX, JPG, PNG) - kosongkan jika tidak ingin mengubah</small>
+                                    </div>
+                                    @error('halal_certificate_file')
                                         <small class="text-danger">{{ $message }}</small>
                                     @enderror
                                 </div>

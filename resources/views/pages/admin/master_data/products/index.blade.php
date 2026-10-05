@@ -77,6 +77,16 @@
 </div>
 @endsection
 
+@push('styles')
+<style>
+#products-table td:nth-child(2) {
+    white-space: normal !important;
+    word-break: break-word;
+    min-width: 180px;
+}
+</style>
+@endpush
+
 @push('scripts')
 <script>
 $(document).ready(function() {
@@ -124,7 +134,8 @@ $(document).ready(function() {
             method: 'GET',
             success: function(response) {
                 const bpomHtml = '<h5>BPOM</h5><table class="table table-bordered">' +
-                    '<tr><td><strong>Pendaftar BPOM</strong></td><td>' + (response.product.pendaftar_bpom || '-') + '</td></tr>' +
+                    '<tr><td><strong>Pabrik/Manufactured</strong></td><td>' + (response.product.pendaftar_bpom || '-') + '</td></tr>' +
+                    '<tr><td><strong>Perusahaan Pemohon Notifikasi</strong></td><td>' + (response.product.notification_applicant_company || '-') + '</td></tr>' +
                     '<tr><td><strong>No BPOM</strong></td><td>' + (response.product.no_bpom || '-') + '</td></tr>' +
                     '<tr><td><strong>No Halal</strong></td><td>' + (response.product.no_halal || '-') + '</td></tr>' +
                     '<tr><td><strong>No Kemenkes</strong></td><td>' + (response.product.no_kemenkes || '-') + '</td></tr>' +

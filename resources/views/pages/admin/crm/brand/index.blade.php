@@ -110,7 +110,7 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>{{ __('page.brand_label_brand_name') }} <span class="text-danger">*</span></label>
-                                <input type="text" name="brand_name" class="form-control" placeholder="{{ __('page.brand_placeholder_brand_name') }}" required>
+                                <input type="text" name="brand_name" id="create_brand_name" class="form-control" placeholder="{{ __('page.brand_placeholder_brand_name') }}" required>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -344,7 +344,7 @@ $(document).ready(function() {
     @can('create brands')
     $('#create-brand-form').on('submit', function(e) {
         e.preventDefault();
-        
+
         $.ajax({
             url: this.action,
             method: 'POST',
@@ -386,7 +386,7 @@ $(document).ready(function() {
     @can('edit brands')
     $('#edit-brand-form').on('submit', function(e) {
         e.preventDefault();
-        
+
         $.ajax({
             url: this.action,
             method: 'POST',
@@ -431,7 +431,7 @@ $(document).ready(function() {
         const haki_number = $(this).data('haki_number');
 
         $('#edit_customer_id').val(customer_id);
-        $('#edit_brand_name').val(brand_name);
+        $('#edit_brand_name').val(brand_name ? brand_name.toUpperCase() : '');
         $('#edit_brand_code').val(brand_code);
         $('#edit_haki_number').val(haki_number);
         $('#edit-brand-form').attr('action', "{{ route('brands.index') }}/" + id);
@@ -549,14 +549,8 @@ $(document).ready(function() {
         });
     });
     @endcan
-    function toProperCase(str) {
-        return str.replace(/\w\S*/g, function(txt) {
-            return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
-        });
-    }
-
     $('input[name="brand_name"], #edit_brand_name').on('input', function() {
-        $(this).val(toProperCase($(this).val()));
+        $(this).val($(this).val().toUpperCase());
     });
 
     $('input[name="brand_code"], #edit_brand_code').on('input', function() {

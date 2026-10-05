@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\File;
+use App\Observers\ModelCreationObserver;
 use App\Observers\ModelDeletionObserver;
 
 class ModelObserverServiceProvider extends ServiceProvider
@@ -21,14 +22,14 @@ class ModelObserverServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Automatically register deletion observer for all models
-        $this->registerDeletionObserverForAllModels();
+        // Automatically register deletion & creation observers for all models
+        $this->registerObserversForAllModels();
     }
 
     /**
-     * Register deletion observer for all models in app/Models directory
+     * Register deletion & creation observers for all models in app/Models directory
      */
-    protected function registerDeletionObserverForAllModels(): void
+    protected function registerObserversForAllModels(): void
     {
         $modelsPath = app_path('Models');
         
@@ -49,6 +50,7 @@ class ModelObserverServiceProvider extends ServiceProvider
                     // Only register for concrete classes (not abstract)
                     if (!$reflection->isAbstract() && $reflection->isSubclassOf(\Illuminate\Database\Eloquent\Model::class)) {
                         $modelClass::observe(ModelDeletionObserver::class);
+                        $modelClass::observe(ModelCreationObserver::class);
                     }
                 } catch (\Exception $e) {
                     // Skip if there's any error

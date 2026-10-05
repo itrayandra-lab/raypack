@@ -5,10 +5,11 @@
                 <button type="button" class="close" data-dismiss="modal">&times;</button>
                 <h4 class="modal-title"><i class="fa fa-comments"></i> Konfirmasi Ketersediaan</h4>
             </div>
-            <form id="form-keterangan-konfirmasi">
+            <form id="form-keterangan-konfirmasi" data-url="{{ route('discussion.action-request.resolve') }}">
                 <div class="modal-body">
                     <input type="hidden" id="keterangan-action-id">
                     <input type="hidden" id="keterangan-response">
+                    <input type="hidden" id="keterangan-action-type">
                     <div class="alert alert-info" style="font-size:13px;margin-bottom:12px;">
                         Anda menjawab: <strong id="keterangan-response-label">-</strong>
                     </div>

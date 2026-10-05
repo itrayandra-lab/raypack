@@ -74,7 +74,7 @@
                                     <thead>
                                         <tr>
                                             <th width="25%">Formula / Request</th>
-                                            <th width="15%">Tanggal Formula</th>
+                                            <th width="15%">Tanggal</th>
                                             <th width="20%">Nama Produk</th>
                                             <th width="10%">Netto (gram)</th>
                                             <th width="10%">Satuan</th>
@@ -341,7 +341,7 @@ $(document).ready(function() {
                     '</select>',
                 '</td>',
                 '<td>',
-                    '<input type="text" class="form-control formula-date" readonly>',
+                    '<input type="date" class="form-control item-date" name="items[' + (itemCounter-1) + '][date]">',
                 '</td>',
                 '<td>',
                     '<input type="text" class="form-control product-name" readonly>',
@@ -406,7 +406,7 @@ $(document).ready(function() {
             const data = e.params.data;
             const row = $(this).closest('tr');
             
-            row.find('.formula-date').val(data.formula_date);
+            row.find('.item-date').val(data.formula_date_formatted);
             row.find('.product-name').val(data.product_name);
             
             // Auto-select unit if available
@@ -435,7 +435,7 @@ $(document).ready(function() {
         
         newSelect.on('select2:clear', function (e) {
             const row = $(this).closest('tr');
-            row.find('.formula-date').val('');
+            row.find('.item-date').val('');
             row.find('.product-name').val('');
             
             // Clear unit selection but keep the Select2 functionality
@@ -461,6 +461,7 @@ $(document).ready(function() {
         $('#items-container tr').each(function(index) {
             $(this).attr('data-item', index + 1);
             $(this).find('select[name*="formula_id"]').attr('name', 'items[' + index + '][formula_id]');
+            $(this).find('input[name*="date"]').attr({'name': 'items[' + index + '][date]', 'id': '', 'aria-describedby': ''});
             $(this).find('input[name*="netto_custom"]').attr('name', 'items[' + index + '][netto_custom]');
             $(this).find('select[name*="unit_id"]').attr('name', 'items[' + index + '][unit_id]');
             $(this).find('input[name*="qty_send"]').attr('name', 'items[' + index + '][qty_send]');

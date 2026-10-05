@@ -22,8 +22,8 @@ class FormulaDetail extends Model
     ];
 
     protected $casts = [
-        'percentage' => 'decimal:3',
-        'quantity_weighted' => 'decimal:3',
+        'percentage' => 'decimal:4',
+        'quantity_weighted' => 'decimal:4',
         'logged_at' => 'datetime'
     ];
 

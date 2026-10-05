@@ -26,38 +26,77 @@ class IngredientMasterController extends Controller
 
         if ($request->ajax()) {
             $ingredients = IngredientMaster::with(['functions', 'inciMaps'])
-                ->select('m_ingredient_master.*');
+                ->select('m_ingredient_master.id', 'm_ingredient_master.name', 'm_ingredient_master.cas_number', 'm_ingredient_master.usage_percentage', 'm_ingredient_master.dosage_form');
             
             return DataTables::of($ingredients)
                 ->addIndexColumn()
                 ->addColumn('name', function($row) {
-                    return '<a href="'.route('ingredient-master.show', $row->id).'" class="text-primary" title="Lihat Detail">
+                    $html = '<a href="'.route('ingredient-master.show', $row->id).'" class="text-primary" title="Lihat Detail">
                         <strong>'.$row->name.'</strong>
                     </a>';
+                    if ($row->dosage_form) {
+                        $html .= '<div style="font-size:12px;color:#666;margin-top:2px;">
+                                    <i class="fa fa-flask"></i> '.e($row->dosage_form).'
+                                  </div>';
+                    }
+                    return $html;
                 })
                 ->addColumn('inci_names', function($row) {
                     $count = $row->inciMaps->count();
                     
                     if ($count > 0) {
-                        $html = '<span class="badge badge-success">' . $count . ' INCI</span> ';
+                        $names = $row->inciMaps->unique('inci_name');
+                        $list = '<table class="inci-names-table">';
+                        foreach ($names as $inci) {
+                            $pct = $inci->percentage_breakdown;
+                            $pctLabel = is_null($pct) ? '-' : rtrim(rtrim(number_format((float)$pct, 12, '.', ''), '0'), '.') . '%';
+                            $list .= '<tr>';
+                            $list .= '<td class="inci-name-cell">';
+                            $list .= '<span class="inci-name">' . e($inci->inci_name) . '</span>';
+                            $list .= '<a href="javascript:void(0)" class="copy-inci" data-inci="' . e($inci->inci_name) . '" title="Salin nama INCI">';
+                            $list .= '<i class="fa fa-copy"></i>';
+                            $list .= '</a>';
+                            $list .= '</td>';
+                            $list .= '<td class="text-right">' . $pctLabel . '</td>';
+                            $list .= '</tr>';
+                        }
+                        $list .= '</table>';
+                        $html = $list;
+                        $html .= '<a href="'.route('ingredient-master.show', $row->id).'#inci-names" style="font-size:12px;"><i class="fa fa-edit"></i> <u>Edit INCI</u></a>';
                     } else {
-                        $html = '<span class="badge badge-default">0 INCI</span> ';
+                        $html = '<span class="text-muted">-</span> ';
+                        $html .= '<a href="'.route('ingredient-master.show', $row->id).'#inci-names" style="font-size:12px;"><i class="fa fa-plus"></i> <u>Create INCI</u></a>';
                     }
-                    
-                    $html .= '<a href="'.route('ingredient-master.show', $row->id).'#inci-names" class="btn btn-primary btn-xs" title="Create INCI">
-                                <i class="fa fa-plus"></i> Create
-                              </a>';
                     
                     return $html;
                 })
                 ->addColumn('function_names', function($row) {
-                    return $row->functions->pluck('function_name')->implode(', ') ?: '-';
+                    $functions = $row->functions->pluck('function_name')->unique();
+                    if ($functions->isEmpty()) {
+                        return '-';
+                    }
+                    $list = '<table class="func-names-table">';
+                    foreach ($functions as $fn) {
+                        $list .= '<tr><td class="func-name-cell">';
+                        $list .= '<span class="func-name">' . e($fn) . '</span>';
+                        $list .= '<a href="javascript:void(0)" class="copy-func" data-func="' . e($fn) . '" title="Salin fungsi">';
+                        $list .= '<i class="fa fa-copy"></i>';
+                        $list .= '</a>';
+                        $list .= '</td></tr>';
+                    }
+                    $list .= '</table>';
+                    return $list;
                 })
                 ->addColumn('usage_percentage', function($row) {
                     return $row->usage_percentage ? '<span class="badge badge-info">' . $row->usage_percentage . '</span>' : '-';
                 })
                 ->filterColumn('name', function($query, $keyword) {
                     $query->where('name', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('inci_names', function($query, $keyword) {
+                    $query->whereHas('inciMaps', function($q) use ($keyword) {
+                        $q->where('inci_name', 'like', "%{$keyword}%");
+                    });
                 })
                 ->filterColumn('cas_number', function($query, $keyword) {
                     $query->where('cas_number', 'like', "%{$keyword}%");
@@ -108,7 +147,7 @@ class IngredientMasterController extends Controller
                     
                     return $actions;
                 })
-                ->rawColumns(['name', 'inci_names', 'usage_percentage', 'action'])
+                ->rawColumns(['name', 'inci_names', 'function_names', 'usage_percentage', 'action'])
                 ->make(true);
         }
 
@@ -238,6 +277,10 @@ class IngredientMasterController extends Controller
             $ingredient->functions()->sync($request->function_ids);
         }
 
+        $ingredient->technicalIngredients()->update([
+            'ingredient_name' => $request->name,
+        ]);
+
         return response()->json(['message' => 'Master bahan berhasil diperbarui']);
     }
 
@@ -248,7 +291,16 @@ class IngredientMasterController extends Controller
         }
 
         $ingredient = IngredientMaster::findOrFail($id);
-        
+
+        $usages = $ingredient->usageList();
+        if (!empty($usages)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Master bahan tidak dapat dihapus karena masih digunakan di data lain.',
+                'usages'  => $usages,
+            ], 422);
+        }
+
         if ($ingredient->cir_file_path) {
             FileHelper::deleteFile($ingredient->cir_file_path);
         }

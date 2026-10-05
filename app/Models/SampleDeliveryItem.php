@@ -15,6 +15,7 @@ class SampleDeliveryItem extends Model
         'delivery_id',
         'formula_id',
         'unit_id',
+        'date',
         'netto_custom',
         'qty_send',
         'remark_item',
@@ -28,6 +29,7 @@ class SampleDeliveryItem extends Model
     protected $casts = [
         'netto_custom' => 'decimal:2',
         'qty_send' => 'integer',
+        'date' => 'date',
         'feedback_date' => 'datetime',
         'is_approved' => 'boolean'
     ];

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Ppic;
 
 use App\Http\Controllers\Controller;
+use App\Helpers\QuantityFormatter;
 use App\Models\Mixing;
 use App\Models\MixingBahanBaku;
 use App\Models\MixingProcedureTracking;
@@ -135,13 +136,7 @@ class MixingController extends Controller
                 $query->where('m.status', $statusFilter);
             }
 
-            $fmtQty = function($v) {
-                $v = (float) $v;
-                if ($v == (int)$v) {
-                    return number_format($v, 0, ',', '.');
-                }
-                return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
-            };
+            $fmtQty = fn($v) => QuantityFormatter::formatGoogleSheet((float) $v);
 
             $getMixingStatusLabel = function($pi) {
                 $mixingStatus = $pi->mixing_status ?? null;
@@ -362,13 +357,7 @@ class MixingController extends Controller
             }
         }
 
-        $fmt = function ($v) {
-            $v = (float) $v;
-            if ($v == (int) $v) {
-                return number_format($v, 0, ',', '.');
-            }
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
-        };
+        $fmt = fn($v) => QuantityFormatter::formatGoogleSheet((float) $v);
 
         // Map formula procedures + tracking
         $procedures = collect();
@@ -529,13 +518,7 @@ class MixingController extends Controller
             }
         }
 
-        $fmt = function ($v) {
-            $v = (float) $v;
-            if ($v == (int) $v) {
-                return number_format($v, 0, ',', '.');
-            }
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
-        };
+        $fmt = fn($v) => QuantityFormatter::formatGoogleSheet((float) $v);
 
         // Map formula procedures + tracking
         $procedures = collect();
@@ -694,13 +677,7 @@ class MixingController extends Controller
             }
         }
 
-        $fmt = function ($v) {
-            $v = (float) $v;
-            if ($v == (int) $v) {
-                return number_format($v, 0, ',', '.');
-            }
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
-        };
+        $fmt = fn($v) => QuantityFormatter::formatGoogleSheet((float) $v);
 
         $procedures = collect();
         if ($formula) {
@@ -1035,11 +1012,7 @@ class MixingController extends Controller
 
     private function formatQty(float $value): string
     {
-        if ($value == (int) $value) {
-            return number_format($value, 0, ',', '.');
-        }
-
-        return rtrim(rtrim(number_format($value, 3, ',', '.'), '0'), ',');
+        return QuantityFormatter::formatGoogleSheet($value);
     }
 
     private function formatPercentage(float $value): string
@@ -1796,13 +1769,7 @@ class MixingController extends Controller
                 ->when($statusFilter !== 'all', fn($q) => $q->where('m.status', $statusFilter))
                 ->orderByDesc('pi.created_at');
 
-            $fmtQty = function($v) {
-                $v = (float) $v;
-                if ($v == (int)$v) {
-                    return number_format($v, 0, ',', '.');
-                }
-                return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
-            };
+            $fmtQty = fn($v) => QuantityFormatter::formatGoogleSheet((float) $v);
 
             return DataTables::of($query)
                 ->addIndexColumn()
@@ -1947,11 +1914,7 @@ class MixingController extends Controller
         $formula = $prod?->formula ?? $check?->formula;
         $product = $prod?->product ?? $poItem?->product;
 
-        $fmt = function ($v) {
-            $v = (float) $v;
-            if ($v == (int) $v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
-        };
+        $fmt = fn($v) => QuantityFormatter::formatGoogleSheet((float) $v);
 
         $activeQc = $mixing->qc && in_array($mixing->qc->status, ['draft', 'pending']) ? $mixing->qc : null;
         $firstRecord = $mixing->qcRecords()->orderBy('qc_round')->first();
@@ -1985,11 +1948,7 @@ class MixingController extends Controller
         $formula = $prod?->formula ?? $check?->formula;
         $product = $prod?->product ?? $poItem?->product;
 
-        $fmt = function ($v) {
-            $v = (float) $v;
-            if ($v == (int) $v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
-        };
+        $fmt = fn($v) => QuantityFormatter::formatGoogleSheet((float) $v);
 
         $startRecheck = $request->query('mode') === 'recheck';
         $activeQc = $startRecheck ? null : $mixing->qc;

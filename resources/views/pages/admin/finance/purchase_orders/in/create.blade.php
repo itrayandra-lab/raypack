@@ -9,6 +9,15 @@
 
 <div class="row">
     <div class="col-md-12">
+        <div class="alert alert-info">
+            <i class="fa fa-info-circle"></i>
+            <strong>Informasi</strong>
+            <ul style="margin:10px 0 0 18px;line-height:1.7;">
+                <li><strong>No. Formulasi</strong> dapat dikosongkan apabila nomor formulasi belum ditetapkan atau masih dalam proses finalisasi. Nomor formulasi dapat dilengkapi setelah data sudah fix.</li>
+                <li><strong>Invoice</strong> tetap dapat dibuat meskipun No. Formulasi belum tersedia, selama data lain yang dibutuhkan untuk pembuatan invoice sudah lengkap.</li>
+                <li><strong>Pengajuan Halal</strong> untuk produk yang akan diajukan wajib dibuatkan <strong>PO (Purchase Order)</strong> terlebih dahulu sebagai dasar proses pengajuan halal.</li>
+            </ul>
+        </div>
         <form action="{{ route('purchase-orders-in.store') }}" method="POST" id="po-form">
             @csrf
             <input type="hidden" name="type" value="in">
@@ -265,6 +274,8 @@
         </div>
     </div>
 </div>
+
+@include('pages.admin.finance.purchase_orders.in.partials.product-picker-modal')
 @endsection
 
 @push('scripts')
@@ -341,6 +352,87 @@ $(document).ready(function() {
             }
         });
     }
+
+    var pickerDataTable = null;
+
+    function openProductPicker($select) {
+        $('#modalPilihProduk').data('target-select', $select);
+        $('#product-picker-table').off('preXhr.dt').on('preXhr.dt', function(e, settings, data) {
+            data.category = $('select[name="po_category"]').val();
+            data.customer_id = $('select[name="customer_id"]').val();
+            data.brand_id = $('select[name="brand_id"]').val();
+
+            var row = $select.closest('tr');
+            var selectedType = row.find('.item-type-h').val() || 'PRODUCT';
+            var selectedId = row.find('.item-id-h').val() || $select.val();
+            data.selected_type = selectedType;
+            data.selected_id = selectedId;
+        });
+        if (pickerDataTable) {
+            pickerDataTable.destroy();
+            pickerDataTable = null;
+        }
+        pickerDataTable = $('#product-picker-table').DataTable({
+            processing: true,
+            serverSide: true,
+            autoWidth: false,
+            pageLength: 10,
+            lengthMenu: [[10, 25, 50], [10, 25, 50]],
+            ajax: {
+                url: '{{ route("purchase-orders-in.data-products-picker") }}',
+                type: 'GET'
+            },
+            columns: [
+                { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+                { data: 'product_name', name: 'product_name', orderable: false, searchable: false },
+                { data: 'brand_name', name: 'brand_name', orderable: false, searchable: false },
+                { data: 'variants_info', name: 'variants_info', orderable: false, searchable: false },
+                { data: 'factory_info', name: 'factory_info', orderable: false, searchable: false, defaultContent: '-' },
+                { data: 'notification_company', name: 'notification_company', orderable: false, searchable: false, defaultContent: '-' },
+                { data: 'formula_info', name: 'formula_info', orderable: false, searchable: false },
+                { data: 'action', name: 'action', orderable: false, searchable: false }
+            ]
+        });
+        $('#modalPilihProduk').modal('show');
+    }
+
+    // Klik pada product-select → buka modal, bukan dropdown select2
+    $(document).on('select2:opening', '.product-select', function(e) {
+        e.preventDefault();
+        openProductPicker($(this));
+    });
+
+    // Pilih produk dari modal → set ke product-select di baris aktif
+    $(document).on('click', '.btn-pick-product', function() {
+        var $btn = $(this);
+        var $select = $('#modalPilihProduk').data('target-select');
+        if (!$select || $select.length === 0) return;
+
+        var variantsRaw = $btn.data('variants') || [];
+        if (typeof variantsRaw === 'string' && variantsRaw) {
+            try { variantsRaw = JSON.parse(variantsRaw); } catch (err) { variantsRaw = []; }
+        }
+        var data = {
+            id: $btn.data('id'),
+            text: $btn.data('text'),
+            item_type: $btn.data('type'),
+            brand_id: $btn.data('brand-id') || null,
+            variants: variantsRaw,
+            formula_id: $btn.data('formula-id') || null,
+            formula_text: $btn.data('formula-text') || ''
+        };
+
+        if ($select.find('option[value="' + data.id + '"]').length === 0) {
+            $select.append(new Option(data.text, data.id, true, true));
+        } else {
+            $select.val(data.id);
+        }
+        $select.trigger('change');
+
+        applyProductData($select, data);
+
+        $('#modalPilihProduk').modal('hide');
+    });
     
     function initFormulaSelect(selector) {
         $(selector).select2({
@@ -623,9 +715,8 @@ $(document).ready(function() {
         }
     }
 
-    $(document).on('select2:select', '.product-select', function(e) {
-        var data = e.params.data;
-        var row = $(this).closest('tr');
+    function applyProductData($select, data) {
+        var row = $select.closest('tr');
         var nettoSelect = row.find('.netto-select');
 
         // Set hidden fields: hanya untuk INGREDIENT/PACKAGING, PRODUCT biarkan kosong
@@ -670,6 +761,10 @@ $(document).ready(function() {
             }
             initFormulaSelect(formulaSelect);
         }
+    }
+
+    $(document).on('select2:select', '.product-select', function(e) {
+        applyProductData($(this), e.params.data);
     });
 
     $(document).on('select2:clear', '.product-select', function() {

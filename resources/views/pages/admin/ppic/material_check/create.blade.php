@@ -87,8 +87,25 @@
                 </div>
             </div>
 
-            {{-- Existing Checks --}}
-            @if ($existingChecks->isNotEmpty())
+            {{-- Accordion: Riwayat PO & Sesi Pengecekan --}}
+            <div class="panel-group" style="margin-bottom:16px;">
+                {{-- Riwayat PO Produk/Formulasi --}}
+                <div class="panel" id="repeat-po-panel"
+                    style="display:none;margin-bottom:0;border-color:#3c8dbc;border-radius:4px 4px 0 0;overflow:hidden;">
+                    <div class="panel-heading" data-toggle="collapse" href="#repeat-po-collapse"
+                        style="padding:8px 15px;background-color:#3c8dbc;border-color:#3c8dbc;cursor:pointer;">
+                        <h4 class="panel-title" style="font-size:13px;color:#ffffff;" id="repeat-po-title">
+                            <i class="fa fa-spinner fa-spin"></i> Memuat riwayat PO…
+                            <i class="fa fa-chevron-down pull-right" style="margin-top:2px;"></i>
+                        </h4>
+                    </div>
+                    <div id="repeat-po-collapse" class="panel-collapse collapse">
+                        <div class="panel-body" style="padding:8px 15px;" id="repeat-po-body"></div>
+                    </div>
+                </div>
+
+                {{-- Existing Checks --}}
+                @if ($existingChecks->isNotEmpty())
                 @php
                     $fmtQty = function ($val) {
                         $val = (float) $val;
@@ -96,20 +113,22 @@
                             ? number_format($val, 0, ',', '.')
                             : rtrim(number_format($val, 3, ',', '.'), '0');
                     };
-                    $hasPartialBooking = false;
                     $totalCheckedQty = $existingChecks->sum('qty_produksi');
                     $poQty = (float) $poItem->qty;
                     $remainingQty = max(0, $poQty - $totalCheckedQty);
                     $allSelesai = $existingChecks->every(fn($c) => $c->booking_status === 'Selesai');
                 @endphp
-                <div class="panel panel-warning" style="margin-bottom:16px;">
-                    <div class="panel-heading" style="padding:8px 15px;">
+                <div class="panel panel-warning" style="margin-bottom:0;border-radius:0 0 4px 4px;overflow:hidden;">
+                    <div class="panel-heading" data-toggle="collapse" href="#existing-checks-collapse"
+                        style="padding:8px 15px;cursor:pointer;">
                         <h4 class="panel-title" style="font-size:13px;">
                             <i class="fa fa-exclamation-triangle"></i>
                             PO ini sudah memiliki <strong>{{ $existingChecks->count() }} sesi pengecekan</strong>
+                            <i class="fa fa-chevron-down pull-right"></i>
                         </h4>
                     </div>
-                    <div class="panel-body" style="padding:8px 15px;">
+                    <div id="existing-checks-collapse" class="panel-collapse collapse">
+                        <div class="panel-body" style="padding:8px 15px;">
                         <table class="table table-condensed table-bordered" style="margin-bottom:10px;font-size:12px;">
                             <tr>
                                 <th style="text-align:center;width:25%;">Qty PO</th>
@@ -130,66 +149,92 @@
                                 </td>
                             </tr>
                         </table>
-                        @foreach ($existingChecks as $i => $ec)
-                            @php
-                                $total = $formula && $formula->details ? $formula->details->count() : 0;
-                                $bookingStatus = $ec->booking_status;
-                                $activeReserves = $ec->reserves->where('status', '!=', 'Cancelled');
-                                $terbooking = $activeReserves->pluck('stock.item_id')->unique()->count();
+                        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+                            <table class="table table-condensed table-bordered"
+                                style="margin-bottom:0;font-size:12px;min-width:700px;">
+                                <thead>
+                                    <tr>
+                                        <th style="text-align:center;width:8%;">Sesi</th>
+                                        <th style="width:14%;white-space:nowrap;">Tanggal Cek</th>
+                                        <th style="text-align:right;width:10%;white-space:nowrap;">Qty Dicek</th>
+                                        <th style="width:16%;">Progress Booking</th>
+                                        <th style="text-align:center;width:12%;">Status</th>
+                                        <th style="text-align:center;width:12%;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($existingChecks as $i => $ec)
+                                        @php
+                                            $total = $formula && $formula->details ? $formula->details->count() : 0;
+                                            $bookingStatus = $ec->booking_status;
+                                            $activeReserves = $ec->reserves->where('status', '!=', 'Cancelled');
+                                            $terbooking = $activeReserves->pluck('stock.item_id')->unique()->count();
+                                            $progressPercent = $total > 0 ? min(100, round(($terbooking / $total) * 100)) : 0;
+                                            $progressColor = $progressPercent >= 100 ? '#5cb85c' : ($progressPercent > 0 ? '#f0ad4e' : '#6c757d');
 
-                                if ($bookingStatus === 'Ada Booking Aktif') {
-                                    $hasPartialBooking = true;
-                                }
-
-                                $statusBadge = '';
-                                if ($bookingStatus === 'Selesai') {
-                                    $statusBadge = '<span class="badge badge-success">Selesai</span>';
-                                } elseif ($bookingStatus === 'Ada Booking Aktif') {
-                                    $statusBadge = '<span class="badge badge-warning">Booking Aktif</span>';
-                                } else {
-                                    $statusBadge =
-                                        '<span class="badge badge-secondary" style="background:#6c757d;color:#fff;">Belum Booking</span>';
-                                }
-                            @endphp
-                            <div
-                                style="display:flex;align-items:center;justify-content:space-between;{{ $i > 0 ? 'border-top:1px solid #f0f0f0;margin-top:8px;padding-top:8px;' : '' }}">
-                                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                                    <strong style="font-size:11px;min-width:42px;">Check {{ $i + 1 }}</strong>
-                                    <span
-                                        style="font-size:12px;color:#999;">{{ $ec->created_at->format('d/m/Y H:i') }}</span>
-                                    <strong style="font-size:12px;">{{ $fmtQty($ec->qty_produksi) }} pcs</strong>
-                                    {!! $statusBadge !!}
-                                    <small style="font-size:11px;color:#888;">{{ $terbooking }}/{{ $total }}
-                                        dibooking</small>
-                                </div>
-                                <a href="{{ route('ppic.material-check.show', $ec->id) }}" class="btn btn-info btn-xs"><i
-                                        class="fa fa-eye"></i> Lihat Detail Pengecekan</a>
-                            </div>
-                        @endforeach
-                    </div>
-                    @if ($hasPartialBooking)
-                        <div class="alert alert-warning"
-                            style="margin:0;border-radius:0 0 4px 4px;padding:8px 15px;font-size:12px;">
-                            <i class="fa fa-exclamation-triangle"></i>
-                            <strong>Perhatian:</strong> Ada sesi pengecekan dengan booking aktif yang belum selesai.
-                            Pastikan untuk menyelesaikan booking sebelum membuat pengecekan baru.
+                                            if ($bookingStatus === 'Selesai') {
+                                                $statusBadge = '<span class="badge badge-success">Selesai</span>';
+                                            } elseif ($bookingStatus === 'Ada Booking Aktif') {
+                                                $statusBadge = '<span class="badge badge-warning">Booking Aktif</span>';
+                                            } else {
+                                                $statusBadge = '<span class="badge badge-secondary" style="background:#6c757d;color:#fff;">Belum Booking</span>';
+                                            }
+                                        @endphp
+                                        <tr>
+                                            <td style="text-align:center;"><strong>Check {{ $i + 1 }}</strong></td>
+                                            <td style="white-space:nowrap;">
+                                                {{ $ec->created_at->format('d/m/Y H:i') }}
+                                            </td>
+                                            <td style="text-align:right;white-space:nowrap;">
+                                                <strong>{{ $fmtQty($ec->qty_produksi) }}</strong> pcs
+                                            </td>
+                                            <td>
+                                                <div
+                                                    style="display:flex;align-items:center;gap:8px;">
+                                                    <div
+                                                        style="flex:1;height:10px;background:#eee;border-radius:5px;overflow:hidden;min-width:60px;">
+                                                        <div
+                                                            style="height:100%;width:{{ $progressPercent }}%;background:{{ $progressColor }};">
+                                                        </div>
+                                                    </div>
+                                                    <small style="white-space:nowrap;color:#666;">
+                                                        {{ $terbooking }}/{{ $total }}
+                                                    </small>
+                                                </div>
+                                            </td>
+                                            <td style="text-align:center;">{!! $statusBadge !!}</td>
+                                            <td style="text-align:center;">
+                                                <a href="{{ route('ppic.material-check.show', $ec->id) }}"
+                                                    class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Detail</a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
                         </div>
-                    @endif
+                    </div>
                 </div>
-            @endif
+                @endif
+            </div>
         </div>
         {{-- Warnings --}}
         @if (!$poItem->formula_id || !$formula)
-            <div class="alert alert-danger">
-                <i class="fa fa-exclamation-triangle"></i>
-                <strong>Perhatian:</strong> Produk ini belum memiliki formulasi. Hubungi tim R&D untuk melengkapi data
-                formulasi.
+            <div class="col-md-12">
+                <div class="alert alert-danger">
+                    <i class="fa fa-exclamation-triangle"></i>
+                    <strong>Perhatian:</strong> Produk ini belum memiliki formulasi. Hubungi tim R&D untuk melengkapi
+                    data
+                    formulasi.
+                </div>
             </div>
         @elseif($formula->status !== 'release')
-            <div class="alert alert-danger">
-                <i class="fa fa-exclamation-triangle"></i>
-                <strong>Perhatian:</strong> Formulasi produk ini belum berstatus Release. Pengecekan kebutuhan bahan baku
-                tidak dapat dilakukan.
+            <div class="col-md-12">
+                <div class="alert alert-danger">
+                    <i class="fa fa-exclamation-triangle"></i>
+                    <strong>Perhatian:</strong> Formulasi produk ini belum berstatus Release. Pengecekan kebutuhan bahan
+                    baku
+                    tidak dapat dilakukan.
+                </div>
             </div>
         @else
             <div class="col-md-4">
@@ -361,7 +406,7 @@
                                                 @endif
                                             </td>
                                             <td>
-                                                {{ rtrim(rtrim(number_format((float) $detail->percentage, 3, ',', '.'), '0'), ',') }}%
+                                                {{ rtrim(rtrim(number_format((float) $detail->percentage, 4, ',', '.'), '0'), ',') }}%
                                             </td>
                                             <td class="col-kebutuhan">-</td>
                                             <td class="col-stok">-</td>
@@ -612,6 +657,141 @@
             updatePreview();
         }
 
+        (function () {
+            var panel = $('#repeat-po-panel');
+            if (!panel.length) return;
+
+            var PAGE_SIZE = 10;
+            var allPos = [];
+            var page = 1;
+            var totalPages = 1;
+
+            function esc(s) {
+                return $('<div>').text(s == null ? '' : String(s)).html();
+            }
+
+            function renderRows() {
+                var start = (page - 1) * PAGE_SIZE;
+                var slice = allPos.slice(start, start + PAGE_SIZE);
+                var rows = '';
+
+                $.each(slice, function (i, p) {
+                    var s = (p.status || '').toLowerCase();
+                    var stColor = s.indexOf('selesai') === 0 ? '#5cb85c' : (s.indexOf('proses') === 0 ? '#f0ad4e' : '#337ab7');
+                    var verifBadge = p.status_verif === 'VERIFIED_FORM'
+                        ? '<span class="label label-success" style="font-size:10px;">Terverifikasi</span>'
+                        : (p.status_verif
+                            ? '<span class="label label-warning" style="font-size:10px;">Verifikasi RND</span>'
+                            : '<span class="text-muted">-</span>');
+                    if (p.verif_note) {
+                        verifBadge += '<div style="margin-top:4px;font-size:10px;font-style:italic;color:#3c763d;background:#f0f9ec;border-left:3px solid #5cb85c;padding:3px 8px;border-radius:0 3px 3px 0;white-space:normal;text-align:left;"><i class="fa fa-quote-left" style="margin-right:4px;opacity:.6;"></i>' + esc(p.verif_note) + '</div>';
+                    }
+                    var nettoVal = parseFloat(p.netto) || 0;
+                    var nettoFmt = nettoVal % 1 === 0 ? formatNum(nettoVal) : ('' + nettoVal).replace('.', ',');
+
+                    var notifHtml = '<span class="text-muted">-</span>';
+                    if (p.notif_status) {
+                        var ns = p.notif_status.toLowerCase();
+                        var nColor = ns.indexOf('selesai') === 0 ? '#5cb85c' : (ns.indexOf('proses') === 0 ? '#f0ad4e' : '#999');
+                        notifHtml = '<span class="label label-default" style="font-size:10px;background:' + nColor + ';color:#fff;">' + esc(p.notif_status) + '</span>';
+                        var sub = [];
+                        if (p.notif_no) sub.push(esc(p.notif_no));
+                        if (p.notif_date) sub.push(esc(p.notif_date));
+                        if (sub.length) notifHtml += '<div style="font-size:10px;color:#888;">' + sub.join(' · ') + '</div>';
+                    }
+
+                    rows += '<tr' + (p.is_current ? ' style="background-color:#fcf8e3;"' : '') + '>';
+                    rows += '<td style="white-space:nowrap;"><a href="' + p.url + '" target="_blank"><i class="fa fa-file-text-o"></i> ' + esc(p.po_number) + '</a>' +
+                        (p.is_current
+                            ? ' <span class="label label-success" style="font-size:10px;"><i class="fa fa-hand-o-left"></i> PO ini</span>'
+                            : ' <span class="label label-default" style="font-size:10px;background:' + stColor + ';color:#fff;">' + esc(p.status) + '</span>') + '</td>';
+                    rows += '<td style="text-align:center;white-space:nowrap;"><span class="label label-default" style="font-size:10px;">' + esc(p.kategori || '-') + '</span></td>';
+                    rows += '<td style="white-space:nowrap;">' + esc(p.po_date) + '</td>';
+                    rows += '<td style="text-align:right;white-space:nowrap;"><strong>' + formatNum(p.qty) + '</strong> pcs</td>';
+                    rows += '<td style="text-align:right;white-space:nowrap;">' + nettoFmt + ' ' + esc(p.uom || '') + '</td>';
+                    rows += '<td>' + esc(p.produk) + '</td>';
+                    rows += '<td style="white-space:nowrap;">' + (p.formula_no ? '<strong>' + esc(p.formula_no) + '</strong>' : '<span class="text-muted">-</span>') + '</td>';
+                    rows += '<td style="text-align:center;">' + verifBadge + '</td>';
+                    rows += '<td>' + notifHtml + '</td>';
+                    rows += '</tr>';
+                });
+
+                if (allPos.length === 0) {
+                    rows = '<tr><td colspan="9" class="text-muted" style="text-align:center;">Tidak ada data</td></tr>';
+                }
+
+                $('#repeat-po-tbody').html(rows);
+                $('#repeat-po-pageinfo').text(
+                    allPos.length === 0 ? '-' :
+                    'Menampilkan ' + (start + 1).toLocaleString('id-ID') + '\u2013' +
+                    Math.min(start + PAGE_SIZE, allPos.length).toLocaleString('id-ID') + ' dari ' +
+                    allPos.length.toLocaleString('id-ID') + ' PO'
+                );
+                $('#repeat-po-pagecur').text(page + '/' + totalPages);
+                $('#repeat-po-prev').prop('disabled', page <= 1);
+                $('#repeat-po-next').prop('disabled', page >= totalPages);
+            }
+
+            $.getJSON('{{ route('ppic.material-check.repeat-orders') }}', { po_item_id: {{ $poItem->id }} })
+                .done(function (res) {
+                    if (!res || !res.match_by || !res.pos || !res.pos.length) {
+                        return;
+                    }
+
+                    var totalPos = Number(res.pos.length);
+                    var titleText = totalPos > 1
+                        ? '<i class="fa fa-repeat"></i> <strong>Repeat Order</strong> &mdash; produk/formulasi ini tercatat di <strong>' + totalPos.toLocaleString('id-ID') + ' PO</strong>'
+                        : '<i class="fa fa-repeat"></i> <strong>Repeat Order</strong> &mdash; belum ada riwayat PO lain untuk produk/formulasi ini';
+                    $('#repeat-po-title').html(titleText +
+                        '<i class="fa fa-chevron-down pull-right" style="margin-top:2px;"></i>'
+                    );
+
+                    var html =
+                        '<div style="max-height:320px;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid #ddd;">' +
+                        '<table class="table table-condensed table-bordered" style="margin-bottom:0;font-size:12px;min-width:900px;">' +
+                        '<thead><tr>' +
+                        '<th style="width:20%;position:sticky;top:0;background:#f4f6f7;z-index:2;white-space:nowrap;">No PO</th>' +
+                        '<th style="width:6%;text-align:center;position:sticky;top:0;background:#f4f6f7;z-index:2;">Kat.</th>' +
+                        '<th style="width:8%;position:sticky;top:0;background:#f4f6f7;z-index:2;white-space:nowrap;">Tanggal</th>' +
+                        '<th style="width:7%;text-align:right;position:sticky;top:0;background:#f4f6f7;z-index:2;white-space:nowrap;">Qty</th>' +
+                        '<th style="width:8%;text-align:right;position:sticky;top:0;background:#f4f6f7;z-index:2;white-space:nowrap;">Netto</th>' +
+                        '<th style="position:sticky;top:0;background:#f4f6f7;z-index:2;">Produk</th>' +
+                        '<th style="width:12%;position:sticky;top:0;background:#f4f6f7;z-index:2;white-space:nowrap;">Formulasi</th>' +
+                        '<th style="width:8%;text-align:center;position:sticky;top:0;background:#f4f6f7;z-index:2;">Verif</th>' +
+                        '<th style="width:11%;position:sticky;top:0;background:#f4f6f7;z-index:2;">Notif</th>' +
+                        '</tr></thead><tbody id="repeat-po-tbody"></tbody>' +
+                        '</table></div>';
+
+                    html +=
+                        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:6px;">' +
+                        '<small class="text-muted" id="repeat-po-pageinfo"></small>' +
+                        '<div style="display:flex;align-items:center;gap:4px;">' +
+                        '<button type="button" class="btn btn-default btn-xs" id="repeat-po-prev"><i class="fa fa-chevron-left"></i></button>' +
+                        '<span style="font-size:12px;padding:0 6px;" id="repeat-po-pagecur"></span>' +
+                        '<button type="button" class="btn btn-default btn-xs" id="repeat-po-next"><i class="fa fa-chevron-right"></i></button>' +
+                        '</div></div>';
+
+                    $('#repeat-po-body').html(html);
+
+                    allPos = res.pos || [];
+                    totalPages = Math.max(1, Math.ceil(allPos.length / PAGE_SIZE));
+                    page = 1;
+                    renderRows();
+
+                    $('#repeat-po-prev').on('click', function () { if (page > 1) { page--; renderRows(); } });
+                    $('#repeat-po-next').on('click', function () { if (page < totalPages) { page++; renderRows(); } });
+
+                    panel.show();
+                    $('#repeat-po-collapse').addClass('in');
+                })
+                .fail(function () {
+                    panel.css('border-color', '#f39c12');
+                    panel.find('.panel-heading').css({'background-color': '#f39c12', 'border-color': '#f39c12'});
+                    $('#repeat-po-title').html('<i class="fa fa-exclamation-triangle"></i> Gagal memuat riwayat PO<i class="fa fa-chevron-down pull-right" style="margin-top:2px;"></i>');
+                    panel.show();
+                });
+        })();
+
         var previewTimer = null;
 
         function calculatePreview() {
@@ -648,14 +828,14 @@
                         namaCell.find('strong').after(' <span class="badge badge-sample" style="background:#8e44ad;color:#fff;font-size:9px;vertical-align:middle;margin-left:4px;">SAMPLE</span>');
                     }
 
-                    $(this).find('.col-kebutuhan').text(fmt(detail.qty_kebutuhan) + ' gr');
+                    $(this).find('.col-kebutuhan').text(detail.qty_kebutuhan_formatted + ' gr');
 
                     if (detail.is_unlimited) {
                         $(this).find('.col-stok').html('<span class="text-primary"><i class="fa fa-infinity"></i> Unlimited</span>');
                     } else if (detail.stok_gudang > 0) {
-                        $(this).find('.col-stok').html('<span class="text-success">' + fmt(detail.stok_gudang) + ' gr</span>');
+                        $(this).find('.col-stok').html('<span class="text-success">' + detail.stok_gudang_formatted + ' gr</span>');
                     } else {
-                        $(this).find('.col-stok').html('<span class="text-muted">' + fmt(detail.stok_gudang) + ' gr</span>');
+                        $(this).find('.col-stok').html('<span class="text-muted">' + detail.stok_gudang_formatted + ' gr</span>');
                     }
 
                     if (detail.status_ketersediaan === 'CUKUP') {
@@ -663,7 +843,7 @@
                         $(this).find('.col-kekurangan').html('<span class="text-success">0 gr</span>');
                     } else {
                         $(this).find('.col-status').html('<span class="label label-danger">KURANG</span>');
-                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + fmt(detail.selisih_kekurangan) + ' gr</span>');
+                        $(this).find('.col-kekurangan').html('<span class="text-danger">' + detail.selisih_kekurangan_formatted + ' gr</span>');
                     }
                 });
             });

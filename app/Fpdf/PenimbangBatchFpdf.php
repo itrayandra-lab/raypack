@@ -4,6 +4,7 @@ namespace App\Fpdf;
 
 use Codedge\Fpdf\Fpdf\Fpdf;
 use Illuminate\Support\Collection;
+use App\Helpers\QuantityFormatter;
 
 class PenimbangBatchFpdf extends Fpdf
 {
@@ -32,7 +33,7 @@ class PenimbangBatchFpdf extends Fpdf
 
     public function getFilename(): string
     {
-        return 'Cetak_Batch_' . date('Ymd') . '.pdf';
+        return 'CETAK-BATCH-' . date('dmy') . '.pdf';
     }
 
     public function build(): string
@@ -59,9 +60,7 @@ class PenimbangBatchFpdf extends Fpdf
 
     protected function fmt($v): string
     {
-        $v = (float) $v;
-        if ($v == (int) $v) return number_format($v, 0, ',', '.');
-        return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        return QuantityFormatter::formatGoogleSheet($v);
     }
 
     protected function wrapText(string $text, float $maxW): array
@@ -269,10 +268,11 @@ class PenimbangBatchFpdf extends Fpdf
         $prod = $pi->production;
 
         $productName        = $pi->product_name ?? '';
-        $brandName          = $pi->brand_name ?? '';
+        $brandName          = mb_strtoupper($pi->brand_name ?? '');
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo            = $pi->batch_no ?? '';
-        $batchSize          = $pi->qty ? $pi->qty . ' gr' : '';
+        $batchSizeVal       = $prod?->total_production ?: ($pi->qty ?: 0);
+        $batchSize          = $batchSizeVal ? $this->fmt($batchSizeVal) . ' gr' : '';
         $formula            = $prod->formula ?? null;
         $spec               = $formula?->specification;
         $formType           = $spec?->form_types ?? '';
@@ -382,27 +382,41 @@ class PenimbangBatchFpdf extends Fpdf
         $formula = $prod->formula ?? null;
         $check  = $prod?->check ?? $prod?->poItems->first()?->check;
 
+        // Collect formula details from the primary check (same formula across checks)
         $formulaDetails = $check?->formula?->details ?? collect();
-        $reserves = $check?->reserves()->where('status', '!=', 'Cancelled')
+
+        // Collect ALL reserves from ALL checks (merged batches may have multiple checks)
+        $allCheckIds = collect();
+        if ($prod?->check_id) $allCheckIds->push($prod->check_id);
+        $prod->poItems->each(fn($pi2) => $allCheckIds->push($pi2->check_id));
+        $allCheckIds = $allCheckIds->filter()->unique()->values();
+
+        $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds->toArray())
+            ->where('status', '!=', 'Cancelled')
             ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom')
-            ->get() ?? collect();
+            ->get();
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
 
         $uom       = $pi->uom_symbol ?? 'gr';
         $batchSize = (float) $pi->qty;
         $kgFactor  = in_array($uom, ['kg', 'L']) ? 1 : 0.001;
+        $totalProduksiGram = (float) ($prod?->total_production ?? 0) > 0
+            ? (float) $prod->total_production
+            : ($batchSize / $kgFactor);
 
-        // Build batch rows per ingredient
+        // Build batch rows per ingredient — merge reserves with same batch_number
         $detailBatchRows = [];
         foreach ($formulaDetails as $fd) {
             $ingId = $fd->ingredient_master_id;
-            $rows  = $reservesByIng->get($ingId, collect())
-                ->map(fn($r) => [
-                    'batch_no' => $r->stock?->batch_number ?? '-',
-                    'qty'      => (float) ($r->qty_number ?? 0),
-                ])
+            $ingReserves = $reservesByIng->get($ingId, collect());
+            $grouped = $ingReserves->groupBy(fn($r) => $r->stock?->batch_number ?? '-');
+            $rows = $grouped->map(function ($group) {
+                return [
+                    'batch_no' => $group->first()->stock?->batch_number ?? '-',
+                    'qty'      => (float) $group->sum(fn($r) => $r->qty_number ?? 0),
+                ];
+            })
                 ->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
-                ->unique('batch_no')
                 ->values()
                 ->toArray();
             $detailBatchRows[$fd->id] = $rows;
@@ -429,12 +443,12 @@ class PenimbangBatchFpdf extends Fpdf
             $batchRows    = $detailBatchRows[$fd->id] ?? [];
             $totalSubRows = max(1, count($batchRows));
             $namaBahan    = $fd->ingredientMaster?->name ?? '-';
-            $satuan       = $fd->formula->unit ?? $uom;
+            // $satuan       = $fd->formula->unit ?? $uom;
+            $satuan       = 'gr';
             $fase         = $fd->phase ?? '-';
             $sup          = $fd->supplier;
             $supplierName = $sup ? trim(($sup->prefix ?? '') . ' ' . ($sup->supplier_name ?? '')) : '-';
 
-            $totalProduksiGram = $batchSize / $kgFactor;
             $qtyKebutuhanVal   = ((float) $fd->percentage / 100) * $totalProduksiGram;
             $qtyKebutuhan      = $this->fmt($qtyKebutuhanVal);
             $totalKebutuhan   += $qtyKebutuhanVal;
@@ -555,7 +569,7 @@ class PenimbangBatchFpdf extends Fpdf
         $xh += $cw[5];
         $this->Rect($xh, $yr, $cw[6], $totalRowH);
         $this->SetXY($xh, $yr + 2);
-        $this->Cell($cw[6], 4, $uom, 0, 0, 'C');
+        $this->Cell($cw[6], 4, 'gr', 0, 0, 'C');
         $xh += $cw[6];
         $this->Rect($xh, $yr, $cw[7], $totalRowH);
         $this->SetY($yr + $totalRowH);

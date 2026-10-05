@@ -13,6 +13,9 @@ use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\StockReserve;
 use App\Models\Supplier;
+use App\Models\Division;
+use App\Models\Notification;
+use App\Models\PenimbanganItem;
 use App\Fpdf\RawMaterialLabelFpdf;
 use Illuminate\Support\Facades\DB;
 use App\Models\Uom;
@@ -93,9 +96,10 @@ class GudangBBController extends Controller
             $item->load('packagingType');
         }
 
-        // Cek apakah item masih ada sisa yang belum diterima
+        // Cek apakah item masih ada sisa yang belum diterima.
+        // PO Return tidak bisa diterima langsung — pengganti harus lewat PO pengganti baru.
         $sisa = max(0, $item->quantity - $item->qty_received);
-        $canReceive = $sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return']);
+        $canReceive = $sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial']);
 
         // Load stok yang sudah masuk untuk item ini
         $stocks = Stock::where('po_reference', $po->po_number)
@@ -196,14 +200,12 @@ class GudangBBController extends Controller
                         $po = $item->procurementOrder;
                         $sisa = max(0, $item->quantity - $item->qty_received);
                         $user = auth()->user();
-                        
+
                         $btn = '';
-                        if ($sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial', 'Return']) && $user->can('wh-ing.purchase.receive')) {
-                            $label = '<i class="fa fa-inbox"></i> Terima';
-                            $btnClass = $po->status === 'Return' ? 'btn-warning' : 'btn-primary';
-                            // Pass po_id dan item_id untuk penerimaan per item
-                            $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $po->id, 'item_id' => $item->id]) . '" class="btn btn-xs ' . $btnClass . '">';
-                            $btn .= $label . '</a> ';
+                        // PO Return tidak bisa diterima langsung — pengganti harus lewat PO baru
+                        if ($sisa > 0 && in_array($po->status, ['Sent', 'InDelivery', 'Partial']) && $user->can('wh-ing.purchase.receive')) {
+                            $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $po->id, 'item_id' => $item->id]) . '" class="btn btn-xs btn-primary">';
+                            $btn .= '<i class="fa fa-inbox"></i> Terima</a> ';
                         }
                         
                         // Detail per item, bukan per PO
@@ -300,6 +302,11 @@ class GudangBBController extends Controller
                             $badge .= ' <span class="badge badge-warning" title="PO ini pernah ada retur barang"><i class="fa fa-undo"></i> Ada Retur</span>';
                         }
                     }
+
+                    // PO Return menunggu keputusan supplier (refund / dibuatkan PO pengganti)
+                    if ($r->status === 'Return') {
+                        $badge .= ' <div style="font-size:10px;color:#8a6d3b;margin-top:3px"><i class="fa fa-hourglass-half"></i> Menunggu Keputusan Supplier</div>';
+                    }
                     return $badge;
                 })
                 ->addColumn('action', function ($r) {
@@ -310,12 +317,11 @@ class GudangBBController extends Controller
                         $ingredientItems->every(fn($i) => $i->qty_received >= $i->quantity);
 
                     $btn = '';
-                    // Tombol Terima hanya jika masih ada INGREDIENT yang belum lunas
-                    if (!$allIngredientFull && in_array($r->status, ['Sent', 'InDelivery', 'Partial', 'Return']) && $user->can('wh-ing.purchase.receive')) {
-                        $label = $r->status === 'Return' ? '<i class="fa fa-inbox"></i> Terima Pengganti' : '<i class="fa fa-inbox"></i> Terima';
-                        $btnClass = $r->status === 'Return' ? 'btn-warning' : 'btn-primary';
-                        $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $r->id]) . '" class="btn btn-xs ' . $btnClass . '">';
-                        $btn .= $label . '</a> ';
+                    // Tombol Terima hanya jika masih ada INGREDIENT yang belum lunas.
+                    // PO Return tidak bisa diterima langsung — barang pengganti harus lewat PO pengganti baru.
+                    if (!$allIngredientFull && in_array($r->status, ['Sent', 'InDelivery', 'Partial']) && $user->can('wh-ing.purchase.receive')) {
+                        $btn .= '<a href="' . route('warehouse.penerimaan-po.create', ['po_id' => $r->id]) . '" class="btn btn-xs btn-primary">';
+                        $btn .= '<i class="fa fa-inbox"></i> Terima</a> ';
                     }
                     // Tampilkan tombol Lihat Retur hanya jika status bukan Received
                     if ($r->status !== 'Received') {
@@ -413,6 +419,15 @@ class GudangBBController extends Controller
 
                 if ($request->filled('date_to')) {
                     $query->whereDate('date_in', '<=', $request->date_to);
+                }
+
+                // Kecuali user secara eksplisit minta lihat stok habis
+                $showHabis = $request->input('show_habis', '0') === '1';
+                if (!$showHabis && !$request->filled('stock_condition')) {
+                    $query->where(function ($q) {
+                        $q->where('qty_total', '>', 0)
+                          ->orWhere('qty_reserved', '>', 0);
+                    });
                 }
 
                 // Filter kondisi stok (per batch — seperti aslinya)
@@ -597,8 +612,9 @@ class GudangBBController extends Controller
                 'supplier_name'  => $tech->supplier->full_name,
                 'technical_id'   => $tech->id,
                 'ingredient_name'=> $tech->ingredient_name,
+                'text'           => $tech->supplier->full_name . ' — ' . $tech->ingredient_name,
             ];
-        })->unique('id')->values();
+        })->values();
 
         return response()->json($suppliers);
     }
@@ -625,13 +641,16 @@ class GudangBBController extends Controller
     public function searchIngredientMasters(Request $request)
     {
         $search = $request->get('search', '');
+        $id     = (int) $request->get('id', 0);
         $page   = (int) $request->get('page', 1);
         $limit  = 10;
         $offset = ($page - 1) * $limit;
 
         $query = IngredientMaster::orderBy('name');
 
-        if ($search) {
+        if ($id > 0) {
+            $query->where('id', $id);
+        } elseif ($search) {
             $query->where('name', 'like', '%' . $search . '%');
         }
 
@@ -808,7 +827,6 @@ class GudangBBController extends Controller
             if ($batchQtyList) {
                 $data['qty_list'] = $batchQtyList;
             } else {
-                // Total Qty dibagi rata (desimal gram/ml, kemasan terakhir menyerap selisih pembulatan)
                 $data['qty_list'] = $this->distributeQtyDecimal(
                     (float) $request->qty_input,
                     (int) $request->jumlah_kemasan
@@ -818,12 +836,14 @@ class GudangBBController extends Controller
             $stocks = $this->stockService->receiveStock($data, $userId);
 
             if ($request->expectsJson()) {
+                
                 return response()->json([
                     'success'  => true,
                     'message'  => 'Penerimaan barang berhasil disimpan. ' . count($stocks) . ' batch dibuat.',
-                    'redirect' => route('warehouse.gudang-bb.index'),
+                    'redirect' => $request->redirect_back ?? route('warehouse.gudang-bb.index'),
                 ]);
             }
+
 
             return redirect()->route('warehouse.gudang-bb.index')
                 ->with('success', 'Penerimaan barang berhasil disimpan. ' . count($stocks) . ' batch dibuat.');
@@ -1014,6 +1034,26 @@ class GudangBBController extends Controller
         $page = 'Gudang Bahan Baku - Stok';
 
         return view('pages.admin.warehouse.gudang_bb.show', compact('stock', 'movements', 'activeReserves', 'page'));
+    }
+
+    /**
+     * Export riwayat pergerakan stok detail stock ke file Excel.
+     */
+    public function exportMovements(Stock $stock)
+    {
+        abort_unless(auth()->user()->can('wh-ing.stock.view'), 403);
+        abort_if($stock->warehouses_category !== 'Gudang Bahan Baku', 404);
+
+        $movements = $stock->movements()
+            ->orderBy('transaction_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        if ($movements->isEmpty()) {
+            return back()->with('error', 'Tidak ada data pergerakan stok untuk diexport.');
+        }
+
+        return (new \App\Exports\StockMovementExport())->download($movements, $stock);
     }
 
     /**
@@ -1369,6 +1409,7 @@ class GudangBBController extends Controller
             'reserves'                => 'required_if:mode,reserve|array|min:1',
             'reserves.*.reserve_id'   => 'required_if:mode,reserve|exists:t_stock_reserve,id',
             'reserves.*.qty'          => 'required_if:mode,reserve|numeric|min:0.001',
+            'reserves.*.stock_id'     => 'nullable|exists:t_stock,id',
             'stock_id' => 'required_if:mode,direct|nullable|exists:t_stock,id',
             'qty'      => 'required_if:mode,direct|nullable|numeric|min:0.001',
         ]);
@@ -1386,6 +1427,13 @@ class GudangBBController extends Controller
                     foreach ($request->reserves as $item) {
                         $reserve = StockReserve::findOrFail($item['reserve_id']);
                         $ref = $reserve->reference_no ?? '';
+                        $overrideStockId = isset($item['stock_id']) && $item['stock_id'] ? (int) $item['stock_id'] : null;
+
+                        if ($overrideStockId && $overrideStockId !== (int) $reserve->stock_id) {
+                            $oldStockId = (int) $reserve->stock_id;
+                            $this->switchReserveStock($reserve, $overrideStockId);
+                            $this->syncPenimbanganItemBatch($reserve, $oldStockId, $overrideStockId);
+                        }
 
                         if ($reserve->status === 'Consumed') {
                             $this->stockService->correctRelease(
@@ -1480,6 +1528,77 @@ class GudangBBController extends Controller
     }
 
     /**
+     * Pindahkan booking ke stok/batch lain: kembalikan reservasi ke stok asal,
+     * lalu reservasi ulang pada stok tujuan sebelum release.
+     */
+    private function switchReserveStock(StockReserve $reserve, int $newStockId): void
+    {
+        $newStock = Stock::lockForUpdate()->findOrFail($newStockId);
+        if ($newStock->id === (int) $reserve->stock_id) return;
+
+        if ($newStock->status_qc !== 'Release') {
+            throw new \Exception("Stok batch {$newStock->batch_number} belum berstatus Release.");
+        }
+
+        $tech = IngredientsTechnical::where('is_unlimited', true)
+            ->where('id', $newStock->item_id)
+            ->first();
+        if (!$tech && $newStock->qty_available < $reserve->qty_number) {
+            throw new \Exception("Stok batch {$newStock->batch_number} tidak mencukupi. Tersedia: {$newStock->qty_available}.");
+        }
+
+        $origStock = Stock::lockForUpdate()->find($reserve->stock_id);
+        if ($origStock) {
+            $origStock->qty_reserved -= $reserve->qty_number;
+            $origStock->qty_available += $reserve->qty_number;
+            $origStock->save();
+        }
+
+        $newStock->qty_reserved += $reserve->qty_number;
+        $newStock->qty_available -= $reserve->qty_number;
+        $newStock->save();
+
+        $reserve->stock_id = $newStock->id;
+        $reserve->save();
+    }
+
+    /**
+     * Saat batch dipindah pada proses penurunan gudang, data penimbangan
+     * (t_penimbangan_item) untuk production item terkait juga ikut diupdate
+     * agar qty yang sudah ditimbang tetap terikat ke batch baru.
+     */
+    private function syncPenimbanganItemBatch(StockReserve $reserve, int $oldStockId, int $newStockId): void
+    {
+        $checkId = (int) $reserve->ppic_material_check_id;
+        if (!$checkId) return;
+
+        $productionItemIds = \App\Models\ProductionItem::where(function ($q) use ($checkId) {
+            $q->whereHas('production', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            })->orWhereHas('production.poItems', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            });
+        })->pluck('id');
+
+        if ($productionItemIds->isEmpty()) return;
+
+        $newStock = \App\Models\Stock::with('ingredientTechnical.ingredientMaster', 'supplier')->find($newStockId);
+        if (!$newStock || !$newStock->ingredientTechnical) return;
+
+        \App\Models\PenimbanganItem::whereIn('production_item_id', $productionItemIds)
+            ->where('stock_id', $oldStockId)
+            ->get()
+            ->each(function ($pi) use ($newStock) {
+                $pi->update([
+                    'stock_id'       => $newStock->id,
+                    'nama_bahan'     => $newStock->ingredientTechnical->ingredientMaster?->name ?? $pi->nama_bahan,
+                    'supplier_name'  => $newStock->supplier?->supplier_name ?? $pi->supplier_name,
+                    'batch_no'       => $newStock->batch_number ?? '-',
+                ]);
+            });
+    }
+
+    /**
      * Keluarkan booking (change from cancel to release).
      */
     public function cancelBooking($id)
@@ -1517,6 +1636,102 @@ class GudangBBController extends Controller
     }
 
     /**
+     * Batalkan (unbooking) sebuah reserve yang masih berstatus Pending.
+     * Stok dikembalikan ke gudang (qty_available pulih, qty_reserved berkurang).
+     */
+    public function cancelBookingReserve(Request $request)
+    {
+        $request->validate([
+            'reserve_id' => 'required|integer|exists:t_stock_reserve,id',
+        ]);
+
+        try {
+            $reserve = StockReserve::with(['stock.ingredientTechnical.ingredientMaster', 'requester'])
+                ->findOrFail($request->reserve_id);
+
+            if ($reserve->status !== 'Pending') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Booking sudah tidak berstatus Pending, tidak dapat di-unbooking.'
+                ], 400);
+            }
+
+            if ($this->reserveIsWeighed($reserve)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Batch ini sudah ditimbang di penimbangan. Batalkan penimbangan atau pindahkan batch terlebih dahulu.'
+                ], 400);
+            }
+
+            $batchNumber   = $reserve->stock?->batch_number ?? '-';
+            $ingredientName = $reserve->stock?->ingredientTechnical?->ingredientMaster?->name ?? '-';
+            $qty           = (float) $reserve->qty_number;
+            $poNumber      = $reserve->reference_no ?? '-';
+
+            $this->stockService->cancelBooking($reserve, Auth::id());
+
+            $updatedStock = Stock::find($reserve->stock_id);
+
+            $prdDiv = Division::where('code_div', 'PRD')->first();
+            if ($prdDiv) {
+                Notification::create([
+                    'title'          => 'Pembatalan Booking Bahan Baku oleh Warehouse',
+                    'message'        => Auth::user()->name . ' membatalkan booking bahan baku <strong>' . e($ingredientName) . '</strong> untuk PO ' . e($poNumber) . ' (Batch: ' . e($batchNumber) . ', Qty: ' . number_format($qty, 2) . '). Stok dikembalikan ke gudang.',
+                    'type'           => 'warning',
+                    'redirect_url'   => $reserve->ppic_material_check_id
+                        ? route('ppic.material-check.show', $reserve->ppic_material_check_id)
+                        : route('ppic.material-check.index'),
+                    'from_user_id'   => Auth::id(),
+                    'to_division_id' => $prdDiv->id,
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Booking berhasil dibatalkan. Stok dikembalikan ke gudang.',
+                'data'    => [
+                    'stock_id'     => $reserve->stock_id,
+                    'batch_number' => $updatedStock?->batch_number ?? $batchNumber,
+                    'qty_available' => (float) ($updatedStock?->qty_available ?? 0),
+                    'qty_reserved'  => (float) ($updatedStock?->qty_reserved ?? 0),
+                    'qty_total'     => (float) ($updatedStock?->qty_total ?? 0),
+                    'original_qty'  => (float) ($updatedStock?->original_qty ?? 0),
+                ],
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal membatalkan booking: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Cek apakah batch milik reserve ini sudah ditimbang (SudahDitimbang)
+     * pada produksi terkait material check.
+     */
+    private function reserveIsWeighed(StockReserve $reserve): bool
+    {
+        $checkId = (int) $reserve->ppic_material_check_id;
+        if (!$checkId) return false;
+
+        $productionItemIds = ProductionItem::where(function ($q) use ($checkId) {
+            $q->whereHas('production', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            })->orWhereHas('production.poItems', function ($pq) use ($checkId) {
+                $pq->where('check_id', $checkId);
+            });
+        })->pluck('id');
+
+        if ($productionItemIds->isEmpty()) return false;
+
+        return PenimbanganItem::where('status', 'SudahDitimbang')
+            ->where('stock_id', $reserve->stock_id)
+            ->whereIn('production_item_id', $productionItemIds)
+            ->exists();
+    }
+
+    /**
      * Batalkan semua penurunan stok (release) untuk suatu production item.
      */
     public function cancelRelease($id)
@@ -1530,21 +1745,38 @@ class GudangBBController extends Controller
             ])->findOrFail($id);
 
             $prod = $item->production;
-            $check = $prod?->check ?? $prod?->poItems->first()?->check;
-            if (!$check) {
+
+            // Collect ALL check IDs from production (merged batches may have multiple checks)
+            $allChecks = collect();
+            if ($prod?->check) $allChecks->push($prod->check);
+            $prod->poItems->each(function ($poi) use ($allChecks) {
+                if ($poi->check) $allChecks->push($poi->check);
+            });
+            $allChecks = $allChecks->unique('id');
+
+            if ($allChecks->isEmpty()) {
                 return response()->json(['success' => false, 'message' => 'Tidak ditemukan sesi pengecekan.'], 404);
             }
 
-            $detailReserveIds = $check->reserves->pluck('id')->filter()->unique()->values()->toArray();
+            // Get ALL reserve IDs from ALL checks (merged batches may span multiple checks)
+            $allCheckIds = $allChecks->pluck('id')->toArray();
+            $detailReserveIds = StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
+                ->where('status', '!=', 'Cancelled')
+                ->pluck('id')->toArray();
+
             if (empty($detailReserveIds)) {
                 return response()->json(['success' => false, 'message' => 'Tidak ada booking bahan baku.'], 404);
             }
 
+            // Also expand by reference_no to catch any related reserves
             $refNos = StockReserve::whereIn('id', $detailReserveIds)
                 ->pluck('reference_no')->filter()->unique()->values()->toArray();
 
             $allReserveIds = StockReserve::whereIn('reference_no', $refNos)
                 ->pluck('id')->toArray();
+
+            // Merge with check-based IDs to ensure completeness
+            $allReserveIds = array_unique(array_merge($allReserveIds, $detailReserveIds));
 
             $movements = StockMovement::whereIn('stock_reserve_id', $allReserveIds)
                 ->where('movement_type', 'Keluar')
@@ -1687,10 +1919,10 @@ class GudangBBController extends Controller
                     $q->where('it.ingredient_name', 'like', "%{$keyword}%");
                 })
                 ->addColumn('total_available_display', function ($row) {
-                    return number_format($row->total_available, 3, ',', '.');
+                    return fmt_qty($row->total_available);
                 })
                 ->addColumn('total_reserved_display', function ($row) {
-                    return number_format($row->total_reserved, 3, ',', '.');
+                    return fmt_qty($row->total_reserved);
                 })
                 ->addColumn('badge', function ($row) {
                     if ($row->total_available <= 0 && $row->total_reserved <= 0) {
@@ -1929,6 +2161,11 @@ class GudangBBController extends Controller
         abort_unless(auth()->user()->can('wh-ing.stock.view'), 403);
 
         if ($request->ajax()) {
+            // Subquery: find all check_ids from the same production (merged batch support)
+            // Path: check.po_item_id → t_production_po_items.po_item_id → production_id → all check_ids
+            // UNION with current check_id as fallback for non-merged checks
+            $mergedChecksSql = 'SELECT tppo2.check_id FROM t_purchase_orders_items tpoi1 JOIN t_production_po_items tppo1 ON tppo1.po_item_id = tpoi1.id JOIN t_production tp ON tp.id = tppo1.production_id JOIN t_production_po_items tppo2 ON tppo2.production_id = tp.id WHERE tpoi1.id = t_ppic_material_check.po_item_id AND tppo2.check_id IS NOT NULL UNION SELECT t_ppic_material_check.id';
+
             $query = \App\Models\PpicMaterialCheck::query()
                 ->select([
                     't_ppic_material_check.id',
@@ -1938,8 +2175,8 @@ class GudangBBController extends Controller
                     'u.name as creator_name',
                     't_ppic_material_check.created_at as booking_date',
                     \DB::raw('COUNT(DISTINCT fd.ingredient_master_id) as total_items'),
-                    \DB::raw('(SELECT COUNT(DISTINCT ti.ingredient_master_id) FROM t_stock_reserve sr1 JOIN t_stock s1 ON s1.id = sr1.stock_id JOIN m_ingredients_technical ti ON ti.id = s1.item_id WHERE sr1.ppic_material_check_id = t_ppic_material_check.id AND sr1.status != \'Cancelled\') as booked_items'),
-                    \DB::raw('(SELECT COUNT(DISTINCT ti2.ingredient_master_id) FROM t_stock_reserve sr2 JOIN t_stock s2 ON s2.id = sr2.stock_id JOIN m_ingredients_technical ti2 ON ti2.id = s2.item_id WHERE sr2.ppic_material_check_id = t_ppic_material_check.id AND sr2.status = \'Consumed\' AND NOT EXISTS (SELECT 1 FROM t_stock_reserve sr3 JOIN t_stock s3 ON s3.id = sr3.stock_id JOIN m_ingredients_technical ti3 ON ti3.id = s3.item_id WHERE sr3.ppic_material_check_id = sr2.ppic_material_check_id AND ti3.ingredient_master_id = ti2.ingredient_master_id AND sr3.status = \'Pending\')) as consumed_items'),
+                    \DB::raw("(SELECT COUNT(DISTINCT ti.ingredient_master_id) FROM t_stock_reserve sr1 JOIN t_stock s1 ON s1.id = sr1.stock_id JOIN m_ingredients_technical ti ON ti.id = s1.item_id WHERE sr1.ppic_material_check_id IN ({$mergedChecksSql}) AND sr1.status != 'Cancelled') as booked_items"),
+                    \DB::raw("(SELECT COUNT(DISTINCT ti2.ingredient_master_id) FROM t_stock_reserve sr2 JOIN t_stock s2 ON s2.id = sr2.stock_id JOIN m_ingredients_technical ti2 ON ti2.id = s2.item_id WHERE sr2.ppic_material_check_id IN ({$mergedChecksSql}) AND sr2.status = 'Consumed' AND NOT EXISTS (SELECT 1 FROM t_stock_reserve sr3 JOIN t_stock s3 ON s3.id = sr3.stock_id JOIN m_ingredients_technical ti3 ON ti3.id = s3.item_id WHERE sr3.ppic_material_check_id IN ({$mergedChecksSql}) AND ti3.ingredient_master_id = ti2.ingredient_master_id AND sr3.status = 'Pending')) as consumed_items"),
                 ])
                 ->join('t_formula_detail as fd', 'fd.formula_id', '=', 't_ppic_material_check.formula_id')
                 ->leftJoin('t_purchase_orders_items as poi', 't_ppic_material_check.po_item_id', '=', 'poi.id')
@@ -2003,7 +2240,22 @@ class GudangBBController extends Controller
             'poItem.formula.details.supplier',
         ])->findOrFail($id);
 
-        $reserves = \App\Models\StockReserve::where('ppic_material_check_id', $id)
+        // Find production that owns this check (merged batch support)
+        $production = \App\Models\Production::where('check_id', $id)
+            ->orWhereHas('poItems', fn($q) => $q->where('check_id', $id))
+            ->with(['poItems.check', 'poItems.purchaseOrder.customer'])
+            ->first();
+
+        // Collect ALL check IDs from merged production (not just current check)
+        $allCheckIds = collect([$id]);
+        if ($production) {
+            if ($production->check_id) $allCheckIds->push($production->check_id);
+            $production->poItems->each(fn($pi) => $allCheckIds->push($pi->check_id));
+        }
+        $allCheckIds = $allCheckIds->filter()->unique()->values()->toArray();
+
+        // Load reserves from ALL merged checks so merged PO batches show correctly
+        $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
             ->where('status', '!=', 'Cancelled')
             ->with('stock.ingredientTechnical.ingredientMaster')
             ->get();
@@ -2053,7 +2305,10 @@ class GudangBBController extends Controller
             }
 
             $qtyKebutuhan = round($check->total_produksi * (float) $fd->percentage / 100, 3);
-            $kekurangan = $isUnlimited ? 0 : max(0, round($qtyKebutuhan - $totalAvail, 3));
+            $hasBooking = $itemReserves->isNotEmpty();
+            // Kekurangan hanya relevan untuk bahan YANG BELUM dibooking
+            // Jika sudah dibooking, kekurangan = 0 (sudah aman)
+            $kekurangan = ($isUnlimited || $hasBooking) ? 0 : max(0, round($qtyKebutuhan - $totalAvail, 3));
 
             return (object) [
                 'id' => $fd->id,
@@ -2072,7 +2327,8 @@ class GudangBBController extends Controller
         })->filter();
 
         $page = 'Rencana Penurunan Bahan';
-        return view('pages.admin.warehouse.gudang_bb.material_check_booking_detail', compact('check', 'details', 'page'));
+
+        return view('pages.admin.warehouse.gudang_bb.material_check_booking_detail', compact('check', 'details', 'page', 'production'));
     }
 
     public function bookingReleaseDetail($id)
@@ -2098,8 +2354,15 @@ class GudangBBController extends Controller
             abort(404, 'Check tidak ditemukan');
         }
 
-        // Load all non-cancelled StockReserves grouped by ingredient_master_id
-        $reserves = $check->reserves()->where('status', '!=', 'Cancelled')
+        // Collect ALL check IDs from production (merged batches may have multiple checks)
+        $allCheckIds = collect();
+        if ($prod?->check_id) $allCheckIds->push($prod->check_id);
+        $prod->poItems->each(fn($pi) => $allCheckIds->push($pi->check_id));
+        $allCheckIds = $allCheckIds->filter()->unique()->values()->toArray();
+
+        // Load all non-cancelled StockReserves from ALL checks grouped by ingredient_master_id
+        $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
+            ->where('status', '!=', 'Cancelled')
             ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom', 'stock.originalUom')
             ->get();
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
@@ -2113,6 +2376,7 @@ class GudangBBController extends Controller
             ->pluck('ingredient_master_id')
             ->unique()
             ->toArray();
+        
 
         // Auto-create or update StockReserve for unlimited ingredients
         foreach ($formulaDetails as $fd) {
@@ -2134,6 +2398,7 @@ class GudangBBController extends Controller
                 . ($prodName !== '-' ? " Produk {$prodName}" : '');
 
             $ingReserves = $reservesByIng->get($fd->ingredient_master_id, collect());
+
             if ($ingReserves->isNotEmpty()) {
                 // Update existing reserves' metadata
                 foreach ($ingReserves as $existingReserve) {
@@ -2199,8 +2464,9 @@ class GudangBBController extends Controller
             }
         }
 
-        // Re-fetch reserves after auto-creation
-        $reserves = $check->reserves()->where('status', '!=', 'Cancelled')
+        // Re-fetch reserves after auto-creation (from ALL checks)
+        $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
+            ->where('status', '!=', 'Cancelled')
             ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom', 'stock.originalUom')
             ->get();
         $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
@@ -2222,30 +2488,53 @@ class GudangBBController extends Controller
         });
 
         // Build per-detail batch rows keyed by formula detail ID
+        // Merge reserves with the same batch_number into one row (for merged checks)
         $detailBatchRows = [];
         $allBatchItems = [];
         foreach ($formulaDetails as $fd) {
             $ingId = $fd->ingredient_master_id;
             $ingReserves = $reservesByIng->get($ingId, collect());
-            $rows = $ingReserves->map(function ($r) use ($ingId, $unlimitedIngIds, $weighedByStock) {
-                $s = $r->stock;
+
+            // Group reserves by batch_number to merge duplicates from multiple checks
+            $grouped = $ingReserves->groupBy(fn($r) => $r->stock?->batch_number ?? '-');
+            $rows = $grouped->map(function ($group) use ($ingId, $unlimitedIngIds, $weighedByStock) {
+                $first = $group->first();
+                $s = $first->stock;
                 $origSymbol = $s?->originalUom?->symbol ?? 'gr';
                 $origTotal  = (float)($s?->original_qty ?? 0);
                 $convTotal  = (float)($s?->converted_qty ?? 1);
                 $origAvail  = $convTotal > 0 ? round(($origTotal / $convTotal) * (float)($s?->qty_available ?? 0), 3) : 0;
+                $totalQty   = $group->sum(fn($r) => (float)($r->qty_number ?? 0));
+
+                // Collect all reserve IDs in this batch group
+                $reserveIds = $group->pluck('id')->filter()->values()->toArray();
+                $reserveId  = count($reserveIds) === 1 ? $reserveIds[0] : null;
+
+                // Weighed qty: sum across all reserves in this batch group
+                $totalWeighed = 0;
+                $weighedBy = null;
+                foreach ($group as $r) {
+                    $w = (float)($weighedByStock->get($r->stock_id)?->qty_actual ?? 0);
+                    $totalWeighed += $w;
+                    if ($w > 0 && !$weighedBy) {
+                        $weighedBy = $weighedByStock->get($r->stock_id)?->operator?->name ?? null;
+                    }
+                }
+
                 return [
                     'batch_no'            => $s?->batch_number ?? '-',
-                    'qty'                 => (float)($r->qty_number ?? 0),
-                    'stock_id'            => $r->stock_id,
-                    'reserve_id'          => $r->id,
+                    'qty'                 => $totalQty,
+                    'stock_id'            => $first->stock_id,
+                    'reserve_id'          => $reserveId,
+                    'reserve_ids'         => $reserveIds,
                     'qty_available'       => (float)($s?->qty_available ?? 0),
                     'qty_total'           => (float)($s?->qty_total ?? 0),
                     'orig_available'      => $origAvail,
                     'orig_total'          => $origTotal,
                     'orig_uom_symbol'     => $origSymbol,
                     'is_unlimited'        => in_array($ingId, $unlimitedIngIds),
-                    'weighed_qty'         => (float)($weighedByStock->get($r->stock_id)?->qty_actual ?? 0),
-                    'weighed_by'          => $weighedByStock->get($r->stock_id)?->operator?->name ?? null,
+                    'weighed_qty'         => $totalWeighed,
+                    'weighed_by'          => $weighedBy,
                 ];
             })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
               ->values()
@@ -2279,7 +2568,10 @@ class GudangBBController extends Controller
                         $totalAvail += (float) ($stockAvail->get($ti->id) ?? 0);
                     }
                 }
-                $kebutuhan = round((float) ($check->total_produksi ?? 0) * (float) $fd->percentage / 100, 3);
+                $totalProduksiGram = (float) ($prod->total_production ?? 0) > 0
+                    ? (float) $prod->total_production
+                    : (float) ($item->qty ?? 0);
+                $kebutuhan = round($totalProduksiGram * (float) $fd->percentage / 100, 3);
                 $detailBatchRows[$fd->id] = [[
                     'batch_no'            => '-',
                     'qty'                 => 0,
@@ -2300,7 +2592,9 @@ class GudangBBController extends Controller
         }
 
         // Determine consumed reserves
-        $allReserveIds = collect($allBatchItems)->pluck('reserve_id')->filter()->unique()->values()->toArray();
+        $allReserveIds = collect($allBatchItems)
+            ->flatMap(fn($item) => isset($item['reserve_ids']) ? $item['reserve_ids'] : [$item['reserve_id']])
+            ->filter()->unique()->values()->toArray();
         $consumedReserveIds = [];
         $consumedQtyMap = [];
         $consumedByMap = [];
@@ -2328,13 +2622,90 @@ class GudangBBController extends Controller
             }
         }
 
+        // Build merged consumed map keyed by reserve_id or by first reserve_id for merged batches
+        // Apply to BOTH $allBatchItems AND $detailBatchRows (Blade reads from detailBatchRows)
+        $consumedQtyByRow = [];
+        $consumedByByRow = [];
+        foreach ($allBatchItems as &$batchItem) {
+            $rids = $batchItem['reserve_ids'] ?? [$batchItem['reserve_id']];
+            $rids = array_filter($rids);
+            $totalConsumedQty = 0;
+            $consumedBy = null;
+            $anyConsumed = false;
+            foreach ($rids as $rid) {
+                if (isset($consumedQtyMap[$rid])) {
+                    $totalConsumedQty += $consumedQtyMap[$rid];
+                    $consumedBy = $consumedByMap[$rid] ?? $consumedBy;
+                    $anyConsumed = true;
+                }
+            }
+            if ($anyConsumed) {
+                $batchItem['_consumed_qty'] = $totalConsumedQty;
+                $batchItem['_consumed_by'] = $consumedBy;
+            }
+        }
+        unset($batchItem);
+
+        // Also apply consumed data to $detailBatchRows (same arrays, via reference)
+        foreach ($detailBatchRows as &$rows) {
+            foreach ($rows as &$row) {
+                $rids = $row['reserve_ids'] ?? [$row['reserve_id']];
+                $rids = array_filter($rids);
+                $totalConsumedQty = 0;
+                $consumedBy = null;
+                $anyConsumed = false;
+                foreach ($rids as $rid) {
+                    if (isset($consumedQtyMap[$rid])) {
+                        $totalConsumedQty += $consumedQtyMap[$rid];
+                        $consumedBy = $consumedByMap[$rid] ?? $consumedBy;
+                        $anyConsumed = true;
+                    }
+                }
+                if ($anyConsumed) {
+                    $row['_consumed_qty'] = $totalConsumedQty;
+                    $row['_consumed_by'] = $consumedBy;
+                }
+            }
+        }
+        unset($row, $rows);
+
+        // Available stocks per ingredient (for batch switching on release)
+        $availableStocksByIngredient = [];
+        foreach ($formulaDetails as $fd) {
+            $ingId = $fd->ingredient_master_id;
+            if (!$ingId) continue;
+            $ingReserves = $reservesByIng->get($ingId, collect());
+            $reservedStockIds = $ingReserves->pluck('stock_id')->filter()
+                ->map(fn($v) => (int) $v)->values()->toArray();
+            $availableStocksByIngredient[$ingId] = Stock::where('item_type', 'IngredientsTechnical')
+                ->whereHas('ingredientTechnical', function ($q) use ($ingId) {
+                    $q->where('ingredient_master_id', $ingId);
+                })
+                ->with('uom', 'originalUom')
+                ->get()
+                ->filter(function ($s) use ($reservedStockIds) {
+                    if ((float) $s->qty_available > 0 && $s->status_qc === 'Release') return true;
+                    return in_array((int) $s->id, $reservedStockIds);
+                })
+                ->sortBy('batch_number')
+                ->values();
+        }
+
         $page = 'Detail Bahan Baku';
         $canRelease = auth()->user()->can('wh-ing.stock.release');
-        $defaultRef = $item->production?->purchaseOrder?->po_number
-            ?? $item->production?->poItems?->first()?->purchaseOrder?->po_number
-            ?? '';
+
+        // Build default reference from ALL POs (merged batch support)
+        $allPoNumbers = $item->production?->poItems
+            ?->load('purchaseOrder')
+            ->map(fn($p) => $p->purchaseOrder?->po_number)
+            ->filter()
+            ->unique()
+            ->values()
+            ->toArray();
+        $defaultRef = !empty($allPoNumbers) ? implode(' | ', $allPoNumbers) : ($item->production?->purchaseOrder?->po_number ?? '');
+
         return view('pages.admin.warehouse.gudang_bb.booking_release_detail', compact(
-            'item', 'details', 'detailBatchRows', 'page', 'canRelease', 'allBatchItems', 'defaultRef', 'consumedReserveIds', 'consumedQtyMap', 'consumedByMap'
+            'item', 'details', 'detailBatchRows', 'page', 'canRelease', 'allBatchItems', 'defaultRef', 'consumedReserveIds', 'consumedQtyMap', 'consumedByMap', 'availableStocksByIngredient'
         ));
     }
 }

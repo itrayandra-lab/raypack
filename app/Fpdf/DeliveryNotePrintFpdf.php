@@ -219,7 +219,7 @@ class DeliveryNotePrintFpdf extends Fpdf
 
         foreach ($delivery->items as $item) {
             $formulaNo = $item->formula->formula_no ?? 'N/A';
-            $formulaDate = $item->formula->created_at ? $item->formula->created_at->format('d-m-Y') : '-';
+            $formulaDate = $item->date ? $item->date->format('d-m-Y') : ($item->formula->created_at ? $item->formula->created_at->format('d-m-Y') : '-');
             $productName = $item->formula->product_name ?? 'N/A';
             $netto = $item->netto_custom;
             $nettoFormatted = ($netto == floor($netto)) ? number_format($netto, 0) : number_format($netto, 2);

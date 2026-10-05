@@ -121,6 +121,9 @@
                     <input type="hidden" name="total_lot" id="total_lot_hidden" value="0">
                     <input type="hidden" id="overhead_type_hidden" value="">
                     <input type="hidden" id="overhead_value_display" value="0">
+                    @if(isset($isSample) && $isSample)
+                        <input type="hidden" name="category" value="{{ \App\Enums\ProductionCategory::Sample->value }}">
+                    @endif
 
                     <hr>
                     <div class="row">
@@ -215,6 +218,9 @@
 #modal-body tr:hover { background-color: #e8f4fd !important; }
 #modal-body tr.row-checked { background-color: #d9edf7 !important; }
 #modal-body tr.row-checked:hover { background-color: #c4e4f5 !important; }
+#modal-body tr.row-exhausted { background-color: #f4f4f4 !important; color: #999; cursor: default; }
+#modal-body tr.row-exhausted:hover { background-color: #f4f4f4 !important; }
+#modal-body tr.row-exhausted .check-item { opacity: .35; }
 </style>
 @endpush
 
@@ -279,23 +285,29 @@ $(document).ready(function () {
                 }
 
                 $.each(res.results, function (i, d) {
-                    var isChecked = !!selectedChecks[d.id];
+                    var exhausted = (typeof d.remaining !== 'undefined' && d.remaining <= 0) || parseFloat(d.qty_remaining || 0) <= 0;
+                    var isChecked = !!selectedChecks[d.id] && !exhausted;
                     var checked = isChecked ? 'checked' : '';
-                    var rowClass = isChecked ? ' class="row-checked"' : '';
+                    var rowClass = exhausted ? 'row-exhausted' : (isChecked ? 'row-checked' : '');
+                    rowClass = rowClass ? ' class="' + rowClass + '"' : '';
+                    var disabled = exhausted ? ' disabled' : '';
                     var oh = (d.overhead_type && d.overhead_type !== 'None') ? d.overhead_type + ' ' + d.overhead_value : '-';
                     var bahan = (d.bb_cukup || 0) + ' cukup' + (d.bb_kurang > 0 ? ', ' + d.bb_kurang + ' kurang' : '');
                     var prodUomRow = (d.uom === 'kg' || d.uom === 'L') ? d.uom : 'gr';
                     var totalProd = d.total_produksi
                         ? '<strong class="text-primary">' + d.total_produksi.toLocaleString('id-ID') + '</strong> <small class="text-muted">' + prodUomRow + '</small>'
                         : '-';
+                    var sisaBadge = exhausted
+                        ? ' <span class="label label-default" style="font-size:10px;">Sisa 0</span> <span class="label label-info" style="font-size:10px;">Sudah diproduksi</span>'
+                        : '';
                     var row = '<tr' + rowClass + '>' +
                         '<td class="text-center">' +
-                            '<input type="checkbox" class="check-item" value="' + d.id + '" id="check-' + d.id + '" ' + checked + '>' +
+                            '<input type="checkbox" class="check-item" value="' + d.id + '" id="check-' + d.id + '" ' + checked + disabled + '>' +
                         '</td>' +
                         '<td><strong>' + (d.po || '-') + '</strong></td>' +
                         '<td>' + (d.product || '-') + '</td>' +
                         '<td>' + (d.formula || '-') + '</td>' +
-                        '<td>' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + '</td>' +
+                        '<td>' + (d.qty_remaining || '0') + ' ' + (d.uom || '') + sisaBadge + '</td>' +
                         '<td><i class="fa fa-flask text-primary" style="margin-right:3px;"></i>' + totalProd + '</td>' +
                         '<td>' + oh + '</td>' +
                         '<td>' + bahan + '</td>' +
@@ -375,8 +387,8 @@ $(document).ready(function () {
 
     $('#check-all').on('change', function () {
         var checked = $(this).is(':checked');
-        $('#modal-body .check-item').prop('checked', checked);
-        $('#modal-body tr').toggleClass('row-checked', checked);
+        $('#modal-body .check-item').not(':disabled').prop('checked', checked);
+        $('#modal-body tr:not(.row-exhausted)').toggleClass('row-checked', checked);
         updateModalButtons();
     });
 
@@ -388,6 +400,7 @@ $(document).ready(function () {
     $(document).on('click', '#modal-body tr', function (e) {
         if ($(e.target).closest('input, a, button, select').length) return;
         var cb = $(this).find('.check-item');
+        if (cb.is(':disabled')) return;
         cb.prop('checked', !cb.is(':checked')).trigger('change');
     });
 
@@ -617,6 +630,18 @@ $(document).ready(function () {
             btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
             return;
         }
+        var batchEmptyNo = false;
+        $('#batch-body input[name$="[batch_no]"]').each(function () {
+            if (!$.trim($(this).val())) {
+                $(this).addClass('is-invalid');
+                batchEmptyNo = true;
+            }
+        });
+        if (batchEmptyNo) {
+            btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan');
+            Swal.fire({ icon: 'warning', title: 'No Batch Kosong', text: 'Isi No Batch pada setiap baris terlebih dahulu.', confirmButtonText: 'OK' });
+            return;
+        }
 
         form.find('.is-invalid').removeClass('is-invalid');
         form.find('.invalid-feedback').remove();
@@ -635,19 +660,29 @@ $(document).ready(function () {
                     var errors = xhr.responseJSON.errors;
                     form.find('.is-invalid').removeClass('is-invalid');
                     form.find('.invalid-feedback').remove();
+                    var msgHtml = '';
                     $.each(errors, function (field, messages) {
+                        msgHtml += '<p style="margin:0 0 4px">' + messages[0] + '</p>';
                         var input = form.find('[name="' + field + '"]');
                         if (input.length) {
                             input.addClass('is-invalid');
-                            input.after('<div class="invalid-feedback">' + messages[0] + '</div>');
+                            input.after('<div class="invalid-feedback" style="display:block">' + messages[0] + '</div>');
                         } else {
                             var m = field.match(/items\.(\d+)\.(.+)/);
-                            if (m) form.find('[name="items[' + m[1] + '][' + m[2] + ']"]').addClass('is-invalid');
-                            else alert(messages[0]);
+                            if (m) {
+                                var el = form.find('[name="items[' + m[1] + '][' + m[2] + ']"]');
+                                if (el.length) {
+                                    el.addClass('is-invalid');
+                                    el.after('<div class="invalid-feedback" style="display:block">' + messages[0] + '</div>');
+                                }
+                            }
                         }
                     });
+                    if (msgHtml) {
+                        Swal.fire({ icon: 'error', title: 'Kesalahan Validasi', html: msgHtml, confirmButtonText: 'OK' });
+                    }
                 } else {
-                    alert('Terjadi kesalahan. Silakan coba lagi.');
+                    Swal.fire({ icon: 'error', title: 'Terjadi Kesalahan', text: 'Terjadi kesalahan server. Silakan coba lagi.', confirmButtonText: 'OK' });
                 }
             }
         });
@@ -727,6 +762,8 @@ $(document).ready(function () {
         }
     }
 
+    var IS_SAMPLE = @json(isset($isSample) && $isSample);
+
     function renderBatches(items, defaultMachineId) {
         if (!items || items.length === 0) { $('#calc-loading').hide(); $('#batch-section').hide(); return; }
         $('#batch-section').show();
@@ -745,9 +782,10 @@ $(document).ready(function () {
                 machineOptions.replace('value="' + defaultMachineId + '"', 'value="' + defaultMachineId + '"' + selectedAttr) +
                 '</select>';
 
+            var batchNo = IS_SAMPLE ? '' : item.batch_no;
             var row = '<tr>' +
                 '<td class="text-center">' + item.index + '</td>' +
-                '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm" value="' + item.batch_no + '"></td>' +
+                '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm" value="' + batchNo + '"></td>' +
                 '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0" style="width:90px"></td>' +
                 '<td><input type="text" class="form-control input-sm batch-unit" value="' + fmt(qtyUnit) + '" readonly style="width:80px"></td>' +
                 '<td>' + machineSelect + '</td>' +
@@ -808,7 +846,7 @@ $(document).ready(function () {
         var wait = setInterval(function () {
             if ($('#modal-body .check-item').length > 0 && !$('#modal-loading').is(':visible')) {
                 clearInterval(wait);
-                $('#modal-body .check-item').each(function () {
+                $('#modal-body .check-item').not(':disabled').each(function () {
                     $(this).prop('checked', selectedChecks[$(this).val()] !== undefined);
                 });
                 setTimeout(function () {

@@ -36,7 +36,7 @@ class PpicPackagingCheckController extends Controller
         if ($request->ajax()) {
             $query = PurchaseOrderItem::with(['purchaseOrder.customer', 'purchaseOrder.packagingChecks.details.stockReserve', 'purchaseOrder.packagingChecks.uom', 'product.brand', 'formula', 'uom'])
                 ->whereHas('purchaseOrder.category', function ($q) {
-                    $q->where('code', 'LIKE', '%FG%')->orWhere('name', 'LIKE', '%Finish Good%');
+                    $q->where('code', 'FG')->orWhere('name', 'Finish Good');
                 })
                 ->whereHas('purchaseOrder.statusOrder', function ($q) {
                     $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
@@ -286,7 +286,7 @@ class PpicPackagingCheckController extends Controller
         $page = 'PPIC - Cek Kebutuhan Kemasan';
 
         $baseQuery = PurchaseOrderItem::whereHas('purchaseOrder.category', function ($q) {
-            $q->where('code', 'LIKE', '%FG%')->orWhere('name', 'LIKE', '%Finish Good%');
+            $q->where('code', 'FG')->orWhere('name', 'Finish Good');
         })->whereHas('purchaseOrder.statusOrder', function ($q) {
             $q->whereIn('code', ['CONFIRMED_PO', 'CONFIRM_PO']);
         });
@@ -1680,6 +1680,9 @@ class PpicPackagingCheckController extends Controller
             $isBooked = $totalBooked >= $qtyKebutuhan;
             $totalStok = $stokGudang + $totalBooked;
 
+            $isPartiallyBooked = !$isBooked && $totalBooked > 0;
+            $sisaKebutuhan = $totalBooked > 0 ? round(max(0.0, $qtyKebutuhan - $totalBooked), 3) : null;
+
             $status  = ($isBooked || $totalStok >= $qtyKebutuhan) ? 'CUKUP' : 'KURANG';
             $selisih = $isBooked ? 0.0 : max(0.0, round($qtyKebutuhan - $totalStok, 3));
 
@@ -1703,6 +1706,8 @@ class PpicPackagingCheckController extends Controller
                 'status_ketersediaan'    => $status,
                 'selisih_kekurangan'     => $selisih,
                 'is_booked'              => $isBooked,
+                'is_partially_booked'    => $isPartiallyBooked,
+                'sisa_kebutuhan'         => $sisaKebutuhan,
                 'booked_pending_qty'     => round($pendingQty, 3),
                 'booked_consumed_qty'    => round($consumedQty, 3),
                 'booked_pending_details' => ($pendingDetailByPT->get($ptId) ?? collect())->values()->toArray(),

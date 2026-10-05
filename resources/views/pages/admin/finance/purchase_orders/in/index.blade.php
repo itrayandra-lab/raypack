@@ -210,21 +210,23 @@
                     </ul>
                 </div>
 
-                @can('create purchase orders in')
                 <div class="panel-action mb-3">
+                    @can('create purchase orders in')
                     <a href="{{ route('purchase-orders-in.create') }}" class="btn btn-success btn-sm">
                         <i class="fa fa-plus"></i> Buat Purchase Order Internal
                     </a>
+                    @endcan
+                    @can('export purchase orders in')
                     <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#modalExportExcel">
                         <i class="fa fa-file-excel-o"></i> Export Excel
                     </button>
+                    @endcan
                 </div>
-                @endcan
 
                 <table id="po-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
                         <tr>
-                            <th>No</th>
+                            <th><input type="checkbox" id="select-all-checkbox"></th>
                             <th>Date</th>
                             <th>PO Number</th>
                             <th>Customer</th>
@@ -235,8 +237,39 @@
                             <th>Action</th>
                         </tr>
                     </thead>
-                </table>
+</table>
             </div>
+            
+            <!-- Bulk Action Dropdown -->
+            <div class="panel-footer" style="background: #f9f9f9; border-top: 1px solid #e0e0e0; padding: 10px 15px;">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="control-label" style="font-weight: 600; font-size: 13px;">Aksi Terpilih:</label>
+                            <div class="input-group">
+                                <select id="bulk-action-select" class="form-control" style="border-radius: 4px 0 0 4px; border-right: none;">
+                                    <option value="">-- Pilih Aksi --</option>
+                                    <option value="set-pending">Set Pending</option>
+                                    <option value="confirm">Konfirmasi</option>
+                                    <option value="process">Proses</option>
+                                    <option value="complete">Selesai</option>
+                                    <option value="reject">Tolak</option>
+                                    <option value="cancel">Cancel</option>
+                                </select>
+                                <span class="input-group-btn" style="padding-left: 8px;">
+                                    <button type="button" id="btn-apply-bulk-action" class="btn btn-primary" style="border-radius: 0 4px 4px 0;">
+                                        <i class="fa fa-play"></i> Terapkan
+                                    </button>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div id="bulk-action-status" class="text-muted" style="margin-top: 7px; display: none; font-size: 13px;"></div>
+                    </div>
+                </div>
+            </div>
+        
         </div>
     </div>
 </div>
@@ -556,7 +589,7 @@ $(document).ready(function() {
             }
         },
         columns: [
-            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false, render: function(data, type, row) { return '<input type="checkbox" class="row-checkbox" value="' + row.id + '"> ' + data; } },
             { data: 'date', name: 'po_date' },
             { data: 'po_number', name: 'po_number' },
             { data: 'customer_name', name: 'customer.nama_customer' },
@@ -624,6 +657,151 @@ $(document).ready(function() {
         currentFilter = status;
         table.ajax.reload();
     });
+
+    // Select all checkbox functionality
+    $('#select-all-checkbox').on('click', function() {
+        $('.row-checkbox').prop('checked', this.checked);
+    });
+
+    // Update select-all when individual checkboxes change
+    $(document).on('change', '.row-checkbox', function() {
+        if (!this.checked) {
+            $('#select-all-checkbox').prop('checked', false);
+        } else if ($('.row-checkbox:not(:checked)').length === 0) {
+            $('#select-all-checkbox').prop('checked', true);
+        }
+    });
+
+    // Bulk Action Handler
+    $('#btn-apply-bulk-action').on('click', function() {
+        const action = $('#bulk-action-select').val();
+        const selectedIds = $('.row-checkbox:checked').map(function() { return $(this).val(); }).get();
+        
+        if (!action) {
+            Swal.fire('Peringatan', 'Silakan pilih aksi terlebih dahulu.', 'warning');
+            return;
+        }
+        
+        if (selectedIds.length === 0) {
+            Swal.fire('Peringatan', 'Silakan pilih minimal satu PO.', 'warning');
+            return;
+        }
+        
+        const actionLabels = {
+            'set-pending': 'Set Pending',
+            'confirm': 'Konfirmasi',
+            'process': 'Proses',
+            'complete': 'Selesai',
+            'reject': 'Tolak',
+            'cancel': 'Cancel'
+        };
+        
+        Swal.fire({
+            title: 'Konfirmasi',
+            text: 'Yakin ingin ' + actionLabels[action] + ' ' + selectedIds.length + ' PO terpilih?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Ya, Terapkan',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                applyBulkAction(action, selectedIds);
+            }
+        });
+    });
+
+    function applyBulkAction(action, ids) {
+        const btn = $('#btn-apply-bulk-action');
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+        
+        // Process each PO sequentially
+        let processed = 0;
+        let failed = 0;
+        let stopped = false;
+        
+        // Show SweetAlert progress modal with stop button
+        Swal.fire({
+            title: 'Memproses...',
+            html: 'Menyiapkan <strong>0/' + ids.length + '</strong> PO...',
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showCancelButton: true,
+            showConfirmButton: false,
+            cancelButtonText: 'Hentikan',
+            cancelButtonColor: '#d33',
+            didOpen: () => {
+                Swal.showLoading();
+                // Handle stop button click
+                Swal.getPopup().querySelector('.swal2-cancel').addEventListener('click', function(e) {
+                    e.preventDefault();
+                    stopped = true;
+                });
+            }
+        });
+        
+        function processNext(index) {
+            // Check if stopped before processing next
+            if (stopped) {
+                btn.prop('disabled', false).html('<i class="fa fa-play"></i> Terapkan');
+                $('#bulk-action-select').val('');
+                $('#select-all-checkbox').prop('checked', false);
+                table.ajax.reload();
+                
+                const skipped = ids.length - processed - failed;
+                Swal.fire({
+                    title: 'Dihentikan',
+                    html: 'Berhasil: <strong>' + processed + '</strong><br>Gagal: <strong>' + failed + '</strong><br>Dilewati: <strong>' + skipped + '</strong>',
+                    icon: 'warning',
+                    confirmButtonText: 'OK'
+                });
+                return;
+            }
+            
+            if (index >= ids.length) {
+                btn.prop('disabled', false).html('<i class="fa fa-play"></i> Terapkan');
+                $('#bulk-action-select').val('');
+                $('#select-all-checkbox').prop('checked', false);
+                table.ajax.reload();
+                
+                Swal.fire({
+                    title: 'Selesai',
+                    html: 'Berhasil: <strong>' + processed + '</strong><br>Gagal: <strong>' + failed + '</strong>',
+                    icon: failed > 0 ? 'warning' : 'success',
+                    confirmButtonText: 'OK'
+                });
+                return;
+            }
+            
+            const id = ids[index];
+            const skipNotification = action === 'complete' ? 1 : 0;
+            const url = "{{ url('/portal/purchase-orders-in') }}/" + id + "/" + action + "?skip_notification=" + skipNotification;
+            
+            // Update SweetAlert progress
+            Swal.update({
+                html: 'Memproses PO <strong>' + (index + 1) + '/' + ids.length + '</strong> (ID: ' + id + ')...'
+            });
+            
+            $.ajax({
+                url: url,
+                type: 'POST',
+                data: { _token: "{{ csrf_token() }}", skip_notification: skipNotification },
+                success: function(response) {
+                    processed++;
+                },
+                error: function(xhr) {
+                    failed++;
+                    console.error('Error on PO ' + id + ':', xhr.responseJSON?.message);
+                },
+                complete: function() {
+                    processNext(index + 1);
+                }
+            });
+        }
+        
+        processNext(0);
+    }
 
     $(document).on('click', '.btn-ajukan', function() {
         const id = $(this).data('id');
@@ -739,11 +917,19 @@ function deleteData(id) {
                 },
                 success: function(response) {
                     $('#po-table').DataTable().ajax.reload();
-                    Swal.fire(
-                        'Deleted!',
-                        'Your file has been deleted.',
-                        'success'
-                    )
+                    if (response.success) {
+                        Swal.fire(
+                            'Deleted!',
+                            response.message || 'Your file has been deleted.',
+                            'success'
+                        );
+                    } else {
+                        Swal.fire(
+                            'Gagal!',
+                            response.message || 'Something went wrong.',
+                            'error'
+                        );
+                    }
                 },
                 error: function(xhr) {
                     Swal.fire(

@@ -25,19 +25,58 @@ class SampleRequestController extends Controller
         $user = Auth::user();
         
         if ($request->ajax()) {
-            $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
+            $query = SampleRequest::with([
+                    'customer.salesPic',
+                    'brand',
+                    'category',
+                    'creator.employee.division',
+                ])
                 ->orderBy('created_at', 'desc');
-            
+                
             $query = $this->applyCompanyFilter($query, $user);
             
             if ($request->has('status_filter') && $request->status_filter !== 'all') {
                 $query->where('status', $request->status_filter);
             }
             
-            $requests = $query->get();
-            
-            return DataTables::of($requests)
+            return DataTables::of($query)
                 ->addIndexColumn()
+                ->filter(function ($query) use ($request) {
+                    if ($request->has('search') && $request->search['value'] != '') {
+                        $search = $request->search['value'];
+                        $query->where(function ($q) use ($search) {
+                            $q->where('no_request', 'like', "%{$search}%")
+                              ->orWhere('product_name', 'like', "%{$search}%")
+                              ->orWhereHas('customer', function ($cq) use ($search) {
+                                  $cq->where('nama_customer', 'like', "%{$search}%");
+                              })
+                              ->orWhereHas('brand', function ($bq) use ($search) {
+                                  $bq->where('brand_name', 'like', "%{$search}%");
+                              })
+                              ->orWhereHas('category', function ($catq) use ($search) {
+                                  $catq->where('category_name', 'like', "%{$search}%");
+                              })
+                              ->orWhereHas('creator', function ($cq) use ($search) {
+                                  $cq->where('name', 'like', "%{$search}%");
+                              })
+                              ->orWhere('status', 'like', "%{$search}%")
+                              ->orWhere('target_price', 'like', "%{$search}%")
+                              ->orWhere('type_request', 'like', "%{$search}%")
+                              ->orWhere('product_purpose', 'like', "%{$search}%")
+                              ->orWhere('benchmark', 'like', "%{$search}%")
+                              ->orWhere('distribution_channel', 'like', "%{$search}%")
+                              ->orWhere('skin_type', 'like', "%{$search}%")
+                              ->orWhere('product_application', 'like', "%{$search}%")
+                              ->orWhere('claim', 'like', "%{$search}%")
+                              ->orWhere('color', 'like', "%{$search}%")
+                              ->orWhere('fragrance', 'like', "%{$search}%")
+                              ->orWhere('formulation', 'like', "%{$search}%")
+                              ->orWhere('active_ingredients', 'like', "%{$search}%")
+                              ->orWhere('note_marketing', 'like', "%{$search}%")
+                              ->orWhere('note_rnd', 'like', "%{$search}%");
+                        });
+                    }
+                })
                 ->addColumn('product_info', function($row) {
                     $customer = $row->customer ? $row->customer->full_name : '-';
                     $brand = $row->brand ? $row->brand->brand_name : '-';

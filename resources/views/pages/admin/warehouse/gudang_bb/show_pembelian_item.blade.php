@@ -173,6 +173,11 @@
                     </a>
                     @endif
                     @endcan
+                    @if($stocks->isNotEmpty())
+                    <button type="button" class="btn btn-danger" id="btn-hapus-all-penerimaan">
+                        <i class="fa fa-trash"></i> Hapus Semua Penerimaan
+                    </button>
+                    @endif
                 </div>
             </div>
         </div>
@@ -187,4 +192,58 @@
     padding: 5px 8px !important;
 }
 </style>
+@endpush
+
+@push('scripts')
+<script>
+$(document).ready(function() {
+    $('#btn-hapus-all-penerimaan').on('click', function(e) {
+        e.preventDefault();
+
+        Swal.fire({
+            title: 'Hapus Semua Penerimaan',
+            html: 'Apakah Anda yakin ingin menghapus <strong>semua penerimaan</strong> untuk item ini?<br><small class="text-danger"><i class="fa fa-exclamation-triangle"></i> Semua stok terkait akan dihapus dan qty PO akan dikembalikan.</small>',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: '<i class="fa fa-trash"></i> Ya, Hapus Semua',
+            cancelButtonText: '<i class="fa fa-times"></i> Batal',
+            reverseButtons: true,
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{{ route("warehouse.penerimaan-po.destroy-all-for-item", $item->id) }}',
+                    type: 'POST',
+                    data: {
+                        _method: 'DELETE',
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            Swal.fire({
+                                title: 'Berhasil!',
+                                text: response.message,
+                                icon: 'success',
+                                confirmButtonText: 'OK'
+                            }).then(() => {
+                                window.location.reload();
+                            });
+                        } else {
+                            Swal.fire('Gagal', response.message, 'error');
+                        }
+                    },
+                    error: function(xhr) {
+                        var msg = 'Terjadi kesalahan.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+                        Swal.fire('Gagal', msg, 'error');
+                    }
+                });
+            }
+        });
+    });
+});
+</script>
 @endpush

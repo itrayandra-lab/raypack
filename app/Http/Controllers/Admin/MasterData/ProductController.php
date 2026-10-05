@@ -8,14 +8,17 @@ use App\Models\Company;
 use App\Models\Formula;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\ProductHistory;
 use App\Models\ProductVariant;
 use App\Models\Uom;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 use App\Models\SampleDelivery;
 use App\Models\PurchaseOrder;
+use App\Models\Invoice;
 
 class ProductController extends Controller
 {
@@ -239,12 +242,24 @@ class ProductController extends Controller
                 'string',
                 'max:255'
             ],
+            'notification_applicant_company' => 'nullable|string|max:255',
             'no_bpom' => [
                 Rule::requiredIf($request->status === 'Selesai BPOM'),
                 'nullable',
                 'string',
                 'max:255'
             ],
+            'no_halal' => 'nullable|string|max:255',
+            'no_kemenkes' => 'nullable|string|max:255',
+            'bpom_start_date' => 'nullable|date',
+            'bpom_end_date' => 'nullable|date|after_or_equal:bpom_start_date',
+            'halal_start_date' => 'nullable|date',
+            'halal_end_date' => 'nullable|date|after_or_equal:halal_start_date',
+            'kemenkes_start_date' => 'nullable|date',
+            'kemenkes_end_date' => 'nullable|date|after_or_equal:kemenkes_start_date',
+            'bpom_attachment' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'halal_attachment' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'kemenkes_attachment' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
             'status' => 'required|string|max:255',
             'variants' => 'required|array|min:1',
             'variants.*.netto' => 'required|numeric|min:0',
@@ -270,15 +285,23 @@ class ProductController extends Controller
         }
 
         $data = $request->only([
-            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'no_bpom', 'status'
+            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'notification_applicant_company', 'no_bpom', 'no_halal', 'no_kemenkes', 'status'
         ]);
 
         $data['name'] = $request->name ? ucwords(strtolower($request->name)) : null;
         if (!empty($request->pendaftar_bpom)) {
             $data['pendaftar_bpom'] = strtoupper($request->pendaftar_bpom);
         }
+        if (!empty($request->notification_applicant_company)) {
+            $data['notification_applicant_company'] = strtoupper($request->notification_applicant_company);
+        }
+
+        $validity = $this->buildValidityData($request, null);
+        $data = array_merge($data, $validity['data']);
 
         $product = Product::create($data);
+
+        $this->recordValidityHistory($product, $request, $validity['history'], true);
 
         foreach ($request->variants as $variantData) {
             if (!empty($variantData['netto']) && !empty($variantData['uom_id'])) {
@@ -329,6 +352,7 @@ class ProductController extends Controller
                 'sku_code' => $product->sku_code,
                 'description' => $product->description,
                 'pendaftar_bpom' => $product->pendaftar_bpom,
+                'notification_applicant_company' => $product->notification_applicant_company,
                 'no_bpom' => $product->no_bpom,
                 'no_halal' => $product->no_halal,
                 'no_kemenkes' => $product->no_kemenkes,
@@ -441,12 +465,24 @@ class ProductController extends Controller
                 'string',
                 'max:255'
             ],
+            'notification_applicant_company' => 'nullable|string|max:255',
             'no_bpom' => [
                 Rule::requiredIf($request->status === 'Selesai BPOM'),
                 'nullable',
                 'string',
                 'max:255'
             ],
+            'no_halal' => 'nullable|string|max:255',
+            'no_kemenkes' => 'nullable|string|max:255',
+            'bpom_start_date' => 'nullable|date',
+            'bpom_end_date' => 'nullable|date|after_or_equal:bpom_start_date',
+            'halal_start_date' => 'nullable|date',
+            'halal_end_date' => 'nullable|date|after_or_equal:halal_start_date',
+            'kemenkes_start_date' => 'nullable|date',
+            'kemenkes_end_date' => 'nullable|date|after_or_equal:kemenkes_start_date',
+            'bpom_attachment' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'halal_attachment' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'kemenkes_attachment' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
             'status' => 'required|string|max:255',
             'variants' => 'required|array|min:1',
             'variants.*.netto' => 'required|numeric|min:0',
@@ -454,15 +490,23 @@ class ProductController extends Controller
         ]);
 
         $data = $request->only([
-            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'no_bpom', 'status'
+            'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'notification_applicant_company', 'no_bpom', 'no_halal', 'no_kemenkes', 'status'
         ]);
 
         $data['name'] = $request->name ? ucwords(strtolower($request->name)) : null;
         if (!empty($request->pendaftar_bpom)) {
             $data['pendaftar_bpom'] = strtoupper($request->pendaftar_bpom);
         }
+        if (!empty($request->notification_applicant_company)) {
+            $data['notification_applicant_company'] = strtoupper($request->notification_applicant_company);
+        }
+
+        $validity = $this->buildValidityData($request, $product);
+        $data = array_merge($data, $validity['data']);
 
         $product->update($data);
+
+        $this->recordValidityHistory($product, $request, $validity['history']);
 
         DB::transaction(function () use ($product, $request) {
             $product->variants()->forceDelete();
@@ -477,6 +521,107 @@ class ProductController extends Controller
         });
 
         return redirect()->route('products.index')->with('success', 'Produk berhasil diperbarui');
+    }
+
+    /**
+     * Kumpulkan data masa berlaku (start/end) + upload attachment untuk bpom/halal/kemenkes.
+     * Kembalian: ['data' => yang layak di-save ke m_products, 'history' => entri untuk t_product_histories].
+     */
+    private function buildValidityData(Request $request, ?Product $product): array
+    {
+        $data = [];
+        $history = [];
+
+        $map = [
+            'bpom'     => ['number' => 'no_bpom'],
+            'halal'    => ['number' => 'no_halal'],
+            'kemenkes' => ['number' => 'no_kemenkes'],
+        ];
+
+        foreach ($map as $type => $fields) {
+            $start = $request->input($type . '_start_date');
+            $end   = $request->input($type . '_end_date');
+            $entry = [
+                'type'        => $type,
+                'start_date'  => $start ?: null,
+                'end_date'    => $end ?: null,
+                'attachments' => null,
+                'number'      => $request->input($fields['number']),
+            ];
+
+            if ($start) {
+                $data[$type . '_start_date'] = $start;
+            }
+
+            if ($end) {
+                $data[$type . '_end_date'] = $end;
+            }
+
+            if ($request->hasFile($type . '_attachment')) {
+                $file = $request->file($type . '_attachment');
+                $path = $file->store('products/validity/' . $type, 'public');
+                $data[$type . '_attachment'] = $path;
+                $entry['attachments'] = [[
+                    'name' => $file->getClientOriginalName(),
+                    'path' => $path,
+                    'url'  => asset('storage/' . $path),
+                ]];
+            }
+
+            if ($start || $end || $entry['attachments']) {
+                $history[] = $entry;
+            }
+        }
+
+        return ['data' => $data, 'history' => $history];
+    }
+
+    /**
+     * Catat perubahan masa berlaku ke t_product_histories (1 baris per tipe yang diisi).
+     * $isNew=true untuk produk baru (snapshot awal).
+     */
+    private function recordValidityHistory(Product $product, Request $request, array $history, bool $isNew = false): void
+    {
+        if ($isNew) {
+            ProductHistory::create([
+                'product_id'     => $product->id,
+                'formulation_id' => $product->formulation_id,
+                'no_bpom'        => $product->no_bpom,
+                'no_halal'       => $product->no_halal,
+                'no_kemenkes'    => $product->no_kemenkes,
+                'status'         => $product->status,
+                'pendaftar_bpom' => $product->pendaftar_bpom,
+                'name'           => $product->name,
+                'changed_by'     => Auth::id(),
+                'notes'          => 'Produk baru dibuat',
+            ]);
+        }
+
+        foreach ($history as $entry) {
+            $type = $entry['type'];
+            $typeNo = [
+                'bpom'     => $type === 'bpom' ? $entry['number'] : null,
+                'halal'    => $type === 'halal' ? $entry['number'] : null,
+                'kemenkes' => $type === 'kemenkes' ? $entry['number'] : null,
+            ];
+
+            ProductHistory::create([
+                'product_id'     => $product->id,
+                'type'           => $type,
+                'formulation_id' => $product->formulation_id,
+                'no_bpom'        => $typeNo['bpom'] ?? null,
+                'no_halal'       => $typeNo['halal'] ?? null,
+                'no_kemenkes'    => $typeNo['kemenkes'] ?? null,
+                'status'         => $product->status,
+                'name'           => $product->name,
+                'changed_by'     => Auth::id(),
+                'start_date'     => $entry['start_date'],
+                'end_date'       => $entry['end_date'],
+                'attachments'    => $entry['attachments'],
+                'notes'          => 'Update masa berlaku No. ' . strtoupper($type)
+                    . ' (' . ($entry['number'] ?: '-') . ')',
+            ]);
+        }
     }
 
     public function destroy($id)
@@ -813,7 +958,7 @@ class ProductController extends Controller
             'brand.customer',
             'category',
             'formulation.sampleRequest.brand',
-            'formulation.specification',
+            'formulation.specification.packagingType',
             'formulation.procedures',
             'formulation.productApproval.signoffs',
             'formulation.productApproval.attachments',
@@ -821,7 +966,6 @@ class ProductController extends Controller
             'formulation.bpomProducts.nettos.uom',
             'formulation.bpomProducts.packagingTypes',
             'formulation.deliveryItems.delivery',
-            'formulation.purchaseOrderItems.purchaseOrder',
             'formulation.details.ingredientMaster',
             'formulation.details.function',
             'formulation.details.supplier',
@@ -845,7 +989,7 @@ class ProductController extends Controller
             'formulation.sampleRequest.appMech',
             'formulation.sampleRequest.creator',
             'formulation.sampleRequest.updater',
-            'formulation.specification',
+            'formulation.specification.packagingType',
             'formulation.procedures',
             'formulation.productApproval.signoffs.signedBy',
             'formulation.productApproval.attachments',
@@ -858,10 +1002,6 @@ class ProductController extends Controller
             'formulation.deliveryItems.delivery.customer',
             'formulation.deliveryItems.delivery.sender',
             'formulation.deliveryItems.formula',
-            'formulation.purchaseOrderItems.purchaseOrder.customer',
-            'formulation.purchaseOrderItems.purchaseOrder.statusOrder',
-            'formulation.purchaseOrderItems.purchaseOrder.creator',
-            'formulation.purchaseOrderItems.purchaseOrder.invoices.paymentLogs',
             'formulation.details.ingredientMaster.inciMaps.ingredientFunction',
             'formulation.details.function',
             'formulation.details.supplier',
@@ -875,6 +1015,11 @@ class ProductController extends Controller
         $html = '';
 
         switch ($step) {
+            case 'overview':
+                $product = Product::with(['brand.customer', 'category', 'formulation.bpomProducts', 'variants.uom'])->findOrFail($id);
+                $html = view('pages.admin.master_data.products.partials.monitoring-overview', compact('product'))->render();
+                break;
+
             case 'sample-request':
                 $data = $formula ? $formula->sampleRequest : null;
                 $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
@@ -898,11 +1043,17 @@ class ProductController extends Controller
             case 'product-approval':
                 $data = $formula ? $formula->productApproval : null;
                 $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                $response = ['html' => $html, 'print_url' => $data ? route('product-approvals.print', $data->id) : null];
                 break;
 
             case 'bpom':
                 $data = $formula ? $formula->bpomProducts : collect();
-                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data, 'product' => $product])->render();
+                break;
+
+            case 'halal':
+            case 'kemenkes':
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'product' => $product])->render();
                 break;
 
             case 'delivery':
@@ -911,12 +1062,134 @@ class ProductController extends Controller
                 break;
 
             case 'purchase-order':
-                $data = $formula ? $formula->purchaseOrderItems : collect();
-                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step, 'data' => $data])->render();
+                $html = view('pages.admin.master_data.products.partials.monitoring-detail', ['step' => $step])->render();
                 break;
         }
 
-        return response()->json(['html' => $html]);
+        return response()->json($response ?? ['html' => $html]);
+    }
+
+    public function monitoringPurchaseOrders(Request $request, $id)
+    {
+        Product::findOrFail($id);
+
+        $query = PurchaseOrder::query()
+            ->whereHas('items', function ($q) use ($id) {
+                $q->where('product_id', $id);
+            })
+            ->with('category')
+            ->withCount('invoices')
+            ->withSum('invoices', 'grand_total')
+            ->withSum('invoices', 'total_paid')
+            ->withSum('invoices', 'unpaid_balance');
+
+        $canViewPoPrices = auth()->user()->can('view purchase order prices');
+
+        return DataTables::eloquent($query)
+            ->addIndexColumn()
+            ->addColumn('expand', function () {
+                return '<span class="po-expand" style="cursor:pointer;user-select:none;"><i class="fa fa-chevron-right" style="color:#2c3e50;"></i></span>';
+            })
+            ->editColumn('po_number', function ($row) {
+                $no = $row->po_number ?? $row->order_number ?? '-';
+                return '<a href="' . route('purchase-orders-in.show', $row->id) . '" target="_blank" class="text-primary" style="font-weight:600;">' . e($no) . '</a>';
+            })
+            ->addColumn('po_category_display', fn($r) => e($r->category->name ?? '-'))
+            ->addColumn('invoice_count_display', fn($r) => (int) ($r->invoices_count ?? 0))
+            ->addColumn('grand_total_display', function ($row) use ($canViewPoPrices) {
+                if (!$canViewPoPrices) {
+                    return '<span class="text-muted">-</span>';
+                }
+                return 'Rp ' . number_format((float) ($row->invoices_sum_grand_total ?? 0), 0, ',', '.');
+            })
+            ->addColumn('total_paid_display', function ($row) use ($canViewPoPrices) {
+                if (!$canViewPoPrices) {
+                    return '<span class="text-muted">-</span>';
+                }
+                return 'Rp ' . number_format((float) ($row->invoices_sum_total_paid ?? 0), 0, ',', '.');
+            })
+            ->addColumn('unpaid_display', function ($row) use ($canViewPoPrices) {
+                if (!$canViewPoPrices) {
+                    return '<span class="text-muted">-</span>';
+                }
+                $sisa = (float) ($row->invoices_sum_unpaid_balance ?? 0);
+                if ($sisa <= 0) {
+                    return '<span class="text-success">LUNAS</span>';
+                }
+                return '<span class="text-danger">Rp ' . number_format($sisa, 0, ',', '.') . '</span>';
+            })
+            ->rawColumns([
+                'expand', 'po_number', 'po_category_display', 'invoice_count_display',
+                'grand_total_display', 'total_paid_display', 'unpaid_display',
+            ])
+            ->make(true);
+    }
+
+    public function monitoringPurchaseOrderInvoices(Request $request, $id, $poId)
+    {
+        Product::findOrFail($id);
+
+        $invoices = Invoice::where('po_id', $poId)->orderBy('created_at')->get();
+        $canViewInvoicePrices = auth()->user()->can('view purchase order price invoice');
+
+        if ($invoices->isEmpty()) {
+            return response('<div class="text-muted text-center" style="padding:6px;">Tidak ada invoice untuk PO ini.</div>');
+        }
+
+        $html = '<table class="table table-condensed table-bordered table-striped" style="margin:0;width:100%;background:#fff;">'
+              . '<thead><tr class="active">'
+              . '<th style="width:4%;text-align:center;">No</th>'
+              . '<th>No. Invoice</th>'
+              . '<th>Tipe</th>'
+              . '<th style="text-align:right;">Grand Total</th>'
+              . '<th style="text-align:right;">Dibayar</th>'
+              . '<th style="text-align:right;">Sisa</th>'
+              . '</tr></thead><tbody>';
+
+        $i = 1;
+        foreach ($invoices as $inv) {
+            $sisa = (float) $inv->unpaid_balance;
+            $tgl  = $inv->created_at ? $inv->created_at->format('d/m/Y') : '-';
+
+            $html .= '<tr>'
+                . '<td style="text-align:center;">' . $i++ . '</td>'
+                . '<td><a href="' . route('invoices.show', $inv->id) . '" target="_blank" class="text-primary" style="font-weight:600;">' . e($inv->invoice_no ?? '-') . '</a><br><small class="text-muted">' . $tgl . '</small></td>'
+                . '<td>' . e($inv->type ?? '-') . '</td>';
+
+            if (!$canViewInvoicePrices) {
+                $html .= '<td class="text-muted" style="text-align:right;">-</td>'
+                      . '<td class="text-muted" style="text-align:right;">-</td>'
+                      . '<td class="text-muted" style="text-align:right;">-</td>';
+            } else {
+                $html .= '<td style="text-align:right;">Rp ' . number_format((float) $inv->grand_total, 0, ',', '.') . '</td>'
+                    . '<td style="text-align:right;">Rp ' . number_format((float) $inv->total_paid, 0, ',', '.') . '</td>'
+                    . '<td style="text-align:right;">' . ($sisa <= 0 ? '<span class="text-success">LUNAS</span>' : '<span class="text-danger">Rp ' . number_format($sisa, 0, ',', '.') . '</span>') . '</td>';
+            }
+
+            $html .= '</tr>';
+        }
+
+        $html .= '</tbody></table>';
+
+        return response($html);
+    }
+
+    public function monitoringProductHistory(Request $request, $id, $type)
+    {
+        Product::findOrFail($id);
+
+        $type = in_array($type, ['bpom', 'halal', 'kemenkes'], true) ? $type : 'bpom';
+        $column = 'no_' . $type;
+
+        $histories = ProductHistory::with('changedBy')
+            ->where('product_id', $id)
+            ->whereNotNull($column)
+            ->where($column, '!=', '')
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->appends($request->query());
+
+        return view('pages.admin.master_data.products.partials.monitoring-product-history', compact('histories', 'type'))->render();
     }
 
     public function getBpomByFormula(Request $request)

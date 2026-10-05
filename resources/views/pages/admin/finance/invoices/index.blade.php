@@ -7,12 +7,16 @@
             <div class="panel-heading">
                 <h3 class="panel-title">Data Invoices</h3>
                 <div class="pull-right" style="margin-top: -25px;">
-                    <a href="{{ route('invoices.create') }}" class="btn btn-primary">
-                        <i class="fa fa-plus"></i> Buat Invoice
-                    </a>
-                    <button type="button" class="btn btn-success" data-toggle="modal" data-target="#modalExportExcel">
-                        <i class="fa fa-file-excel-o"></i> Export Excel
-                    </button>
+                    @can('create invoices')
+                        <a href="{{ route('invoices.create') }}" class="btn btn-primary">
+                            <i class="fa fa-plus"></i> Buat Invoice
+                        </a>
+                    @endcan
+                    @can('export invoices')
+                        <button type="button" class="btn btn-success" data-toggle="modal" data-target="#modalExportExcel">
+                            <i class="fa fa-file-excel-o"></i> Export Excel
+                        </button>
+                    @endcan
                 </div>
             </div>
             <div class="panel-body">

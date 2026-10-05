@@ -2,18 +2,27 @@
 
 namespace App\Http\Controllers\Admin\Ppic;
 
+use App\Enums\ProductionCategory;
 use App\Fpdf\CatatanPengolahanBatchCalculatorFpdf;
+use App\Fpdf\CatatanPengolahanSampleCalculatorFpdf;
 use App\Fpdf\ProduksiRencanaPrintFpdf;
 use App\Http\Controllers\Controller;
 use App\Models\Formula;
+use App\Models\FormulaSpecification;
 use App\Models\IngredientsTechnical;
+use App\Models\IngredientBreakdown;
+use App\Models\IngredientMaster;
 use App\Models\KopBatchRecord;
+use App\Models\ProductionKopBatchRecord;
+use App\Models\PackagingType;
 use App\Models\PpicMaterialCheck;
 use App\Models\PpicPackagingCheck;
 use App\Models\PpicPackagingCheckDetail;
 use App\Models\Production;
+use App\Models\ProductionCalculationHistory;
 use App\Models\ProductionItem;
 use App\Models\ProductionPoItem;
+use App\Models\Product;
 use App\Models\ResourceMachine;
 use App\Models\Stock;
 use App\Models\StockReserve;
@@ -23,6 +32,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 
 class ProduksiController extends Controller
@@ -44,6 +54,7 @@ class ProduksiController extends Controller
                     'pi.*',
                     'p.production_no',
                     'p.netto as production_netto',
+                    'p.category',
                     'p.qty_po as production_qty_po',
                     'p.qty_production as production_qty_production',
                     'p.total_production as production_total_production',
@@ -68,6 +79,9 @@ class ProduksiController extends Controller
                     'u.symbol as uom_symbol',
                     'mc.machine_name as batch_machine_name',
                     'mp.machine_name as prod_machine_name',
+                    'pt.package_name as packaging_name',
+                    'fs.packaging_type_id',
+                    DB::raw('COALESCE(p.formula_id, c.formula_id) as resolved_formula_id'),
                     DB::raw('(SELECT po2.po_number FROM t_production_po_items ppi JOIN t_purchase_orders po2 ON ppi.po_id = po2.id WHERE ppi.production_id = p.id LIMIT 1) as multi_po_number'),
                 ])
                 ->from('t_production_items as pi')
@@ -85,6 +99,11 @@ class ProduksiController extends Controller
                 ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
                 ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
                 ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
+                ->leftJoin('t_formula_specification as fs', function ($j) {
+                    $j->on('f.id', '=', 'fs.formula_id')
+                      ->whereRaw('fs.id = (SELECT fs2.id FROM t_formula_specification fs2 WHERE fs2.formula_id = f.id ORDER BY (fs2.packaging_type_id IS NULL) ASC, fs2.id ASC LIMIT 1)');
+                })
+                ->leftJoin('m_packaging_type as pt', 'fs.packaging_type_id', '=', 'pt.id')
                 ->orderByRaw('CASE WHEN pi.production_date IS NULL THEN 0 ELSE 1 END')
                 ->orderByDesc('pi.created_at');
 
@@ -146,6 +165,7 @@ class ProduksiController extends Controller
                         $overhead = '<br><small class="text-muted">OH: ' . $ohVal . ' ' . $suffix . '</small>';
                     }
                     return '<div style="line-height:1.6">'
+                        . ($pi->category === 'sample' ? '<span style="background:#f39c12;color:#fff;padding:2px 8px;border-radius:3px;font-size:10px;font-weight:bold;margin-bottom:2px;display:inline-block;">SAMPLE</span><br>' : '')
                         . '<strong>' . $poNumber . '</strong>'
                         . '<br><small class="text-muted">Qty PO: ' . $fmtQty($qtyPo) . ' pcs</small>'
                         . $overhead
@@ -163,9 +183,17 @@ class ProduksiController extends Controller
                 })
                 ->addColumn('setup_produksi', function($pi) {
                     $mesin = $pi->batch_machine_name ?? $pi->prod_machine_name ?? '-';
+                    $kemasan = '<div style="margin-top:4px;">'
+                        . '<select class="form-control input-sm kemasan-select" data-id="' . $pi->id . '" style="width:100%;">'
+                        . '<option value="">-- Pilih Kemasan --</option>';
+                    if ($pi->packaging_type_id) {
+                        $kemasan .= '<option value="' . $pi->packaging_type_id . '" selected>' . e($pi->packaging_name ?? '-') . '</option>';
+                    }
+                    $kemasan .= '</select></div>';
                     return '<div style="line-height:1.6">'
                         . '<strong>' . $pi->batch_no . '</strong>'
                         . '<br><small class="text-muted"><i class="fa fa-cog"></i> ' . $mesin . '</small>'
+                        . $kemasan
                         . '</div>';
                 })
                 ->addColumn('informasi_produksi', function($pi) use ($fmtQty) {
@@ -228,7 +256,7 @@ class ProduksiController extends Controller
                     $btn .= '<button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown"><i class="fa fa-cog"></i> Aksi <span class="caret"></span></button>';
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
                     $btn .= '<li><a href="'. route('ppic.produksi.show-item', $pi) .'"><i class="fa fa-eye"></i> Lihat Detail</a></li>';
-                    $btn .= '<li><a href="'. route('ppic.produksi.edit', $pi->production_id) .'"><i class="fa fa-edit"></i> Edit</a></li>';
+                    $btn .= '<li><a href="'. (($pi->category ?? 'finished_goods') === 'sample' ? route('ppic.produksi.sample-edit', $pi->production_id) : route('ppic.produksi.edit', $pi->production_id)) .'"><i class="fa fa-edit"></i> Edit</a></li>';
                     if ($pi->status === 'pending') {
                         $btn .= '<li class="divider"></li>';
                         $btn .= '<li><a href="javascript:void(0)" class="btn-delete-item" data-id="'. $pi->id .'" data-delete-url="'. route('ppic.produksi.destroy-item', $pi->id) .'"><i class="fa fa-trash" style="color:#d9534f;"></i> Hapus</a></li>';
@@ -343,6 +371,7 @@ class ProduksiController extends Controller
                     'u.symbol as uom_symbol',
                     'mc.machine_name as batch_machine_name',
                     'mp.machine_name as prod_machine_name',
+                    'pt.package_name as packaging_name',
                     'pn.status as penimbangan_status',
                     'pn.status_qc as penimbangan_status_qc',
                 ])
@@ -361,6 +390,11 @@ class ProduksiController extends Controller
                 ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
                 ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
                 ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
+                ->leftJoin('t_formula_specification as fs', function ($j) {
+                    $j->on('f.id', '=', 'fs.formula_id')
+                      ->whereRaw('fs.id = (SELECT fs2.id FROM t_formula_specification fs2 WHERE fs2.formula_id = f.id ORDER BY (fs2.packaging_type_id IS NULL) ASC, fs2.id ASC LIMIT 1)');
+                })
+                ->leftJoin('m_packaging_type as pt', 'fs.packaging_type_id', '=', 'pt.id')
                 ->leftJoin('t_penimbangan as pn', 'pn.production_item_id', '=', 'pi.id')
                 ->where(function($q) {
                     $q->where('pi.status', 'in_progress')
@@ -422,9 +456,11 @@ class ProduksiController extends Controller
                 })
                 ->addColumn('setup_produksi', function($pi) {
                     $mesin = $pi->batch_machine_name ?? $pi->prod_machine_name ?? '-';
+                    $kemasan = $pi->packaging_name ? '<br><small class="text-muted"><i class="fa fa-archive"></i> ' . e($pi->packaging_name) . '</small>' : '';
                     return '<div style="line-height:1.6">'
                         . '<strong>' . $pi->batch_no . '</strong>'
                         . '<br><small class="text-muted"><i class="fa fa-cog"></i> ' . $mesin . '</small>'
+                        . $kemasan
                         . '</div>';
                 })
                 ->addColumn('jumlah_produksi', function($pi) use ($fmtQty) {
@@ -568,6 +604,7 @@ class ProduksiController extends Controller
             'machine_id' => 'nullable|exists:m_resource_machine,id',
             'warehouse_id' => 'nullable|exists:m_warehouse,id',
             'notes' => 'nullable|string',
+            'category' => ['sometimes', 'required', Rule::enum(ProductionCategory::class)],
             'items' => 'required|array|min:1',
             'items.*.batch_no' => 'required|string',
             'items.*.qty' => 'required|numeric|min:0',
@@ -599,6 +636,7 @@ class ProduksiController extends Controller
 
         $validated['production_no'] = $this->generateProductionNo();
         $validated['created_by'] = Auth::id();
+        $validated['category'] = $request->input('category') ?? ProductionCategory::FinishedGoods->value;
 
         $poQtySum = collect($validated['po_items'])->sum('qty');
         $validated['qty_po'] = $poQtySum;
@@ -630,8 +668,24 @@ class ProduksiController extends Controller
             ]);
         }
 
+        // Auto-link ProductionItems to active KopBatchRecords
+        $this->linkProductionItemsToKopRecords($production);
+
         return redirect()->route('ppic.produksi.show', $production->id)
             ->with('success', 'Produksi ' . $validated['production_no'] . ' berhasil dibuat.');
+    }
+
+    public function sampleCreate()
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.create'), 403);
+        $machines = ResourceMachine::where('status', 'Active')
+            ->where('process_type', 'Mixing')
+            ->orderBy('machine_name')
+            ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
+
+        $page = 'PPIC - Rencana Produksi Sample';
+        $isSample = true;
+        return view('pages.admin.ppic.produksi.create', compact('page', 'machines', 'isSample'));
     }
 
     public function show(Production $production)
@@ -667,6 +721,16 @@ class ProduksiController extends Controller
     }
 
     public function edit(Production $production)
+    {
+        return $this->renderEdit($production, false);
+    }
+
+    public function sampleEdit(Production $production)
+    {
+        return $this->renderEdit($production, true);
+    }
+
+    protected function renderEdit(Production $production, bool $isSample)
     {
         abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
         $production->load([
@@ -749,8 +813,8 @@ class ProduksiController extends Controller
             ];
         })->values();
 
-        $page = 'PPIC - Edit Produksi';
-        return view('pages.admin.ppic.produksi.edit', compact('page', 'production', 'kgFactor', 'uomSymbol', 'machines', 'poItemsData'));
+        $page = $isSample ? 'PPIC - Edit Produksi Sample' : 'PPIC - Edit Produksi';
+        return view('pages.admin.ppic.produksi.edit', compact('page', 'production', 'kgFactor', 'uomSymbol', 'machines', 'poItemsData', 'isSample'));
     }
 
     public function removePoItem(Request $request, Production $production)
@@ -965,6 +1029,9 @@ class ProduksiController extends Controller
         // Delete batch items not in the updated list
         $production->items()->whereNotIn('id', $updatedIds)->delete();
 
+        // Link any new items to KopBatchRecords
+        $this->linkProductionItemsToKopRecords($production);
+
         return redirect()->route('ppic.produksi.index')
             ->with('success', 'Produksi ' . $production->production_no . ' berhasil diperbarui.');
     }
@@ -1011,8 +1078,15 @@ class ProduksiController extends Controller
             $formula = $check?->formula ?? $prod?->formula;
             $formulaDetails = $formula ? $formula->details()->with('ingredientMaster', 'supplier')->get() : collect();
 
-            // Load all non-cancelled StockReserves grouped by ingredient_master_id
-            $reserves = $check->reserves()->where('status', '!=', 'Cancelled')
+            // Collect ALL check IDs from production (merged batches may have multiple checks)
+            $allCheckIds = collect();
+            if ($prod?->check_id) $allCheckIds->push($prod->check_id);
+            $prod->poItems->each(fn($pi) => $allCheckIds->push($pi->check_id));
+            $allCheckIds = $allCheckIds->filter()->unique()->values()->toArray();
+
+            // Load all non-cancelled StockReserves from ALL checks grouped by ingredient_master_id
+            $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
+                ->where('status', '!=', 'Cancelled')
                 ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom', 'stock.originalUom')
                 ->get();
             $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
@@ -1029,28 +1103,37 @@ class ProduksiController extends Controller
                 ->where('qty_actual', '>', 0)
                 ->pluck('qty_actual', 'stock_id');
 
-            // Per-detail batch rows keyed by formula detail ID
+            // Per-detail batch rows keyed by formula detail ID — merge by batch_number
             foreach ($formulaDetails as $fd) {
                 $ingId = $fd->ingredient_master_id;
                 $ingReserves = $reservesByIng->get($ingId, collect());
-                $rows = $ingReserves->map(function ($r) use ($ingId, $unlimitedIngIds, $weighedByStock) {
-                    $s = $r->stock;
+                $grouped = $ingReserves->groupBy(fn($r) => $r->stock?->batch_number ?? '-');
+                $rows = $grouped->map(function ($group) use ($ingId, $unlimitedIngIds, $weighedByStock) {
+                    $first = $group->first();
+                    $s = $first->stock;
                     $origSymbol = $s?->originalUom?->symbol ?? 'gr';
                     $origTotal  = (float)($s?->original_qty ?? 0);
                     $convTotal  = (float)($s?->converted_qty ?? 1);
                     $origAvail  = $convTotal > 0 ? round(($origTotal / $convTotal) * (float)($s?->qty_available ?? 0), 3) : 0;
+                    $totalQty   = $group->sum(fn($r) => (float)($r->qty_number ?? 0));
+                    $reserveIds = $group->pluck('id')->filter()->values()->toArray();
+                    $totalWeighed = 0;
+                    foreach ($group as $r) {
+                        $totalWeighed += (float)($weighedByStock->get($r->stock_id) ?? 0);
+                    }
                     return [
                         'batch_no'        => $s?->batch_number ?? '-',
-                        'qty'             => (float)($r->qty_number ?? 0),
-                        'stock_id'        => $r->stock_id,
-                        'reserve_id'      => $r->id,
+                        'qty'             => $totalQty,
+                        'stock_id'        => $first->stock_id,
+                        'reserve_id'      => count($reserveIds) === 1 ? $reserveIds[0] : null,
+                        'reserve_ids'     => $reserveIds,
                         'qty_available'   => (float)($s?->qty_available ?? 0),
                         'qty_total'       => (float)($s?->qty_total ?? 0),
                         'orig_available'  => $origAvail,
                         'orig_total'      => $origTotal,
                         'orig_uom_symbol' => $origSymbol,
                         'is_unlimited'    => in_array($ingId, $unlimitedIngIds),
-                        'weighed_qty'     => (float)($weighedByStock->get($r->stock_id) ?? 0),
+                        'weighed_qty'     => $totalWeighed,
                     ];
                 })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
                   ->values()
@@ -1084,7 +1167,10 @@ class ProduksiController extends Controller
                             $totalAvail += (float) ($stockAvail->get($ti->id) ?? 0);
                         }
                     }
-                    $kebutuhan = round((float) ($check->total_produksi ?? 0) * (float) $fd->percentage / 100, 3);
+                    $totalProduksiGram = (float) ($prod->total_production ?? 0) > 0
+                        ? (float) $prod->total_production
+                        : (float) ($item->qty ?? 0);
+                    $kebutuhan = round($totalProduksiGram * (float) $fd->percentage / 100, 3);
                     $detailBatchRows[$fd->id] = [[
                         'batch_no'        => '-',
                         'qty'             => 0,
@@ -1105,6 +1191,11 @@ class ProduksiController extends Controller
 
             // Determine consumed reserves (sudah diturunkan ke gudang)
             $allReserveIds = collect($allBatchItems)->pluck('reserve_id')->filter()->unique()->values()->toArray();
+            // Also collect all reserve_ids from merged groups (reserve_ids array)
+            $allReserveIdsMerged = collect($allBatchItems)
+                ->flatMap(fn($item) => isset($item['reserve_ids']) ? $item['reserve_ids'] : ($item['reserve_id'] ? [$item['reserve_id']] : []))
+                ->filter()->unique()->values()->toArray();
+            $allReserveIds = array_unique(array_merge($allReserveIds, $allReserveIdsMerged));
             if (count($allReserveIds)) {
                 $consumedReserves = \App\Models\StockReserve::whereIn('id', $allReserveIds)
                     ->where('status', 'Consumed')
@@ -1123,6 +1214,37 @@ class ProduksiController extends Controller
                     }
                 }
             }
+
+            // Apply merged consumed qty to batch rows (sum all reserves in each group)
+            foreach ($allBatchItems as &$batchItem) {
+                $rids = $batchItem['reserve_ids'] ?? ($batchItem['reserve_id'] ? [$batchItem['reserve_id']] : []);
+                $totalConsumed = 0;
+                foreach ($rids as $rid) {
+                    if (isset($consumedQtyMap[(int) $rid])) {
+                        $totalConsumed += $consumedQtyMap[(int) $rid];
+                    }
+                }
+                if ($totalConsumed > 0) {
+                    $batchItem['_consumed_qty'] = $totalConsumed;
+                }
+            }
+            unset($batchItem);
+
+            foreach ($detailBatchRows as &$rows) {
+                foreach ($rows as &$row) {
+                    $rids = $row['reserve_ids'] ?? ($row['reserve_id'] ? [$row['reserve_id']] : []);
+                    $totalConsumed = 0;
+                    foreach ($rids as $rid) {
+                        if (isset($consumedQtyMap[(int) $rid])) {
+                            $totalConsumed += $consumedQtyMap[(int) $rid];
+                        }
+                    }
+                    if ($totalConsumed > 0) {
+                        $row['_consumed_qty'] = $totalConsumed;
+                    }
+                }
+            }
+            unset($row, $rows);
         }
 
         $page = 'PPIC - Detail Batch';
@@ -1177,8 +1299,7 @@ class ProduksiController extends Controller
         $mapped = $checks->getCollection()->filter(function ($c) use ($unlimitedMasterIds) {
             $oldProduced = $c->productions()->sum('qty_production');
             $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');
-            $remaining = $c->qty_produksi - $oldProduced - $pivotProduced;
-            if ($remaining <= 0) return false;
+            $remaining = (float) $c->qty_produksi - (float) $oldProduced - (float) $pivotProduced;
 
             $formulaDetails = $c->formula->details ?? collect();
             $totalIngredients = $formulaDetails->count();
@@ -1193,7 +1314,9 @@ class ProduksiController extends Controller
             $cukupCount = $bookedIngredientIds->merge($checkUnlimited)->unique()->count();
             $pct = $cukupCount / $totalIngredients;
 
-            return $pct >= 0.6;
+            // Tampilkan check yang sudah habis (sisa 0) juga, ditandai di front-end.
+            // Check yang masih punya sisa hanya muncul jika booking bahan >= 60%.
+            return ($remaining <= 0) || $pct >= 0.6;
         })->map(function ($c) use ($unlimitedMasterIds) {
             $oldProduced = $c->productions()->sum('qty_production');
             $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');
@@ -1231,6 +1354,8 @@ class ProduksiController extends Controller
                 'uom_id' => $c->uom_id,
                 'qty_po' => $c->poItem->qty ?? 0,
                 'qty_remaining' => $qty,
+                'remaining' => (float) $remaining,
+                'is_exhausted' => (float) $remaining <= 0,
                 'qty_prod' => $c->qty_produksi,
                 'po_id' => $c->po_id,
                 'po_item_id' => $c->po_item_id,
@@ -1326,6 +1451,49 @@ class ProduksiController extends Controller
         return response()->json(['success' => true, 'message' => 'Rencana produksi berhasil diperbarui.']);
     }
 
+    public function packagingOptions()
+    {
+        $items = PackagingType::where('type', 'Primary Master')
+            ->where('is_active', true)
+            ->orderBy('package_name')
+            ->get(['id', 'package_name']);
+
+        return response()->json([
+            'results' => $items->map(fn($p) => ['id' => $p->id, 'text' => $p->package_name]),
+        ]);
+    }
+
+    public function updatePackaging(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        $request->validate([
+            'packaging_type_id' => 'nullable|exists:m_packaging_type,id',
+        ]);
+
+        $item = ProductionItem::with(['production.check'])->findOrFail($id);
+        $formulaId = $item->production->formula_id ?? $item->production->check?->formula_id;
+        if (!$formulaId) {
+            return response()->json(['message' => 'Formula tidak ditemukan pada produksi ini.'], 422);
+        }
+
+        $spec = FormulaSpecification::firstOrNew(['formula_id' => $formulaId]);
+        if (!$spec->exists) {
+            $spec->dev_rnd_date = now()->toDateString();
+            $spec->status = 'process';
+        }
+        $spec->packaging_type_id = $request->packaging_type_id ?: null;
+        $spec->save();
+
+        $name = $request->packaging_type_id ? optional(PackagingType::find($request->packaging_type_id))->package_name : null;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kemasan berhasil diperbarui.',
+            'packaging_type_id' => $spec->packaging_type_id,
+            'packaging_name' => $name,
+        ]);
+    }
+
     public function updateNotes(Request $request, $id)
     {
         abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
@@ -1418,7 +1586,7 @@ class ProduksiController extends Controller
 
         $kop = KopBatchRecord::with([
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        ])->where('is_active', true)->where('type', 'batch_weighing_record')->latest()->first();
 
         $items->load([
             'production.formula.specification.packagingType',
@@ -1426,6 +1594,10 @@ class ProduksiController extends Controller
             'production.check.formula.details.supplier',
             'production.check.reserves.stock.ingredientTechnical.ingredientMaster',
             'production.check.reserves.stock.uom',
+            'production.poItems.check.formula.details.ingredientMaster',
+            'production.poItems.check.formula.details.supplier',
+            'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
+            'production.poItems.check.reserves.stock.uom',
             'production.poItems.check.purchaseOrder',
         ]);
 
@@ -1474,6 +1646,166 @@ class ProduksiController extends Controller
         }
 
         $pdf = new \App\Fpdf\CatatanPengolahanBatchFpdf(
+            $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
+        );
+
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
+    public function printCatatanPengolahanBatchV2(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $kop = KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
+
+        $batchNo = $request->query('batch');
+        $item = null;
+        if ($batchNo) {
+            $item = ProductionItem::with([
+                'production.product.brand',
+                'production.formula.specification.packagingType',
+                'production.formula.details.ingredientMaster',
+                'production.formula.procedures',
+                'production.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.check.reserves.stock.uom',
+                'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.poItems.check.reserves.stock.uom',
+                'uom',
+            ])->where('batch_no', $batchNo)->first();
+        }
+
+        $pdf = new \App\Fpdf\CatatanPengolahanBatchFpdfV2(
+            $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
+        );
+
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
+    public function printPemeriksaanKesiapanBatch(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $kop = KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+        ])->where('is_active', true)->where('type', 'facility_readiness_checklist')->latest()->first();
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
+
+        $batchNo = $request->query('batch');
+        $item = null;
+        if ($batchNo) {
+            $item = ProductionItem::with([
+                'production.product.brand',
+                'production.formula.specification.packagingType',
+                'production.formula.details.ingredientMaster',
+                'production.formula.procedures',
+                'production.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.check.reserves.stock.uom',
+                'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.poItems.check.reserves.stock.uom',
+                'uom',
+            ])->where('batch_no', $batchNo)->first();
+        }
+
+        $pdf = new \App\Fpdf\PemeriksaanKesiapanSaranaBatchFpdf(
+            $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
+        );
+
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
+    public function printCatatanPengkajianBatch(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $kop = KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+        ])->where('is_active', true)->where('type', 'batch_review_record')->latest()->first();
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
+
+        $batchNo = $request->query('batch');
+        $item = null;
+        if ($batchNo) {
+            $item = ProductionItem::with([
+                'production.product.brand',
+                'production.formula.specification.packagingType',
+                'production.formula.details.ingredientMaster',
+                'production.formula.procedures',
+                'production.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.check.reserves.stock.uom',
+                'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.poItems.check.reserves.stock.uom',
+                'uom',
+            ])->where('batch_no', $batchNo)->first();
+        }
+
+        $pdf = new \App\Fpdf\CatatanPengkajianBatchFpdf(
+            $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
+        );
+
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
+    public function printCatatanInspeksiJalurPengemasan(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $kop = KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+        ])->where('is_active', true)->where('type', 'packaging_line_inspection')->latest()->first();
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
+
+        $batchNo = $request->query('batch');
+        $item = null;
+        if ($batchNo) {
+            $item = ProductionItem::with([
+                'production.product.brand',
+                'production.formula.specification.packagingType',
+                'production.formula.details.ingredientMaster',
+                'production.formula.procedures',
+                'production.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.check.reserves.stock.uom',
+                'production.poItems.check.reserves.stock.ingredientTechnical.ingredientMaster',
+                'production.poItems.check.reserves.stock.uom',
+                'uom',
+            ])->where('batch_no', $batchNo)->first();
+        }
+
+        $pdf = new \App\Fpdf\CatatanInspeksiJalurPengemasanFpdf(
             $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
         );
 
@@ -1621,8 +1953,18 @@ class ProduksiController extends Controller
         $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
         $approvedBySignature = $kop?->approvedBy?->employee?->signature;
 
+        $product = Product::with('brand')
+            ->where('formulation_id', $formula->id)
+            ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+            ->first();
+
+        $productName = $product?->name ?? '';
+        $productBrand = $product?->brand?->brand_name ?? '';
+
         $data = [
             'formula' => $formula,
+            'product_name' => $productName,
+            'product_brand' => $productBrand,
             'qty' => $qtyProduksi,
             'netto' => $nettoProduk,
             'total_produksi' => $totalProduksi,
@@ -1642,13 +1984,203 @@ class ProduksiController extends Controller
         ]);
     }
 
+    public function printCatatanPengolahanSampleCalculator(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $request->validate([
+            'formula_id' => 'required|exists:t_formula,id',
+            'qty_produksi' => 'required|numeric|min:0.001',
+            'netto' => 'required|numeric|min:0.001',
+            'overhead_type' => 'in:Persentase,Nominal,None',
+            'overhead_value' => 'numeric|min:0',
+            'no_batch' => 'nullable|string|max:50',
+            'keterangan' => 'nullable|string|max:500',
+        ]);
+
+        $formula = Formula::with([
+            'specification.packagingType',
+            'details.ingredientMaster',
+            'procedures',
+        ])->findOrFail($request->formula_id);
+
+        $nettoProduk = (float) $request->netto;
+        $qtyProduksi = (float) $request->qty_produksi;
+        $overheadType = $request->overhead_type ?? 'None';
+        $overheadValue = (float) ($request->overhead_value ?? 0);
+
+        $totalProduksi = $this->service->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
+        $materialNeeds = $this->service->checkStockAvailability($this->service->calculateMaterialNeeds($formula->details, $totalProduksi));
+
+        $today = \Carbon\Carbon::today()->toDateString();
+
+        $stockBatches = Stock::where('status_qc', 'Release')
+            ->where('item_type', 'IngredientsTechnical')
+            ->where(function ($q) use ($today) {
+                $q->whereNull('expiry_date')
+                  ->orWhere('expiry_date', '>=', $today);
+            })
+            ->whereHas('ingredientTechnical', function ($q) use ($materialNeeds) {
+                $q->whereIn('ingredient_master_id', $materialNeeds->pluck('ingredient_master_id'));
+            })
+            ->get()
+            ->filter(fn($s) => (float) $s->qty_available > 0)
+            ->groupBy(fn($s) => $s->ingredientTechnical->ingredient_master_id)
+            ->map(function ($group) {
+                return $group->map(fn($s) => [
+                    'batch_number' => $s->batch_number ?? '-',
+                    'qty_available' => (float) $s->qty_available,
+                ])->values()->toArray();
+            });
+
+        $kop = KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
+
+        $product = Product::with('brand')
+            ->where('formulation_id', $formula->id)
+            ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+            ->first();
+
+        $productName = $product?->name ?? '';
+        $productBrand = $product?->brand?->brand_name ?? '';
+
+        $data = [
+            'formula' => $formula,
+            'product_name' => $productName,
+            'product_brand' => $productBrand,
+            'qty' => $qtyProduksi,
+            'netto' => $nettoProduk,
+            'total_produksi' => $totalProduksi,
+            'batch_no' => $request->input('no_batch'),
+            'keterangan' => $request->input('keterangan'),
+            'batches_by_ingredient' => $stockBatches,
+        ];
+
+        $pdf = new CatatanPengolahanSampleCalculatorFpdf(
+            $kop, $data, $preparedBySignature, $reviewedBySignature, $approvedBySignature
+        );
+
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
+    public function printCatatanPengolahanSampleList(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $items = $this->buildPrintQuery($request)->get();
+
+        if ($items->isEmpty()) {
+            abort(404, 'Tidak ada data produksi untuk filter ini.');
+        }
+
+        $kop = KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
+        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+
+        $preparedBySignature = $kop?->preparedBy?->employee?->signature;
+        $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
+        $approvedBySignature = $kop?->approvedBy?->employee?->signature;
+
+        $today = \Carbon\Carbon::today()->toDateString();
+
+        $datasets = [];
+        foreach ($items->groupBy('production_id') as $productionId => $group) {
+            $first = $group->first();
+
+            $prod = Production::with(['check', 'poItems.check'])->find($productionId);
+            if (!$prod) continue;
+
+            $check = $prod->check ?? $prod->poItems->first()?->check;
+            $formula = $check?->formula ?? $prod->formula;
+            if (!$formula) continue;
+
+            $formula->loadMissing([
+                'specification.packagingType',
+                'details.ingredientMaster',
+                'procedures',
+            ]);
+
+            $nettoProduk = (float) ($prod->netto ?? $first->production_netto ?? 0);
+            $qtyProduksi = (float) ($prod->qty_production ?? $first->production_qty_production ?? 0);
+            $overheadType = $check?->overhead_type ?? 'None';
+            $overheadValue = (float) ($check?->overhead_value ?? 0);
+
+            $totalProduksi = $this->service->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
+            $materialNeeds = $this->service->checkStockAvailability($this->service->calculateMaterialNeeds($formula->details, $totalProduksi));
+
+            $stockBatches = Stock::where('status_qc', 'Release')
+                ->where('item_type', 'IngredientsTechnical')
+                ->where(function ($q) use ($today) {
+                    $q->whereNull('expiry_date')
+                      ->orWhere('expiry_date', '>=', $today);
+                })
+                ->whereHas('ingredientTechnical', function ($q) use ($materialNeeds) {
+                    $q->whereIn('ingredient_master_id', $materialNeeds->pluck('ingredient_master_id'));
+                })
+                ->get()
+                ->filter(fn($s) => (float) $s->qty_available > 0)
+                ->groupBy(fn($s) => $s->ingredientTechnical->ingredient_master_id)
+                ->map(function ($batchGroup) {
+                    return $batchGroup->map(fn($s) => [
+                        'batch_number' => $s->batch_number ?? '-',
+                        'qty_available' => (float) $s->qty_available,
+                    ])->values()->toArray();
+                });
+
+            $product = Product::with('brand')
+                ->where('formulation_id', $formula->id)
+                ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+                ->first();
+
+            $batchNo = $group->pluck('batch_no')->filter()->unique()->implode(', ');
+
+            $datasets[] = [
+                'formula' => $formula,
+                'product_name' => $product?->name ?? $first->product_name ?? '',
+                'product_brand' => $product?->brand?->brand_name ?? $first->brand_name ?? '',
+                'qty' => $qtyProduksi,
+                'netto' => $nettoProduk,
+                'total_produksi' => $totalProduksi,
+                'batch_no' => $batchNo ?: ($request->query('batch') ?? ''),
+                'keterangan' => $group->pluck('notes')->filter()->unique()->implode(', '),
+                'batches_by_ingredient' => $stockBatches,
+            ];
+        }
+
+        if (empty($datasets)) {
+            abort(404, 'Tidak ada produksi dengan data formula yang lengkap.');
+        }
+
+        $pdf = new CatatanPengolahanSampleCalculatorFpdf(
+            $kop, $datasets[0], $preparedBySignature, $reviewedBySignature, $approvedBySignature
+        );
+
+        $content = $pdf->build($datasets);
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
     protected function buildPrintQuery(Request $request)
     {
         return ProductionItem::query()->setEagerLoads([])
             ->select([
                 'pi.*',
-                'p.production_no',
-                'p.netto as production_netto',
+'p.production_no',
+                    'p.netto as production_netto',
+                    'p.category',
                 'p.qty_po as production_qty_po',
                 'p.qty_production as production_qty_production',
                 'p.total_production as production_total_production',
@@ -1670,6 +2202,7 @@ class ProduksiController extends Controller
                 'u.symbol as uom_symbol',
                 'mc.machine_name as batch_machine_name',
                 'mp.machine_name as prod_machine_name',
+                DB::raw('COALESCE(p.formula_id, c.formula_id) as resolved_formula_id'),
             ])
             ->from('t_production_items as pi')
             ->join('t_production as p', 'pi.production_id', '=', 'p.id')
@@ -1684,8 +2217,8 @@ class ProduksiController extends Controller
             })
             ->leftJoin('m_products as prod', 'p.product_id', '=', 'prod.id')
             ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
-            ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
-            ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
+                ->leftJoin('m_resource_machine as mc', 'pi.machine_id', '=', 'mc.id')
+                ->leftJoin('m_resource_machine as mp', 'p.machine_id', '=', 'mp.id')
             ->orderBy('pi.created_at')
 
             ->when($request->filled('date_start'), fn($q) => $q->where('pi.production_date', '>=', $request->date_start))
@@ -1781,14 +2314,21 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
-        $page = 'PPIC - Calculate Production';
+        $page = 'PPIC - Kalkulator Production';
 
         $formulas = Formula::with('customer', 'formulator')
             ->where('status', 'release')
             ->orderByDesc('created_at')
             ->get();
 
-        return view('pages.admin.ppic.produksi.calculate-production', compact('page', 'formulas'));
+        $productNameByFormula = Product::select('formulation_id', 'name', 'status')
+            ->whereIn('formulation_id', $formulas->pluck('id'))
+            ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+            ->get()
+            ->unique('formulation_id')
+            ->pluck('name', 'formulation_id');
+
+        return view('pages.admin.ppic.produksi.calculate-production', compact('page', 'formulas', 'productNameByFormula'));
     }
 
 
@@ -1881,5 +2421,225 @@ class ProduksiController extends Controller
         ]);
     }
 
-    
+    public function storeProductionCalculationHistory(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $request->validate([
+            'formula_id' => 'required|exists:t_formula,id',
+            'qty_produksi' => 'required|numeric|min:0.001',
+            'netto' => 'required|numeric|min:0.001',
+            'overhead_type' => 'in:Persentase,Nominal,None',
+            'overhead_value' => 'numeric|min:0',
+            'no_batch' => 'nullable|string|max:50',
+            'keterangan' => 'nullable|string',
+        ]);
+
+        $formula = Formula::findOrFail($request->formula_id);
+
+        $nettoProduk = (float) $request->netto;
+        $qtyProduksi = (float) $request->qty_produksi;
+        $overheadType = $request->overhead_type ?? 'None';
+        $overheadValue = (float) ($request->overhead_value ?? 0);
+
+        $totalProduksi = $this->service->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
+
+        $productName = Product::select('name')
+            ->where('formulation_id', $formula->id)
+            ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
+            ->value('name') ?? '';
+
+        ProductionCalculationHistory::create([
+            'formula_id' => $formula->id,
+            'formula_no' => $formula->formula_no,
+            'product_name' => $productName,
+            'product_name_rnd' => $formula->product_name,
+            'qty_produksi' => $qtyProduksi,
+            'netto' => $nettoProduk,
+            'overhead_type' => $overheadType,
+            'overhead_value' => $overheadValue,
+            'total_produksi' => $totalProduksi,
+            'no_batch' => $request->input('no_batch'),
+            'keterangan' => $request->input('keterangan'),
+            'created_by' => auth()->id(),
+        ]);
+
+        return response()->json(['success' => true]);
+    }
+
+    public function calculateIngredientAntara()
+    {
+        $page = 'PPIC - Kalkulator Ingredient Antara';
+
+        $ingredients = IngredientsTechnical::with('ingredientMaster', 'supplier')
+            ->whereHas('breakdowns')
+            ->orderBy('ingredient_name')
+            ->get();
+
+        return view('pages.admin.ppic.produksi.calculate-ingredient-antara', compact('page', 'ingredients'));
+    }
+
+    public function apiCalculateIngredientAntara(Request $request)
+    {
+        $request->validate([
+            'ingredient_technical_id' => 'required|exists:m_ingredients_technical,id',
+            'qty_total' => 'required|numeric|min:0.001',
+        ]);
+
+        $parentIng = IngredientsTechnical::with('ingredientMaster', 'supplier')->findOrFail($request->ingredient_technical_id);
+
+        $breakdowns = IngredientBreakdown::with('childIngredient.supplier')
+            ->where('parent_ingredient_id', $parentIng->id)
+            ->get();
+
+        if ($breakdowns->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Bahan ini tidak memiliki breakdown (anak bahan).',
+            ], 422);
+        }
+
+        $qtyTotal = (float) $request->qty_total;
+        $children = $breakdowns->map(function ($bd) use ($qtyTotal) {
+            $childIng = $bd->childIngredient;
+            $percentage = $bd->percentage;
+            $qtyChild = round($qtyTotal * $percentage / 100, 3);
+
+            $isUnlimited = $childIng && $childIng->is_unlimited;
+
+            $stock = 0;
+            if (!$isUnlimited && $childIng) {
+                $stock = Stock::where('item_type', 'IngredientsTechnical')
+                    ->where('item_id', $childIng->id)
+                    ->where('status_qc', 'Release')
+                    ->sum('qty_available');
+            }
+
+            return [
+                'child_ingredient_id' => $childIng->id ?? null,
+                'child_name' => $childIng->ingredient_name ?? '-',
+                'child_supplier' => optional(optional($childIng)->supplier)->full_name ?? '-',
+                'percentage' => $percentage,
+                'qty_needed' => $qtyChild,
+                'qty_needed_formatted' => number_format($qtyChild, 2, ',', '.'),
+                'stock' => $isUnlimited ? null : round($stock, 3),
+                'stock_formatted' => $isUnlimited ? 'Unlimited' : number_format($stock, 2, ',', '.'),
+                'status' => $isUnlimited ? 'CUKUP' : ($qtyChild <= $stock ? 'CUKUP' : 'KURANG'),
+                'selisih' => $isUnlimited ? 0 : max(0, round($qtyChild - $stock, 3)),
+                'selisih_formatted' => $isUnlimited ? '0' : number_format(max(0, round($qtyChild - $stock, 3)), 2, ',', '.'),
+                'is_unlimited' => $isUnlimited,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'parent' => [
+                'id' => $parentIng->id,
+                'name' => $parentIng->ingredient_name ?? '-',
+                'master_name' => optional($parentIng->ingredientMaster)->name ?? '-',
+                'supplier' => optional($parentIng->supplier)->full_name ?? '-',
+            ],
+            'qty_total' => $qtyTotal,
+            'qty_total_formatted' => number_format($qtyTotal, 2, ',', '.'),
+            'children' => $children,
+        ]);
+    }
+
+    public function printIngredientAntara(Request $request)
+    {
+        $request->validate([
+            'ingredient_technical_id' => 'required|exists:m_ingredients_technical,id',
+            'qty_total' => 'required|numeric|min:0.001',
+            'product' => 'nullable|string|max:255',
+            'po' => 'nullable|string|max:255',
+        ]);
+
+        $parentIng = IngredientsTechnical::with('ingredientMaster', 'supplier')->findOrFail($request->ingredient_technical_id);
+
+        $breakdowns = IngredientBreakdown::with('childIngredient.supplier')
+            ->where('parent_ingredient_id', $parentIng->id)
+            ->get();
+
+        if ($breakdowns->isEmpty()) {
+            return redirect()->back()->with('error', 'Bahan ini tidak memiliki breakdown.');
+        }
+
+        $qtyTotal = (float) $request->qty_total;
+        $children = $breakdowns->map(function ($bd) use ($qtyTotal) {
+            $childIng = $bd->childIngredient;
+            $percentage = $bd->percentage;
+            $qtyChild = round($qtyTotal * $percentage / 100, 3);
+            $isUnlimited = $childIng && $childIng->is_unlimited;
+
+            $stock = 0;
+            if (!$isUnlimited && $childIng) {
+                $stock = Stock::where('item_type', 'IngredientsTechnical')
+                    ->where('item_id', $childIng->id)
+                    ->where('status_qc', 'Release')
+                    ->sum('qty_available');
+            }
+
+            return [
+                'child_name' => $childIng->ingredient_name ?? '-',
+                'child_supplier' => optional(optional($childIng)->supplier)->full_name ?? '-',
+                'percentage' => $percentage,
+                'qty_needed' => $qtyChild,
+                'stock' => $isUnlimited ? null : round($stock, 3),
+                'status' => $isUnlimited ? 'CUKUP' : ($qtyChild <= $stock ? 'CUKUP' : 'KURANG'),
+                'selisih' => $isUnlimited ? 0 : max(0, round($qtyChild - $stock, 3)),
+                'is_unlimited' => $isUnlimited,
+            ];
+        });
+
+        $pdf = new \App\Fpdf\IngredientAntaraPrintFpdf(
+            $parentIng->ingredient_name ?? '-',
+            optional($parentIng->ingredientMaster)->name ?? '-',
+            optional($parentIng->supplier)->full_name ?? '-',
+            $qtyTotal,
+            $children->toArray(),
+            $request->product ?? '',
+            $request->po ?? ''
+        );
+        $output = $pdf->build();
+        $filename = $pdf->getFilename();
+
+        return response($output)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+    }
+
+    /**
+     * Link ProductionItems to active KopBatchRecords (6 types)
+     */
+    protected function linkProductionItemsToKopRecords(Production $production): void
+    {
+        // Get all 6 active KopBatchRecords keyed by type
+        $activeRecords = KopBatchRecord::where('is_active', true)
+            ->whereIn('type', [
+                'batch_weighing_record',
+                'raw_material',
+                'packaging',
+                'facility_readiness_checklist',
+                'packaging_line_inspection',
+                'batch_review_record',
+            ])
+            ->get()
+            ->keyBy('type');
+
+        foreach ($production->items as $item) {
+            // Only create if not already linked
+            if (!$item->kopBatchRecords) {
+                ProductionKopBatchRecord::create([
+                    'production_item_id' => $item->id,
+                    'weighing_id'        => $activeRecords['batch_weighing_record']?->id,
+                    'raw_material_id'    => $activeRecords['raw_material']?->id,
+                    'packaging_id'       => $activeRecords['packaging']?->id,
+                    'readiness_id'       => $activeRecords['facility_readiness_checklist']?->id,
+                    'line_inspection_id' => $activeRecords['packaging_line_inspection']?->id,
+                    'review_id'          => $activeRecords['batch_review_record']?->id,
+                ]);
+            }
+        }
+    }
+
 }

@@ -151,6 +151,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'creation' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/creation.log'),
+            'level' => env('LOG_LEVEL', 'info'),
+            'days' => 365, // Keep creation logs for 1 year
+            'replace_placeholders' => true,
+        ],
+
     ],
 
 ];

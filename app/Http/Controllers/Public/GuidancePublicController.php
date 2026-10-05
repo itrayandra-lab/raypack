@@ -12,7 +12,7 @@ class GuidancePublicController extends Controller
 {
     public function show($token)
     {
-        $guidance = Guidance::with(['brand', 'product'])
+        $guidance = Guidance::with(['brand', 'product', 'customer'])
             ->where('token', $token)
             ->firstOrFail();
 

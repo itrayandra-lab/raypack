@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\Division;
 use App\Models\Company;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\UploadedFile;
 use Carbon\Carbon;
@@ -28,8 +29,12 @@ class EmployeeImport
             }
 
             $headers = array_shift($rows);
-            $expectedHeaders = ['Sapaan', 'NIK', 'Nama Lengkap', 'Kode Divisi', 'Kode Perusahaan', 'Email', 'Telepon', 'Tanggal Bergabung', 'Status'];
-            
+            $expectedHeaders = [
+                'Sapaan', 'NIK', 'Nama Lengkap', 'Jenis Kelamin', 'Agama', 'Tempat Lahir', 'Tanggal Lahir', 'Alamat',
+                'NIK KTP', 'NPWP', 'BPJS Ketenagakerjaan', 'BPJS Kesehatan', 'Pendidikan',
+                'Kode Divisi', 'Kode Perusahaan', 'Email', 'Telepon', 'Tanggal Bergabung', 'Tanggal Selesai Kontrak', 'Status'
+            ];
+
             if (count(array_intersect($expectedHeaders, $headers)) < 6) {
                 throw new \Exception('Format header tidak sesuai. Pastikan menggunakan template yang benar.');
             }
@@ -47,38 +52,51 @@ class EmployeeImport
 
                 $divisionCode = $data['Kode Divisi'] ?? '';
                 $companyCode = $data['Kode Perusahaan'] ?? '';
-                $joinDate = $data['Tanggal Bergabung'] ?? '';
-
-                if ($joinDate && is_numeric($joinDate)) {
-                    $joinDate = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($joinDate)->format('Y-m-d');
-                } elseif ($joinDate) {
-                    try {
-                        $joinDate = Carbon::parse($joinDate)->format('Y-m-d');
-                    } catch (\Exception $e) {
-                        $joinDate = null;
-                    }
-                } else {
-                    $joinDate = null;
-                }
+                $joinDate = $this->parseDate($data['Tanggal Bergabung'] ?? '');
+                $endDate = $this->parseDate($data['Tanggal Selesai Kontrak'] ?? '');
+                $birthDate = $this->parseDate($data['Tanggal Lahir'] ?? '');
+                $gender = $this->normalizeGender($data['Jenis Kelamin'] ?? '');
 
                 $validator = Validator::make([
                     'salutation' => $data['Sapaan'] ?? '',
                     'employee_id' => $data['NIK'] ?? '',
                     'name' => $data['Nama Lengkap'] ?? '',
+                    'gender' => $gender,
+                    'religion' => $data['Agama'] ?? '',
+                    'birth_place' => $data['Tempat Lahir'] ?? '',
+                    'birth_date' => $birthDate,
+                    'address' => $data['Alamat'] ?? '',
+                    'no_ktp' => $data['NIK KTP'] ?? '',
+                    'npwp' => $data['NPWP'] ?? '',
+                    'bpjs_tk' => $data['BPJS Ketenagakerjaan'] ?? '',
+                    'bpjs_kes' => $data['BPJS Kesehatan'] ?? '',
+                    'education' => $data['Pendidikan'] ?? '',
                     'division_code' => $divisionCode,
                     'company_code' => $companyCode,
                     'email' => $data['Email'] ?? '',
                     'phone' => $data['Telepon'] ?? '',
                     'join_date' => $joinDate,
+                    'end_date' => $endDate,
                     'status' => $data['Status'] ?? 'Active'
                 ], [
                     'employee_id' => 'required|string|max:255|unique:m_employee,employee_id',
                     'name' => 'required|string|max:255',
+                    'gender' => 'nullable|in:L,P',
+                    'religion' => 'nullable|string|max:255',
+                    'birth_place' => 'nullable|string|max:255',
+                    'birth_date' => 'nullable|date',
+                    'address' => 'nullable|string',
+                    'no_ktp' => 'nullable|string|max:255',
+                    'npwp' => 'nullable|string|max:255',
+                    'bpjs_tk' => 'nullable|string|max:255',
+                    'bpjs_kes' => 'nullable|string|max:255',
+                    'education' => 'nullable|string|max:255',
                     'division_code' => 'required|string',
                     'company_code' => 'required|string',
                     'email' => 'nullable|email|max:255',
                     'phone' => 'nullable|string|max:20',
                     'join_date' => 'nullable|date',
+                    'end_date' => 'nullable|date',
                     'status' => 'required|in:Active,Resigned,Terminated',
                     'salutation' => 'nullable|in:Bpk.,Ibu,Kak,Mas,Mbak'
                 ]);
@@ -115,11 +133,22 @@ class EmployeeImport
                         'salutation' => $data['Sapaan'] ?: null,
                         'employee_id' => $data['NIK'],
                         'name' => $data['Nama Lengkap'],
+                        'gender' => $gender ?: null,
+                        'religion' => $data['Agama'] ?: null,
+                        'birth_place' => $data['Tempat Lahir'] ?: null,
+                        'birth_date' => $birthDate,
+                        'address' => $data['Alamat'] ?: null,
+                        'no_ktp' => $data['NIK KTP'] ?: null,
+                        'npwp' => $data['NPWP'] ?: null,
+                        'bpjs_tk' => $data['BPJS Ketenagakerjaan'] ?: null,
+                        'bpjs_kes' => $data['BPJS Kesehatan'] ?: null,
+                        'education' => $data['Pendidikan'] ?: null,
                         'division_id' => $divisions[$divisionCode],
                         'company_id' => $companies[$companyCode],
                         'email' => $data['Email'] ?: null,
                         'phone' => $data['Telepon'] ?: null,
                         'join_date' => $joinDate,
+                        'end_date' => $endDate,
                         'status' => $data['Status'] ?: 'Active'
                     ]);
                     $this->successCount++;
@@ -136,6 +165,44 @@ class EmployeeImport
         } catch (\Exception $e) {
             throw new \Exception('Gagal memproses file: ' . $e->getMessage());
         }
+    }
+
+    protected function parseDate($value)
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        if (is_numeric($value)) {
+            return Date::excelToDateTimeObject($value)->format('Y-m-d');
+        }
+
+        try {
+            return Carbon::parse($value)->format('Y-m-d');
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    protected function normalizeGender($value)
+    {
+        $value = trim((string) $value);
+
+        if (empty($value)) {
+            return '';
+        }
+
+        $upper = strtoupper($value);
+
+        if ($upper === 'L' || $upper === 'LAKI' || $upper === 'LAKI-LAKI') {
+            return 'L';
+        }
+
+        if ($upper === 'P' || $upper === 'PEREMPUAN' || $upper === 'WANITA') {
+            return 'P';
+        }
+
+        return $value;
     }
 
     public function getErrors()

@@ -66,16 +66,25 @@
                     @endcan
                 </div>
 
+                <div class="row" style="margin-bottom:10px;">
+                    <div class="col-sm-4">
+                        <label style="font-weight:600;">Cari Nama Bahan</label>
+                        <input type="text" id="filter-bahan" class="form-control input-sm" placeholder="Ketik nama bahan...">
+                    </div>
+                    <div class="col-sm-4">
+                        <label style="font-weight:600;">Cari INCI Name</label>
+                        <input type="text" id="filter-inci" class="form-control input-sm" placeholder="Ketik nama INCI...">
+                    </div>
+                </div>
+
                 <table id="ingredients-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
                     <thead>
                         <tr>
                             <th>No</th>
                             <th>Nama Bahan</th>
                             <th>INCI Names</th>
-                            <th>CAS Number</th>
                             <th>Fungsi</th>
                             <th>% Penggunaan</th>
-                            <th>Bentuk Sediaan</th>
                             @canany(['edit ingredient master', 'delete ingredient master'])
                             <th>Action</th>
                             @endcanany
@@ -171,6 +180,13 @@
 
 @push('scripts')
 <style>
+#ingredients-table tbody mark {
+    background: #ffe066;
+    color: #333;
+    padding: 0 1px;
+    border-radius: 2px;
+    font-weight: 600;
+}
 .badge-info {
     margin: 2px;
     display: inline-block;
@@ -178,6 +194,83 @@
 .badge-info:hover {
     background-color: #31708f !important;
     text-decoration: none;
+}
+.inci-names-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 5px;
+    font-size: 12px;
+}
+.inci-names-table td {
+    padding: 1px 4px;
+    border-bottom: 1px dashed #e8e8e8;
+}
+.inci-names-table tr:last-child td {
+    border-bottom: none;
+}
+.func-names-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.func-names-table td {
+    padding: 1px 4px;
+    border-bottom: 1px dashed #e8e8e8;
+}
+.func-names-table tr:last-child td {
+    border-bottom: none;
+}
+.inci-name-cell {
+    white-space: nowrap;
+}
+.inci-name-cell .copy-inci {
+    display: none;
+    margin-left: 5px;
+    color: #4a90d9;
+    cursor: pointer;
+    font-size: 12px;
+    vertical-align: middle;
+}
+.inci-name-cell:hover .copy-inci {
+    display: inline-block;
+}
+.inci-name-cell .copy-inci:hover {
+    color: #2a4b7a;
+}
+
+/* highlight - copied feedback on copy icon */
+.inci-name-cell .copy-inci.copied {
+    color: #28a745;
+}
+.func-name-cell {
+    white-space: nowrap;
+}
+.func-name-cell .copy-func {
+    display: none;
+    margin-left: 5px;
+    color: #4a90d9;
+    cursor: pointer;
+    font-size: 12px;
+    vertical-align: middle;
+}
+.func-name-cell:hover .copy-func {
+    display: inline-block;
+}
+.func-name-cell .copy-func:hover {
+    color: #2a4b7a;
+}
+.func-name-cell .copy-func.copied {
+    color: #28a745;
+}
+#ingredients-table,
+#ingredients-table td,
+#ingredients-table th,
+.inci-names-table,
+.inci-names-table td {
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
 }
 </style>
 <script>
@@ -200,16 +293,133 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'name', name: 'name', orderable: true },
-            { data: 'inci_names', name: 'inci_names', orderable: false },
-            { data: 'cas_number', name: 'cas_number' },
+            { data: 'name', name: 'name', orderable: true, searchable: true },
+            { data: 'inci_names', name: 'inci_names', orderable: false, searchable: true },
             { data: 'function_names', name: 'function_names' },
-            { data: 'usage_percentage', name: 'usage_percentage' },
-            { data: 'dosage_form', name: 'dosage_form' }
+            { data: 'usage_percentage', name: 'usage_percentage' }
             @canany(['edit ingredient master', 'delete ingredient master'])
             ,{ data: 'action', name: 'action', orderable: false, searchable: false }
             @endcanany
         ]
+    });
+
+    // Column-specific search
+    $('#filter-bahan').on('keyup change', function() {
+        table.column(1).search(this.value).draw();
+    });
+    $('#filter-inci').on('keyup change', function() {
+        table.column(2).search(this.value).draw();
+    });
+
+    // Highlight matching search terms
+    function highlightMatches() {
+        const terms = [];
+        if (table.search()) terms.push(table.search());
+        if ($('#filter-bahan').val()) terms.push($('#filter-bahan').val());
+        if ($('#filter-inci').val()) terms.push($('#filter-inci').val());
+
+        // clear previous highlights
+        $('#ingredients-table tbody mark').each(function() {
+            const parent = $(this).parent();
+            $(this).replaceWith(document.createTextNode($(this).text()));
+            parent.contents().unwrap();
+        });
+
+        if (!terms.length) return;
+
+        const win = window;
+        const walker = document.createTreeWalker(
+            document.getElementById('ingredients-table').querySelector('tbody'),
+            NodeFilter.SHOW_TEXT,
+            { acceptNode: function(node) {
+                return node.parentElement.closest('a, button, script, style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+            }}
+        );
+        const textNodes = [];
+        while (walker.nextNode()) textNodes.push(walker.currentNode);
+
+        const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const joined = terms.map(esc).join('|');
+        const re = new RegExp('(' + joined + ')', 'gi');
+
+        textNodes.forEach(function(node) {
+            if (node.nodeValue && re.test(node.nodeValue)) {
+                re.lastIndex = 0;
+                const frag = document.createDocumentFragment();
+                const tmp = document.createElement('div');
+                tmp.innerHTML = node.nodeValue.replace(re, '<mark>$1</mark>');
+                while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+                node.parentNode.replaceChild(frag, node);
+            }
+        });
+    }
+
+    table.on('draw', highlightMatches);
+
+    // Copy single INCI name
+    $(document).on('click', '.copy-inci', function(e) {
+        e.preventDefault();
+        const name = $(this).data('inci');
+        const btn = $(this);
+        const copyText = () => {
+            if (navigator.clipboard && window.isSecureContext) {
+                return navigator.clipboard.writeText(name);
+            }
+            const ta = document.createElement('textarea');
+            ta.value = name;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try { document.execCommand('copy'); } catch (err) {}
+            document.body.removeChild(ta);
+            return Promise.resolve();
+        };
+        copyText().then(() => {
+            btn.addClass('copied');
+            btn.find('i').removeClass('fa-copy').addClass('fa-check');
+            setTimeout(() => {
+                btn.removeClass('copied');
+                btn.find('i').addClass('fa-copy').removeClass('fa-check');
+            }, 1200);
+            if (typeof toastr !== 'undefined') {
+                toastr.success('Nama INCI disalin: ' + name);
+            }
+        });
+    });
+
+    // Copy single function name
+    $(document).on('click', '.copy-func', function(e) {
+        e.preventDefault();
+        const name = $(this).data('func');
+        const btn = $(this);
+        const copyText = () => {
+            if (navigator.clipboard && window.isSecureContext) {
+                return navigator.clipboard.writeText(name);
+            }
+            const ta = document.createElement('textarea');
+            ta.value = name;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try { document.execCommand('copy'); } catch (err) {}
+            document.body.removeChild(ta);
+            return Promise.resolve();
+        };
+        copyText().then(() => {
+            btn.addClass('copied');
+            btn.find('i').removeClass('fa-copy').addClass('fa-check');
+            setTimeout(() => {
+                btn.removeClass('copied');
+                btn.find('i').addClass('fa-copy').removeClass('fa-check');
+            }, 1200);
+            if (typeof toastr !== 'undefined') {
+                toastr.success('Fungsi disalin: ' + name);
+            }
+        });
     });
 
     @can('delete ingredient master')
@@ -242,10 +452,19 @@ $(document).ready(function() {
                         });
                     },
                     error: function(xhr) {
+                        const res = xhr.responseJSON || {};
+                        const msg = res.message || 'Gagal menghapus data';
+                        let html = msg;
+                        if (res.usages && res.usages.length) {
+                            html = msg +
+                                '<ul class="text-left" style="margin-top:10px;padding-left:20px;">' +
+                                res.usages.map(u => '<li>' + u + '</li>').join('') +
+                                '</ul>';
+                        }
                         Swal.fire({
                             icon: 'error',
-                            title: 'Error',
-                            text: xhr.responseJSON?.message || 'Gagal menghapus data'
+                            title: 'Gagal menghapus',
+                            html: html
                         });
                     }
                 });

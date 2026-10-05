@@ -21,16 +21,20 @@ class EmployeeTemplateExport
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Data Karyawan');
 
-        $headers = ['Sapaan', 'NIK', 'Nama Lengkap', 'Kode Divisi', 'Kode Perusahaan', 'Email', 'Telepon', 'Tanggal Bergabung', 'Status'];
-        
+        $headers = [
+            'Sapaan', 'NIK', 'Nama Lengkap', 'Jenis Kelamin', 'Agama', 'Tempat Lahir', 'Tanggal Lahir', 'Alamat',
+            'NIK KTP', 'NPWP', 'BPJS Ketenagakerjaan', 'BPJS Kesehatan', 'Pendidikan',
+            'Kode Divisi', 'Kode Perusahaan', 'Email', 'Telepon', 'Tanggal Bergabung', 'Tanggal Selesai Kontrak', 'Status'
+        ];
+
         $sheet->fromArray($headers, null, 'A1');
 
         $sampleData = [
-            ['Bpk.', 'EMP001', 'John Doe', 'MKT', 'MKY', 'john@example.com', '081234567890', '2024-01-15', 'Active'],
-            ['Ibu', 'EMP002', 'Jane Smith', 'RND', 'LNR', 'jane@example.com', '081234567891', '2024-02-01', 'Active'],
-            ['', 'EMP003', 'Bob Wilson', 'PRODEV', 'MKY', '', '081234567892', '', 'Active']
+            ['Bpk.', 'EMP001', 'John Doe', 'L', 'Islam', 'Jakarta', '1990-01-15', 'Jl. Merdeka No. 1, Jakarta', '3171011501900001', '00.000.000.0-000.000', '0100000001', '0000000001', 'S1', 'MKT', 'MKY', 'john@example.com', '081234567890', '2024-01-15', '2025-01-14', 'Active'],
+            ['Ibu', 'EMP002', 'Jane Smith', 'P', 'Kristen', 'Bandung', '1992-02-01', 'Jl. Sudirman No. 2, Bandung', '3273010102920002', '', '0200000002', '0000000002', 'S2', 'RND', 'LNR', 'jane@example.com', '081234567891', '2024-02-01', '', 'Active'],
+            ['', 'EMP003', 'Bob Wilson', 'L', '', 'Surabaya', '', '', '', '', '', '', '', 'PRODEV', 'MKY', '', '081234567892', '', '', 'Active']
         ];
-        
+
         $sheet->fromArray($sampleData, null, 'A2');
 
         $headerStyle = [
@@ -65,10 +69,10 @@ class EmployeeTemplateExport
             ]
         ];
 
-        $sheet->getStyle('A1:I1')->applyFromArray($headerStyle);
-        $sheet->getStyle('A2:I4')->applyFromArray($sampleStyle);
+        $sheet->getStyle('A1:T1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A2:T4')->applyFromArray($sampleStyle);
 
-        foreach (range('A', 'I') as $column) {
+        foreach (range('A', 'T') as $column) {
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }
 
@@ -85,9 +89,48 @@ class EmployeeTemplateExport
         $salutationValidation->setPrompt('Pilih sapaan yang sesuai');
         $salutationValidation->setFormula1('"Bpk.,Ibu,Kak,Mas,Mbak"');
 
+        $genderValidation = $sheet->getCell('D2')->getDataValidation();
+        $genderValidation->setType(DataValidation::TYPE_LIST);
+        $genderValidation->setErrorStyle(DataValidation::STYLE_INFORMATION);
+        $genderValidation->setAllowBlank(true);
+        $genderValidation->setShowInputMessage(true);
+        $genderValidation->setShowErrorMessage(true);
+        $genderValidation->setShowDropDown(true);
+        $genderValidation->setErrorTitle('Input Error');
+        $genderValidation->setError('Pilih salah satu: L (Laki-laki) atau P (Perempuan)');
+        $genderValidation->setPromptTitle('Jenis Kelamin');
+        $genderValidation->setPrompt('Pilih L untuk Laki-laki atau P untuk Perempuan');
+        $genderValidation->setFormula1('"L,P"');
+
+        $religionValidation = $sheet->getCell('E2')->getDataValidation();
+        $religionValidation->setType(DataValidation::TYPE_LIST);
+        $religionValidation->setErrorStyle(DataValidation::STYLE_INFORMATION);
+        $religionValidation->setAllowBlank(true);
+        $religionValidation->setShowInputMessage(true);
+        $religionValidation->setShowErrorMessage(true);
+        $religionValidation->setShowDropDown(true);
+        $religionValidation->setErrorTitle('Input Error');
+        $religionValidation->setError('Pilih salah satu agama yang tersedia');
+        $religionValidation->setPromptTitle('Agama');
+        $religionValidation->setPrompt('Pilih agama yang sesuai');
+        $religionValidation->setFormula1('"Islam,Kristen,Katolik,Hindu,Buddha,Konghucu,Lainnya"');
+
+        $educationValidation = $sheet->getCell('M2')->getDataValidation();
+        $educationValidation->setType(DataValidation::TYPE_LIST);
+        $educationValidation->setErrorStyle(DataValidation::STYLE_INFORMATION);
+        $educationValidation->setAllowBlank(true);
+        $educationValidation->setShowInputMessage(true);
+        $educationValidation->setShowErrorMessage(true);
+        $educationValidation->setShowDropDown(true);
+        $educationValidation->setErrorTitle('Input Error');
+        $educationValidation->setError('Pilih salah satu jenjang pendidikan');
+        $educationValidation->setPromptTitle('Pendidikan');
+        $educationValidation->setPrompt('Pilih pendidikan terakhir');
+        $educationValidation->setFormula1('"SD,SMP,SMA/SMK,D1,D2,D3,D4,S1,S2,S3"');
+
         $divisions = Division::all();
         $divisionCodes = $divisions->pluck('code_div')->toArray();
-        $divisionValidation = $sheet->getCell('D2')->getDataValidation();
+        $divisionValidation = $sheet->getCell('N2')->getDataValidation();
         $divisionValidation->setType(DataValidation::TYPE_LIST);
         $divisionValidation->setErrorStyle(DataValidation::STYLE_STOP);
         $divisionValidation->setAllowBlank(false);
@@ -102,7 +145,7 @@ class EmployeeTemplateExport
 
         $companies = Company::all();
         $companyCodes = $companies->pluck('code')->toArray();
-        $companyValidation = $sheet->getCell('E2')->getDataValidation();
+        $companyValidation = $sheet->getCell('O2')->getDataValidation();
         $companyValidation->setType(DataValidation::TYPE_LIST);
         $companyValidation->setErrorStyle(DataValidation::STYLE_STOP);
         $companyValidation->setAllowBlank(false);
@@ -115,7 +158,7 @@ class EmployeeTemplateExport
         $companyValidation->setPrompt('Pilih kode perusahaan yang sesuai');
         $companyValidation->setFormula1('"' . implode(',', $companyCodes) . '"');
 
-        $statusValidation = $sheet->getCell('I2')->getDataValidation();
+        $statusValidation = $sheet->getCell('T2')->getDataValidation();
         $statusValidation->setType(DataValidation::TYPE_LIST);
         $statusValidation->setErrorStyle(DataValidation::STYLE_STOP);
         $statusValidation->setAllowBlank(false);
@@ -130,9 +173,12 @@ class EmployeeTemplateExport
 
         for ($row = 2; $row <= 1000; $row++) {
             $sheet->getCell('A' . $row)->setDataValidation(clone $salutationValidation);
-            $sheet->getCell('D' . $row)->setDataValidation(clone $divisionValidation);
-            $sheet->getCell('E' . $row)->setDataValidation(clone $companyValidation);
-            $sheet->getCell('I' . $row)->setDataValidation(clone $statusValidation);
+            $sheet->getCell('D' . $row)->setDataValidation(clone $genderValidation);
+            $sheet->getCell('E' . $row)->setDataValidation(clone $religionValidation);
+            $sheet->getCell('M' . $row)->setDataValidation(clone $educationValidation);
+            $sheet->getCell('N' . $row)->setDataValidation(clone $divisionValidation);
+            $sheet->getCell('O' . $row)->setDataValidation(clone $companyValidation);
+            $sheet->getCell('T' . $row)->setDataValidation(clone $statusValidation);
         }
 
         $referenceSheet = $spreadsheet->createSheet();
@@ -166,12 +212,23 @@ class EmployeeTemplateExport
             ['1. Sapaan: Opsional, pilih dari dropdown (Bpk., Ibu, Kak, Mas, Mbak)'],
             ['2. NIK: Wajib diisi, harus unik'],
             ['3. Nama Lengkap: Wajib diisi'],
-            ['4. Kode Divisi: Wajib diisi, pilih dari dropdown'],
-            ['5. Kode Perusahaan: Wajib diisi, pilih dari dropdown'],
-            ['6. Email: Opsional, format email yang valid'],
-            ['7. Telepon: Opsional'],
-            ['8. Tanggal Bergabung: Opsional, format: YYYY-MM-DD atau DD/MM/YYYY'],
-            ['9. Status: Wajib diisi, pilih dari dropdown (Active, Resigned, Terminated)'],
+            ['4. Jenis Kelamin: Opsional, isi L (Laki-laki) atau P (Perempuan)'],
+            ['5. Agama: Opsional, pilih dari dropdown'],
+            ['6. Tempat Lahir: Opsional'],
+            ['7. Tanggal Lahir: Opsional, format: YYYY-MM-DD atau DD/MM/YYYY'],
+            ['8. Alamat: Opsional'],
+            ['9. NIK KTP: Opsional'],
+            ['10. NPWP: Opsional'],
+            ['11. BPJS Ketenagakerjaan: Opsional'],
+            ['12. BPJS Kesehatan: Opsional'],
+            ['13. Pendidikan: Opsional, pilih dari dropdown'],
+            ['14. Kode Divisi: Wajib diisi, pilih dari dropdown'],
+            ['15. Kode Perusahaan: Wajib diisi, pilih dari dropdown'],
+            ['16. Email: Opsional, format email yang valid'],
+            ['17. Telepon: Opsional'],
+            ['18. Tanggal Bergabung: Opsional, format: YYYY-MM-DD atau DD/MM/YYYY'],
+            ['19. Tanggal Selesai Kontrak: Opsional, format: YYYY-MM-DD atau DD/MM/YYYY'],
+            ['20. Status: Wajib diisi, pilih dari dropdown (Active, Resigned, Terminated)'],
             [''],
             ['CATATAN PENTING:'],
             ['- Hapus data contoh sebelum mengisi data sebenarnya'],
@@ -189,7 +246,7 @@ class EmployeeTemplateExport
                     'font' => ['bold' => true, 'size' => 14],
                     'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E7E6E6']]
                 ]);
-            } elseif (in_array($row, [13, 18])) {
+            } elseif (in_array($row, [23, 28])) {
                 $instructionSheet->getStyle('A' . $row)->applyFromArray([
                     'font' => ['bold' => true],
                     'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FFF2CC']]

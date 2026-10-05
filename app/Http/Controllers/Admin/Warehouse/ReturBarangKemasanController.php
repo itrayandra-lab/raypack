@@ -17,6 +17,8 @@ use Yajra\DataTables\Facades\DataTables;
 
 class ReturBarangKemasanController extends Controller
 {
+    use \App\Http\Controllers\Concerns\HandlesReturnResolutions;
+
     public function __construct(private StockService $stockService) {}
 
     /**
@@ -191,9 +193,14 @@ class ReturBarangKemasanController extends Controller
     public function show(ReturBarang $returBarang)
     {
         abort_unless(auth()->user()->can('wh-bk.return.view'), 403);
-        $returBarang->load(['supplier', 'procurementOrder', 'dibuatOleh', 'items.procurementOrderItem.uom', 'items.stock']);
+        $returBarang->load([
+            'supplier', 'procurementOrder', 'dibuatOleh',
+            'items.procurementOrderItem.uom', 'items.stock.convertedUom',
+            'items.resolutions.replacementPo', 'resolutions',
+        ]);
+        $canDecide = auth()->user()->can('edit procurement orders');
         $page = 'Detail Retur Kemasan — ' . $returBarang->nomor_retur;
-        return view('pages.admin.warehouse.retur_barang_kemasan.show', compact('page', 'returBarang'));
+        return view('pages.admin.warehouse.retur_barang_kemasan.show', compact('page', 'returBarang', 'canDecide'));
     }
 
     /**

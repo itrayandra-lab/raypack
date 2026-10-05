@@ -13,6 +13,11 @@
                 {{-- Filter --}}
                 <div class="panel panel-default" style="margin-bottom:15px;">
                     <div class="panel-body" style="padding:12px 15px;">
+                        <div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #eee;">
+                            <h4 class="panel-title" style="font-size:13px; font-weight:600;">
+                                <i class="fa fa-filter"></i> Filter Laporan
+                            </h4>
+                        </div>
                         <div class="row">
                             <div class="col-md-2">
                                 <label class="control-label" style="font-size:11px;">Company</label>
@@ -74,9 +79,11 @@
                                 <button id="btn-reset" class="btn btn-default btn-sm">
                                     <i class="fa fa-refresh"></i> Reset
                                 </button>
-                                <button id="btn-export-excel" class="btn btn-success btn-sm">
-                                    <i class="fa fa-file-excel-o"></i> Export
-                                </button>
+                                @can('export report purchase order')
+                                    <button id="btn-export-excel" class="btn btn-success btn-sm">
+                                        <i class="fa fa-file-excel-o"></i> Export
+                                    </button>
+                                @endcan
                                 <span style="border-left:1px solid #ccc; margin:0 8px; height:28px; display:inline-block; vertical-align:middle;"></span>
                                 <div class="btn-group">
                                     <button id="btn-view-list" class="btn btn-sm btn-primary active">
@@ -119,11 +126,16 @@
                         <div class="col-md-7">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
-                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
-                                        <i class="fa fa-bar-chart text-primary"></i>
-                                        Tren PO per Bulan
-                                        <small class="text-muted" id="chart-period-label" style="font-weight:400;"></small>
-                                    </h4>
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-bar-chart text-primary"></i>
+                                            Tren PO per Bulan
+                                        </h4>
+                                        <button id="btn-download-bar" class="btn btn-primary btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-period-label" style="font-weight:400;"></small>
                                 </div>
                                 <div class="panel-body">
                                     <canvas id="chart-bar" height="160"></canvas>
@@ -137,10 +149,16 @@
                         <div class="col-md-5">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
-                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
-                                        <i class="fa fa-money text-success"></i>
-                                        Total Nilai PO per Bulan
-                                    </h4>
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-money text-success"></i>
+                                            Total Nilai PO per Bulan
+                                        </h4>
+                                        <button id="btn-download-value" class="btn btn-success btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-value-period-label" style="font-weight:400;"></small>
                                 </div>
                                 <div class="panel-body">
                                     <canvas id="chart-total-value" height="140"></canvas>
@@ -155,11 +173,17 @@
                     <div class="row" style="margin-top:20px;">
                         <div class="col-md-6">
                             <div class="panel panel-default">
-                                <div class="panel-heading" style="text-align:center;">
-                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
-                                        <i class="fa fa-pie-chart text-success"></i>
-                                        Distribusi Berdasarkan Status
-                                    </h4>
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-pie-chart text-success"></i>
+                                            Distribusi Berdasarkan Status
+                                        </h4>
+                                        <button id="btn-download-doughnut" class="btn btn-info btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-doughnut-period-label" style="font-weight:400;"></small>
                                 </div>
                                 <div class="panel-body" style="text-align:center;">
                                     <div style="max-width:240px; margin:0 auto;">
@@ -171,11 +195,17 @@
                         </div>
                         <div class="col-md-6">
                             <div class="panel panel-default">
-                                <div class="panel-heading" style="text-align:center;">
-                                    <h4 class="panel-title" style="font-size:14px; font-weight:600;">
-                                        <i class="fa fa-trophy text-warning"></i>
-                                        Top 10 Customer (by Total Nilai)
-                                    </h4>
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-trophy text-warning"></i>
+                                            Top 10 Customer (by Total Nilai)
+                                        </h4>
+                                        <button id="btn-download-top" class="btn btn-warning btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-top-period-label" style="font-weight:400;"></small>
                                 </div>
                                 <div class="panel-body">
                                     <canvas id="chart-top-customers" height="180"></canvas>
@@ -224,11 +254,27 @@
     opacity: 0.85;
     margin-top: 2px;
 }
+.btn-download-chart { white-space: nowrap; overflow: hidden; }
+.btn-download-chart .btn-download-label {
+    display: inline-block;
+    max-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    vertical-align: middle;
+    opacity: 0;
+    transition: max-width .3s ease, opacity .3s ease, margin-left .3s ease;
+}
+.btn-download-chart:hover .btn-download-label {
+    max-width: 150px;
+    opacity: 1;
+    margin-left: 5px;
+}
 </style>
 @endpush
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 <script>
 $(document).ready(function() {
@@ -326,6 +372,16 @@ $(document).ready(function() {
     let topChart = null;
 
     const monthLabels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+    function formatDateId(dateStr) {
+        if (!dateStr) return '';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const d = parseInt(parts[2], 10);
+        const m = parseInt(parts[1], 10) - 1;
+        return d + ' ' + monthLabels[m] + ' ' + parts[0];
+    }
+
     const statusConfig = {
         draft:     { label: 'Draft',     color: '#95a5a6' },
         pending:   { label: 'Pending',   color: '#f39c12' },
@@ -337,6 +393,151 @@ $(document).ready(function() {
     function formatCurrency(val) {
         return 'Rp ' + val.toLocaleString('id-ID');
     }
+
+    const FONT = '600 11px "Helvetica Neue", Arial, sans-serif';
+
+    // Rupiah ringkas untuk label: 1.250.000 -> "1,3jt", 850.000 -> "850rb"
+    function compactRp(val) {
+        const a = Math.abs(val);
+        if (a >= 1e9) return (val / 1e9).toFixed(1).replace('.', ',') + 'M';
+        if (a >= 1e6) return Math.round(val / 1e6) + 'jt';
+        if (a >= 1e3) return Math.round(val / 1e3) + 'rb';
+        return String(Math.round(val));
+    }
+
+    // ── Label nilai untuk bar chart (satu dataset) ─────────────────────────
+    // Menghormati indexAxis: 'x' (vertikal, label di atas batang)
+    //                            'y' (horizontal, label di kanan batang)
+    const barValueLabels = {
+        id: 'barValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+            const values = chart.data.datasets[0].data;
+            const horizontal = chart.options.indexAxis === 'y';
+            const fmt = opts.formatter || (v => v);
+            const minGap = opts.minGap || 0;
+
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = FONT;
+            ctx.fillStyle = opts.color || '#2c3e50';
+            ctx.textAlign = horizontal ? 'left' : 'center';
+            ctx.textBaseline = horizontal ? 'middle' : 'bottom';
+
+            let last = null;
+            meta.data.forEach((bar, i) => {
+                const v = values[i];
+                if (!v) return;
+                const pos = horizontal ? { x: bar.x + 5, y: bar.y } : { x: bar.x, y: bar.y - 4 };
+                if (minGap && last !== null && Math.abs(pos.y - last) < minGap) return;
+                ctx.fillText(fmt(v), pos.x, pos.y);
+                last = pos.y;
+            });
+
+            ctx.restore();
+        }
+    };
+
+    // ── Label nilai untuk stacked bar chart (multi dataset) ─────────────────
+    // Menggambar nilai tiap segmen di dalam batang, skip segmen terlalu tipis.
+    const stackedBarValueLabels = {
+        id: 'stackedBarValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const ctx = chart.ctx;
+            const minHeight = opts.minHeight || 12;
+            const horizontal = chart.options.indexAxis === 'y';
+
+            chart.data.datasets.forEach((ds, d) => {
+                const meta = chart.getDatasetMeta(d);
+                if (!meta || meta.hidden) return;
+                const values = ds.data;
+
+                ctx.save();
+                ctx.font = FONT;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = opts.segmentColor || '#ffffff';
+                ctx.shadowColor = 'rgba(0,0,0,0.4)';
+                ctx.shadowBlur = 2;
+
+                meta.data.forEach((bar, i) => {
+                    const v = values[i];
+                    if (!v) return;
+
+                    const size = horizontal ? (bar.x - bar.base) : (bar.base - bar.y);
+                    if (size < minHeight) return;
+                    const pos = bar.getCenterPoint();
+                    ctx.fillText(v, pos.x, pos.y);
+                });
+
+                ctx.restore();
+            });
+        }
+    };
+
+    // ── Label nilai di atas titik line chart ────────────────────────────────
+    const lineValueLabels = {
+        id: 'lineValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+            const values = chart.data.datasets[0].data;
+            const fmt = opts.formatter || (v => v);
+            const minGap = opts.minGap || 0;
+
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = FONT;
+            ctx.fillStyle = opts.color || '#2c3e50';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+
+            let last = null;
+            meta.data.forEach((point, i) => {
+                const v = values[i];
+                if (v === null || v === undefined || !v) return;
+                if (minGap && last !== null && Math.abs(point.x - last) < minGap) return;
+                ctx.fillText(fmt(v), point.x, point.y - 7);
+                last = point.x;
+            });
+
+            ctx.restore();
+        }
+    };
+
+    // ── Label jumlah di dalam slice doughnut (hanya slice >= minPercent) ────
+    const doughnutValueLabels = {
+        id: 'doughnutValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+
+            const values = chart.data.datasets[0].data;
+            const total  = values.reduce((a, b) => a + b, 0);
+            if (!total) return;
+
+            const minPercent = opts.minPercent || 5;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = '700 12px "Helvetica Neue", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = opts.color || '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.35)';
+            ctx.shadowBlur = 3;
+
+            meta.data.forEach((arc, i) => {
+                const v = values[i];
+                if (!v) return;
+                if ((v / total) * 100 < minPercent) return;
+                const pos = arc.getCenterPoint();
+                ctx.fillText(v, pos.x, pos.y);
+            });
+
+            ctx.restore();
+        }
+    };
 
     function loadCharts() {
         const baseParams = {
@@ -357,7 +558,11 @@ $(document).ready(function() {
             const grandTotal = totals.reduce((a,b) => a+b, 0);
 
             const s = $('#filter-start').val(), e = $('#filter-end').val();
-            $('#chart-period-label').text(s && e ? ' — ' + s + ' s/d ' + e : '');
+            const periodText = s && e ? ' — ' + formatDateId(s) + ' s/d ' + formatDateId(e) : '';
+            $('#chart-period-label').text(periodText);
+            $('#chart-value-period-label').text(periodText);
+            $('#chart-doughnut-period-label').text(periodText);
+            $('#chart-top-period-label').text(periodText);
 
             const companyText = (function() {
                 const sel = $('#filter-company').select2('data');
@@ -433,13 +638,15 @@ $(document).ready(function() {
                             callbacks: {
                                 label: ctx => ' ' + ctx.dataset.label + ': ' + ctx.parsed.y
                             }
-                        }
+                        },
+                        stackedBarValueLabels: { segmentColor: '#ffffff', minHeight: 12 }
                     },
                     scales: {
                         x: { stacked: true, grid: { display: false } },
                         y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } }
                     }
-                }
+                },
+                plugins: [stackedBarValueLabels]
             });
 
             // ── Total Value Line Chart ───────────────────────────────────────
@@ -465,19 +672,22 @@ $(document).ready(function() {
                     },
                     options: {
                         responsive: true,
+                        layout: { padding: { top: 14 } },
                         plugins: {
                             legend: { display: false },
                             tooltip: {
                                 callbacks: {
                                     label: ctx => ' ' + formatCurrency(ctx.parsed.y)
                                 }
-                            }
+                            },
+                            lineValueLabels: { color: '#8e44ad', formatter: compactRp, minGap: 26 }
                         },
                         scales: {
                             y: { beginAtZero: true, ticks: { font: { size: 10 }, callback: function(v) { return formatCurrency(v); } }, grid: { color: 'rgba(0,0,0,0.05)' } },
                             x: { grid: { display: false }, ticks: { font: { size: 10 } } }
                         }
-                    }
+                    },
+                    plugins: [lineValueLabels]
                 });
             } else {
                 const ctx = document.getElementById('chart-total-value').getContext('2d');
@@ -511,19 +721,22 @@ $(document).ready(function() {
                     options: {
                         indexAxis: 'y',
                         responsive: true,
+                        layout: { padding: { right: 34 } },
                         plugins: {
                             legend: { display: false },
                             tooltip: {
                                 callbacks: {
                                     label: ctx => ' ' + formatCurrency(ctx.parsed.x)
                                 }
-                            }
+                            },
+                            barValueLabels: { color: '#2c3e50', formatter: compactRp }
                         },
                         scales: {
                             x: { beginAtZero: true, ticks: { font: { size: 10 }, callback: function(v) { return formatCurrency(v); } }, grid: { color: 'rgba(0,0,0,0.05)' } },
                             y: { grid: { display: false }, ticks: { font: { size: 10 } } }
                         }
-                    }
+                    },
+                    plugins: [barValueLabels]
                 });
             } else {
                 const ctx = document.getElementById('chart-top-customers').getContext('2d');
@@ -554,9 +767,11 @@ $(document).ready(function() {
                                 label: ctx => ' ' + ctx.label + ': ' + ctx.parsed + ' (' +
                                     (grandTotal > 0 ? Math.round(ctx.parsed/grandTotal*100) : 0) + '%)'
                             }
-                        }
+                        },
+                        doughnutValueLabels: { color: '#ffffff', minPercent: 5 }
                     }
-                }
+                },
+                plugins: [doughnutValueLabels]
             });
 
             // Custom legend
@@ -578,6 +793,47 @@ $(document).ready(function() {
             }
         });
     }
+
+    // ── Download card as PNG ─────────────────────────────────────────────────
+    function downloadPanel(button, fileName) {
+        const panel = $(button).closest('.panel');
+        const btn   = $(button);
+        const originalHtml = btn.html();
+        btn.html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...').prop('disabled', true);
+        html2canvas(panel[0], {
+            backgroundColor: '#fff',
+            scale: 2,
+            ignoreElements: function(el) { return el === btn[0]; }
+        }).then(function(canvas) {
+            const a = document.createElement('a');
+            a.href = canvas.toDataURL('image/png');
+            a.download = fileName;
+            a.click();
+            btn.html(originalHtml).prop('disabled', false);
+        }).catch(function() {
+            btn.html(originalHtml).prop('disabled', false);
+        });
+    }
+
+    $('#btn-download-bar').on('click', function() {
+        if (!barChart) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'tren-po-per-bulan.png');
+    });
+
+    $('#btn-download-value').on('click', function() {
+        if (!$('#view-chart').is(':visible')) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'total-nilai-po-per-bulan.png');
+    });
+
+    $('#btn-download-doughnut').on('click', function() {
+        if (!doughnutChart) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'distribusi-status-po.png');
+    });
+
+    $('#btn-download-top').on('click', function() {
+        if (!$('#view-chart').is(':visible')) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'top-10-customer-po.png');
+    });
 
     // ── Toggle view ──────────────────────────────────────────────────────────
     $('#btn-view-list').on('click', function() {

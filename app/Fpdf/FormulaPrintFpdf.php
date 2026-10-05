@@ -272,8 +272,8 @@ class FormulaPrintFpdf extends Fpdf
             $this->MultiCell($colBahan - 1, 3, $bahan, 0, 'L');
             $this->SetXY($x + $colBahan, $y);
 
-            $this->Cell($colPersen, $h, rtrim(rtrim(number_format($detail->percentage, 3), '0'), '.'), 1, 0, 'R');
-            $this->Cell($colTimbang, $h, rtrim(rtrim(number_format($detail->quantity_weighted, 3), '0'), '.'), 1, 0, 'R');
+            $this->Cell($colPersen, $h, rtrim(rtrim(number_format($detail->percentage, 4), '0'), '.'), 1, 0, 'R');
+            $this->Cell($colTimbang, $h, rtrim(rtrim(number_format($detail->quantity_weighted, 4), '0'), '.'), 1, 0, 'R');
 
             $x = $this->GetX();
             $y = $this->GetY();
@@ -325,7 +325,7 @@ class FormulaPrintFpdf extends Fpdf
 
         $this->SetFont('Arial', 'B', 6);
         $this->Cell($colNo + $colFase + $colBahan, 6, 'TOTAL', 1, 0, 'R');
-        $this->Cell($colPersen, 6, rtrim(rtrim(number_format($formula->total_percentage, 3), '0'), '.') . '%', 1, 0, 'R');
+        $this->Cell($colPersen, 6, rtrim(rtrim(number_format($formula->total_percentage, 4), '0'), '.') . '%', 1, 0, 'R');
         $this->Cell($colTimbang, 6, rtrim(rtrim(number_format($formula->netto, 3), '0'), '.'), 1, 0, 'R');
         $this->Cell($colFungsi + $colSupplier + $colUpdate, 6, '', 1, 1, 'C');
 

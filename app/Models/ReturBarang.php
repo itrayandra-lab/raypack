@@ -37,6 +37,18 @@ class ReturBarang extends Model
         return $this->hasMany(ReturBarangItem::class, 'retur_barang_id');
     }
 
+    /** Keputusan supplier atas barang yang diretur. */
+    public function resolutions()
+    {
+        return $this->hasMany(ReturnResolution::class, 'retur_barang_id');
+    }
+
+    /** PO-PO pengganti yang dibuat dari return ini. */
+    public function replacementPos()
+    {
+        return ProcurementOrder::where('source_return_id', $this->id)->get();
+    }
+
     public static function generateNomorRetur(): string
     {
         $month = date('n');

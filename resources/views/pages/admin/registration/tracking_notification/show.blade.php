@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
 <div class="row">
@@ -43,6 +43,13 @@
                                 <td>:</td>
                                 <td>{{ $item->purchaseOrder && $item->purchaseOrder->brand ? $item->purchaseOrder->brand->brand_name : '-' }}</td>
                             </tr>
+                            @if($item->purchaseOrder && $item->purchaseOrder->note)
+                            <tr>
+                                <td><strong>Keterangan</strong></td>
+                                <td>:</td>
+                                <td>{!! nl2br(e($item->purchaseOrder->note)) !!}</td>
+                            </tr>
+                            @endif
                         </table>
 
                         <h4 class="text-primary" style="margin-top: 20px;">Informasi Formula & Produk</h4>
@@ -221,13 +228,13 @@
                                         Data penamaan BPOM belum tersedia. Anda tetap bisa update status notifikasi.
                                     </div>
                                 @endif
-                                <form id="update-form">
+                                <form id="update-form" enctype="multipart/form-data">
                                     @csrf
                                     
                                     <div class="form-group">
-                                        <label>Notif Akun</label>
+                                        <label>Pabrik/Manufactured</label>
                                         <select name="manufacture_id" id="manufacture_id" class="form-control">
-                                            <option value="">-- Pilih Notif Akun (Opsional) --</option>
+                                            <option value="">-- Pilih Pabrik/Manufactured (Opsional) --</option>
                                             @foreach($companies as $company)
                                                 <option value="{{ $company->id }}" {{ $item->manufacture_id == $company->id ? 'selected' : '' }}>
                                                     {{ $company->code }} - {{ $company->nama }}
@@ -241,6 +248,14 @@
                                                 <i class="fa fa-exclamation-triangle text-warning"></i> Belum ada data manufaktur
                                             @endif
                                         </small>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label>Perusahaan Pemohon Notifikasi</label>
+                                        <input type="text" name="notification_applicant_company" id="notification_applicant_company" class="form-control" 
+                                               value="{{ $item->notification_applicant_company }}" 
+                                               placeholder="Contoh: PT Rajawali Nusantara Indonesia">
+                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Nama perusahaan yang mengajukan notifikasi BPOM</small>
                                     </div>
 
                                     <div class="form-group">
@@ -262,6 +277,39 @@
                                                value="{{ $item->na_number }}" 
                                                placeholder="Contoh: NA18241702055">
                                         <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor Notifikasi BPOM</small>
+                                        <div class="text-right">
+                                            <a href="javascript:void(0);" class="btn-advance small text-primary" data-target="#advance-na_number">
+                                                <i class="fa fa-plus-circle"></i> Tambah Masa Berlaku &amp; Bukti File
+                                            </a>
+                                        </div>
+                                        <div id="advance-na_number" class="panel panel-info advance-box" style="display:none;">
+                                            <div class="panel-heading" style="padding:6px 10px;">
+                                                <strong><i class="fa fa-calendar"></i> Masa Berlaku No. BPOM</strong>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="row">
+                                                    <div class="col-md-6">
+<div class="form-group">
+                                                            <label>Start Date (dd/mm/yyyy)</label>
+                                                            <input type="date" name="na_number_start_date" id="na_number_start_date" class="form-control" value="{{ $item->product && $item->product->bpom_start_date ? $item->product->bpom_start_date->format('Y-m-d') : '' }}">
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <div class="form-group">
+                                                            <label>End Date (dd/mm/yyyy)</label>
+                                                            <input type="date" name="na_number_end_date" id="na_number_end_date" class="form-control" value="{{ $item->product && $item->product->bpom_end_date ? $item->product->bpom_end_date->format('Y-m-d') : '' }}">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="form-group" style="margin-bottom:0;">
+                                                    <label>Attachment/Bukti File</label>
+                                                    <input type="file" name="na_number_attachment" id="na_number_attachment" class="form-control">
+                                                    @if($item->product && $item->product->bpom_attachment)
+                                                        <small class="text-muted"><i class="fa fa-paperclip"></i> File terakhir: <a href="{{ asset('storage/' . $item->product->bpom_attachment) }}" target="_blank">Lihat file</a></small>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <div class="form-group">
@@ -270,6 +318,39 @@
                                                value="{{ $item->no_halal }}" 
                                                placeholder="Contoh: 00150123456789">
                                         <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor Sertifikat Halal</small>
+                                        <div class="text-right">
+                                            <a href="javascript:void(0);" class="btn-advance small text-primary" data-target="#advance-no_halal">
+                                                <i class="fa fa-plus-circle"></i> Tambah Masa Berlaku &amp; Bukti File
+                                            </a>
+                                        </div>
+                                        <div id="advance-no_halal" class="panel panel-info advance-box" style="display:none;">
+                                            <div class="panel-heading" style="padding:6px 10px;">
+                                                <strong><i class="fa fa-calendar"></i> Masa Berlaku No. Halal</strong>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="row">
+                                                    <div class="col-md-6">
+<div class="form-group">
+                                                            <label>Start Date (dd/mm/yyyy)</label>
+                                                            <input type="date" name="no_halal_start_date" id="no_halal_start_date" class="form-control" value="{{ $item->product && $item->product->halal_start_date ? $item->product->halal_start_date->format('Y-m-d') : '' }}">
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <div class="form-group">
+                                                            <label>End Date (dd/mm/yyyy)</label>
+                                                            <input type="date" name="no_halal_end_date" id="no_halal_end_date" class="form-control" value="{{ $item->product && $item->product->halal_end_date ? $item->product->halal_end_date->format('Y-m-d') : '' }}">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="form-group" style="margin-bottom:0;">
+                                                    <label>Attachment/Bukti File</label>
+                                                    <input type="file" name="no_halal_attachment" id="no_halal_attachment" class="form-control">
+                                                    @if($item->product && $item->product->halal_attachment)
+                                                        <small class="text-muted"><i class="fa fa-paperclip"></i> File terakhir: <a href="{{ asset('storage/' . $item->product->halal_attachment) }}" target="_blank">Lihat file</a></small>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <div class="form-group">
@@ -278,6 +359,39 @@
                                                value="{{ $item->no_kemenkes }}" 
                                                placeholder="Contoh: PKD12345678901234">
                                         <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor Izin Edar Kemenkes</small>
+                                        <div class="text-right">
+                                            <a href="javascript:void(0);" class="btn-advance small text-primary" data-target="#advance-no_kemenkes">
+                                                <i class="fa fa-plus-circle"></i> Tambah Masa Berlaku &amp; Bukti File
+                                            </a>
+                                        </div>
+                                        <div id="advance-no_kemenkes" class="panel panel-info advance-box" style="display:none;">
+                                            <div class="panel-heading" style="padding:6px 10px;">
+                                                <strong><i class="fa fa-calendar"></i> Masa Berlaku No. Kemenkes</strong>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="row">
+                                                    <div class="col-md-6">
+<div class="form-group">
+                                                            <label>Start Date (dd/mm/yyyy)</label>
+                                                            <input type="date" name="no_kemenkes_start_date" id="no_kemenkes_start_date" class="form-control" value="{{ $item->product && $item->product->kemenkes_start_date ? $item->product->kemenkes_start_date->format('Y-m-d') : '' }}">
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <div class="form-group">
+                                                            <label>End Date (dd/mm/yyyy)</label>
+                                                            <input type="date" name="no_kemenkes_end_date" id="no_kemenkes_end_date" class="form-control" value="{{ $item->product && $item->product->kemenkes_end_date ? $item->product->kemenkes_end_date->format('Y-m-d') : '' }}">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="form-group" style="margin-bottom:0;">
+                                                    <label>Attachment/Bukti File</label>
+                                                    <input type="file" name="no_kemenkes_attachment" id="no_kemenkes_attachment" class="form-control">
+                                                    @if($item->product && $item->product->kemenkes_attachment)
+                                                        <small class="text-muted"><i class="fa fa-paperclip"></i> File terakhir: <a href="{{ asset('storage/' . $item->product->kemenkes_attachment) }}" target="_blank">Lihat file</a></small>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <div class="row" style="display:none">
@@ -355,16 +469,40 @@
         margin-bottom: 20px;
     }
 }
+.btn-advance {
+    cursor: pointer;
+    font-weight: normal;
+    text-decoration: none;
+}
+.btn-advance:hover {
+    text-decoration: underline;
+}
+.advance-box {
+    margin-top: 10px;
+    margin-bottom: 10px;
+}
+.advance-box .panel-body {
+    padding: 10px;
+    background-color: #f4f8fd;
+}
 </style>
 @endpush
 
 @push('scripts')
 <script>
 $(document).ready(function() {
+    $('.btn-advance').on('click', function() {
+        var target = $($(this).data('target'));
+        target.slideToggle();
+        var icon = $(this).find('i');
+        icon.toggleClass('fa-plus-circle fa-minus-circle');
+    });
+
     $('#update-form').on('submit', function(e) {
         e.preventDefault();
         
         var manufactureId = $('#manufacture_id').val();
+        var notificationApplicantCompany = $('#notification_applicant_company').val();
         var statusNotif = $('#status_notif').val();
         var naNumber = $('#na_number').val();
         var noHalal = $('#no_halal').val();
@@ -403,19 +541,14 @@ $(document).ready(function() {
                     }
                 });
                 
-                $.ajax({
+$.ajax({
                     url: '{{ route("registration.tracking-notification.update-detail", $item->id) }}',
                     method: 'POST',
-                    data: {
-                        _token: '{{ csrf_token() }}',
-                        manufacture_id: manufactureId,
-                        status_notif: statusNotif,
-                        na_number: naNumber,
-                        no_halal: noHalal,
-                        no_kemenkes: noKemenkes,
-                        status_pembayaran: statusPembayaran,
-                        status_harga: statusHarga,
-                        notes: notes
+                    data: new FormData($('#update-form')[0]),
+                    processData: false,
+                    contentType: false,
+                    beforeSend: function(xhr) {
+                        xhr.setRequestHeader('X-CSRF-TOKEN', '{{ csrf_token() }}');
                     },
                     success: function(response) {
                         if (response.success) {
@@ -459,3 +592,5 @@ $(document).ready(function() {
 });
 </script>
 @endpush
+
+

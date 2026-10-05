@@ -3,6 +3,7 @@
 namespace App\Fpdf;
 
 use Codedge\Fpdf\Fpdf\Fpdf;
+use App\Helpers\QuantityFormatter;
 
 class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
 {
@@ -58,6 +59,16 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
     public function getFilename()
     {
         return 'Catatan_Pengolahan_Batch_' . date('Ymd') . '.pdf';
+    }
+
+    protected function fmtRevs($revs): string
+    {
+        return trim(preg_replace('/\s*rpm$/i', '', (string) ($revs ?? '')));
+    }
+
+    protected function fmtAngle($angle): string
+    {
+        return trim(preg_replace('/%+$/', '', (string) ($angle ?? '')));
     }
 
     protected function drawKopTable()
@@ -220,14 +231,14 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
         $m = $this->margin;
 
         $formula = $data['formula'];
-        $productName = $formula?->product_name ?? '';
+        $productName = $data['product_name'] ?? $formula?->product_name ?? '';
+        $productBrand = $data['product_brand'] ?? '';
+        $brandText = $productBrand !== '' ? mb_strtoupper($productBrand) : '';
         $displayProductName = $productName;
         $batchNo = $data['batch_no'] ?? '';
         $totalProduksiGram = (float) ($data['total_produksi'] ?? 0);
         $fmt = function($v) {
-            $v = (float)$v;
-            if ($v == (int)$v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
         $batchSize = $fmt($totalProduksiGram) . ' gr';
         $formType = $formula?->specification?->form_types ?? '';
@@ -253,8 +264,15 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
 
         $this->SetFont('Arial', '', 7);
         $nameW = $colP[1] - 2;
-        $nbLines = max(1, ceil($this->GetStringWidth($displayProductName) / $nameW));
-        $dataH = max(7, $nbLines * 2.5 + 1);
+        $fullText = $brandText !== '' ? $brandText . ' ' . $displayProductName : $displayProductName;
+        $fitsOneLine = $this->GetStringWidth($fullText) <= $nameW;
+        if ($fitsOneLine) {
+            $dataH = max(7, 2.5 + 1);
+        } else {
+            $brandLines = $brandText !== '' ? max(1, ceil($this->GetStringWidth($brandText) / $nameW)) : 0;
+            $nbLines = max(1, ceil($this->GetStringWidth($displayProductName) / $nameW));
+            $dataH = max(7, $brandLines * 3.2 + $nbLines * 2.5 + 1);
+        }
 
         $x0 = $m;
         $y0 = $this->GetY();
@@ -264,8 +282,23 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
             $w = $colP[$j];
             if ($j === 1) {
                 $this->Rect($x0, $y0, $w, $dataH);
-                $this->SetXY($x0 + 1, $y0 + 1);
-                $this->MultiCell($nameW, 2.5, $pd, 0, 'L');
+                $cx = $x0 + 1;
+                $cy = $y0 + 1;
+                if ($fitsOneLine) {
+                    $this->SetFont('Arial', '', 7);
+                    $this->SetXY($cx, $y0 + ($dataH - 5) / 2);
+                    $this->Cell($nameW, 5, $fullText, 0, 0, 'L');
+                } else {
+                    if ($brandText !== '') {
+                        $this->SetFont('Arial', '', 7);
+                        $this->SetXY($cx, $cy);
+                        $this->MultiCell($nameW, 3.2, $brandText, 0, 'L');
+                        $cy = $this->GetY();
+                    }
+                    $this->SetFont('Arial', '', 7);
+                    $this->SetXY($cx, $cy);
+                    $this->MultiCell($nameW, 2.5, $pd, 0, 'L');
+                }
             } else {
                 $a = in_array($j, [0, 2, 3, 4]) ? 'C' : 'L';
                 $this->Rect($x0, $y0, $w, $dataH);
@@ -315,9 +348,7 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
         $colW = $pageW - $margin * 2;
 
         $fmt = function($v) {
-            $v = (float)$v;
-            if ($v == (int)$v) return number_format($v, 0, ',', '.');
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
 
         $uomSymbol = 'gr';
@@ -365,11 +396,11 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
             ['Bentuk', $spec?->form_types ?? 'krim'],
             ['Warna', $spec?->color ?? 'putih'],
             ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
-            ['Viscosity', ($spec?->viscosity_standard_rotor ?? '130000-230000') . ' ' . ($spec?->revs_standard ? '@ ' . $spec->revs_standard . ' RPM' : '')],
+            ['Viscosity', $spec?->range_standard ?: (($spec?->viscosity_standard_rotor ?? '130000-230000') . ' ' . ($spec?->revs_standard ? '@ ' . $this->fmtRevs($spec->revs_standard) . ' RPM' : ''))],
             ['pH', $spec?->ph_standard ?? '6-7'],
             ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
-            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : ', 1,5 rpm')],
-            ['Torq/Angle', $spec?->angle_standard ? '> ' . $spec->angle_standard . '%' : '>10%'],
+            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $this->fmtRevs($spec->revs_standard) . ' rpm' : ', 1,5 rpm')],
+            ['Torq/Angle', $spec?->angle_standard ? $this->fmtAngle($spec->angle_standard) . '%' : '10%'],
             ['Bau', $spec?->odor ?? 'khas bb'],
         ];
 
@@ -622,11 +653,11 @@ class CatatanPengolahanBatchCalculatorFpdf extends Fpdf
             ['Bentuk', $spec?->form_types ?? 'krim'],
             ['Warna', $spec?->color ?? 'putih'],
             ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
-            ['Viscosity', ($spec?->viscosity_standard_rotor ?? '130000-230000') . ' mPa.s'],
+            ['Viscosity', $spec?->range_standard ?: (($spec?->viscosity_standard_rotor ?? '130000-230000') . ' mPa.s')],
             ['pH', $spec?->ph_standard ?? '6-7'],
             ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
-            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $spec->revs_standard . ' rpm' : '')],
-            ['Torq/Angle', $spec?->angle_standard ? '> ' . $spec->angle_standard . '%' : '>10%'],
+            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $this->fmtRevs($spec->revs_standard) . ' rpm' : '')],
+            ['Torq/Angle', $spec?->angle_standard ? $this->fmtAngle($spec->angle_standard) . '%' : '10%'],
             ['Bau', $spec?->odor ?? 'khas bb'],
         ];
 

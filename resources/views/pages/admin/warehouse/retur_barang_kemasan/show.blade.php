@@ -97,6 +97,13 @@
                     </table>
                 </div>
 
+                @include('pages.admin.warehouse.partials.return_resolution_panel', [
+                    'canDecide'               => $canDecide,
+                    'routeStoreResolution'    => 'warehouse.retur-barang-kemasan.resolutions.store',
+                    'routeDestroyResolution'  => 'warehouse.retur-barang-kemasan.resolutions.destroy',
+                    'routeStoreReplacement'   => 'warehouse.retur-barang-kemasan.replacements.store',
+                ])
+
                 <div style="margin-top:16px">
                     <a href="{{ route('warehouse.retur-barang-kemasan.index') }}" class="btn btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali

@@ -61,7 +61,7 @@
                     @endcan
                 </div>
 
-                <table id="packaging-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                <table id="packaging-table" class="table table-striped table-bordered dt-responsive" style="width:100%">
                     <thead>
                         <tr>
                             <th>No</th>
@@ -88,6 +88,15 @@
 
 @endsection
 
+@push('styles')
+<style>
+#packaging-table td, #packaging-table th {
+    white-space: nowrap;
+    vertical-align: middle;
+}
+</style>
+@endpush
+
 @push('scripts')
 <script>
 $(document).ready(function() {
@@ -95,6 +104,8 @@ $(document).ready(function() {
     const table = $('#packaging-table').DataTable({
         processing: true,
         serverSide: true,
+        scrollX: true,
+        autoWidth: false,
         ajax: "{{ route('packaging-types.index') }}",
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },

@@ -51,7 +51,7 @@ class ProduksiRencanaPrintFpdf extends Fpdf
 
     public function getFilename()
     {
-        return 'Rencana_Produksi_' . date('Ymd') . '.pdf';
+        return 'RENCANA-PRODUKSI-' . date('dmy') . '.pdf';
     }
 
     protected function drawWatermark()
@@ -115,7 +115,7 @@ class ProduksiRencanaPrintFpdf extends Fpdf
         // Left vertical line
         $this->Line($this->tableX, $y, $this->tableX, $y + $h);
 
-        $this->SetFont('Arial', 'B', 7.5);
+        $this->SetFont('Arial', 'B', 8.5);
         $this->SetFillColor(230, 230, 230);
         $this->SetTextColor(0, 0, 0);
         $this->SetX($this->tableX);
@@ -153,8 +153,10 @@ class ProduksiRencanaPrintFpdf extends Fpdf
 
             $uom = $pi->uom_symbol ?? 'gr';
             $kgFactor = in_array($uom, ['kg', 'L']) ? 1 : 0.001;
-            $product = trim(($pi->brand_name ?? '') . ' ' . ($pi->product_name ?? '-'));
-            $qtyInUom = (float)$pi->qty / $kgFactor;
+            $product = trim((mb_strtoupper($pi->brand_name ?? '')) . ' ' . ($pi->product_name ?? '-'));
+            $qtyInUom = (float)($pi->production_total_production ?? 0) > 0
+                ? (float) $pi->production_total_production
+                : ((float)$pi->qty / $kgFactor);
             $nettoVal = (float)($pi->production_netto ?? 0);
             $estimasi = ($nettoVal > 0) ? number_format(round($qtyInUom / $nettoVal), 0, ',', '.') . ' pcs' : '-';
 
@@ -171,15 +173,17 @@ class ProduksiRencanaPrintFpdf extends Fpdf
 
             $fill = ($i % 2 == 0) ? [242, 242, 242] : [255, 255, 255];
             $this->SetFillColor($fill[0], $fill[1], $fill[2]);
-            $this->SetFont('Arial', '', 6.5);
+            $this->SetFont('Arial', '', 7.5);
 
             $rowY = $this->GetY();
 
-            // Pre-calculate actual row height using MultiCell
-            $this->SetXY($this->colX[7] + 1, $rowY + 0.5);
-            $this->MultiCell($this->colW[7] - 2, 4, $rowData[7], 0, 'L', false);
-            $actualEndY = max($this->GetY(), $rowY + $rowH);
-            $actualRowH = $actualEndY - $rowY;
+            // Pre-calculate actual row height based on multi-line columns (Nama Produk & Keterangan)
+            $this->SetFont('Arial', '', 7.5);
+            $productLines = $this->countCellLines($this->colW[2] - 2, $rowData[2]);
+            $notesLines   = $this->countCellLines($this->colW[7] - 2, $rowData[7]);
+            $textRowH     = max($productLines, $notesLines) * 4.5 + 1;
+            $actualRowH   = max($rowH, $textRowH);
+            $actualEndY   = $rowY + $actualRowH;
 
             // Draw fills for all columns, covering full actualRowH
             $this->SetFillColor($fill[0], $fill[1], $fill[2]);
@@ -187,20 +191,26 @@ class ProduksiRencanaPrintFpdf extends Fpdf
                 $this->Rect($this->colX[$j], $rowY, $this->colW[$j], $actualRowH, 'F');
             }
 
-            // Draw text for columns 0-6 on top of fill
-            $this->SetFont('Arial', '', 6.5);
             $this->SetTextColor(0, 0, 0);
+
+            // Nama Produk (multi-line, col 2) - vertically centered within row
+            $productBlockH = $productLines * 4.5;
+            $productStartY = $rowY + max(0, ($actualRowH - $productBlockH) / 2);
+            $this->SetXY($this->colX[2], $productStartY);
+            $this->MultiCell($this->colW[2], 4.5, $rowData[2], 0, 'L', false);
+
+            // Single-line columns 0, 1, 3, 4, 5, 6
             for ($j = 0; $j <= 6; $j++) {
+                if ($j == 2) continue;
                 $align = in_array($j, [0, 4, 5, 6]) ? 'C' : 'L';
                 $pad = ($align === 'L' && $j !== 0) ? '  ' : '';
                 $this->SetXY($this->colX[$j], $rowY + ($actualRowH - 5) / 2);
                 $this->Cell($this->colW[$j], 5, $pad . $rowData[$j], 0, 0, $align, false);
             }
 
-            // Redraw Column 7 (Keterangan) MultiCell on top of fill
+            // Keterangan (multi-line, col 7)
             $this->SetXY($this->colX[7] + 1, $rowY + 0.5);
-            $this->MultiCell($this->colW[7] - 2, 4, $rowData[7], 0, 'L', false);
-            $actualEndY = max($this->GetY(), $rowY + $rowH);
+            $this->MultiCell($this->colW[7] - 2, 4.5, $rowData[7], 0, 'L', false);
 
             // Left vertical line
             $this->SetDrawColor(180, 180, 180);
@@ -251,6 +261,31 @@ class ProduksiRencanaPrintFpdf extends Fpdf
         $this->SetX($signX);
         $this->SetFont('Arial', 'I', 9);
         $this->Cell(80, 5, $divisi, 0, 1, 'C');
+    }
+
+    protected function countCellLines($w, $text)
+    {
+        $text = str_replace("\r", '', (string)$text);
+        $cw = $this->CurrentFont['cw'];
+        $wmax = ($w - 2 * $this->cMargin) * 1000 / $this->FontSize;
+        $nb = strlen($text);
+        if ($nb > 0 && $text[$nb - 1] === "\n") $nb--;
+        $l = 0;
+        $nl = 1;
+        for ($i = 0; $i < $nb; $i++) {
+            $c = $text[$i];
+            if ($c === "\n") {
+                $l = 0;
+                $nl++;
+                continue;
+            }
+            $l += $cw[$c];
+            if ($l > $wmax) {
+                $l = 0;
+                $nl++;
+            }
+        }
+        return $nl;
     }
 
     protected function fmtDateId($date)

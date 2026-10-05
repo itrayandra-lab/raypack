@@ -583,7 +583,7 @@ function renderMessages(messages) {
             $el.find('.msg-reads-info').data('reads-data', m.reads);
         }
     if (m.action_request) {
-        $el.find('.bubble-wrap > div:last-child').append(buildActionReply(m));
+        $el.find('.bubble-wrap > div:last-child').append(ChatActionResolve.actionBlockHtml(m));
         $el.attr('data-action-data', JSON.stringify(m.action_request));
     }
     $container.append($el);
@@ -604,121 +604,11 @@ function appendMessage(msg) {
         $el.find('.msg-reads-info').data('reads-data', msg.reads);
     }
     if (msg.action_request) {
-        $el.find('.bubble-wrap > div:last-child').append(buildActionReply(msg));
+        $el.find('.bubble-wrap > div:last-child').append(ChatActionResolve.actionBlockHtml(msg));
         $el.attr('data-action-data', JSON.stringify(msg.action_request));
     }
     $container.append($el);
 }
-
-function buildActionReply(m) {
-    if (!m.action_request) return '';
-    var ar = m.action_request;
-    var notes = (ar.payload && ar.payload.notes) || '';
-    var preview = notes.length > 70 ? notes.substring(0, 70) + '...' : notes;
-    if (ar.status === 'pending') {
-        if (ar.can_resolve && ar.buttons && ar.buttons.length) {
-            var btnHtml = '';
-            $.each(ar.buttons, function (j, b) {
-                btnHtml += '<button type="button" class="btn btn-' + b.style + ' btn-xs btn-resolve-action" data-action-id="' + ar.id + '" data-response="' + b.key + '" style="margin:2px;min-width:70px;font-size:12px;">' + esc(b.label) + '</button>';
-            });
-            return '<div style="border-left:3px solid #f39c12;background:#fef9e7;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;" data-requester="' + esc(ar.requester_name || 'User') + '">' +
-                '<div style="font-weight:700;color:#e67e22;margin-bottom:2px;">⚡ Aksi dari ' + esc(ar.requester_name || 'User') + '</div>' +
-                '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(preview) + '</div>' +
-                '<div style="display:flex;gap:6px;margin-top:6px;">' + btnHtml + '</div>' +
-                '</div>';
-        }
-        return '<div style="border-left:3px solid #f39c12;background:#fef9e7;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;" data-requester="' + esc(ar.requester_name || 'User') + '">' +
-            '<div style="font-weight:700;color:#e67e22;margin-bottom:2px;">⚡ Menunggu konfirmasi</div>' +
-            '<div style="font-size:11px;font-style:italic;opacity:0.8;">' + esc(preview) + '</div>' +
-            '</div>';
-    }
-    if (ar.status === 'approved') {
-        var ketApproved = ar.payload && ar.payload.keterangan;
-        return '<div style="border-left:3px solid #27ae60;background:#eafaf1;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;">' +
-            '<div style="font-weight:700;color:#27ae60;margin-bottom:2px;">✅ Ada</div>' +
-            '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(preview) + '</div>' +
-            (ketApproved ? '<div style="font-size:10px;color:#555;margin-top:2px;white-space:normal;"><b>Keterangan:</b> ' + esc(ketApproved) + '</div>' : '') +
-            (ar.resolved_by_name ? '<div style="font-size:10px;color:#666;margin-top:2px;">oleh ' + esc(ar.resolved_by_name) + '</div>' : '') +
-            '</div>';
-    }
-    if (ar.status === 'rejected') {
-        var fnAction = ar.payload && ar.payload.function_action;
-        var isPrSubmitted = ar.payload && ar.payload.pr_submitted;
-        var ketRejected = ar.payload && ar.payload.keterangan;
-        var arBtn = '';
-        if (isPrSubmitted) {
-            arBtn = '<div style="margin-top:4px;font-size:10px;color:#27ae60;"><i class="fa fa-check-circle"></i> Sudah diajukan (PR: ' + esc(ar.payload.pr_number || '') + ')</div>';
-        } else if (fnAction && ChatAction.exists(fnAction)) {
-            arBtn = '<div style="margin-top:5px;"><button type="button" class="btn btn-warning btn-xs btn-chat-action" data-action-id="' + ar.id + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button></div>';
-        }
-        return '<div style="border-left:3px solid #e74c3c;background:#fdedec;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;">' +
-            '<div style="font-weight:700;color:#e74c3c;margin-bottom:2px;">❌ Tidak Ada</div>' +
-            '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(preview) + '</div>' +
-            (ketRejected ? '<div style="font-size:10px;color:#555;margin-top:2px;white-space:normal;"><b>Keterangan:</b> ' + esc(ketRejected) + '</div>' : '') +
-            (ar.resolved_by_name ? '<div style="font-size:10px;color:#666;margin-top:2px;">oleh ' + esc(ar.resolved_by_name) + '</div>' : '') +
-            arBtn +
-            '</div>';
-    }
-    return '<div style="border-left:3px solid #ccc;background:#f5f5f5;padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;">' +
-        '<div style="font-weight:700;color:#999;margin-bottom:2px;">🚫 Dibatalkan</div>' +
-        '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(preview) + '</div>' +
-        '</div>';
-}
-
-$(document).on('click', '.btn-resolve-action', function () {
-    var btn = $(this);
-    var actionId = btn.data('action-id');
-    var response = btn.data('response');
-    var $origMsg = btn.closest('.msg');
-    var origMsgId = $origMsg.data('id');
-    var $actionBlock = $origMsg.find('.bubble-wrap > div:last-child > div[style*="border-left"]');
-    var requesterName = $actionBlock.data('requester') || 'User';
-
-    openKonfirmasiKeterangan(actionId, response, function (resActionId, resResponse, keterangan) {
-        btn.closest('.msg').find('.btn-resolve-action').remove();
-
-        var label = resResponse === 'available' ? '✅ Ada' : '❌ Tidak Ada';
-        var nowStr = '{{ now()->format("d/m/Y H:i") }}';
-        var body = 'Status: ' + label + '\nDikonfirmasi oleh: {{ auth()->user()->name }}';
-        if (keterangan && keterangan !== '') {
-            body += '\nKeterangan: ' + keterangan;
-        }
-        var msgObj = {
-            id: 'optimistic-' + Date.now(),
-            body: body,
-            created_at: nowStr,
-            is_mine: true,
-            sender: { id: {{ auth()->id() }}, name: '{{ auth()->user()->name }}' },
-            reply_to: origMsgId ? { id: origMsgId, body: '', sender: requesterName } : null,
-            reads: [],
-        };
-        appendMessage(msgObj);
-        scrollToBottom();
-
-        if ($actionBlock.length) {
-            var preview = $actionBlock.find('div:nth-child(2)').text();
-            var fnAction = null;
-            try {
-                var ad = JSON.parse($origMsg.attr('data-action-data') || 'null');
-                if (ad && ad.payload) fnAction = ad.payload.function_action;
-            } catch (e) {}
-            var arBtn = (resResponse === 'unavailable' && fnAction && ChatAction.exists(fnAction))
-                ? '<div style="margin-top:5px;"><button type="button" class="btn btn-warning btn-xs btn-chat-action" data-action-id="' + resActionId + '"><i class="fa fa-shopping-cart"></i> Ajukan Pembelian</button></div>'
-                : '';
-            var ketHtml = (keterangan && keterangan !== '')
-                ? '<div style="font-size:10px;color:#555;margin-top:2px;white-space:normal;"><b>Keterangan:</b> ' + esc(keterangan) + '</div>'
-                : '';
-            var newBlock = '<div style="border-left:3px solid ' + (resResponse === 'available' ? '#27ae60' : '#e74c3c') + ';background:' + (resResponse === 'available' ? '#eafaf1' : '#fdedec') + ';padding:6px 8px;border-radius:4px;margin-top:6px;font-size:11px;">' +
-                '<div style="font-weight:700;color:' + (resResponse === 'available' ? '#27ae60' : '#e74c3c') + ';margin-bottom:2px;">' + label + '</div>' +
-                '<div style="opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + preview + '</div>' +
-                '<div style="font-size:10px;color:#666;margin-top:2px;">oleh {{ auth()->user()->name }}</div>' +
-                ketHtml +
-                arBtn +
-                '</div>';
-            $actionBlock.replaceWith(newBlock);
-        }
-    });
-});
 
 function appendDateSeparator($container, createdAt, prevDate) {
     var sep = buildDateSeparator(prevDate, createdAt);
@@ -1073,6 +963,7 @@ function esc(text) {
 function formatMsg(text) {
     var html = esc(text);
     html = html.replace(/\*(.+?)\*/g, '<b>$1</b>');
+    if (typeof linkifyUrls === 'function') html = linkifyUrls(html);
     html = html.replace(/\n/g, '<br>');
     return html;
 }

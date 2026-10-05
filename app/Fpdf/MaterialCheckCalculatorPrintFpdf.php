@@ -3,6 +3,7 @@
 namespace App\Fpdf;
 
 use Codedge\Fpdf\Fpdf\Fpdf;
+use App\Helpers\QuantityFormatter;
 
 class MaterialCheckCalculatorPrintFpdf extends Fpdf
 {
@@ -56,11 +57,7 @@ class MaterialCheckCalculatorPrintFpdf extends Fpdf
         $details = $this->details;
 
         $fmt = function ($v) {
-            $v = (float) $v;
-            if ($v == (int) $v) {
-                return number_format($v, 0, ',', '.');
-            }
-            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+            return QuantityFormatter::formatGoogleSheet($v);
         };
 
         $fmtPct = function ($v) {

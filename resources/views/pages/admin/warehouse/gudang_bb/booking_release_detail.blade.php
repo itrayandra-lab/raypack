@@ -8,6 +8,13 @@
                 <h3 class="panel-title"><i class="fa fa-list"></i> {{ $page }}</h3>
             </div>
             <div class="panel-body">
+                @php
+                    $p = $item->production;
+                    $prodName = ($p && $p->product)
+                        ? trim(($p->product->brand ? $p->product->brand->brand_name . ' ' : '') . $p->product->name)
+                        : '-';
+                    $itemBatchNo = $item->batch_no ?? '-';
+                @endphp
                 <div class="row" style="margin-bottom:12px;">
                     <div class="col-md-6">
                         <table class="table table-condensed table-borderless" style="margin-bottom:0;">
@@ -17,18 +24,11 @@
                             </tr>
                             <tr>
                                 <th style="border:none;padding:3px 8px;">Nama Produk</th>
-                                <td style="border:none;padding:3px 8px;">: 
-                                    @php $p = $item->production; @endphp
-                                    @if($p && $p->product)
-                                        {{ $p->product->brand ? $p->product->brand->brand_name . ' ' : '' }}{{ $p->product->name }}
-                                    @else
-                                        -
-                                    @endif
-                                </td>
+                                <td style="border:none;padding:3px 8px;">: {{ $prodName }}</td>
                             </tr>
                             <tr>
                                 <th style="border:none;padding:3px 8px;">No. Batch</th>
-                                <td style="border:none;padding:3px 8px;">: {{ $item->batch_no ?? '-' }}</td>
+                                <td style="border:none;padding:3px 8px;">: {{ $itemBatchNo }}</td>
                             </tr>
                             <tr>
                                 <th style="border:none;padding:3px 8px;">Dibooking Oleh</th>
@@ -154,7 +154,7 @@
                                     <th style="width:12%;">No. Batch BB</th>
                                     <th style="width:8%;">Stok Tersedia Saat Ini</th>
                                     <th style="width:8%;">Qty Booking</th>
-                                    <th style="width:10%;">Qty Keluar Yang Ditimbang</th>
+                                    <th style="width:10%;">Qty Keluar</th>
                                     <th style="width:22%;">Informasi</th>
                                 </tr>
                             </thead>
@@ -181,22 +181,19 @@
                                     $qtyTotal = $br['qty_total'] ?? 0;
                                     $origAvail = $br['orig_available'] ?? 0;
                                     $origTotal = $br['orig_total'] ?? 0;
-                                    $origUomSymbol = $br['orig_uom_symbol'] ?? 'gr';
-                                    $reserveId = $br['reserve_id'] ?? null;
-                                     $is_unlimited = $br['is_unlimited'] ?? false;
-                                     $no_booking = $br['no_booking'] ?? false;
-                                     $kebutuhan = $br['kebutuhan'] ?? 0;
-                                     $weighedQty = (float)($br['weighed_qty'] ?? 0);
-                                     $weighedBy = $br['weighed_by'] ?? null;
-                                     $consumedQty = $reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null;
-                                     $consumedBy = $reserveId && isset($consumedByMap[$reserveId]) ? $consumedByMap[$reserveId] : null;
-                                     $isWeighed = $weighedQty > 0;
-                                     $isBookable = $isWeighed || $consumedQty !== null;
-                                     $defaultQty = $isWeighed ? $weighedQty : $qty;
-                                     if ($consumedQty !== null) {
-                                         $defaultQty = $consumedQty;
-                                     }
-                                     $selisih = $defaultQty - $qty;
+                                     $origUomSymbol = $br['orig_uom_symbol'] ?? 'gr';
+                                     $reserveId = $br['reserve_id'] ?? null;
+                                     $reserveIds = $br['reserve_ids'] ?? [];
+                                      $is_unlimited = $br['is_unlimited'] ?? false;
+                                      $no_booking = $br['no_booking'] ?? false;
+                                      $kebutuhan = $br['kebutuhan'] ?? 0;
+                                      $weighedQty = (float)($br['weighed_qty'] ?? 0);
+                                      $weighedBy = $br['weighed_by'] ?? null;
+                                      $isWeighed = $weighedQty > 0;
+                                      $consumedQty = $br['_consumed_qty'] ?? ($reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null);
+                                      $consumedBy = $br['_consumed_by'] ?? ($reserveId && isset($consumedByMap[$reserveId]) ? $consumedByMap[$reserveId] : null);
+                                      $defaultQty = $consumedQty !== null ? $consumedQty : $qty;
+                                      $selisih = \App\Helpers\QuantityFormatter::roundToTwoDecimals($weighedQty) - \App\Helpers\QuantityFormatter::roundToTwoDecimals($qty);
                                 @endphp
                                 @if($no_booking)
                                 <tr class="text-muted" style="background:#f9f9f9;">
@@ -217,14 +214,31 @@
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">
                                         <input type="checkbox" class="check-batch-item" name="items[{{ $rowIdx }}][selected]"
                                             value="1"
-                                            {{ $isBookable ? 'checked' : 'disabled' }}
+                                            checked
                                             data-reserve-id="{{ $reserveId }}"
+                                            data-reserve-ids="{{ json_encode($reserveIds) }}"
                                             data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}">
                                         <input type="hidden" name="items[{{ $rowIdx }}][reserve_id]" value="{{ $reserveId }}">
                                     </td>
                                     <td class="text-center" style="width:1%;white-space:nowrap;padding:4px 2px;">{{ $r === 0 ? $no : '' }}</td>
                                     @if($r === 0)<td rowspan="{{ $totalSubRows }}"><strong>{{ $d->ingredientMaster ? $d->ingredientMaster->name : '-' }}</strong><br><i class="fa fa-building"></i> {{ $supplierName }}</td>@endif
-                                    <td>{{ $batchNo }}</td>
+                                    <td>
+                                        @if($consumedQty !== null)
+                                        {{ $batchNo }}
+                                        @else
+                                        <select class="form-control input-sm batch-select" data-reserve-id="{{ $reserveId }}" data-ingredient-id="{{ $d->ingredient_master_id }}">
+                                            @foreach($availableStocksByIngredient[$d->ingredient_master_id] ?? [] as $s)
+                                            @php
+                                                $sFactor = (float) $s->qty_total > 0 ? (float) $s->original_qty / (float) $s->qty_total : 0;
+                                                $sOrigAvail = $sFactor > 0 ? round($sFactor * (float) $s->qty_available, 3) : 0;
+                                            @endphp
+                                            <option value="{{ $s->id }}" data-stock-avail="{{ (float) $s->qty_available }}" data-stock-orig="{{ $sOrigAvail }}" data-stock-factor="{{ $sFactor }}" {{ (int) $s->id === (int) $br['stock_id'] ? 'selected' : '' }}>
+                                                {{ $s->batch_number }} ({{ fmt_qty($s->qty_available) }} gr)
+                                            </option>
+                                            @endforeach
+                                        </select>
+                                        @endif
+                                    </td>
                                     <td class="text-right" id="avail-cell-{{ $reserveId }}" data-avail-gr="{{ $qtyAvail }}" data-avail-orig="{{ $origAvail }}" data-orig-factor="{{ $qtyTotal > 0 ? $origTotal / $qtyTotal : 0 }}">
                                         @if($is_unlimited) Unlimited
                                         @else<span class="avail-gr">{{ fmt_qty($qtyAvail) }}</span> gr
@@ -233,31 +247,22 @@
                                     </td>
                                     <td class="text-right">{{ fmt_qty($qty) }} gr</td>
                                     <td>
-                                        @if($isBookable)
                                         <input type="number" class="form-control input-sm qty-keluar-item"
                                             name="items[{{ $rowIdx }}][qty]"
-                                            value="{{ is_float($defaultQty) ? $defaultQty : (float) $defaultQty }}"
+                                            value="{{ \App\Helpers\QuantityFormatter::roundToTwoDecimals($defaultQty) }}"
                                             step="0.001" min="0.001"
                                             data-booking-qty="{{ is_float($qty) ? $qty : (float) $qty }}"
-                                            data-weighed-qty="{{ is_float($weighedQty) ? $weighedQty : (float) $weighedQty }}"
                                             style="width:100px;display:inline-block;"> gr
-                                        @else
-                                        <span class="label label-warning"><i class="fa fa-clock-o"></i> Belum Ditimbang</span>
-                                        @endif
                                     </td>
                                     <td>
-                                        @if($isBookable)
                                         @if($isWeighed)
                                         <span class="weighed-label"><i class="fa fa-balance-scale"></i> Sudah Ditimbang: {{ fmt_qty($weighedQty) }} gr @if($weighedBy) oleh [ {{ $weighedBy }} ] @endif</span>
                                         <span class="selisih-{{ $selisih < 0 ? 'neg' : ($selisih > 0 ? 'pos' : 'zero') }}"><i class="fa fa-minus-circle"></i> Selisih: {{ fmt_qty($selisih) }} gr</span>
                                         @endif
                                         @if($consumedQty !== null)
-                                        <span class="consumed-label" id="consumed-label-{{ $reserveId }}">Diturunkan: {{ rtrim(rtrim(number_format($consumedQty, 3, '.', ''), '0'), '.') }} gr @if($consumedBy) oleh [ {{ $consumedBy }} ] @endif</span>
+                                        <span class="consumed-label" id="consumed-label-{{ $reserveId }}">Diturunkan: {{ fmt_qty($consumedQty) }} gr @if($consumedBy) oleh [ {{ $consumedBy }} ] @endif</span>
                                         @else
                                         <span class="consumed-pending" id="consumed-label-{{ $reserveId }}"><i class="fa fa-hourglass-half"></i> Diturunkan: Belum diturunkan gudang</span>
-                                        @endif
-                                        @else
-                                        <span class="text-muted">-</span>
                                         @endif
                                     </td>
                                 </tr>
@@ -276,7 +281,16 @@
                         <div class="col-md-12">
                             <div class="form-group">
                                 <label>Keterangan</label>
-                                <textarea id="release_notes" class="form-control" rows="1" data-height="200" placeholder="Catatan pengeluaran..."></textarea>
+                                @php
+                                    $allPoNums = $item->production?->poItems
+                                        ?->load('purchaseOrder')
+                                        ->map(fn($p) => $p->purchaseOrder?->po_number)
+                                        ->filter()->unique()->values()->toArray();
+                                    $poLine = !empty($allPoNums) ? implode(' | ', $allPoNums) : ($item->production?->purchaseOrder?->po_number ?? '-');
+                                @endphp
+                                <textarea id="release_notes" class="form-control" rows="3" data-height="200" placeholder="Catatan pengeluaran...">Nama Produk : {{ $prodName }}
+No. Batch   : {{ $itemBatchNo }}
+No. PO      : {{ $poLine }}</textarea>
                             </div>
                         </div>
                     </div>
@@ -317,10 +331,50 @@
         </div>
     </div>
 </div>
+
+{{-- Modal Riwayat Pemakaian Batch --}}
+<div class="modal fade" id="modal-cari-bahan-batch" tabindex="-1" role="dialog" style="z-index:9999;">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-search"></i> <span id="modal-cari-bahan-batch-title">Riwayat Pemakaian Bahan</span></h4>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive" style="max-height:400px;overflow-y:auto;">
+                    <table class="table table-bordered table-striped table-hover" style="width:100%;font-size:12px;">
+                        <thead>
+                            <tr>
+                                <th>Tanggal</th>
+                                <th>PO / Produk</th>
+                                <th>Bahan</th>
+                                <th>Qty</th>
+                                <th>Batch</th>
+                                <th>Status Booking</th>
+                                <th>Dibooking Oleh</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-cari-bahan-batch-body">
+                            <tr><td colspan="8" class="text-muted text-center">Pilih batch untuk melihat riwayat</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-primary" data-dismiss="modal"><i class="fa fa-arrow-right"></i> Lanjut</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('styles')
 <style>
+.swal2-container {
+    z-index: 99999 !important;
+}
 .qty-keluar-item {
     border: 2px solid #d73925 !important;
     background: #fff8f8 !important;
@@ -398,8 +452,20 @@ tr.row-done .qty-keluar-item {
 $(document).ready(function() {
     function formatQty(num) {
         if (isNaN(num)) return '-';
-        return num.toLocaleString('id-ID', { maximumFractionDigits: 3 }).replace(/\.$/, '');
+        if (num === 0) return '0';
+        var r = Math.round(num * 100) / 100;
+        var rounded = Math.abs(num - r) < 0.00001 ? r : Math.ceil(num * 100) / 100;
+        if (rounded === Math.floor(rounded)) {
+            return String(Math.floor(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+        var s = rounded.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+        var parts = s.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return parts.length > 1 ? parts.join(',') : parts[0];
     }
+
+    // Batch-select yang sedang aktif (pembuka modal riwayat)
+    var activeBatchSelect = null;
 
     // Real-time: sisa stok = stok tersedia - qty keluar yang ditimbang
     $(document).on('input', '.qty-keluar-item', function() {
@@ -416,16 +482,213 @@ $(document).ready(function() {
         }
     });
 
+    // Muat & render riwayat pemakaian bahan/batch terpilih ke dalam modal
+    function loadBatchUsage(ingredientId, stockId, done) {
+        $('#table-cari-bahan-batch-body').html('<tr><td colspan="8" class="text-muted text-center">Memuat data...</td></tr>');
+
+        $.get('{{ route("warehouse.gudang-bb.api.search-ingredient-usage") }}', {
+            ingredient_id: ingredientId,
+            stock_id: stockId
+        }, function(res) {
+            var $body = $('#table-cari-bahan-batch-body');
+            var activeRows = (res.data || []).filter(function(d) {
+                return d.status_booking === 'Sudah Dibooking';
+            });
+            if (activeRows.length > 0) {
+                var html = '';
+                $.each(activeRows, function(i, d) {
+                    var badge = '<span class="label label-warning">Sudah Dibooking</span>';
+                    if (d.is_weighed) {
+                        badge += ' <span class="label label-info">Sudah Ditimbang</span>';
+                    }
+                    var unbookBtn;
+                    if (d.is_weighed || !d.reserve_id) {
+                        unbookBtn = '<button type="button" class="btn btn-warning btn-xs" disabled title="Batch sudah ditimbang di penimbangan, tidak dapat di-unbooking"><i class="fa fa-undo"></i> Unbooking</button>';
+                    } else {
+                        unbookBtn = '<button type="button" class="btn btn-warning btn-xs btn-unbooking-batch" data-reserve-id="' + d.reserve_id + '" title="Batalkan booking, stok dikembalikan ke gudang"><i class="fa fa-undo"></i> Unbooking</button>';
+                    }
+                    html += '<tr>'
+                        + '<td>' + d.tanggal + '</td>'
+                        + '<td>' + d.po_produk + '</td>'
+                        + '<td><strong>' + d.ingredient + '</strong></td>'
+                        + '<td>' + d.qty_kebutuhan.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 3}) + '</td>'
+                        + '<td>' + (d.batch_numbers || '-') + '</td>'
+                        + '<td>' + badge + '</td>'
+                        + '<td>' + d.dibooking_oleh + '</td>'
+                        + '<td>' + unbookBtn + '</td>'
+                        + '</tr>';
+                });
+                $body.html(html);
+            } else {
+                $body.html('<tr><td colspan="8" class="text-muted text-center">Tidak ada booking aktif untuk batch ini</td></tr>');
+            }
+            if (typeof done === 'function') done();
+        }).fail(function() {
+            $('#table-cari-bahan-batch-body').html('<tr><td colspan="8" class="text-danger text-center">Terjadi kesalahan saat memuat data</td></tr>');
+            if (typeof done === 'function') done();
+        });
+    }
+
+    // Update stok tersedia pada baris parent tanpa reload halaman
+    function updateStockAvailability(data) {
+        if (!data || !data.stock_id) return;
+        var stockId = String(data.stock_id);
+        var qtyAvail = parseFloat(data.qty_available) || 0;
+        var qtyTotal = parseFloat(data.qty_total) || 0;
+        var origQty = parseFloat(data.original_qty) || 0;
+        var factor = qtyTotal > 0 ? origQty / qtyTotal : 0;
+        var origAvail = factor > 0 ? Math.round(factor * qtyAvail * 1000) / 1000 : 0;
+
+        // Perbarui atribut & label option batch di semua select
+        $('.batch-select option[value="' + stockId + '"]').each(function() {
+            var $opt = $(this);
+            $opt.data('stock-avail', qtyAvail)
+                .data('stock-orig', origAvail)
+                .data('stock-factor', factor);
+            $opt.text(($opt.text() || '').split(' (')[0] + ' (' + formatQty(qtyAvail) + ' gr)');
+        });
+
+        // Perbarui kolom Stok Tersedia Saat Ini pada baris yang memilih batch tsb
+        $('.batch-select').each(function() {
+            if (String($(this).val()) !== stockId) return;
+            var reserveId = $(this).data('reserve-id');
+            var $cell = $('#avail-cell-' + reserveId);
+            if (!$cell.length) return;
+            $cell.data('avail-gr', qtyAvail).data('avail-orig', origAvail).data('orig-factor', factor);
+            $cell.find('.avail-gr').text(formatQty(qtyAvail));
+            $cell.find('.avail-orig').text(formatQty(origAvail));
+            $cell.closest('tr').find('.qty-keluar-item').trigger('input');
+        });
+    }
+
+    // Ganti batch: update info stok tersedia di kolom Stok Tersedia Saat Ini
+    $(document).on('change', '.batch-select', function() {
+        activeBatchSelect = $(this);
+        var reserveId = $(this).data('reserve-id');
+        var $cell = $('#avail-cell-' + reserveId);
+        if (!$cell.length) return;
+        var $opt = $(this).find(':selected');
+        var availGr = parseFloat($opt.data('stock-avail')) || 0;
+        var availOrig = parseFloat($opt.data('stock-orig')) || 0;
+        var factor = parseFloat($opt.data('stock-factor')) || 0;
+        $cell.data('avail-gr', availGr).data('avail-orig', availOrig).data('orig-factor', factor);
+        $cell.find('.avail-gr').text(formatQty(availGr));
+        $cell.find('.avail-orig').text(formatQty(availOrig));
+        $cell.closest('tr').find('.qty-keluar-item').trigger('input');
+
+        // Fetch riwayat pemakaian bahan/batch terpilih
+        var ingredientId = $(this).data('ingredient-id');
+        var stockId = $(this).val();
+        var batchLabel = ($opt.text() || '').split(' (')[0];
+        var ingredientName = $(this).closest('tr').find('strong').first().text().trim() || '-';
+
+        $('#modal-cari-bahan-batch-title').text('Riwayat Pemakaian — ' + ingredientName + ' | ' + batchLabel);
+
+        loadBatchUsage(ingredientId, stockId, function() {
+            $('#modal-cari-bahan-batch').modal('show');
+        });
+    });
+
+    // Unbooking: batalkan reserve yang masih aktif (stok kembali ke gudang)
+    $(document).on('click', '.btn-unbooking-batch', function(e) {
+        e.preventDefault();
+        var $btn = $(this);
+        var reserveId = $btn.data('reserve-id');
+
+        // Ambil referensi batch-select yang membuka modal & batch yang dipilih
+        var $batchSelect = activeBatchSelect && activeBatchSelect.length ? activeBatchSelect : $('.batch-select').first();
+        var ingredientId = $batchSelect.data('ingredient-id');
+        var currentStockId = $batchSelect.val();
+        var batchLabel = ($batchSelect.find(':selected').text() || '').split(' (')[0];
+        var ingredientName = $btn.closest('tr').find('strong').first().text().trim() || '-';
+
+        // Tutup modal sementara agar SweetAlert tampil di depan
+        var $modal = $('#modal-cari-bahan-batch');
+        $modal.modal('hide');
+
+        Swal.fire({
+            icon: 'warning',
+            title: 'Batalkan Booking?',
+            html: 'Booking ini akan dibatalkan dan stok <strong>dikembalikan</strong> ke gudang.<br><br><span class="text-danger"><i class="fa fa-exclamation-triangle"></i> Tindakan ini tidak dapat dibatalkan.</span>',
+            showCancelButton: true,
+            confirmButtonText: '<i class="fa fa-undo"></i> Ya, Batalkan Booking',
+            cancelButtonText: 'Tidak',
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#6c757d',
+            reverseButtons: true
+        }).then(function(result) {
+            if (!result.isConfirmed) {
+                $modal.modal('show');
+                return;
+            }
+
+            // Loading tetap berjalan sampai seluruh proses selesai (batal + refresh data)
+            Swal.fire({
+                title: 'Memproses...',
+                html: 'Booking sedang dibatalkan, mohon tunggu.',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                showConfirmButton: false,
+                didOpen: function() {
+                    Swal.showLoading();
+                }
+            });
+
+            $.ajax({
+                url: '{{ route("warehouse.gudang-bb.api.cancel-booking") }}',
+                type: 'POST',
+                data: { _token: '{{ csrf_token() }}', reserve_id: reserveId },
+                dataType: 'json',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                success: function(res) {
+                    if (res.success) {
+                        // Refresh stok tersedia pada baris parent tanpa reload halaman
+                        updateStockAvailability(res.data);
+                        // Muat ulang riwayat, lalu selesai → tampilkan kembali modal
+                        $('#modal-cari-bahan-batch-title').text('Riwayat Pemakaian — ' + ingredientName + ' | ' + batchLabel);
+                        loadBatchUsage(ingredientId, currentStockId, function() {
+                            Swal.close();
+                            $modal.modal('show');
+                        });
+                    } else {
+                        Swal.close();
+                        Swal.fire({ icon: 'error', title: 'Gagal!', text: res.message, confirmButtonColor: '#d33' }).then(function() {
+                            $modal.modal('show');
+                        });
+                    }
+                },
+                error: function(xhr) {
+                    Swal.close();
+                    var msg = 'Terjadi kesalahan.';
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    Swal.fire({ icon: 'error', title: 'Gagal!', text: msg, confirmButtonColor: '#d33' }).then(function() {
+                        $modal.modal('show');
+                    });
+                }
+            });
+        });
+    });
+
     // Mark already-consumed rows as done on load
     var consumedIds = @json($consumedReserveIds);
     if (consumedIds.length > 0) {
-        $.each(consumedIds, function(i, rid) {
-            var $cb = $('.check-batch-item[data-reserve-id="' + rid + '"]');
-            if ($cb.length) {
+        // Also mark rows with merged reserve_ids as consumed if any of their ids are consumed
+        $('.check-batch-item').each(function() {
+            var $cb = $(this);
+            var rid = $cb.data('reserve-id');
+            var rids = $cb.data('reserve-ids');
+            var isConsumed = false;
+            if (rid && consumedIds.indexOf(rid) !== -1) {
+                isConsumed = true;
+            } else if (rids && Array.isArray(rids)) {
+                for (var j = 0; j < rids.length; j++) {
+                    if (consumedIds.indexOf(rids[j]) !== -1) { isConsumed = true; break; }
+                }
+            }
+            if (isConsumed) {
                 var $tr = $cb.closest('tr');
                 $tr.addClass('row-done').removeClass('row-checked');
-                $cb.prop('checked', false); // uncheck consumed rows by default
-                // checkbox & qty input tetap ada, bisa diedit & di-submit ulang untuk koreksi
+                $cb.prop('checked', false);
             }
         });
     }
@@ -511,14 +774,26 @@ $(document).ready(function() {
         e.preventDefault();
         var $btn = $(this);
 
-        // Collect checked items
+        // Collect checked items - handle merged reserves (multiple reserve_ids per row)
         var selected = [];
         $('.check-batch-item:checked').each(function() {
             var $row = $(this).closest('tr');
             var reserveId = $(this).data('reserve-id');
+            var reserveIds = $(this).data('reserve-ids');
             var qty = parseFloat($row.find('.qty-keluar-item').val()) || 0;
-            if (reserveId && qty > 0) {
-                selected.push({ reserve_id: reserveId, qty: qty });
+            var $select = $row.find('.batch-select');
+            var stockId = $select.length ? String($select.val() || '') : '';
+
+            if (reserveIds && Array.isArray(reserveIds) && reserveIds.length > 1 && !reserveId) {
+                // Merged batch: expand into individual entries, each gets proportional qty
+                var perReserveQty = qty / reserveIds.length;
+                $.each(reserveIds, function(_, rid) {
+                    if (rid && perReserveQty > 0) {
+                        selected.push({ reserve_id: rid, qty: perReserveQty, stock_id: stockId });
+                    }
+                });
+            } else if (reserveId && qty > 0) {
+                selected.push({ reserve_id: reserveId, qty: qty, stock_id: stockId });
             }
         });
 
@@ -538,6 +813,9 @@ $(document).ready(function() {
         $.each(selected, function(i, item) {
             payload['reserves[' + i + '][reserve_id]'] = item.reserve_id;
             payload['reserves[' + i + '][qty]']        = item.qty;
+            if (item.stock_id) {
+                payload['reserves[' + i + '][stock_id]'] = item.stock_id;
+            }
         });
 
         $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
@@ -568,9 +846,9 @@ $(document).ready(function() {
                             var $label = $('#consumed-label-' + item.reserve_id);
                             if ($label.length) {
                                 $label.removeClass('consumed-pending').addClass('consumed-label');
-                                $label.text('Diturunkan: ' + newVal + ' gr');
+                                $label.text('Diturunkan: ' + formatQty(newVal) + ' gr');
                             } else {
-                                $tr.find('td:last').append('<span class="consumed-label" id="consumed-label-' + item.reserve_id + '">Diturunkan: ' + newVal + ' gr</span>');
+                                $tr.find('td:last').append('<span class="consumed-label" id="consumed-label-' + item.reserve_id + '">Diturunkan: ' + formatQty(newVal) + ' gr</span>');
                             }
                         }
                     });
