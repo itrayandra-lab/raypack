@@ -49,9 +49,7 @@ class BrandController extends Controller
                 });
             }
 
-            $brands = $query->get();
-
-            return DataTables::of($brands)
+            return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('action', function ($row) {
                 $actions = '';
@@ -90,6 +88,9 @@ class BrandController extends Controller
                 ->editColumn('customer_id', function ($row) {
                 return $row->customer ? $row->customer->full_name : '-';
             })
+                ->editColumn('brand_name', function ($row) {
+                return strtoupper($row->brand_name);
+            })
                 ->addColumn('assigned_customers', function ($row) {
                 $others = $row->customers->filter(fn($c) => $c->id !== $row->customer_id);
                 if ($others->isEmpty()) return '-';
@@ -109,7 +110,7 @@ class BrandController extends Controller
 
         $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
 
-        $customersQuery = Customer::with(['salesPic.employee.company']);
+        $customersQuery = Customer::query();
 
         if ($activeCompanyId === 'all') {
             if (!$isExcludedRole) {
@@ -127,7 +128,7 @@ class BrandController extends Controller
             });
         }
 
-        $customers = $customersQuery->get();
+        $customers = $customersQuery->select('id', 'greeting', 'nama_customer')->orderBy('nama_customer')->get();
 
         return view('pages.admin.crm.brand.index', compact('page', 'customers'));
     }
@@ -135,7 +136,7 @@ class BrandController extends Controller
     public function getCustomers(Brand $brand)
     {
         $brand->load(['customer', 'customers']);
-        $allCustomers = Customer::orderBy('nama_customer')->get();
+        $allCustomers = Customer::select('id', 'greeting', 'nama_customer')->orderBy('nama_customer')->get();
 
         return response()->json([
             'brand'        => $brand->only('id', 'brand_name'),

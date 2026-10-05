@@ -13,6 +13,7 @@ use App\Models\IngredientsTechnical;
 use App\Models\IngredientBreakdown;
 use App\Models\IngredientMaster;
 use App\Models\KopBatchRecord;
+use App\Models\ProductionKopBatchRecord;
 use App\Models\PackagingType;
 use App\Models\PpicMaterialCheck;
 use App\Models\PpicPackagingCheck;
@@ -667,6 +668,9 @@ class ProduksiController extends Controller
             ]);
         }
 
+        // Auto-link ProductionItems to active KopBatchRecords
+        $this->linkProductionItemsToKopRecords($production);
+
         return redirect()->route('ppic.produksi.show', $production->id)
             ->with('success', 'Produksi ' . $validated['production_no'] . ' berhasil dibuat.');
     }
@@ -1024,6 +1028,9 @@ class ProduksiController extends Controller
         }
         // Delete batch items not in the updated list
         $production->items()->whereNotIn('id', $updatedIds)->delete();
+
+        // Link any new items to KopBatchRecords
+        $this->linkProductionItemsToKopRecords($production);
 
         return redirect()->route('ppic.produksi.index')
             ->with('success', 'Produksi ' . $production->production_no . ' berhasil diperbarui.');
@@ -1579,7 +1586,7 @@ class ProduksiController extends Controller
 
         $kop = KopBatchRecord::with([
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        ])->where('is_active', true)->where('type', 'batch_weighing_record')->latest()->first();
 
         $items->load([
             'production.formula.specification.packagingType',
@@ -1696,7 +1703,7 @@ class ProduksiController extends Controller
 
         $kop = KopBatchRecord::with([
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        ])->where('is_active', true)->where('type', 'facility_readiness_checklist')->latest()->first();
 
         $preparedBySignature = $kop?->preparedBy?->employee?->signature;
         $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
@@ -1736,7 +1743,7 @@ class ProduksiController extends Controller
 
         $kop = KopBatchRecord::with([
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'raw_material')->latest()->first();
+        ])->where('is_active', true)->where('type', 'batch_review_record')->latest()->first();
 
         $preparedBySignature = $kop?->preparedBy?->employee?->signature;
         $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
@@ -1776,7 +1783,7 @@ class ProduksiController extends Controller
 
         $kop = KopBatchRecord::with([
             'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces'
-        ])->where('is_active', true)->where('type', 'packaging')->latest()->first();
+        ])->where('is_active', true)->where('type', 'packaging_line_inspection')->latest()->first();
 
         $preparedBySignature = $kop?->preparedBy?->employee?->signature;
         $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
@@ -2600,5 +2607,39 @@ class ProduksiController extends Controller
             ->header('Content-Type', 'application/pdf')
             ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
     }
-    
+
+    /**
+     * Link ProductionItems to active KopBatchRecords (6 types)
+     */
+    protected function linkProductionItemsToKopRecords(Production $production): void
+    {
+        // Get all 6 active KopBatchRecords keyed by type
+        $activeRecords = KopBatchRecord::where('is_active', true)
+            ->whereIn('type', [
+                'batch_weighing_record',
+                'raw_material',
+                'packaging',
+                'facility_readiness_checklist',
+                'packaging_line_inspection',
+                'batch_review_record',
+            ])
+            ->get()
+            ->keyBy('type');
+
+        foreach ($production->items as $item) {
+            // Only create if not already linked
+            if (!$item->kopBatchRecords) {
+                ProductionKopBatchRecord::create([
+                    'production_item_id' => $item->id,
+                    'weighing_id'        => $activeRecords['batch_weighing_record']?->id,
+                    'raw_material_id'    => $activeRecords['raw_material']?->id,
+                    'packaging_id'       => $activeRecords['packaging']?->id,
+                    'readiness_id'       => $activeRecords['facility_readiness_checklist']?->id,
+                    'line_inspection_id' => $activeRecords['packaging_line_inspection']?->id,
+                    'review_id'          => $activeRecords['batch_review_record']?->id,
+                ]);
+            }
+        }
+    }
+
 }
