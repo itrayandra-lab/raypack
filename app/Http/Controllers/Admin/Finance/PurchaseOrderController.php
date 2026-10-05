@@ -1718,8 +1718,10 @@ class PurchaseOrderController extends Controller
         return redirect()->back()->with('error', 'Status PROCESS_SO not found.');
     }
 
-    public function completeOrder($id)
+    public function completeOrder(Request $request, $id)
     {
+        $skipNotification = $request->boolean('skip_notification');
+        
         $salesOrder = PurchaseOrder::findOrFail($id);
         
         $statusDone = Attribute::whereHas('group', function ($q) {
@@ -1728,9 +1730,18 @@ class PurchaseOrderController extends Controller
 
         if ($statusDone) {
             $salesOrder->update(['status_order_id' => $statusDone->id]);
+            
+            if ($request->wantsJson()) {
+                return response()->json(['success' => true, 'message' => 'Purchase Order completed.']);
+            }
+            
             return redirect()->back()->with('success', 'Sales Order completed.');
         }
 
+        if ($request->wantsJson()) {
+            return response()->json(['success' => false, 'message' => 'Status DONE_SO not found.'], 422);
+        }
+        
         return redirect()->back()->with('error', 'Status DONE_SO not found.');
     }
 
