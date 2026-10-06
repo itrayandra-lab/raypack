@@ -199,6 +199,19 @@
                         </div>
                     </div>
 
+                    {{-- Proforma Include Section --}}
+                    <div id="proforma-include-section" class="well well-sm" style="{{ $existingProformas->count() > 0 ? '' : 'display:none;' }}">
+                        <label style="font-weight:600;cursor:pointer;margin-bottom:4px;">
+                            <input type="checkbox" name="include_proformas" id="include_proformas" value="1" checked>
+                            Sertakan sisa tagihan Proforma ke Final Invoice ini
+                        </label>
+                        <div id="proforma-include-text" style="font-size:12px;color:#777;">
+                            @foreach($existingProformas as $index => $ep)
+                                {{ $ep->invoice_no }} (sisa Rp {{ number_format($ep->unpaid_balance, 0, ',', '.') }}){{ !$loop->last ? ', ' : '' }}
+                            @endforeach
+                        </div>
+                    </div>
+
                     {{-- Items --}}
                     <hr>
                     <h5><i class="fa fa-list"></i> Rincian Item</h5>
@@ -459,6 +472,17 @@ $(document).ready(function() {
             showPoInfo({ supplier_name: supplierLabel, customer_name: customerName, po_date_fmt: res.po_date ? formatDate(res.po_date) : '-', grand_total: parseFloat(res.grand_total)||0, tax_status: res.tax_status });
             if (res.tax_status == 1) { $('#ppn_mode').val('ppn'); } else { $('#ppn_mode').val('0'); }
             $('#total-dp-paid').val(parseFloat(res.total_dp_paid)||0);
+            var pfTexts = [];
+            if (res.proformas && res.proformas.length) {
+                res.proformas.forEach(function(pf) {
+                    var sisa = Math.max(0, (parseFloat(pf.grand_total)||0) - (parseFloat(pf.total_paid)||0));
+                    pfTexts.push(pf.invoice_no + ' (sisa Rp ' + fmtNum(sisa) + ')');
+                });
+                $('#proforma-include-text').text(pfTexts.join(', '));
+                if ($('#type').val() === 'FINAL') { $('#proforma-include-section').show(); }
+            } else {
+                $('#proforma-include-section').hide();
+            }
             if (res.supplier && res.supplier.supplier_name) { matchCompanyBySupplier(supplierName); }
             $('#items-body').empty(); rowIdx = 0;
             if (res.items && res.items.length) {
@@ -548,9 +572,11 @@ $(document).ready(function() {
         var type = $('#type').val();
         if (type === 'PROFORMA') {
             $('#proforma-section').show(); $('#final-section').hide(); $('#row-dp').show();
+            $('#proforma-include-section').hide();
             $('#btn-label').text('Simpan Proforma Invoice');
         } else {
             $('#proforma-section').hide(); $('#final-section').show(); $('#row-dp').hide();
+            if ($('#proforma-include-text').text().trim() !== '') { $('#proforma-include-section').show(); }
             $('#btn-label').text('Simpan Invoice Final');
         }
     }

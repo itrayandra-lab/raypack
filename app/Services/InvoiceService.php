@@ -216,6 +216,14 @@ class InvoiceService
                 'unpaid_balance'      => $unpaidBalance,
             ]);
 
+            // Tutup semua PROFORMA milik PO ini jika disertakan ke FINAL
+            if ($data['include_proformas'] ?? false) {
+                Invoice::where('po_id', $po->id)
+                    ->where('type', 'PROFORMA')
+                    ->whereNull('closed_at')
+                    ->update(['closed_at' => now(), 'final_invoice_id' => $invoice->id]);
+            }
+
             foreach ($data['items'] as $itemData) {
                 $qty   = (float)($itemData['qty'] ?? 0);
                 $price = (float)($itemData['price'] ?? 0);
@@ -297,6 +305,13 @@ class InvoiceService
                 'total_paid'     => $totalDpPaid,
                 'unpaid_balance' => max(0, $grandTotal - $totalDpPaid),
             ]);
+
+            if ($data['include_proformas'] ?? true) {
+                Invoice::where('po_id', $proforma->po_id)
+                    ->where('type', 'PROFORMA')
+                    ->whereNull('closed_at')
+                    ->update(['closed_at' => now(), 'final_invoice_id' => $finalInvoice->id]);
+            }
 
             return $finalInvoice;
         });
