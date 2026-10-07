@@ -369,7 +369,7 @@
                                 </td>
                                 @endcan
                                 <td>
-                                    @if($inv->type === 'PROFORMA' && $inv->closed_at)
+                                    @if($inv->type === 'PROFORMA' && $inv->closed_at && $actualPaid <= 0)
                                         <span class="label label-info">SUDAH DITAGIHKAN DI FINAL</span>
                                         <div style="font-size:11px;margin-top:4px;">
                                             @if($inv->finalInvoice)

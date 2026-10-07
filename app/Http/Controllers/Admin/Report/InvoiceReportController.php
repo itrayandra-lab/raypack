@@ -110,6 +110,9 @@ class InvoiceReportController extends Controller
                 })
                 ->addColumn('total_paid_display', fn($r) => 'Rp ' . number_format((float) ($r->total_paid ?? 0), 0, ',', '.'))
                 ->addColumn('unpaid_balance_display', function ($row) {
+                    if ($row->type === 'PROFORMA' && !empty($row->closed_at)) {
+                        return '<span class="text-muted">SUDAH DITAGIHKAN DI FINAL' . ($row->final_invoice_no ? ' (' . $row->final_invoice_no . ')' : '') . '</span>';
+                    }
                     $sisa = (float) ($row->unpaid_balance ?? 0);
                     return '<span class="' . ($sisa > 0 ? 'text-danger' : 'text-success') . '">'
                         . 'Rp ' . number_format($sisa, 0, ',', '.') . '</span>';
@@ -150,6 +153,7 @@ class InvoiceReportController extends Controller
                 't_purchase_orders.po_date as po_date',
                 'm_customer.nama_customer as customer_name',
                 DB::raw('(SELECT SUM(subtotal) FROM t_invoice_items WHERE t_invoice_items.invoice_id = t_invoices.id) as subtotal_items'),
+                DB::raw('(SELECT invoice_no FROM t_invoices fi WHERE fi.id = t_invoices.final_invoice_id) as final_invoice_no'),
             ])
             ->leftJoin('t_purchase_orders', 't_purchase_orders.id', '=', 't_invoices.po_id')
             ->orderBy('t_invoices.created_at', 'desc');
@@ -165,9 +169,9 @@ class InvoiceReportController extends Controller
             ->select([
                 'm_customer.id as customer_id',
                 'm_customer.nama_customer as customer_name',
-                DB::raw('COALESCE(SUM(COALESCE(t_invoices.grand_total,0)),0) as grand_total'),
-                DB::raw('COALESCE(SUM(COALESCE(t_invoices.total_paid,0)),0) as total_paid'),
-                DB::raw('COALESCE(SUM(COALESCE(t_invoices.unpaid_balance,0)),0) as unpaid_balance'),
+                DB::raw('COALESCE(SUM(CASE WHEN (t_invoices.type <> \'PROFORMA\' OR t_invoices.closed_at IS NULL) THEN COALESCE(t_invoices.grand_total,0) ELSE 0 END),0) as grand_total'),
+                DB::raw('COALESCE(SUM(CASE WHEN (t_invoices.type <> \'PROFORMA\' OR t_invoices.closed_at IS NULL) THEN COALESCE(t_invoices.total_paid,0) ELSE 0 END),0) as total_paid'),
+                DB::raw('COALESCE(SUM(CASE WHEN (t_invoices.type <> \'PROFORMA\' OR t_invoices.closed_at IS NULL) THEN COALESCE(t_invoices.unpaid_balance,0) ELSE 0 END),0) as unpaid_balance'),
             ]);
     }
 
@@ -238,9 +242,9 @@ class InvoiceReportController extends Controller
                 't_purchase_orders.po_number as po_number',
                 'm_attribute.name as po_category_name',
                 DB::raw('COUNT(t_invoices.id) as invoice_count'),
-                DB::raw('COALESCE(SUM(COALESCE(t_invoices.grand_total,0)),0) as grand_total'),
-                DB::raw('COALESCE(SUM(COALESCE(t_invoices.total_paid,0)),0) as total_paid'),
-                DB::raw('COALESCE(SUM(COALESCE(t_invoices.unpaid_balance,0)),0) as unpaid_balance'),
+                DB::raw('COALESCE(SUM(CASE WHEN (t_invoices.type <> \'PROFORMA\' OR t_invoices.closed_at IS NULL) THEN COALESCE(t_invoices.grand_total,0) ELSE 0 END),0) as grand_total'),
+                DB::raw('COALESCE(SUM(CASE WHEN (t_invoices.type <> \'PROFORMA\' OR t_invoices.closed_at IS NULL) THEN COALESCE(t_invoices.total_paid,0) ELSE 0 END),0) as total_paid'),
+                DB::raw('COALESCE(SUM(CASE WHEN (t_invoices.type <> \'PROFORMA\' OR t_invoices.closed_at IS NULL) THEN COALESCE(t_invoices.unpaid_balance,0) ELSE 0 END),0) as unpaid_balance'),
             ]);
 
         $this->applyCompanyAccess($query, $user);
@@ -318,6 +322,7 @@ class InvoiceReportController extends Controller
                 't_invoices.grand_total as grand_total',
                 't_invoices.total_paid as total_paid',
                 't_invoices.unpaid_balance as unpaid_balance',
+                't_invoices.closed_at as closed_at',
             ]);
 
         $this->applyCompanyAccess($query, $user);
@@ -357,6 +362,10 @@ class InvoiceReportController extends Controller
                 $html .= '<td class="text-muted" style="text-align:right;">-</td>'
                       . '<td class="text-muted" style="text-align:right;">-</td>'
                       . '<td class="text-muted" style="text-align:right;">-</td>';
+            } elseif (($r->type ?? null) === 'PROFORMA' && !empty($r->closed_at)) {
+                $html .= '<td style="text-align:right;">Rp ' . number_format((float) $r->grand_total, 0, ',', '.') . '</td>'
+                    . '<td style="text-align:right;">Rp ' . number_format((float) $r->total_paid, 0, ',', '.') . '</td>'
+                    . '<td style="text-align:right;"><span class="label label-default">SUDAH DITAGIHKAN DI FINAL</span></td>';
             } else {
                 $html .= '<td style="text-align:right;">Rp ' . number_format((float) $r->grand_total, 0, ',', '.') . '</td>'
                     . '<td style="text-align:right;">Rp ' . number_format((float) $r->total_paid, 0, ',', '.') . '</td>'
@@ -386,6 +395,13 @@ class InvoiceReportController extends Controller
         // Filter: status pembayaran
         if ($request->filled('payment') && $request->payment !== 'all') {
             $this->applyPaymentFilter($query, $request->payment);
+            // Proforma closed mengikuti status FINAL-nya; kecuali dipilih filter "Sudah Ditagihkan"
+            if ($request->payment !== 'closed') {
+                $query->where(function ($q) {
+                    $q->whereNull('t_invoices.closed_at')
+                      ->orWhere('t_invoices.type', '<>', 'PROFORMA');
+                });
+            }
         }
 
         // Filter: tanggal (created_at)
@@ -445,6 +461,8 @@ class InvoiceReportController extends Controller
                 $q->where('t_invoices.total_paid', '<=', 0)
                   ->orWhere('t_invoices.grand_total', '<=', 0);
             });
+        } elseif ($payment === 'closed') {
+            $query->where('t_invoices.type', 'PROFORMA')->whereNotNull('t_invoices.closed_at');
         }
     }
 
@@ -492,10 +510,10 @@ class InvoiceReportController extends Controller
         $rows = (clone $baseQuery)
             ->select(
                 DB::raw('MONTH(t_invoices.created_at) as month_num'),
-                DB::raw("SUM(CASE WHEN t_invoices.unpaid_balance <= 0 AND t_invoices.grand_total > 0 THEN 1 ELSE 0 END) as lunas"),
-                DB::raw("SUM(CASE WHEN t_invoices.total_paid > 0 AND t_invoices.unpaid_balance > 0 THEN 1 ELSE 0 END) as sebagian"),
-                DB::raw("SUM(CASE WHEN t_invoices.total_paid <= 0 OR t_invoices.grand_total <= 0 THEN 1 ELSE 0 END) as belum"),
-                DB::raw('COUNT(*) as total')
+                DB::raw("SUM(CASE WHEN t_invoices.unpaid_balance <= 0 AND t_invoices.grand_total > 0 AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as lunas"),
+                DB::raw("SUM(CASE WHEN t_invoices.total_paid > 0 AND t_invoices.unpaid_balance > 0 AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as sebagian"),
+                DB::raw("SUM(CASE WHEN (t_invoices.total_paid <= 0 OR t_invoices.grand_total <= 0) AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as belum"),
+                DB::raw("COUNT(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE NULL END) as total")
             )
             ->groupBy('month_num')
             ->get();
@@ -532,7 +550,7 @@ class InvoiceReportController extends Controller
         $totalRows = (clone $totalQuery)
             ->select(
                 DB::raw('MONTH(t_invoices.created_at) as month_num'),
-                DB::raw('COALESCE(SUM(t_invoices.grand_total), 0) as total_value')
+                DB::raw("COALESCE(SUM(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN t_invoices.grand_total ELSE 0 END), 0) as total_value")
             )
             ->whereNotNull('t_invoices.grand_total')
             ->groupBy('month_num')
@@ -553,7 +571,7 @@ class InvoiceReportController extends Controller
         $this->applyChartFilters($typeQuery, $request);
 
         $typeRows = (clone $typeQuery)
-            ->select('t_invoices.type', DB::raw('COUNT(*) as total'), DB::raw('COALESCE(SUM(t_invoices.grand_total), 0) as total_value'))
+            ->select('t_invoices.type', DB::raw('COUNT(*) as total'), DB::raw("COALESCE(SUM(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN t_invoices.grand_total ELSE 0 END), 0) as total_value"))
             ->groupBy('t_invoices.type')
             ->get();
 
@@ -579,10 +597,10 @@ class InvoiceReportController extends Controller
 
         $paymentRows = (clone $paymentQuery)
             ->select(
-                DB::raw("SUM(CASE WHEN t_invoices.unpaid_balance <= 0 AND t_invoices.grand_total > 0 THEN 1 ELSE 0 END) as lunas"),
-                DB::raw("SUM(CASE WHEN t_invoices.total_paid > 0 AND t_invoices.unpaid_balance > 0 THEN 1 ELSE 0 END) as sebagian"),
-                DB::raw("SUM(CASE WHEN t_invoices.total_paid <= 0 OR t_invoices.grand_total <= 0 THEN 1 ELSE 0 END) as belum"),
-                DB::raw('COUNT(*) as total')
+                DB::raw("SUM(CASE WHEN t_invoices.unpaid_balance <= 0 AND t_invoices.grand_total > 0 AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as lunas"),
+                DB::raw("SUM(CASE WHEN t_invoices.total_paid > 0 AND t_invoices.unpaid_balance > 0 AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as sebagian"),
+                DB::raw("SUM(CASE WHEN (t_invoices.total_paid <= 0 OR t_invoices.grand_total <= 0) AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as belum"),
+                DB::raw("COUNT(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE NULL END) as total")
             )
             ->first();
 
@@ -601,8 +619,8 @@ class InvoiceReportController extends Controller
         $topRows = (clone $topQuery)
             ->select(
                 't_purchase_orders.customer_id',
-                DB::raw('COUNT(*) as total_inv'),
-                DB::raw('COALESCE(SUM(t_invoices.grand_total), 0) as total_value')
+                DB::raw("COUNT(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE NULL END) as total_inv"),
+                DB::raw("COALESCE(SUM(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN t_invoices.grand_total ELSE 0 END), 0) as total_value")
             )
             ->whereNotNull('t_purchase_orders.customer_id')
             ->groupBy('t_purchase_orders.customer_id')
@@ -698,9 +716,9 @@ class InvoiceReportController extends Controller
                 't_purchase_orders.po_number as po_number',
                 'm_attribute.name as po_category_name',
                 DB::raw('COUNT(t_invoices.id) as invoice_count'),
-                DB::raw('COALESCE(SUM(COALESCE(t_invoices.grand_total,0)),0) as grand_total'),
-                DB::raw('COALESCE(SUM(COALESCE(t_invoices.total_paid,0)),0) as total_paid'),
-                DB::raw('COALESCE(SUM(COALESCE(t_invoices.unpaid_balance,0)),0) as unpaid_balance'),
+                DB::raw('COALESCE(SUM(CASE WHEN (t_invoices.type <> \'PROFORMA\' OR t_invoices.closed_at IS NULL) THEN COALESCE(t_invoices.grand_total,0) ELSE 0 END),0) as grand_total'),
+                DB::raw('COALESCE(SUM(CASE WHEN (t_invoices.type <> \'PROFORMA\' OR t_invoices.closed_at IS NULL) THEN COALESCE(t_invoices.total_paid,0) ELSE 0 END),0) as total_paid'),
+                DB::raw('COALESCE(SUM(CASE WHEN (t_invoices.type <> \'PROFORMA\' OR t_invoices.closed_at IS NULL) THEN COALESCE(t_invoices.unpaid_balance,0) ELSE 0 END),0) as unpaid_balance'),
             ]);
         $this->applyCompanyAccess($poQuery, $user);
         $this->applyFilters($poQuery, $request);
@@ -728,6 +746,7 @@ class InvoiceReportController extends Controller
                 't_invoices.grand_total as grand_total',
                 't_invoices.total_paid as total_paid',
                 't_invoices.unpaid_balance as unpaid_balance',
+                't_invoices.closed_at as closed_at',
             ]);
         $this->applyCompanyAccess($invQuery, $user);
         $this->applyFilters($invQuery, $request);

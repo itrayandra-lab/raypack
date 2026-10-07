@@ -121,7 +121,11 @@ class InvoiceController extends Controller
                     }
                     $html .= '<tr><td><strong>Grand Total</strong></td><td class="text-right"><strong>Rp ' . $grand . '</strong></td></tr>';
                     $html .= '<tr><td>Dibayar</td><td class="text-right text-success">Rp ' . $paid . '</td></tr>';
-                    $html .= '<tr><td>Sisa</td><td class="text-right ' . $sisaClass . '">Rp ' . $sisa . '</td></tr>';
+                    if ($row->type === 'PROFORMA' && $row->closed_at) {
+                        $html .= '<tr><td>Sisa</td><td class="text-right"><span class="label label-default">SUDAH DITAGIHKAN DI FINAL</span></td></tr>';
+                    } else {
+                        $html .= '<tr><td>Sisa</td><td class="text-right ' . $sisaClass . '">Rp ' . $sisa . '</td></tr>';
+                    }
                     $html .= '</table>';
                     return $html;
                 })
@@ -129,9 +133,7 @@ class InvoiceController extends Controller
                     $typeClass = $row->type === 'PROFORMA' ? 'label-info' : 'label-success';
                     $typeLabel = '<span class="label ' . $typeClass . '">' . $row->type . '</span>';
 
-                    if ($row->type === 'PROFORMA' && $row->closed_at) {
-                        $payStatus = '<span class="label label-default">SUDAH DITAGIHKAN DI FINAL</span>';
-                    } elseif ($row->unpaid_balance <= 0 && $row->grand_total > 0) {
+                    if ($row->unpaid_balance <= 0 && $row->grand_total > 0) {
                         $payStatus = '<span class="label label-success">LUNAS</span>';
                     } elseif ($row->total_paid > 0) {
                         $payStatus = '<span class="label label-warning">SEBAGIAN</span>';

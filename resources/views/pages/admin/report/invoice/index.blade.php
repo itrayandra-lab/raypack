@@ -51,6 +51,7 @@
                                     <option value="lunas">Lunas</option>
                                     <option value="sebagian">Sebagian</option>
                                     <option value="belum">Belum Bayar</option>
+                                    <option value="closed">Sudah Ditagihkan di FINAL</option>
                                 </select>
                             </div>
                             <div class="col-md-2">

@@ -176,6 +176,9 @@ class InvoiceListExport
 
     private function unpaidDisplay($r)
     {
+        if (($r->type ?? null) === 'PROFORMA' && !empty($r->closed_at)) {
+            return 'SUDAH DITAGIHKAN DI FINAL';
+        }
         $sisa = (float) ($r->unpaid_balance ?? 0);
         return $sisa <= 0 ? 'LUNAS' : (float) $sisa;
     }
