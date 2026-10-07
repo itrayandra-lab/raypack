@@ -374,9 +374,41 @@
 @endpush
 
 @push('scripts')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
+<script src="{{ asset('js/driver-formulasi-report.js') }}"></script>
+<button id="btn-tour-filter" class="btn btn-info" style="position: fixed; bottom: 24px; right: 24px; z-index: 999; border-radius: 30px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+    <i class="fa fa-question-circle"></i> Panduan Report
+</button>
+<style>
+@keyframes tourBounce {
+    0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-14px); }
+    60% { transform: translateY(-7px); }
+}
+.tour-bounce { animation: tourBounce 1.2s ease-in-out 3; }
+</style>
+<script>
+    document.getElementById('btn-tour-filter').addEventListener('click', function () {
+        startFormulasiTour();
+    });
+
+    (function () {
+        var KEY = 'formulasi_report_tour_seen';
+        var btn = document.getElementById('btn-tour-filter');
+        try {
+            if (!localStorage.getItem(KEY)) {
+                btn.classList.add('tour-bounce');
+                setTimeout(function () { btn.classList.remove('tour-bounce'); }, 4000);
+                setTimeout(function () { startFormulasiTour(); }, 800);
+                localStorage.setItem(KEY, '1');
+            }
+        } catch (e) {}
+    })();
+</script>
 <script>
 $(document).ready(function() {
 
