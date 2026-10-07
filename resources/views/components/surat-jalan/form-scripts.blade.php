@@ -5,6 +5,7 @@
     var SJ = {
         mode: @json($mode),
         isFg: false,
+        sjManual: false,
         selectedProduct: null,
         targetRow: null,
         editAddressId: @json($d ? $d->customer_address_id : null),
@@ -15,9 +16,26 @@
         searchPo: @json(route('surat-jalan.search-po')),
         getPoDetail: @json(route('surat-jalan.get-po-detail')),
         getAddresses: @json(route('surat-jalan.get-addresses')),
+        storeAddress: @json(route('customer-addresses.store')),
+        getProductions: @json(route('surat-jalan.get-productions')),
+        storeStock: @json(route('surat-jalan.store-stock')),
         searchItems: @json(route('surat-jalan.search-items')),
+        searchManualItems: @json(route('surat-jalan.search-manual-items')),
         batchData: @json(route('surat-jalan.batch-data')),
     };
+
+    var SJUoms = @json(($uoms ?? collect())->map(fn($u) => ['id' => $u->id, 'label' => $u->symbol ?: $u->name])->values());
+
+    function buildUomSelect(selected) {
+        var sel = $('<select>').addClass('form-control input-sm item-uom');
+        sel.append($('<option>').val('').text('--'));
+        $.each(SJUoms, function (i, u) {
+            var opt = $('<option>').val(u.id).text(u.label);
+            if (String(u.id) === String(selected)) { opt.prop('selected', true); }
+            sel.append(opt);
+        });
+        return sel;
+    }
 
     function fmtQty(v) {
         var n = parseFloat(v);
@@ -48,6 +66,8 @@
         $('.na-th, .na-col').toggle(SJ.isFg);
         $('.qtypo-th, .qtypo-col').toggle(hasPo);
         $('.btn-batch-row').toggle(SJ.isFg);
+        // Tambah stok hanya berlaku untuk kategori Finish Good
+        $('#link-add-stock').toggle(SJ.isFg);
     }
 
     function syncAddressMode() {
@@ -65,6 +85,8 @@
 
     function refreshNumber() {
         if (SJ.mode === 'edit') return;
+        // Hormati nomor yang diketik manual; auto hanya bila belum diubah / kosong
+        if (SJ.sjManual && $('#sj_no').val()) return;
         $.getJSON(SJRoute.generateNumber, {
             delivery_date: $('#delivery_date').val(),
             category_code: currentCategoryCode(),
@@ -80,6 +102,67 @@
         });
     }
 
+    // Sel Nama Produk: dropdown master untuk FG/BB/KMS, teks bebas untuk lainnya (BRG)
+    function namaCell(p) {
+        var category = currentCategoryCode();
+        var td = $('<td>');
+        if (category === 'FG' || category === 'BB' || category === 'KMS') {
+            var sel = $('<select>').addClass('form-control input-sm manual-item-select').attr('data-category', category);
+            if (p.nama_produk && (p.item_id || p.product_id)) {
+                sel.append($('<option>').val('selected').text(p.nama_produk).prop('selected', true));
+            } else {
+                sel.append($('<option>').val('').text('-- Cari / Pilih --'));
+            }
+            td.append(sel);
+            td.append($('<input>').attr('type', 'hidden').addClass('item-nama').val(p.nama_produk || ''));
+        } else {
+            td.append($('<input>').addClass('form-control input-sm item-nama').val(p.nama_produk || ''));
+        }
+        return td;
+    }
+
+    // Inisialisasi dropdown master di sel Nama Produk (didefinisikan dulu
+    // agar selalu tersedia saat addRow dipanggil)
+    function initManualSelect(element) {
+        element.select2({
+            placeholder: 'Cari / pilih...',
+            allowClear: true,
+            width: '100%',
+            ajax: {
+                // Sama persis seperti dropdown Cari / Pilih Produk
+                url: SJRoute.searchItems,
+                dataType: 'json',
+                delay: 250,
+                data: function (params) {
+                    return {
+                        q: params.term,
+                        po_id: $('#po_id').val(),
+                        category: element.data('category')
+                    };
+                },
+                processResults: function (data) {
+                    return { results: data.results };
+                },
+                cache: true
+            },
+            minimumInputLength: 0
+        }).on('select2:select', function (e) {
+            var d = e.params.data;
+            var $tr = $(this).closest('tr');
+            $tr.attr({ 'data-item-type': d.item_type || 'other', 'data-item-id': d.item_id || '', 'data-product-id': d.product_id || '' });
+            $tr.find('.item-nama').val(d.nama_produk || d.text || '');
+            $tr.find('.item-na').val(d.na_number || '');
+            if (d.qty_po !== null && d.qty_po !== undefined && d.qty_po !== '') {
+                $tr.find('.item-qtypo').val(fmtNum(d.qty_po));
+            }
+        }).on('select2:clear', function () {
+            var $tr = $(this).closest('tr');
+            $tr.attr({ 'data-item-type': 'other', 'data-item-id': '', 'data-product-id': '' });
+            $tr.find('.item-nama').val('');
+            $tr.find('.item-na').val('');
+        });
+    }
+
     function addRow(p, extra) {
         var qtyPo = (p.qty_po !== null && p.qty_po !== undefined && p.qty_po !== '') ? p.qty_po : '';
         var tr = $('<tr>').attr({
@@ -89,7 +172,7 @@
         });
 
         tr.append($('<td>').addClass('text-center row-no').text($('#items-table tbody tr').length + 1));
-        tr.append($('<td>').append($('<input>').addClass('form-control input-sm item-nama').val(p.nama_produk || '')));
+        tr.append(namaCell(p));
         tr.append($('<td>').addClass('na-col').append($('<input>').addClass('form-control input-sm item-na').val(p.na_number || '')));
         tr.append($('<td>').addClass('qtypo-col').append(
             $('<input>').addClass('form-control input-sm item-qtypo text-right').attr({ type: 'text', readonly: true }).val(fmtNum(qtyPo))
@@ -97,6 +180,7 @@
         tr.append($('<td>').append(
             $('<input>').addClass('form-control input-sm item-qty text-right').attr({ type: 'text', inputmode: 'decimal' }).val(fmtNum(extra.qty))
         ));
+        tr.append($('<td>').append(buildUomSelect(extra.uom_id)));
         tr.append($('<td>').append(
             $('<input>').addClass('form-control input-sm item-batch').val(extra.batch)
         ));
@@ -112,23 +196,25 @@
         tr.append(actTd);
 
         $('#items-table tbody').append(tr);
+        tr.find('.manual-item-select').each(function () { initManualSelect($(this)); });
         syncFgColumn();
         renumberRows();
     }
 
     function openBatchModal(productId, productName) {
         SJ.targetRow = null;
+        SJ.stockProduct = { id: productId, name: productName };
         $('#batchModalProduct').text('- ' + productName);
         $('#batchModalTable tbody').empty();
         $('#batchModalAlert').html('');
         $('#btn-add-without-batch').show();
 
-        $.getJSON(SJRoute.batchData, { product_id: productId })
+        $.getJSON(SJRoute.batchData, { product_id: productId, po_id: $('#po_id').val() || '' })
             .done(function (res) {
                 if (!res.success) {
                     $('#batchModalAlert').html('<div class="alert alert-danger">' + (res.message || 'Terjadi kesalahan.') + '</div>');
                 } else if (!res.data.length) {
-                    $('#batchModalAlert').html('<div class="alert alert-warning">Tidak ada batch tersedia di Gudang Produk Jadi untuk produk ini.</div>');
+                    $('#batchModalAlert').html('<div class="alert alert-warning">Tidak ada batch tersedia di Gudang Produk Jadi untuk produk ini.<br><button type="button" class="btn btn-success btn-sm btn-open-stock" style="margin-top:8px;"><i class="fa fa-plus"></i> Tambah Stok</button></div>');
                 } else {
                     $.each(res.data, function (i, b) {
                         var tr = $('<tr>');
@@ -175,7 +261,10 @@
                 dataType: 'json',
                 delay: 250,
                 data: function (params) {
-                    return { q: params.term };
+                    return {
+                        q: params.term,
+                        category: currentCategoryCode()
+                    };
                 },
                 processResults: function (data) {
                     return { results: data.results };
@@ -227,9 +316,23 @@
             refreshNumber();
         });
 
+        // Tandai bila nomor diubah manual agar tidak ditimpa generator otomatis.
+        // Jika dikosongkan, generator otomatis aktif lagi.
+        $('#sj_no').on('input', function () {
+            SJ.sjManual = !!$(this).val();
+            if (!$(this).val()) { refreshNumber(); }
+        });
+
         $('#category_id').on('change', function () {
             syncFgColumn();
             $('#product_select').val(null).trigger('change');
+            // Daftar PO mengikuti kategori: reset pilihan PO saat kategori berubah,
+            // kecuali perubahannya berasal dari pemilihan PO itu sendiri
+            if (SJ.suppressPoReset) {
+                SJ.suppressPoReset = false;
+            } else {
+                $('#po_id').val(null).trigger('change');
+            }
         });
 
         $('#customer_id').on('change', function () {
@@ -279,6 +382,94 @@
             $('#delivery_address').val($(this).val());
         });
 
+        // Muat ulang daftar alamat tersimpan customer, lalu pilih alamat tertentu
+        function reloadAddresses(customerId, preselectId) {
+            var $addr = $('#customer_address_id');
+            if (!customerId) return;
+            $.getJSON(SJRoute.getAddresses, { customer_id: customerId })
+                .done(function (res) {
+                    $addr.empty().append('<option value="">-- Pilih Alamat --</option>');
+                    $.each(res.data, function (i, a) {
+                        var label = (a.name ? a.name + ' - ' : '') + a.address;
+                        $addr.append($('<option>')
+                            .val(a.id)
+                            .text(label)
+                            .data('phone', a.phone_number || '')
+                            .data('address', a.address || '')
+                            .data('name', a.name || '')
+                            .data('receiver', a.receiver_name || ''));
+                    });
+                    if (preselectId) {
+                        var addr = null;
+                        $.each(res.data, function (i, a) {
+                            if (String(a.id) === String(preselectId)) { addr = a; }
+                        });
+                        if ($('#address-select-wrap').is(':visible')) {
+                            $addr.val(preselectId).trigger('change');
+                        } else if (addr) {
+                            // Mode manual (tanpa PO): isi langsung ke input manual
+                            $('#delivery_address_manual').val(addr.address || '');
+                            $('#delivery_address').val(addr.address || '');
+                            $('#phone_number').val(addr.phone_number || '');
+                            $('#address_name').val(addr.name || '');
+                            if (addr.receiver_name) { $('#receiver_name').val(addr.receiver_name); }
+                        }
+                    }
+                });
+        }
+
+        // Buka modal tambah alamat (wajib sudah pilih customer)
+        $('.btn-add-address').on('click', function () {
+            var customerId = $('#customer_id').val();
+            if (!customerId) {
+                Swal.fire('Perhatian', 'Pilih Customer terlebih dahulu sebelum menambah alamat.', 'warning');
+                return;
+            }
+            $('#addAddressCustomerName').text($('#customer_id option:selected').text());
+            $('#addAddressForm')[0].reset();
+            $('#addAddressModal').modal('show');
+        });
+
+        // Simpan alamat baru ke CRM customer
+        $('#addAddressForm').on('submit', function (e) {
+            e.preventDefault();
+            var customerId = $('#customer_id').val();
+            if (!customerId) {
+                Swal.fire('Perhatian', 'Pilih Customer terlebih dahulu.', 'warning');
+                return;
+            }
+            var $btn = $(this).find('button[type="submit"]');
+            $btn.prop('disabled', true);
+            $.ajax({
+                url: SJRoute.storeAddress,
+                method: 'POST',
+                data: $(this).serialize() + '&_token={{ csrf_token() }}&customer_id=' + customerId,
+                success: function (res) {
+                    $btn.prop('disabled', false);
+                    $('#addAddressModal').modal('hide');
+                    $('#addAddressForm')[0].reset();
+                    reloadAddresses(customerId, res.data ? res.data.id : null);
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil!',
+                        text: (res.message || 'Alamat berhasil ditambahkan.') + ' Tersimpan ke CRM customer.',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                },
+                error: function (xhr) {
+                    $btn.prop('disabled', false);
+                    var message = 'Terjadi kesalahan';
+                    if (xhr.responseJSON && xhr.responseJSON.errors) {
+                        message = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                    } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                        message = xhr.responseJSON.message;
+                    }
+                    Swal.fire({ icon: 'error', title: 'Gagal Menyimpan', text: message });
+                }
+            });
+        });
+
         $('#po_id').on('change', function () {
             var poId = $(this).val();
             $('#product_select').val(null).trigger('change');
@@ -304,6 +495,7 @@
                         var $cat = $('#category_id');
                         $cat.find('option').each(function () {
                             if ($(this).data('code') === data.category_code) {
+                                SJ.suppressPoReset = true;
                                 $cat.val(this.value).trigger('change');
                             }
                         });
@@ -340,6 +532,7 @@
         });
 
         $('#btn-add-manual').on('click', function () {
+            // Sel nama otomatis dropdown untuk FG/BB/KMS, teks bebas untuk BRG
             addRow({
                 item_type: 'other',
                 item_id: null,
@@ -451,6 +644,7 @@
                     na_number: $tr.find('.item-na').val(),
                     qty_po: parseNum($tr.find('.item-qtypo').val()),
                     qty: parseNum($tr.find('.item-qty').val()),
+                    uom_id: $tr.find('.item-uom').val() || null,
                     batch_no: $tr.find('.item-batch').val(),
                     keterangan: $tr.find('.item-ket').val()
                 });
@@ -466,6 +660,164 @@
         $(document).on('blur', '.item-qty', function () {
             var n = parseFloat(parseNum($(this).val()));
             $(this).val(isNaN(n) ? '' : n.toLocaleString('id-ID'));
+        });
+
+        // ===== Tambah Stok (khusus Finish Good) =====
+        // Buka modal stok untuk produk yang sedang dipilih di #product_select
+        function openStockModalForSelected() {
+            var data = $('#product_select').select2('data')[0];
+            var category = currentCategoryCode();
+            if (category !== 'FG') {
+                Swal.fire('Perhatian', 'Tambah stok hanya berlaku untuk kategori Finish Good.', 'warning');
+                return;
+            }
+            if (!data || !data.product_id) {
+                Swal.fire('Perhatian', 'Pilih produk finish good terlebih dahulu.', 'warning');
+                return;
+            }
+            openStockModal(data);
+        }
+
+        // Buka modal stok FG dengan konteks produk
+        function openStockModal(item) {
+            $('#addStockForm')[0].reset();
+            $('#stk-dus-table tbody').empty();
+            $('#stk-dus-total').text('0');
+            $('#stk_category').val('FG');
+            $('#stk_product_id').val(item.product_id || '');
+            $('#stk_ingredient_id').val('');
+            $('#stk_packaging_id').val('');
+
+            $('#stockModalCategory').text('(Finish Good)');
+            $('#stockModalProduct').text('- ' + (item.nama_produk || ''));
+
+            var $prod = $('#stk_production_item_id');
+            $prod.html('<option value="">Memuat batch produksi...</option>');
+            $.getJSON(SJRoute.getProductions, { product_id: item.product_id })
+                .done(function (res) {
+                    $prod.html('<option value="">-- Pilih Batch Produksi --</option>');
+                    $.each(res.data || [], function (i, p) {
+                        $prod.append($('<option>').val(p.id)
+                            .text(p.batch_no)
+                            .data('uom-id', p.uom_id || '')
+                            .data('batch', p.batch_no || ''));
+                    });
+                    if (!res.data || !res.data.length) {
+                        $prod.html('<option value="">-- Belum ada batch produksi untuk produk ini --</option>');
+                    }
+                })
+                .fail(function () {
+                    $prod.html('<option value="">-- Gagal memuat batch produksi --</option>');
+                });
+
+            $('#batchModal').modal('hide');
+            $('#stockModal').modal('show');
+        }
+
+        // Tombol "Tambah Stok" dari modal batch (stok FG kosong)
+        $(document).on('click', '.btn-open-stock', function () {
+            if (SJ.stockProduct && SJ.stockProduct.id) {
+                openStockModal({ product_id: SJ.stockProduct.id, nama_produk: SJ.stockProduct.name });
+            }
+        });
+
+        // Link "Tambah Stok" di panel barang (BB/KMS/FG)
+        $('#link-add-stock').on('click', function () {
+            openStockModalForSelected();
+        });
+
+        // Isi otomatis batch + satuan saat pilih batch produksi
+        $('#stk_production_item_id').on('change', function () {
+            var opt = $(this).find('option:selected');
+            if (!$('#stk_batch_number').val()) {
+                $('#stk_batch_number').val(opt.data('batch') || opt.text().split(' (')[0] || '');
+            }
+            if (opt.data('uom-id') && !$('#stk_uom_id').val()) {
+                $('#stk_uom_id').val(opt.data('uom-id'));
+            }
+        });
+
+        // Baris dus dinamis
+        function dusNextNo() {
+            var max = 0;
+            $('#stk-dus-table tbody .dus-no').each(function () {
+                max = Math.max(max, parseInt($(this).val()) || 0);
+            });
+            return max + 1;
+        }
+        function dusRecalc() {
+            var total = 0;
+            $('#stk-dus-table tbody .dus-qty').each(function () {
+                total += parseFloat($(this).val()) || 0;
+            });
+            $('#stk-dus-total').text(total);
+        }
+        $('#btn-add-dus-row').on('click', function () {
+            var tr = $('<tr>')
+                .append($('<td>').append($('<input>').addClass('form-control input-sm dus-no').attr({ type: 'number', min: 1 }).val(dusNextNo())))
+                .append($('<td>').append($('<input>').addClass('form-control input-sm dus-qty').attr({ type: 'number', min: 0.01, step: 'any', placeholder: 'Qty' })))
+                .append($('<td>').append($('<button>').attr('type', 'button').addClass('btn btn-danger btn-xs btn-remove-dus').html('<i class="fa fa-trash"></i>')));
+            $('#stk-dus-table tbody').append(tr);
+        });
+        $(document).on('click', '.btn-remove-dus', function () {
+            $(this).closest('tr').remove();
+            dusRecalc();
+        });
+        $(document).on('input', '.dus-qty', function () {
+            dusRecalc();
+        });
+
+        // Simpan stok baru (khusus Finish Good)
+        $('#addStockForm').on('submit', function (e) {
+            e.preventDefault();
+            var payload = $(this).serialize() + '&_token={{ csrf_token() }}';
+
+            var dus = [];
+            $('#stk-dus-table tbody tr').each(function () {
+                dus.push({
+                    no_dus: $(this).find('.dus-no').val(),
+                    qty_dus: $(this).find('.dus-qty').val()
+                });
+            });
+            if (!dus.length) {
+                Swal.fire('Perhatian', 'Tambahkan minimal 1 dus.', 'warning');
+                return;
+            }
+            payload += '&' + $.param({ dus: dus });
+
+            var $btn = $(this).find('button[type="submit"]');
+            $btn.prop('disabled', true);
+            $.ajax({
+                url: SJRoute.storeStock,
+                method: 'POST',
+                data: payload,
+                success: function (res) {
+                    $btn.prop('disabled', false);
+                    $('#stockModal').modal('hide');
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Stok Dibuat!',
+                        text: res.message,
+                        timer: 3500,
+                        showConfirmButton: false
+                    }).then(function () {
+                        // Refresh daftar batch supaya langsung terlihat (setelah QC release)
+                        if (SJ.stockProduct && SJ.stockProduct.id) {
+                            openBatchModal(SJ.stockProduct.id, SJ.stockProduct.name || '');
+                        }
+                    });
+                },
+                error: function (xhr) {
+                    $btn.prop('disabled', false);
+                    var message = 'Terjadi kesalahan';
+                    if (xhr.responseJSON && xhr.responseJSON.errors) {
+                        message = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                    } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                        message = xhr.responseJSON.message;
+                    }
+                    Swal.fire({ icon: 'error', title: 'Gagal Menyimpan Stok', text: message });
+                }
+            });
         });
 
         syncFgColumn();

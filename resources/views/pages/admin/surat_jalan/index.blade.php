@@ -47,11 +47,11 @@
                         <input type="text" name="search" class="form-control" placeholder="Cari No. SJ / Customer..." value="{{ request('search') }}">
                     </div>
                     <div class="form-group">
-                        <select name="category_id" class="form-control">
+                        <select name="category_code" class="form-control">
                             <option value="">-- Semua Kategori --</option>
                             @foreach($categories as $cat)
-                            <option value="{{ $cat->id }}" {{ request('category_id') == $cat->id ? 'selected' : '' }}>
-                                {{ $cat->name }} ({{ $cat->code }})
+                            <option value="{{ $cat->value }}" {{ request('category_code') == $cat->value ? 'selected' : '' }}>
+                                {{ $cat->label() }} ({{ $cat->value }})
                             </option>
                             @endforeach
                         </select>
@@ -66,16 +66,16 @@
                     <a href="{{ route('surat-jalan.index') }}" class="btn btn-default">Reset</a>
                 </form>
 
-                <div class="table-responsive">
+                <div class="table-responsive" id="sj-table-wrap">
                     <table class="table table-striped table-bordered">
                         <thead>
                             <tr>
                                 <th style="width:3%;">No</th>
-                                <th>Informasi Surat Jalan</th>
-                                <th>Informasi PO</th>
+                                <th style="width:24%;">Informasi Surat Jalan</th>
+                                <th style="width:24%;">Informasi PO</th>
                                 <th>Informasi Pengiriman</th>
-                                <th class="text-center">Item</th>
-                                <th style="width:14%;">Aksi</th>
+                                <th class="text-center" style="width:5%;">Item</th>
+                                <th style="width:8%;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -88,7 +88,7 @@
                                         <i class="fa fa-calendar"></i> {{ $delivery->delivery_date ? $delivery->delivery_date->format('d/m/Y') : '-' }}
                                     </div>
                                     <div class="text-muted">
-                                        <i class="fa fa-tag"></i> {{ $delivery->category ? $delivery->category->name : '-' }}
+                                        <i class="fa fa-tag"></i> {{ $delivery->category_label }}
                                     </div>
                                 </td>
                                 <td>
@@ -166,3 +166,20 @@
 </div>
 @endcannot
 @endsection
+
+@push('scripts')
+<script>
+$(function () {
+    // Dropdown Aksi terpotong oleh .table-responsive (overflow) sehingga
+    // tertimpa halaman: longgarkan overflow saat menu dibuka.
+    $('#sj-table-wrap .btn-group')
+        .on('show.bs.dropdown', function () {
+            $(this).closest('.table-responsive').css({ 'overflow': 'visible', 'z-index': 50 });
+            $(this).find('.dropdown-menu').css('z-index', 1050);
+        })
+        .on('hide.bs.dropdown', function () {
+            $(this).closest('.table-responsive').css({ 'overflow': '', 'z-index': '' });
+        });
+});
+</script>
+@endpush

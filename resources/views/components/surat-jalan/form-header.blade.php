@@ -3,7 +3,7 @@
     $sjNoVal       = $d ? $d->sj_no : ($previewNumber ?? '');
     $dateVal       = $d ? $d->delivery_date->format('Y-m-d') : now()->format('Y-m-d');
     $poDateVal     = $d && $d->po_date ? $d->po_date->format('d/m/Y') : '';
-    $categoryIdVal = $d ? $d->category_id : '';
+    $categoryCodeVal = $d && $d->category_code ? ($d->category_code instanceof \App\Enums\SuratJalanCategory ? $d->category_code->value : $d->category_code) : '';
     $customerIdVal = $d ? $d->customer_id : '';
     $phoneVal      = $d ? $d->phone_number : '';
     $receiverVal   = $d ? $d->receiver_name : '';
@@ -20,7 +20,7 @@
             <div class="col-md-4">
                 <div class="form-group">
                     <label>No. Surat Jalan</label>
-                    <input type="text" id="sj_no" class="form-control" value="{{ $sjNoVal }}" readonly>
+                    <input type="text" id="sj_no" name="sj_no" class="form-control" value="{{ $sjNoVal }}" placeholder="Nomor otomatis, dapat diubah manual">
                 </div>
             </div>
             <div class="col-md-4">
@@ -32,12 +32,12 @@
             <div class="col-md-4">
                 <div class="form-group">
                     <label>Kategori <span class="text-danger">*</span></label>
-                    <select id="category_id" name="category_id" class="form-control" required>
+                    <select id="category_id" name="category_code" class="form-control" required>
                         <option value="">-- Pilih Kategori --</option>
                         @foreach($categories as $cat)
-                            <option value="{{ $cat->id }}" data-code="{{ $cat->code }}"
-                                {{ $categoryIdVal == $cat->id ? 'selected' : '' }}>
-                                {{ $cat->name }} ({{ $cat->code }})
+                            <option value="{{ $cat->value }}" data-code="{{ $cat->value }}"
+                                {{ $categoryCodeVal == $cat->value ? 'selected' : '' }}>
+                                {{ $cat->label() }} ({{ $cat->value }})
                             </option>
                         @endforeach
                     </select>
@@ -77,7 +77,11 @@
         <div class="row">
             <div class="col-md-4">
                 <div class="form-group" id="address-select-wrap">
-                    <label>Alamat Pengiriman</label>
+                    <label style="display:block;">Alamat Pengiriman
+                        <a href="javascript:void(0);" class="btn-add-address pull-right" style="font-weight:normal;font-size:12px;" title="Tambah alamat baru ke customer ini (tersimpan ke CRM)">
+                            <i class="fa fa-plus"></i> Tambah Alamat
+                        </a>
+                    </label>
                     <select id="customer_address_id" name="customer_address_id" class="form-control select2-address">
                         <option value="">-- Pilih Alamat --</option>
                         @if($d && $d->customerAddress)
@@ -88,7 +92,11 @@
                     </select>
                 </div>
                 <div class="form-group" id="address-manual-wrap" style="display:none;">
-                    <label>Alamat Pengiriman</label>
+                    <label style="display:block;">Alamat Pengiriman
+                        <a href="javascript:void(0);" class="btn-add-address pull-right" style="font-weight:normal;font-size:12px;" title="Tambah alamat baru ke customer ini (tersimpan ke CRM)">
+                            <i class="fa fa-plus"></i> Tambah Alamat
+                        </a>
+                    </label>
                     <input type="text" id="delivery_address_manual" class="form-control" placeholder="Ketik alamat pengiriman" value="{{ $addressVal }}">
                 </div>
                 <input type="hidden" id="delivery_address" name="delivery_address" value="{{ $addressVal }}">

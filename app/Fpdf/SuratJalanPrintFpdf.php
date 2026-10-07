@@ -10,6 +10,12 @@ class SuratJalanPrintFpdf extends Fpdf
     protected $delivery;
     protected $printableWidth;
     protected $pageHeight = 297;
+    protected $lm = 10;
+    protected $rm = 10;
+    protected $printW;
+    protected $blue = [0, 84, 150];
+    protected $lblue = [210, 230, 245];
+    protected $white = [255, 255, 255];
 
     public function __construct($delivery)
     {
@@ -19,6 +25,7 @@ class SuratJalanPrintFpdf extends Fpdf
         $this->SetAutoPageBreak(true, 10);
         $this->AliasNbPages();
         $this->printableWidth = 210 - 10 - 10;
+        $this->printW = 210 - $this->lm - $this->rm;
     }
 
     public function build()
@@ -27,34 +34,24 @@ class SuratJalanPrintFpdf extends Fpdf
 
         $this->drawWatermark();
 
-        $startY = $this->GetY();
-        $endYKiri = $this->drawCompanyHeader($startY);
-        $endYKanan = $this->drawTitleBlock($startY);
-        $this->SetY(max($endYKiri, $endYKanan));
-        $this->Ln(3);
+        // Header ala invoice: logo + judul biru + garis
+        $this->drawHeader();
+        $sectionY = 37;
 
-        $this->drawHorizontalLine(0.5);
-        $this->Ln(2);
+        $infoH = $this->drawInfoBox($sectionY);
+        $this->drawContactDetails($sectionY);
+        $afterContactY = $this->GetY();
 
-        $startY = $this->GetY();
-        $endYKiri = $this->drawAddressLeft($startY);
-        $endYKanan = $this->drawAddressRight($startY);
-        $this->SetY(max($endYKiri, $endYKanan));
-        $this->Ln(4);
+        $kepY = max($sectionY + $infoH + 4, $afterContactY + 2);
+        $boxH = $this->drawKepadaSection($kepY);
+
+        $this->SetY($kepY + $boxH + 4);
 
         $this->drawTable();
 
         $this->Ln(10);
 
         $this->drawSignatureSection();
-
-        $this->Ln(5);
-
-        $this->drawDashedLine();
-
-        $this->Ln(2);
-
-        $this->drawReceiptBox();
 
         $this->SetY(282);
         $this->SetFont('Arial', 'I', 7);
@@ -80,117 +77,133 @@ class SuratJalanPrintFpdf extends Fpdf
         }
     }
 
-    protected function drawCompanyHeader($startY)
+    protected function drawHeader()
     {
-        $logoCompanyPath = public_path('assets/logo.png');
-        if (file_exists($logoCompanyPath)) {
-            $this->Image($logoCompanyPath, 10, $startY, 30);
+        $logoPath = public_path('assets/logo.png');
+
+        $this->SetDrawColor(0, 0, 0);
+        $this->SetLineWidth(0.4);
+        $this->Line($this->lm, 33, 210 - $this->rm, 33);
+
+        if (file_exists($logoPath)) {
+            $this->Image($logoPath, $this->lm + 2, 10, 48);
         }
 
-        $this->SetFont('Arial', 'B', 11);
-        $this->SetXY(45, $startY);
-        $this->Cell(100, 6, 'Lunaray Beauty Factory', 0, 1, 'L');
+        $this->SetTextColor(...$this->blue);
+        $this->SetFont('Arial', 'B', 28);
+        $this->SetXY($this->lm + 55, 13);
+        $this->Cell($this->printW - 55, 14, 'SURAT JALAN', 0, 1, 'R');
+        $this->SetTextColor(0, 0, 0);
+    }
 
+    protected function drawInfoBox($sectionY)
+    {
+        $delivery = $this->delivery;
+        $infoBoxX = $this->lm + $this->printW / 2;
+        $infoBoxW = $this->printW / 2;
+
+        $poDate = '-';
+        if ($delivery->po && !empty($delivery->po->po_date)) {
+            try {
+                $poDate = \Carbon\Carbon::parse($delivery->po->po_date)->format('d M Y');
+            } catch (\Exception $e) {
+                $poDate = '-';
+            }
+        }
+
+        $infoRows = [
+            ['No. SJ', $delivery->sj_no],
+            ['Tanggal', $delivery->delivery_date ? $delivery->delivery_date->format('d M Y') : '-'],
+            ['No. PO', $delivery->po ? ($delivery->po->po_number ?: $delivery->po->so_number) : '-'],
+            ['Tgl. PO', $poDate],
+        ];
+        $boxH = count($infoRows) * 6 + 2;
+
+        $this->SetFillColor(...$this->white);
+        $this->SetDrawColor(...$this->white);
+        $this->SetLineWidth(0);
+        $this->Rect($infoBoxX, $sectionY, $infoBoxW, $boxH, 'D');
+
+        $this->SetTextColor(0, 0, 0);
+        $iy = $sectionY + 1.5;
+        foreach ($infoRows as $r) {
+            $this->SetFont('Arial', 'B', 7);
+            $this->SetXY($infoBoxX + 2, $iy);
+            $this->Cell(28, 5.5, $r[0], 0, 0, 'L');
+            $this->Cell(3, 5.5, ':', 0, 0, 'C');
+            $this->SetFont('Arial', '', 7);
+            $this->Cell($infoBoxW - 35, 5.5, $r[1], 0, 0, 'R');
+            $iy += 6;
+        }
+
+        return $boxH;
+    }
+
+    protected function drawContactDetails($sectionY)
+    {
+        $this->SetTextColor(0, 0, 0);
+        $this->SetDrawColor(0, 0, 0);
+        $this->SetLineWidth(0.2);
+        $this->SetFont('Arial', 'B', 7);
+        $this->SetXY($this->lm, $sectionY);
+        $this->Cell(90, 5, 'PT. Lunaray Cahya Abadi', 0, 1, 'L');
+
+        $this->SetX($this->lm);
+        $this->SetFont('Arial', 'B', 7);
+        $this->Cell(18, 5, 'Telepon', 0, 0, 'L');
+        $this->Cell(3, 5, ':', 0, 0, 'C');
+        $this->SetFont('Arial', '', 7);
+        $this->Cell(60, 5, '0822-8959-4567 / (022) 8669199', 0, 1, 'L');
+
+        // Alamat (wrapping)
+        $alamat = 'Nanjung Industrial Park, Jl. Terusan Nanjung Sukabirus, Nanjung, Kec. Margaasih, Kab. Bandung - Jawa Barat, 40217';
+        $this->SetX($this->lm);
+        $this->SetFont('Arial', 'B', 7);
+        $this->Cell(18, 5, 'Alamat', 0, 0, 'L');
+        $this->Cell(3, 5, ':', 0, 0, 'C');
+        $this->SetFont('Arial', '', 7);
+        $this->MultiCell(70, 5, $alamat, 0, 'L');
+
+        foreach ([['Email', 'adm.lunaraycahyaabadi@gmail.com'], ['Website', 'lunaray.id']] as $r) {
+            $this->SetX($this->lm);
+            $this->SetFont('Arial', 'B', 7);
+            $this->Cell(18, 5, $r[0], 0, 0, 'L');
+            $this->Cell(3, 5, ':', 0, 0, 'C');
+            $this->SetFont('Arial', '', 7);
+            $this->Cell(70, 5, $r[1], 0, 1, 'L');
+        }
+    }
+
+    protected function drawKepadaSection($kepY)
+    {
+        $delivery = $this->delivery;
+        $halfW = $this->printW / 2 - 3;
+        // Pindah ke kanan agar sejajar dengan info box No. SJ / No. PO
+        $boxX = $this->lm + $this->printW - $halfW;
+
+        $toName = $delivery->receiver_name ?: ($delivery->customer ? $delivery->customer->full_name : '-');
+        $toAddress = $delivery->delivery_address ?: ($delivery->customer ? $delivery->customer->address : '-');
+        $toPhone = $delivery->phone_number ?: ($delivery->customer ? $delivery->customer->phone : '-');
+
+        $addrLines = max(1, ceil(strlen($toAddress ?: '') / 42));
+        $boxH = 5 + 5 + ($addrLines * 4) + 5 + 4;
+
+        $this->SetFillColor(...$this->lblue);
+        $this->SetDrawColor(...$this->lblue);
+        $this->Rect($boxX, $kepY, $halfW, $boxH, 'F');
+
+        $this->SetTextColor(0, 0, 0);
+        $this->SetFont('Arial', 'B', 8);
+        $this->SetXY($boxX + 3, $kepY + 2);
+        $this->Cell($halfW - 6, 5, 'Penerima', 0, 1, 'L');
+        $this->SetFont('Arial', 'B', 9);
+        $this->SetX($boxX + 3);
+        $this->Cell($halfW - 6, 5, $toName, 0, 1, 'L');
         $this->SetFont('Arial', '', 8);
-        $this->SetX(45);
-        $alamat = 'Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih, Kabupaten Bandung, Jawa Barat 40217';
-        $this->MultiCell(100, 4, $alamat, 0, 'L');
+        $this->SetX($boxX + 3);
+        $this->MultiCell($halfW - 6, 4, ($toAddress ?: '-') . "\nTelp: " . ($toPhone ?: '-'), 0, 'L');
 
-        $this->SetX(45);
-        $this->Cell(100, 4, 'Telp. 0822-8959-4567 / (022) 86691991', 0, 1, 'L');
-
-        $this->SetX(45);
-        $appUrl = env('URL_PRINT', env('APP_URL', 'https://lunaray.com'));
-        $this->Cell(100, 4, $appUrl, 0, 1, 'L');
-
-        return $this->GetY();
-    }
-
-    protected function drawTitleBlock($startY)
-    {
-        $this->SetY($startY);
-        $this->SetX(108);
-        $this->SetFont('Arial', 'B', 13);
-        $this->Cell(92, 10, 'SURAT JALAN', 0, 1, 'R');
-
-        $this->SetX(108);
-        $this->SetFont('Arial', '', 9);
-        $this->Cell(92, 5, $this->delivery->sj_no, 0, 1, 'R');
-
-        return $this->GetY();
-    }
-
-    protected function drawHorizontalLine($width)
-    {
-        $this->SetLineWidth($width);
-        $this->Line(10, $this->GetY(), 200, $this->GetY());
-    }
-
-    protected function drawAddressLeft($startY)
-    {
-        $delivery = $this->delivery;
-        $colWidthInfo = $this->printableWidth / 2;
-
-        $this->SetFont('Arial', 'B', 9);
-        $this->Cell($colWidthInfo, 5.5, 'Kepada Yth:', 0, 1, 'L');
-
-        $this->SetFont('Arial', '', 9);
-        $customerName = $delivery->receiver_name ?: ($delivery?->customer?->full_name ?: 'N/A');
-        $this->Cell($colWidthInfo, 5.5, $customerName, 0, 1, 'L');
-
-        $this->SetFont('Arial', '', 9);
-        $address = $delivery->delivery_address ?: $delivery?->customer?->address;
-        if ($address) {
-            $this->MultiCell($colWidthInfo, 4.5, $address, 0, 'L');
-        }
-
-        $this->SetFont('Arial', '', 9);
-        $this->SetX(10);
-        $this->Cell($colWidthInfo, 5.5, 'Telp: ' . ($delivery->phone_number ?: $delivery?->customer?->phone), 0, 1, 'L');
-
-        return $this->GetY();
-    }
-
-    protected function drawAddressRight($startY)
-    {
-        $delivery = $this->delivery;
-        $colWidthInfo = $this->printableWidth / 2;
-
-        $this->SetY($startY);
-        $this->SetX(10 + $colWidthInfo + 5);
-
-        $this->SetFont('Arial', 'B', 9);
-        $this->Cell(35, 5.5, 'No. Surat Jalan', 0, 0, 'L');
-        $this->SetFont('Arial', '', 9);
-        $this->Cell(0, 5.5, ': ' . $delivery->sj_no, 0, 1, 'L');
-
-        $this->SetX(10 + $colWidthInfo + 5);
-        $this->SetFont('Arial', 'B', 9);
-        $this->Cell(35, 5.5, 'Tanggal', 0, 0, 'L');
-        $this->SetFont('Arial', '', 9);
-        $this->Cell(0, 5.5, ': ' . $delivery->delivery_date->format('d F Y'), 0, 1, 'L');
-
-        $this->SetX(10 + $colWidthInfo + 5);
-        $this->SetFont('Arial', 'B', 9);
-        $this->Cell(35, 5.5, 'Kategori', 0, 0, 'L');
-        $this->SetFont('Arial', '', 9);
-        $this->Cell(0, 5.5, ': ' . ($delivery->category->name ?? '-'), 0, 1, 'L');
-
-        $this->SetX(10 + $colWidthInfo + 5);
-        $this->SetFont('Arial', 'B', 9);
-        $this->Cell(35, 5.5, 'No. PO', 0, 0, 'L');
-        $this->SetFont('Arial', '', 9);
-        $poNumber = $delivery->po?->po_number ?? $delivery->po?->so_number ?? '-';
-        $this->Cell(0, 5.5, ': ' . $poNumber, 0, 1, 'L');
-
-        $this->SetX(10 + $colWidthInfo + 5);
-        $this->SetFont('Arial', 'B', 9);
-        $this->Cell(35, 5.5, 'Pengirim', 0, 0, 'L');
-        $this->SetFont('Arial', '', 9);
-        $senderName = $delivery->sender->name ?? 'N/A';
-        $this->Cell(0, 5.5, ': ' . $senderName, 0, 1, 'L');
-
-        return $this->GetY();
+        return $boxH;
     }
 
     protected function drawTable()
@@ -267,88 +280,150 @@ class SuratJalanPrintFpdf extends Fpdf
     protected function drawSignatureSection()
     {
         $delivery = $this->delivery;
-        $senderName = $delivery->sender->name ?? 'N/A';
-        $receiverName = $delivery->receiver_name ?: '-';
-        $colWidth = $this->printableWidth / 2;
+        $qrService = new \App\Services\SuratJalanQrService;
 
-        $this->SetFont('Arial', '', 10);
-        $this->Cell($colWidth, 6, 'Dibuat Oleh,', 0, 0, 'C');
-        $this->Cell($colWidth, 6, 'Diterima Oleh,', 0, 1, 'C');
+        $so = fn($role) => $delivery->signoffFor($role);
+        $soPengirim = $so('pengirim');
+        $soGudang = $so('gudang');
+        $soQc = $so('qc');
+        $soDriver = $so('driver');
+        $soPenerima = $so('penerima');
 
-        $this->Ln(15);
+        $qrFor = function ($signoff, $url) use ($qrService) {
+            if (!$signoff || !$signoff->verification_code || !$url) {
+                return null;
+            }
+            return $this->qrTempFromService($qrService, $url, $signoff->verification_code);
+        };
 
-        $this->SetFont('Arial', 'B', 10);
-        $this->Cell($colWidth, 6, '( ' . $senderName . ' )', 0, 0, 'C');
-        $this->Cell($colWidth, 6, '( ' . $receiverName . ' )', 0, 1, 'C');
+        $qrFile = $qrFor($soPenerima, $soPenerima ? route('public.surat-jalan.receive', $soPenerima->verification_code) : null);
+        $driverQrFile = $qrFor($soDriver, $soDriver ? route('public.surat-jalan.driver', $soDriver->verification_code) : null);
+        $gudangQrFile = $qrFor($soGudang, $soGudang ? route('public.surat-jalan.role-sign', ['role' => 'gudang', 'code' => $soGudang->verification_code]) : null);
+        $qcQrFile = $qrFor($soQc, $soQc ? route('public.surat-jalan.role-sign', ['role' => 'qc', 'code' => $soQc->verification_code]) : null);
 
-        $this->SetFont('Arial', '', 10);
-        $this->Cell($colWidth, 6, 'Pengirim', 0, 0, 'C');
-        $this->Cell($colWidth, 6, 'Penerima', 0, 1, 'C');
-    }
+        $fmtTs = function ($v) {
+            if (!$v) return '';
+            try {
+                return \Carbon\Carbon::parse($v)->format('d/m/Y H:i');
+            } catch (\Exception $e) {
+                return '';
+            }
+        };
 
-    protected function drawDashedLine()
-    {
-        $this->SetLineWidth(0.5);
-        $dashY = $this->GetY();
-        for ($x = 10; $x < 200; $x += 4) {
-            $this->Line($x, $dashY, min($x + 2, 200), $dashY);
+        $cleanName = function ($v) {
+            $v = trim((string) $v);
+            if ($v === '' || $v === '-' || strtolower($v) === 'n/a') {
+                return '';
+            }
+            return $v;
+        };
+
+        $driverPhoto = ($soDriver && $soDriver->photo) ? storage_path('app/public/' . $soDriver->photo) : null;
+        if ($driverPhoto && !file_exists($driverPhoto)) {
+            $driverPhoto = null;
         }
-    }
 
-    protected function drawReceiptBox()
-    {
-        $delivery = $this->delivery;
-        $senderName = $delivery->sender->name ?? 'N/A';
-        $receiverName = $delivery->receiver_name ?: '-';
-        $boxWidth = $this->printableWidth / 2;
+        $signers = [
+            [
+                'title' => 'Pengirim',
+                'name'  => $cleanName($soPengirim ? $soPengirim->displayName() : ($delivery->sender?->name ?? '')),
+                'at'    => $fmtTs($soPengirim?->signed_at),
+                'img'   => $qrFile,
+            ],
+            [
+                'title' => 'Gudang',
+                'name'  => $cleanName($soGudang ? $soGudang->displayName() : ''),
+                'at'    => $fmtTs($soGudang?->signed_at),
+                'img'   => $gudangQrFile,
+            ],
+            [
+                'title' => 'QC',
+                'name'  => $cleanName($soQc ? $soQc->displayName() : ''),
+                'at'    => $fmtTs($soQc?->signed_at),
+                'img'   => $qcQrFile,
+            ],
+            [
+                'title' => 'Driver',
+                'name'  => $cleanName($soDriver ? $soDriver->displayName() : ($delivery->receiver_name ?? '')),
+                'at'    => $fmtTs($soDriver?->signed_at),
+                'img'   => $driverPhoto ?: $driverQrFile,
+            ],
+            [
+                'title' => 'Penerima',
+                'name'  => $cleanName($soPenerima ? $soPenerima->displayName() : ($delivery->receiver_name ?? '')),
+                'at'    => $fmtTs($soPenerima?->signed_at),
+                'img'   => $this->receiverSignatureImage($soPenerima) ?: $qrFile,
+            ],
+        ];
 
-        $this->SetLineWidth(0.3);
-        $boxStartY = $this->GetY();
-        $boxStartX = 10;
+        $colW = $this->printableWidth / 5;
 
-        $this->Ln(1);
+        // Judul kolom
+        $this->SetFont('Arial', 'B', 9);
+        $startX = $this->GetX();
+        foreach ($signers as $s) {
+            $this->SetX($startX);
+            $this->Cell($colW, 5, $s['title'], 0, 0, 'C');
+            $startX += $colW;
+        }
+        $this->Ln(7);
 
+        // Gambar QR / foto (tinggi area 26mm)
+        $imgY = $this->GetY();
+        $startX = 10;
+        foreach ($signers as $s) {
+            if (!empty($s['img']) && file_exists($s['img'])) {
+                $this->Image($s['img'], $startX + ($colW - 24) / 2, $imgY, 24, 24);
+            }
+            $startX += $colW;
+        }
+        $this->SetY($imgY + 26);
+
+        // Nama + waktu (kosongkan jika belum ada data, tanpa "( - )" / "-")
         $this->SetFont('Arial', 'B', 8);
-        $this->Cell($boxWidth, 4, 'BUKTI PENERIMAAN BARANG', 0, 1, 'C');
-        $this->Ln(0.5);
-
+        $startX = 10;
+        foreach ($signers as $s) {
+            $this->SetX($startX);
+            $label = trim($s['name']) !== '' ? '( ' . mb_substr($s['name'], 0, 22) . ' )' : '';
+            $this->Cell($colW, 5, $label, 0, 0, 'C');
+            $startX += $colW;
+        }
+        $this->Ln();
         $this->SetFont('Arial', '', 7);
-
-        $this->Cell(20, 3.5, 'No. SJ', 0, 0, 'L');
-        $this->Cell($boxWidth - 20, 3.5, ': ' . $delivery->sj_no, 0, 1, 'L');
-
-        $this->Cell(20, 3.5, 'Tanggal', 0, 0, 'L');
-        $this->Cell($boxWidth - 20, 3.5, ': ' . $delivery->delivery_date->format('d/m/Y'), 0, 1, 'L');
-
-        $senderPhone = $delivery->sender && $delivery->sender->phone ? ' (' . $delivery->sender->phone . ')' : '';
-        $this->Cell(20, 3.5, 'Pengirim', 0, 0, 'L');
-        $this->Cell($boxWidth - 20, 3.5, ': ' . $senderName . $senderPhone, 0, 1, 'L');
-
-        $customerPhone = $delivery->phone_number ?: $delivery?->customer?->phone;
-        $receiver = $receiverName . ($customerPhone ? ' (' . $customerPhone . ')' : '');
-        $this->Cell(20, 3.5, 'Penerima', 0, 0, 'L');
-        $this->Cell($boxWidth - 20, 3.5, ': ' . $receiver, 0, 1, 'L');
-
-        $alamat = $delivery->delivery_address ?: $delivery?->customer?->address;
-        $this->Cell(20, 3.5, 'Alamat', 0, 0, 'L');
-        $this->SetX($boxStartX + 20);
-        $this->MultiCell($boxWidth - 20, 3.5, ': ' . $alamat, 0, 'L');
-
-        $this->Ln(1);
-        $boxEndY = $this->GetY();
-        $boxHeight = $boxEndY - $boxStartY;
-
-        for ($x = $boxStartX; $x < $boxStartX + $boxWidth; $x += 4) {
-            $this->Line($x, $boxStartY, min($x + 2, $boxStartX + $boxWidth), $boxStartY);
+        $startX = 10;
+        foreach ($signers as $s) {
+            $this->SetX($startX);
+            $this->Cell($colW, 4, $s['at'] ?? '', 0, 0, 'C');
+            $startX += $colW;
         }
-        for ($x = $boxStartX; $x < $boxStartX + $boxWidth; $x += 4) {
-            $this->Line($x, $boxEndY, min($x + 2, $boxStartX + $boxWidth), $boxEndY);
-        }
-        for ($y = $boxStartY; $y < $boxEndY; $y += 4) {
-            $this->Line($boxStartX, $y, $boxStartX, min($y + 2, $boxEndY));
-        }
-        for ($y = $boxStartY; $y < $boxEndY; $y += 4) {
-            $this->Line($boxStartX + $boxWidth, $y, $boxStartX + $boxWidth, min($y + 2, $boxEndY));
+        $this->Ln(6);
+
+        foreach ([$qrFile, $driverQrFile, $gudangQrFile, $qcQrFile] as $f) {
+            if ($f && file_exists($f)) {
+                @unlink($f);
+            }
         }
     }
+
+    protected function qrTempFromService(\App\Services\SuratJalanQrService $qrService, string $url, string $key): ?string
+    {
+        $rel = $qrService->imageFor($url, $key);
+        if (!$rel) {
+            return null;
+        }
+        // Salin ke temp agar file cache tidak terhapus setelah dipakai
+        $tmp = tempnam(sys_get_temp_dir(), 'qr_sj_') . '.png';
+        @copy(\Illuminate\Support\Facades\Storage::disk('public')->path($rel), $tmp);
+        return file_exists($tmp) ? $tmp : null;
+    }
+
+    protected function receiverSignatureImage($signoff = null): ?string
+    {
+        if ($signoff && $signoff->sign_method === 'wet' && $signoff->photo) {
+            $p = storage_path('app/public/' . $signoff->photo);
+            return file_exists($p) ? $p : null;
+        }
+        return null;
+    }
+
 }

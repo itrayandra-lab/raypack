@@ -19,7 +19,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        \Illuminate\Support\Facades\URL::forceScheme('https');
+        // Paksa HTTPS hanya di production. Di local (http://erp.test)
+        // forceScheme membuat semua asset() jadi https:// sehingga 404
+        // dan seluruh halaman tampil tanpa style.
+        if ($this->app->environment('production')) {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
 
         \Illuminate\Support\Facades\Gate::before(function ($user, $ability) {
             return $user->hasRole(['Super Admin', 'IT Raycorp']) ? true : null;

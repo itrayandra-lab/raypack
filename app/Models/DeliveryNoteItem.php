@@ -21,6 +21,7 @@ class DeliveryNoteItem extends Model
         'na_number',
         'qty_po',
         'qty',
+        'uom_id',
         'qty_dispatched',
         'batch_no',
         'keterangan',
@@ -40,5 +41,10 @@ class DeliveryNoteItem extends Model
     public function product()
     {
         return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    public function uom()
+    {
+        return $this->belongsTo(Uom::class, 'uom_id');
     }
 }

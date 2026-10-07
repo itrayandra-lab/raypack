@@ -60,6 +60,8 @@
                 </form>
 
                 @include('components.surat-jalan.batch-modal')
+                @include('components.surat-jalan.address-modal')
+                @include('components.surat-jalan.stock-modal')
             </div>
         </div>
     </div>

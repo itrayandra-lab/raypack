@@ -31,14 +31,15 @@
         </div>
 
         <div class="table-responsive">
-            <table class="table table-bordered table-hover" id="items-table">
+            <table class="table table-bordered table-hover" id="items-table" style="table-layout:fixed; width:100%;">
                 <thead>
                     <tr>
                         <th style="width:40px;">No</th>
                         <th>Nama Produk</th>
                         <th class="na-th" style="width:130px;">No. NA</th>
                         <th class="qtypo-th" style="width:90px;">Qty PO</th>
-                        <th style="width:100px;">Qty</th>
+                        <th style="width:90px;">Qty</th>
+                        <th style="width:90px;">Satuan</th>
                         <th style="width:130px;">No Batch</th>
                         <th>Keterangan</th>
                         <th style="width:120px;">Aksi</th>
@@ -54,6 +55,16 @@
                             <td class="na-col"><input type="text" class="form-control input-sm item-na" value="{{ $item->na_number }}"></td>
                             <td class="qtypo-col"><input type="text" class="form-control input-sm item-qtypo text-right" value="{{ $fmtQty($item->qty_po) }}" readonly></td>
                             <td><input type="text" class="form-control input-sm item-qty text-right" value="{{ $fmtQty($item->qty) }}" inputmode="decimal"></td>
+                            <td>
+                                <select class="form-control input-sm item-uom">
+                                    <option value="">--</option>
+                                    @foreach($uoms ?? [] as $uom)
+                                        <option value="{{ $uom->id }}" {{ $item->uom_id == $uom->id ? 'selected' : '' }}>
+                                            {{ $uom->symbol ?: $uom->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </td>
                             <td><input type="text" class="form-control input-sm item-batch" value="{{ $item->batch_no }}"></td>
                             <td><input type="text" class="form-control input-sm item-ket" value="{{ $item->keterangan }}"></td>
                             <td>
@@ -70,10 +81,5 @@
                 </tbody>
             </table>
         </div>
-
-        <small class="text-muted">
-            Untuk kategori <b>Finish Good</b>, gunakan tombol <i class="fa fa-cube"></i> Batch untuk memilih batch dari
-            Gudang Produk Jadi sehingga qty, no batch, dan keterangan terisi otomatis.
-        </small>
     </div>
 </div>
