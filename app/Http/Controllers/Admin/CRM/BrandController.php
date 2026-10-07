@@ -168,8 +168,8 @@ class BrandController extends Controller
         ]);
 
         $data = $request->all();
-        $data['brand_name'] = ucwords(strtolower($request->brand_name));
-        $data['brand_code'] = strtoupper($request->brand_code);
+        $data['brand_name'] = mb_strtoupper(trim($request->brand_name), 'UTF-8');
+        $data['brand_code'] = mb_strtoupper(trim($request->brand_code), 'UTF-8');
 
         Brand::create($data);
 
@@ -186,8 +186,8 @@ class BrandController extends Controller
         ]);
 
         $data = $request->all();
-        $data['brand_name'] = ucwords(strtolower($request->brand_name));
-        $data['brand_code'] = strtoupper($request->brand_code);
+        $data['brand_name'] = mb_strtoupper(trim($request->brand_name), 'UTF-8');
+        $data['brand_code'] = mb_strtoupper(trim($request->brand_code), 'UTF-8');
 
         $brand->update($data);
 

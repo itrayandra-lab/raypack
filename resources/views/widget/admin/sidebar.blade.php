@@ -906,7 +906,7 @@
                 @canany(['ppic.produksi.view', 'ppic.produksi.create', 'ppic.penimbangan.view', 'ppic.mixing.view', 'ppic.filling.view', 'ppic.sekunder.view', 'ppic.sekunder.receiving', 'ppic.scan.view', 'qc.view', 'gudang-pj.view'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                    class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi', 'PPIC - Penimbangan', 'Penimbangan - Proses', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'PPIC - Filling', 'PPIC - Sekunder', 'PPIC - Penerimaan Sekunder', 'PPIC - Scan QR']) }}">
+                    class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi', 'PPIC - Penimbangan', 'Penimbangan - Proses', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'PPIC - Filling', 'PPIC - Sekunder', 'PPIC - Sekunder Label', 'PPIC - Penerimaan Sekunder', 'PPIC - Scan QR']) }}">
                         <i class="fa fa-industry"></i> <span>Produksi</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -942,6 +942,13 @@
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Sekunder']) }}" href="{{ route('ppic.sekunder.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Sekunder
+                            </a>
+                        </li>
+                        @endcan
+                        @can('ppic.sekunder.view')
+                        <li>
+                            <a class="{{ isActive($page, ['PPIC - Sekunder Label']) }}" href="{{ route('ppic.sekunder-label.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Sekunder Label
                             </a>
                         </li>
                         @endcan

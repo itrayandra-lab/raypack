@@ -99,7 +99,11 @@ class SekunderLabelFpdf extends Fpdf
         $drawRow(1, 'Nama Produk', $displayProduct, 2);
 
         // Row 3: Berat Bersih
-        $fmtNetto = number_format((float)$netto, 0, ',', '.') . ' ' . $uomSymbol;
+        $nettoFloat = (float) $netto;
+        $fmtNettoAngka = ($nettoFloat == (int) $nettoFloat)
+            ? number_format($nettoFloat, 0, ',', '.')
+            : rtrim(rtrim(number_format($nettoFloat, 3, ',', '.'), '0'), ',');
+        $fmtNetto = $fmtNettoAngka . ' ' . $uomSymbol;
         $drawRow(2, 'Berat Bersih', $fmtNetto, 2);
 
         // Row 4: Kuantitas

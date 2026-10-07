@@ -15,6 +15,32 @@ class Brand extends Model
         'haki_number'
     ];
 
+    protected static function booted()
+    {
+        static::saving(function ($brand) {
+            if (!empty($brand->brand_name)) {
+                $brand->brand_name = mb_strtoupper(trim($brand->brand_name), 'UTF-8');
+            }
+            if (!empty($brand->brand_code)) {
+                $brand->brand_code = mb_strtoupper(trim($brand->brand_code), 'UTF-8');
+            }
+        });
+    }
+
+    public function setBrandNameAttribute($value)
+    {
+        $this->attributes['brand_name'] = $value !== null
+            ? mb_strtoupper(trim($value), 'UTF-8')
+            : null;
+    }
+
+    public function setBrandCodeAttribute($value)
+    {
+        $this->attributes['brand_code'] = $value !== null
+            ? mb_strtoupper(trim($value), 'UTF-8')
+            : null;
+    }
+
     // Pemilik utama brand
     public function customer()
     {

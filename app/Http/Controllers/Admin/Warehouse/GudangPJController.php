@@ -29,7 +29,18 @@ class GudangPJController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Stock::with(['item', 'item.production.product.brand', 'item.production.uom', 'uom', 'warehouse', 'qcFinishGoods'])
+        // NOTE: Stock::item() dinamis per item_type sehingga tidak aman untuk
+        // eager-load koleksi campuran (IngredientsTechnical + FinishGoodItem).
+        // Eager-load relasi spesifik agar tidak crash:
+        // "Call to undefined relationship [production] on IngredientsTechnical".
+        $query = Stock::with([
+                'uom',
+                'warehouse',
+                'qcFinishGoods',
+                'ingredientTechnical',
+                'productionItem.production.product.brand',
+                'productionItem.production.uom',
+            ])
             ->byWarehouseCategory('Gudang Produk Jadi')
             ->orderBy('date_in', 'desc');
 
@@ -49,16 +60,18 @@ class GudangPJController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('batch_number', 'like', "%{$search}%")
-                  ->orWhereHas('item', function ($iq) use ($search) {
+                  // Stok lama manual (IngredientsTechnical)
+                  ->orWhereHas('ingredientTechnical', function ($iq) use ($search) {
                       $iq->where('ingredient_name', 'like', "%{$search}%");
                   })
-                  ->orWhereHas('item', function ($iq) use ($search) {
-                      $iq->where('name', 'like', "%{$search}%");
+                  // Stok finish-good dari sekunder (ProductionItem)
+                  ->orWhereHas('productionItem', function ($iq) use ($search) {
+                      $iq->where('batch_no', 'like', "%{$search}%");
                   })
-                  ->orWhereHas('item.production.product', function ($pq) use ($search) {
+                  ->orWhereHas('productionItem.production.product', function ($pq) use ($search) {
                       $pq->where('name', 'like', "%{$search}%");
                   })
-                  ->orWhereHas('item.production.product.brand', function ($bq) use ($search) {
+                  ->orWhereHas('productionItem.production.product.brand', function ($bq) use ($search) {
                       $bq->where('brand_name', 'like', "%{$search}%");
                   });
             });
@@ -417,14 +430,14 @@ class GudangPJController extends Controller
      */
     public function pengeluaran(Request $request)
     {
-        $reserves = StockReserve::with(['stock.item', 'stock.uom', 'requester'])
+        $reserves = StockReserve::with(['stock.uom', 'stock.ingredientTechnical', 'stock.productionItem.production.product', 'requester'])
             ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Produk Jadi'))
             ->where('status', 'Pending')
             ->orderBy('created_at', 'desc')
             ->paginate(20)
             ->withQueryString();
 
-        $stocks = Stock::with(['item', 'uom'])
+        $stocks = Stock::with(['uom', 'ingredientTechnical', 'productionItem.production.product'])
             ->byWarehouseCategory('Gudang Produk Jadi')
             ->release()
             ->orderBy('batch_number')

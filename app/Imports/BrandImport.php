@@ -77,8 +77,8 @@ class BrandImport
                 try {
                     Brand::create([
                         'customer_id' => $customers[$customerCode],
-                        'brand_name' => $data['Nama Brand'],
-                        'brand_code' => strtoupper($data['Kode Brand']),
+                        'brand_name' => mb_strtoupper(trim($data['Nama Brand'] ?? ''), 'UTF-8'),
+                        'brand_code' => mb_strtoupper(trim($data['Kode Brand'] ?? ''), 'UTF-8'),
                         'haki_number' => $data['Nomor HAKI'] ?: null
                     ]);
                     $this->successCount++;
