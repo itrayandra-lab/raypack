@@ -127,13 +127,34 @@
                             <input type="text" id="total-percentage-header" class="form-control" value="{{ rtrim(rtrim(number_format($formula->total_percentage, 4, ',', '.'), '0'), ',') }}%" readonly>
                         </div>
                     </div>
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>Catatan</label>
-                            <input type="text" name="notes" class="form-control auto-save" data-field="notes" value="{{ $formula->notes }}">
-                        </div>
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label>Catatan</label>
+                        <input type="text" name="notes" class="form-control auto-save" data-field="notes" value="{{ $formula->notes }}">
                     </div>
                 </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group" style="margin-top: 5px;">
+                        <label style="font-weight: 600; display: block;">Produk Inovasi R&D ?</label>
+                        <div class="innovation-switch-wrap">
+                            <span class="innovation-side {{ !$formula->is_innovation ? 'active' : '' }}" id="innovation-label-no">Tidak</span>
+                            <label class="innovation-switch">
+                                <input type="checkbox" id="is-innovation-toggle" {{ $formula->is_innovation ? 'checked' : '' }}>
+                                <span class="innovation-slider"></span>
+                            </label>
+                            <span class="innovation-side {{ $formula->is_innovation ? 'active' : '' }}" id="innovation-label-yes">Ya</span>
+                            @if($formula->is_innovation)
+                                <span class="label label-success innovation-badge" style="font-size: 13px; padding: 6px 10px;"><i class="fa fa-lightbulb-o"></i> Produk Inovasi</span>
+                            @endif
+                        </div>
+                        <br>
+                        <small class="text-muted">Aktifkan jika formulasi ini merupakan produk inovasi dari R&D</small>
+                    </div>
+                </div>
+            </div>
             
                 <div class="row">
                     <div class="col-md-12 text-center">
@@ -548,6 +569,56 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <style>
+.innovation-switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+.innovation-side {
+    font-weight: 600;
+    color: #888;
+}
+.innovation-side.active {
+    color: #28a745;
+}
+.innovation-switch {
+    position: relative;
+    display: inline-block;
+    width: 46px;
+    height: 24px;
+    margin: 0;
+}
+.innovation-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.innovation-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #ccc;
+    border-radius: 24px;
+    transition: 0.3s;
+}
+.innovation-slider:before {
+    content: "";
+    position: absolute;
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    border-radius: 50%;
+    transition: 0.3s;
+}
+.innovation-switch input:checked + .innovation-slider {
+    background-color: #28a745;
+}
+.innovation-switch input:checked + .innovation-slider:before {
+    transform: translateX(22px);
+}
 .status-container-center {
     background: #f8f9fa;
     border: 2px solid #007bff;
@@ -803,7 +874,7 @@ $(document).ready(function() {
     }
     
     function autoSave(field, value) {
-        if (!value || value === '') {
+        if (value === undefined || value === null || value === '') {
             return;
         }
         
@@ -873,6 +944,21 @@ $(document).ready(function() {
             });
         }, 1000);
     }
+
+    $('#is-innovation-toggle').on('change', function() {
+        const checked = this.checked;
+        $('#innovation-label-yes').toggleClass('active', checked);
+        $('#innovation-label-no').toggleClass('active', !checked);
+        autoSave('is_innovation', checked ? 1 : 0);
+
+        if (checked) {
+            if ($('.innovation-badge').length === 0) {
+                $('.innovation-switch-wrap').append('<span class="label label-success innovation-badge" style="font-size: 13px; padding: 6px 10px;"><i class="fa fa-lightbulb-o"></i> Produk Inovasi</span>');
+            }
+        } else {
+            $('.innovation-badge').remove();
+        }
+    });
 
     $('.auto-save').on('input change', function() {
         const field = $(this).data('field');

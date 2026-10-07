@@ -73,10 +73,12 @@ class SampleRequestController extends Controller
                     return $product . ($category ? '<br>' . $category : '');
                 })
                 ->addColumn('sales_division', function($row) {
-                    $isRnd = str_starts_with($row->no_request, 'RND');
+                    $isRnd = ($row->request_source === 'rnd') || str_starts_with($row->no_request, 'RND');
 
-                    if ($isRnd) {
+                    if ($row->is_innovation) {
                         $sales = '<em class="text-muted">Produk Inovasi</em>';
+                    } elseif ($isRnd) {
+                        $sales = '';
                     } else {
                         $sales = $row->customer && $row->customer->salesPic
                             ? '<strong>' . $row->customer->salesPic->name . '</strong>'

@@ -36,8 +36,9 @@
                                 <label class="control-label" style="font-size:11px;">Sumber</label>
                                 <select id="filter-type" class="form-control input-sm">
                                     <option value="all">Semua</option>
-                                    <option value="sumber">Sumber</option>
-                                    <option value="rnd">RND (Produk Inovasi)</option>
+                                    <option value="sumber">Marketing</option>
+                                    <option value="rnd">RND (Request Marketing)</option>
+                                    <option value="inovasi">RND (Produk Inovasi)</option>
                                 </select>
                             </div>
                             <div class="col-md-2">
@@ -118,7 +119,7 @@
                     {{-- 2 Grafik --}}
                     <div class="row">
                         {{-- Grafik 1: Tren per Bulan --}}
-                        <div class="col-md-7">
+                        <div class="col-md-12">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
                                     <div style="display:flex; align-items:center; justify-content:space-between;">
@@ -142,7 +143,7 @@
                         </div>
 
                         {{-- Grafik 2: Distribusi Status --}}
-                        <div class="col-md-5">
+                        <div class="col-md-12">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
                                     <div style="display:flex; align-items:center; justify-content:space-between;">
@@ -158,7 +159,7 @@
                                 </div>
                                 <div class="panel-body">
                                     <div style="max-width:220px; margin:0 auto;">
-                                        <canvas id="chart-doughnut"></canvas>
+                                        <div style="max-width: 500px; margin: 0 auto;"><canvas id="chart-doughnut"></canvas></div>
                                     </div>
                                     <div id="status-legend" style="margin-top:12px;"></div>
                                     <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
@@ -304,6 +305,31 @@ $(document).ready(function() {
         }
     };
 
+    // Label angka di atas titik (Chart.js inline plugin, tanpa CDN tambahan)
+    const lineValueLabels = {
+        id: 'lineValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = '600 11px "Helvetica Neue", Arial, sans-serif';
+            ctx.fillStyle = opts.color || '#2c3e50';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+
+            chart.data.datasets.forEach((dataset, di) => {
+                const meta = chart.getDatasetMeta(di);
+                if (!meta || meta.hidden) return;
+                meta.data.forEach((point, i) => {
+                    const v = dataset.data[i];
+                    if (!v) return;
+                    ctx.fillText(v, point.x, point.y - 6);
+                });
+            });
+
+            ctx.restore();
+        }
+    };
+
     // Label jumlah di dalam slice doughnut (hanya slice >= minPercent)
     const doughnutValueLabels = {
         id: 'doughnutValueLabels',
@@ -381,35 +407,37 @@ $(document).ready(function() {
             });
             $('#summary-cards').html(cardHtml);
 
-            // ── Bar Chart: per bulan ─────────────────────────────────────────
+            // ── Bar Chart: per bulan berdasarkan sumber ──────────────────────
+            const bySource = res.by_source || [];
+            const marketingData = bySource.map(r => r.marketing);
+            const rndData       = bySource.map(r => r.rnd);
+            const inovasiData   = bySource.map(r => r.inovasi);
+
             if (barChart) barChart.destroy();
             barChart = new Chart(document.getElementById('chart-bar'), {
-                type: 'bar',
+                type: 'line',
                 data: {
                     labels: monthLabels,
-                    datasets: [{
-                        label: 'Total Request',
-                        data: totals,
-                        backgroundColor: totals.map(v => v > 0 ? 'rgba(52,152,219,0.75)' : 'rgba(52,152,219,0.2)'),
-                        borderColor: 'rgba(52,152,219,1)',
-                        borderWidth: 1,
-                        borderRadius: 4,
-                    }]
+                    datasets: [
+                        { label: 'Marketing', data: marketingData, borderColor: '#3498db', backgroundColor: 'rgba(52,152,219,0.15)', fill: true, tension: 0.3, pointRadius: 4, clip: false },
+                        { label: 'RND (Request Marketing)', data: rndData, borderColor: '#f39c12', backgroundColor: 'rgba(243,156,18,0.15)', fill: true, tension: 0.3, pointRadius: 4, clip: false },
+                        { label: 'RND (Produk Inovasi)', data: inovasiData, borderColor: '#27ae60', backgroundColor: 'rgba(39,174,96,0.15)', fill: true, tension: 0.3, pointRadius: 4, clip: false },
+                    ]
                 },
                 options: {
                     responsive: true,
-                    layout: { padding: { top: 16 } },
+                    layout: { padding: { top: 40 } },
                     plugins: {
-                        legend: { display: false },
-                        tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' request' } },
-                        barValueLabels: { color: '#2c3e50' }
+                        legend: { display: true, position: 'top' },
+                        tooltip: { mode: 'index', intersect: false },
+                        lineValueLabels: { color: '#2c3e50' }
                     },
                     scales: {
-                        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } },
-                        x: { grid: { display: false } }
+                        x: { grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } }
                     }
                 },
-                plugins: [barValueLabels]
+                plugins: [lineValueLabels]
             });
 
             // ── Doughnut Chart: by status ────────────────────────────────────
