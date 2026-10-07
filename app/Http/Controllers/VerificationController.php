@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DeliveryNoteSignoff;
 use App\Models\Invoice;
 use App\Models\PoSignoff;
 use App\Models\ProductApprovalSignoff;
@@ -17,6 +18,7 @@ class VerificationController extends Controller
         $signoff     = null;
         $poSignoff   = null;
         $invoice     = null;
+        $sjSignoff   = null;
         $isValid     = false;
         $type        = null;
 
@@ -46,12 +48,22 @@ class VerificationController extends Controller
                     if ($invoice && $invoice->signed_at) {
                         $isValid = true;
                         $type    = 'invoice';
+                    } else {
+                        $sjSignoff = DeliveryNoteSignoff::where('verification_code', $verificationCode)
+                            ->where('sign_status', 'approved')
+                            ->with(['deliveryNote.customer', 'signedBy'])
+                            ->first();
+
+                        if ($sjSignoff) {
+                            $isValid = true;
+                            $type    = 'surat_jalan';
+                        }
                     }
                 }
             }
         }
 
-        return view('verification.index', compact('verificationCode', 'signoff', 'poSignoff', 'invoice', 'isValid', 'type'));
+        return view('verification.index', compact('verificationCode', 'signoff', 'poSignoff', 'invoice', 'sjSignoff', 'isValid', 'type'));
     }
 
     public function printPdf(Request $request, $code = null)
@@ -60,6 +72,7 @@ class VerificationController extends Controller
         $signoff   = null;
         $poSignoff = null;
         $invoice   = null;
+        $sjSignoff = null;
         $isValid   = false;
         $type      = null;
 
@@ -89,6 +102,16 @@ class VerificationController extends Controller
                     if ($invoice && $invoice->signed_at) {
                         $isValid = true;
                         $type    = 'invoice';
+                    } else {
+                        $sjSignoff = DeliveryNoteSignoff::where('verification_code', $verificationCode)
+                            ->where('sign_status', 'approved')
+                            ->with(['deliveryNote.customer', 'signedBy'])
+                            ->first();
+
+                        if ($sjSignoff) {
+                            $isValid = true;
+                            $type    = 'surat_jalan';
+                        }
                     }
                 }
             }
@@ -136,6 +159,7 @@ class VerificationController extends Controller
             'product_approval' => 'VERIFIKASI PRODUCT APPROVAL',
             'purchase_order'   => 'VERIFIKASI PURCHASE ORDER',
             'invoice'          => 'VERIFIKASI INVOICE',
+            'surat_jalan'      => 'VERIFIKASI SURAT JALAN',
             default            => 'VERIFIKASI'
         };
 
@@ -153,7 +177,7 @@ class VerificationController extends Controller
         Fpdf::Ln(4);
 
         // Kode
-        $code = $type === 'invoice' ? $invoice->sign_token : ($signoff?->verification_code ?? $poSignoff?->verification_code);
+        $code = $type === 'invoice' ? $invoice->sign_token : ($signoff?->verification_code ?? $poSignoff?->verification_code ?? $sjSignoff?->verification_code);
         Fpdf::SetFont('Arial', '', 8);
         Fpdf::Cell(0, 4, 'Kode: ' . $code, 0, 1, 'R');
         Fpdf::Ln(10);
@@ -190,6 +214,20 @@ class VerificationController extends Controller
             $rows[] = ['Ditandatangani Oleh', $invoice->signed_by];
             $rows[] = ['Tanggal & Waktu', $invoice->signed_at->format('d F Y, H:i:s') . ' WIB'];
             $rows[] = ['Status', 'Ditandatangani'];
+        } elseif ($type === 'surat_jalan' && $sjSignoff) {
+            $dn = $sjSignoff->deliveryNote;
+            $roleLabel = match($sjSignoff->role) {
+                'pengirim' => 'Pengirim', 'gudang' => 'Gudang', 'qc' => 'QC',
+                'driver' => 'Driver', 'penerima' => 'Penerima', default => $sjSignoff->role,
+            };
+            $rows[] = ['No. Surat Jalan', $dn->sj_no ?? '-'];
+            $rows[] = ['Tanggal SJ', $dn->delivery_date?->format('d F Y') ?? '-'];
+            $rows[] = ['Customer', $dn->customer?->full_name ?? '-'];
+            $rows[] = ['Role', $roleLabel];
+            $rows[] = ['Ditandatangani Oleh', $sjSignoff->displayName()];
+            $rows[] = ['Tanggal & Waktu', ($sjSignoff->signed_at?->format('d F Y, H:i:s') ?? '-') . ' WIB'];
+            $rows[] = ['Status', 'Approved'];
+            if ($sjSignoff->note) $rows[] = ['Catatan', $sjSignoff->note];
         }
 
         // Draw table without borders, colons aligned

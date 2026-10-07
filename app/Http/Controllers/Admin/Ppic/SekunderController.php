@@ -57,7 +57,7 @@ class SekunderController extends Controller
                     \DB::raw('(SELECT COALESCE(SUM(qty), 0) FROM t_filling_handovers WHERE filling_id = fl.id) as handover_total_qty'),
                     \DB::raw('(SELECT COALESCE(SUM(qty), 0) FROM t_filling_handovers WHERE filling_id = fl.id AND status = "diterima") as handover_diterima_qty'),
                     \DB::raw('(SELECT COUNT(*) FROM t_filling_handovers WHERE filling_id = fl.id AND status = "diterima") as handover_box_count'),
-                    \DB::raw('(SELECT COALESCE(SUM(qty_total), 0) FROM t_stock WHERE item_type = "ProductionItem" AND item_id = pi.id AND warehouses_category = "Gudang Produk Jadi") as gudang_jadi_qty'),
+                    \DB::raw('(SELECT COALESCE(SUM(qty_total), 0) FROM t_stock WHERE item_type = "FinishGoodItem" AND item_id = pi.id AND warehouses_category = "Gudang Produk Jadi") as gudang_jadi_qty'),
                     \DB::raw('(SELECT GROUP_CONCAT(b.qty_dus ORDER BY b.no_dus SEPARATOR \',\') FROM t_sekunder_boxes b WHERE b.sekunder_job_id = sk.id) as box_qty_list'),
                 ])
                 ->from('t_production_items as pi')
@@ -207,17 +207,19 @@ class SekunderController extends Controller
                         $btn .= '<i class="fa fa-edit"></i> Edit';
                         $btn .= '</a>';
                         $btn .= '</li>';
+                    }
+                    if (in_array($row->sekunder_status, ['pending', 'proses', 'selesai'], true)) {
                         $btn .= '<li>';
                         $btn .= '<a href="' . route('ppic.sekunder.box', $row->id) . '" style="display:block;padding:3px 20px;">';
-                            $btn .= '<i class="fa fa-tag"></i> Tambah Label Dus';
-                            $btn .= '</a>';
-                            $btn .= '</li>';
-                            $btn .= '<li>';
-                            $btn .= '<a href="#" class="print-label-btn" data-item-id="' . $row->id . '" data-produk="' . e(($row->brand_name ? $row->brand_name . ' ' : '') . ($row->product_name ?? '-')) . '" data-batch="' . e($row->batch_no ?? '-') . '">';
-                            $btn .= '<i class="fa fa-print"></i> Print Label';
-                            $btn .= '</a>';
-                            $btn .= '</li>';
+                        $btn .= '<i class="fa fa-tag"></i> Tambah Label Dus';
+                        $btn .= '</a>';
+                        $btn .= '</li>';
                     }
+                    $btn .= '<li>';
+                    $btn .= '<a href="#" class="print-label-btn" data-item-id="' . $row->id . '" data-produk="' . e(($row->brand_name ? $row->brand_name . ' ' : '') . ($row->product_name ?? '-')) . '" data-batch="' . e($row->batch_no ?? '-') . '">';
+                    $btn .= '<i class="fa fa-print"></i> Print Label';
+                    $btn .= '</a>';
+                    $btn .= '</li>';
                     $btn .= '<li>';
                     $btn .= '<a href="' . route('ppic.sekunder.detail', $row->id) . '">';
                     $btn .= '<i class="fa fa-eye"></i> Detail';
@@ -375,9 +377,17 @@ class SekunderController extends Controller
         $pageTitle = 'Detail Sekunder - ' . ($item->batch_no ?? '-');
         $page = 'PPIC - Sekunder';
 
+        $labeledDus = $sekunder->boxes->count();
+        $labeledQty = (float) $sekunder->boxes->sum('qty_dus');
+        $terkirimGudang = (float) \App\Models\Stock::where('item_type', 'FinishGoodItem')
+            ->where('item_id', $item->id)
+            ->where('warehouses_category', 'Gudang Produk Jadi')
+            ->sum('qty_total');
+
         return view('pages.admin.ppic.sekunder.show', compact(
             'pageTitle', 'page', 'item', 'sekunder', 'fmt',
-            'totalPendingTime', 'pendingCount', 'elapsedSeconds', 'activeActivity'
+            'totalPendingTime', 'pendingCount', 'elapsedSeconds', 'activeActivity',
+            'labeledDus', 'labeledQty', 'terkirimGudang'
         ));
     }
 
@@ -672,7 +682,7 @@ class SekunderController extends Controller
 
         $sampleValue = (int) preg_replace('/[^0-9]/', '', $sekunder->sample_pertinggal ?? '0');
         $maxTotal = $sekunder->qty_dikerjakan - $sampleValue;
-        $alreadySent = Stock::where('item_type', 'ProductionItem')
+        $alreadySent = Stock::where('item_type', 'FinishGoodItem')
             ->where('item_id', $item->id)
             ->where('warehouses_category', 'Gudang Produk Jadi')
             ->sum('qty_total');
@@ -970,12 +980,17 @@ class SekunderController extends Controller
         $prod = $item->production;
         $namaProduk = trim(($prod?->product?->brand?->brand_name ?? '') . ' ' . ($prod?->product?->name ?? '-') . ' ' . $fmt($prod?->netto ?? 0) . ($prod?->uom?->symbol ?? 'gr'));
 
-        $prodNo = $prod?->production_no ?? '';
-        $parts = explode('/', $prodNo);
-        $yy = isset($parts[1]) ? substr($parts[1], -2) : date('y');
-        $mm = $parts[2] ?? date('m');
-        $seq = isset($parts[3]) ? substr($parts[3], -3) : '001';
-        $idDusPrefix = $yy . $mm . $seq;
+        $idDusPrefix = preg_replace('/[^A-Za-z0-9]/', '', $item->batch_no ?? '');
+
+        $labeledQty = (float) $sekunder->boxes()->sum('qty_dus');
+        $qtyDikerjakan = (float) ($sekunder->qty_dikerjakan ?? 0);
+        $newQty = (float) ($sekunder->qty_per_dus ?? 0);
+        if ($labeledQty + $newQty > $qtyDikerjakan) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Qty label melebihi Total Qty Dikerjakan. Sisa yang boleh dilabel: ' . number_format(max(0, $qtyDikerjakan - $labeledQty), 0, ',', '.') . ' pcs.',
+            ], 422);
+        }
 
         $box = SekunderBox::create([
             'sekunder_job_id'    => $sekunder->id,
@@ -1001,6 +1016,21 @@ class SekunderController extends Controller
         ]);
 
         $box = SekunderBox::where('production_item_id', $itemId)->findOrFail($boxId);
+
+        $sekunder = \App\Models\SekunderJob::where('production_item_id', $itemId)->first();
+        if ($sekunder) {
+            $otherQty = (float) SekunderBox::where('sekunder_job_id', $sekunder->id)
+                ->where('id', '!=', $box->id)
+                ->sum('qty_dus');
+            $qtyDikerjakan = (float) ($sekunder->qty_dikerjakan ?? 0);
+            if ($otherQty + (float) $request->qty_dus > $qtyDikerjakan) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Qty label melebihi Total Qty Dikerjakan. Sisa yang boleh dilabel: ' . number_format(max(0, $qtyDikerjakan - $otherQty), 0, ',', '.') . ' pcs.',
+                ], 422);
+            }
+        }
+
         $data = [
             'qty_dus' => $request->qty_dus,
             'updated_by' => Auth::id(),
@@ -1031,6 +1061,7 @@ class SekunderController extends Controller
         $query = SekunderBox::with([
             'productionItem.production.product.brand',
             'productionItem.production.uom',
+            'productionItem.production.poItems.purchaseOrder.supplier',
         ])->where('production_item_id', $itemId);
 
         if (!empty($boxIds)) {
@@ -1066,12 +1097,7 @@ class SekunderController extends Controller
         $sekunder = $item->sekunderJob;
         abort_if(!$sekunder, 404, 'Proses sekunder belum dimulai.');
 
-        $prodNo = $item->production?->production_no ?? '';
-        $parts = explode('/', $prodNo);
-        $yy = isset($parts[1]) ? substr($parts[1], -2) : date('y');
-        $mm = $parts[2] ?? date('m');
-        $seq = isset($parts[3]) ? substr($parts[3], -3) : '001';
-        $idDusPrefix = $yy . $mm . $seq;
+        $idDusPrefix = preg_replace('/[^A-Za-z0-9]/', '', $item->batch_no ?? '');
 
         $fmt = function ($v) {
             $v = (float) $v;
@@ -1108,6 +1134,19 @@ class SekunderController extends Controller
             return response()->json(['success' => false, 'message' => 'Tidak ada label untuk disimpan.'], 400);
         }
 
+        $labeledQty = (float) $sekunder->boxes()->sum('qty_dus');
+        $qtyDikerjakan = (float) ($sekunder->qty_dikerjakan ?? 0);
+        $newQty = 0;
+        foreach ($labels as $label) {
+            $newQty += (float) ($label['qty_dus'] ?? 0);
+        }
+        if ($labeledQty + $newQty > $qtyDikerjakan) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Total qty label melebihi Total Qty Dikerjakan. Sisa yang boleh dilabel: ' . number_format(max(0, $qtyDikerjakan - $labeledQty), 0, ',', '.') . ' pcs.',
+            ], 422);
+        }
+
         $lastBox = $sekunder->boxes()->latest('no_dus')->first();
         $nextNo = $lastBox ? $lastBox->no_dus + 1 : 1;
 
@@ -1120,12 +1159,7 @@ class SekunderController extends Controller
         $prod = $item->production;
         $namaProduk = trim(($prod?->product?->brand?->brand_name ?? '') . ' ' . ($prod?->product?->name ?? '-') . ' ' . $fmt($prod?->netto ?? 0) . ($prod?->uom?->symbol ?? 'gr'));
 
-        $prodNo = $prod?->production_no ?? '';
-        $parts = explode('/', $prodNo);
-        $yy = isset($parts[1]) ? substr($parts[1], -2) : date('y');
-        $mm = $parts[2] ?? date('m');
-        $seq = isset($parts[3]) ? substr($parts[3], -3) : '001';
-        $idDusPrefix = $yy . $mm . $seq;
+        $idDusPrefix = preg_replace('/[^A-Za-z0-9]/', '', $item->batch_no ?? '');
 
         $saved = [];
         foreach ($labels as $label) {

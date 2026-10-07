@@ -8,7 +8,20 @@
     $labeledQty = $existingBoxes->sum('qty_dus');
     $labeledDus = $existingBoxes->count();
     $remainingQty = max(0, ($sekunder->qty_dikerjakan ?? 0) - $labeledQty);
+    $qtyDikerjakan = (float) ($sekunder->qty_dikerjakan ?? 0);
 @endphp
+
+@if($qtyDikerjakan < 1)
+<div class="alert alert-warning">
+    <i class="fa fa-exclamation-triangle"></i>
+    <strong>Perhatian:</strong> <b>Qty Dikerjakan (pcs)</b> masih 0. Isi dulu jumlah pcs yang sudah dikerjakan & dipacking di halaman Proses Sekunder (tombol Simpan), lalu kembali ke sini. Sisa Qty untuk Label dihitung dari Qty Dikerjakan dikurangi qty label yang sudah tersimpan.
+</div>
+@elseif($remainingQty < 1 && $labeledDus > 0)
+<div class="alert alert-info">
+    <i class="fa fa-info-circle"></i>
+    Semua Qty Dikerjakan sudah dilabel ({{ $labeledDus }} dus / {{ number_format($labeledQty, 0, ',', '.') }} pcs). Jika masih ada dus yang belum dilabel, isi <b>Sisa Qty untuk Label</b> secara manual atau tambah <b>Qty Dikerjakan</b> di halaman Proses.
+</div>
+@endif
 
 <div class="row">
     <div class="col-md-12">
@@ -33,7 +46,8 @@
                     <div class="col-md-3">
                         <div class="form-group">
                             <label>Sisa Qty untuk Label</label>
-                            <input type="number" id="qty_label" class="form-control" value="{{ $remainingQty }}" min="0">
+                            <input type="number" id="qty_label" class="form-control" value="{{ $remainingQty }}" min="0" max="{{ $remainingQty }}">
+                            <span style="font-size:11px;color:#888;">Maksimal {{ number_format($remainingQty, 0, ',', '.') }} pcs (Total Qty Dikerjakan {{ number_format($qtyDikerjakan, 0, ',', '.') }} - sudah dilabel {{ number_format($labeledQty, 0, ',', '.') }})</span>
                         </div>
                     </div>
                     <div class="col-md-3">
@@ -62,7 +76,17 @@
         <div class="panel panel-warning">
             <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-cubes"></i> Label Dus</h4></div>
             <div class="panel-body">
+                <div id="generatedLabels">
+                    <div class="text-center text-muted" style="padding:30px 0;">
+                        <i class="fa fa-cubes" style="font-size:48px;display:block;margin-bottom:10px;color:#ddd;"></i>
+                        Belum ada label yang di-generate. Silakan isi form di atas dan klik "Generate Label".
+                    </div>
+                </div>
+                <div id="btnSimpanWrapper" style="display:none;margin-top:15px;text-align:right;">
+                    <button type="button" class="btn btn-success" id="btnSimpanLabel"><i class="fa fa-save"></i> Simpan Label</button>
+                </div>
                 @if($existingBoxes->count())
+                <hr>
                 <div style="margin-bottom:15px;">
                     <strong>Label tersimpan sebelumnya:</strong>
                 </div>
@@ -120,17 +144,7 @@
                         </tbody>
                     </table>
                 </div>
-                <hr>
                 @endif
-                <div id="generatedLabels">
-                    <div class="text-center text-muted" style="padding:30px 0;">
-                        <i class="fa fa-cubes" style="font-size:48px;display:block;margin-bottom:10px;color:#ddd;"></i>
-                        Belum ada label yang di-generate. Silakan isi form di atas dan klik "Generate Label".
-                    </div>
-                </div>
-                <div id="btnSimpanWrapper" style="display:none;margin-top:15px;text-align:right;">
-                    <button type="button" class="btn btn-success" id="btnSimpanLabel"><i class="fa fa-save"></i> Simpan Label</button>
-                </div>
             </div>
         </div>
     </div>
@@ -141,6 +155,7 @@
 $(function () {
     var nextNo = {{ $nextNo }};
     var idDusPrefix = '{{ $idDusPrefix }}';
+    var maxLabelQty = {{ $remainingQty }};
     var generatedLabels = [];
 
     function hitungDus() {
@@ -168,6 +183,10 @@ $(function () {
         var info = hitungDus();
         if (info.jumlah < 1) {
             Swal.fire({ icon: 'warning', title: 'Perhatian!', text: 'Dus yang dihasilkan minimal 1.' });
+            return;
+        }
+        if (info.qty > maxLabelQty) {
+            Swal.fire({ icon: 'warning', title: 'Perhatian!', text: 'Sisa Qty untuk Label tidak boleh melebihi sisa Total Qty Dikerjakan (' + maxLabelQty.toLocaleString('id-ID') + ' pcs).' });
             return;
         }
         generatedLabels = [];

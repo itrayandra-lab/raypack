@@ -3,11 +3,13 @@
 use App\Http\Controllers\Admin\AI\CustomAiController;
 use App\Http\Controllers\Admin\AI\ScanQrController;
 use App\Http\Controllers\Admin\CRM\BrandController;
+use App\Http\Controllers\Admin\CRM\CustomerAddressController;
 use App\Http\Controllers\Admin\CRM\CustomerContactController;
 use App\Http\Controllers\Admin\CRM\CustomerController;
 use App\Http\Controllers\Admin\DeliveryNote\DeliveryNoteController;
 use App\Http\Controllers\Admin\DeliveryNote\FeedbackController;
 use App\Http\Controllers\Admin\DeliveryNote\MonitorController;
+use App\Http\Controllers\Admin\DeliveryNote\SuratJalanController;
 use App\Http\Controllers\Admin\Finance\CashFlowController;
 use App\Http\Controllers\Admin\Finance\ConverterController;
 use App\Http\Controllers\Admin\Finance\InvoiceController;
@@ -93,6 +95,7 @@ use App\Http\Controllers\Admin\Warehouse\StockMovementController;
 use App\Http\Controllers\Admin\Warehouse\StokAwalController;
 use App\Http\Controllers\Admin\Ppic\BulkStockController;
 use App\Http\Controllers\Admin\Ppic\SekunderController;
+use App\Http\Controllers\Admin\Ppic\SekunderLabelController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\LanguageController;
@@ -119,6 +122,21 @@ Route::post('/approval/{approval}/customer-sign/{token}', [ProductApprovalContro
 # Public Customer Sign for Purchase Order
     Route::get('/po/{po}/customer-sign/{token}',            [PoSignoffController::class, 'customerSignPage'])->name('public.po.customer-sign');
     Route::post('/po/{po}/customer-sign/{token}',           [PoSignoffController::class, 'customerSignSubmit'])->name('public.po.customer-sign.submit');
+
+# Public Surat Jalan: terima + tanda tangan penerima via kode verifikasi (tanpa login)
+Route::get('/s/sj/{code}',        [SuratJalanController::class, 'publicPage'])->name('public.surat-jalan.receive');
+Route::post('/s/sj/{code}/sign',  [SuratJalanController::class, 'publicSign'])->name('public.surat-jalan.sign');
+
+# Public Surat Jalan: konfirmasi driver via kode verifikasi (tanpa login, QR tetap)
+Route::get('/s/sjd/{code}',       [SuratJalanController::class, 'publicDriverPage'])->name('public.surat-jalan.driver');
+Route::post('/s/sjd/{code}/sign', [SuratJalanController::class, 'publicDriverSign'])->name('public.surat-jalan.driver-sign');
+
+# Public Surat Jalan: gambar QR ber-logo per peran
+Route::get('/s/qr/{code}.png', [SuratJalanController::class, 'qrImage'])->name('public.surat-jalan.qr');
+
+# Public Surat Jalan: tanda tangan Gudang / QC via QR masing-masing (tanpa login)
+Route::get('/s/sj-{role}/{code}',       [SuratJalanController::class, 'publicRolePage'])->name('public.surat-jalan.role-sign');
+Route::post('/s/sj-{role}/{code}/sign', [SuratJalanController::class, 'publicRoleSign'])->name('public.surat-jalan.role-sign-submit');
 
 # Public Invoice Upload Bukti Pembayaran
 Route::get('/invoice/{invoiceId}/upload-payment/{token}',   [InvoiceUploadController::class, 'show'])->name('public.invoice.upload');
@@ -275,6 +293,11 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::post('customers/import', [CustomerController::class , 'import'])->name('customers.import');
     Route::get('customers/import/instructions', [CustomerController::class , 'getImportInstructions'])->name('customers.import.instructions');
     Route::get('customers/by-company', [CustomerController::class , 'getByCompany'])->name('customers.by-company');
+
+    Route::get('customer-addresses', [CustomerAddressController::class, 'index'])->name('customer-addresses.index');
+    Route::post('customer-addresses', [CustomerAddressController::class, 'store'])->name('customer-addresses.store');
+    Route::put('customer-addresses/{id}', [CustomerAddressController::class, 'update'])->name('customer-addresses.update');
+    Route::delete('customer-addresses/{id}', [CustomerAddressController::class, 'destroy'])->name('customer-addresses.destroy');
 
     Route::resource('customer-contacts', CustomerContactController::class)->middleware('permission:view customer contacts');
     Route::get('customer-contacts/template/download', [CustomerContactController::class , 'downloadTemplate'])->name('customer-contacts.template.download');
@@ -530,8 +553,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('/{item}', 'update')->name('update')->middleware('permission:edit rnd expired products');
     });
 
-    # Delivery Note System
-    Route::prefix('delivery-note')->name('delivery-note.')->group(function () {
+    # Delivery Note System (Sampel)
+    Route::prefix('delivery-note-sample')->name('delivery-note.')->group(function () {
         Route::get('/create', [DeliveryNoteController::class , 'create'])->name('create');
         Route::group(['middleware' => 'permission:view delivery notes'], function () {
             Route::get('/', [DeliveryNoteController::class , 'index'])->name('index');
@@ -572,6 +595,32 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             });
         });
 
+    });
+
+    # Surat Jalan Pengiriman (universal, berbasis PO)
+    Route::prefix('delivery-note')->name('surat-jalan.')->group(function () {
+        Route::get('/create', [SuratJalanController::class, 'create'])->name('create')->middleware('permission:create surat jalan');
+        Route::group(['middleware' => 'permission:view surat jalan'], function () {
+            Route::get('/', [SuratJalanController::class, 'index'])->name('index');
+            Route::get('/generate-number', [SuratJalanController::class, 'generateNumber'])->name('generate-number');
+            Route::get('/search-po', [SuratJalanController::class, 'searchPo'])->name('search-po');
+            Route::get('/get-po-detail', [SuratJalanController::class, 'getPoDetail'])->name('get-po-detail');
+            Route::get('/get-addresses', [SuratJalanController::class, 'getAddresses'])->name('get-addresses');
+            Route::get('/search-items', [SuratJalanController::class, 'searchItems'])->name('search-items');
+            Route::get('/search-manual-items', [SuratJalanController::class, 'searchManualItems'])->name('search-manual-items');
+            Route::get('/search-users', [SuratJalanController::class, 'searchUsers'])->name('search-users');
+            Route::get('/batch-data', [SuratJalanController::class, 'getBatchData'])->name('batch-data');
+            Route::get('/get-productions', [SuratJalanController::class, 'getProductions'])->name('get-productions');
+            Route::post('/store-stock', [SuratJalanController::class, 'storeStock'])->name('store-stock')->middleware('permission:create surat jalan');
+            Route::get('/print/{delivery}', [SuratJalanController::class, 'print'])->name('print')->middleware('permission:print surat jalan');
+            Route::get('/{delivery}/edit', [SuratJalanController::class, 'edit'])->name('edit')->middleware('permission:edit surat jalan');
+            Route::get('/{delivery}', [SuratJalanController::class, 'show'])->name('show');
+        });
+        Route::post('/', [SuratJalanController::class, 'store'])->name('store')->middleware('permission:create surat jalan');
+        Route::put('/{delivery}', [SuratJalanController::class, 'update'])->name('update')->middleware('permission:edit surat jalan');
+        Route::delete('/{delivery}', [SuratJalanController::class, 'destroy'])->name('destroy')->middleware('permission:delete surat jalan');
+        Route::post('/{delivery}/sign/{role}', [SuratJalanController::class, 'sign'])->name('sign')->middleware('permission:edit surat jalan');
+        Route::post('/{delivery}/set-status', [SuratJalanController::class, 'setStatus'])->name('set-status')->middleware('permission:edit surat jalan');
     });
 
     # PO Change Requests (edit dengan approval)
@@ -1083,6 +1132,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('/',                             'store')->name('store');
         Route::get('/pengeluaran',                   'pengeluaran')->name('pengeluaran');
         Route::post('/keluar',                       'prosesKeluar')->name('keluar');
+        Route::get('/{stock}/boxes-dus',             'getBoxesDus')->name('boxes-dus');
+        Route::get('/keluar-dus/{stock}',            'pengeluaranDus')->name('keluar-dus.page');
+        Route::post('/keluar-dus',                   'prosesKeluarDus')->name('keluar-dus');
         Route::get('/receiving',                     'receiving')->name('receiving');
         Route::get('/receiving/{item}',              'receivingDetail')->name('receiving.detail');
         Route::post('/receiving/terima-box/{box}',   'terimaBox')->name('receiving.terima-box');
@@ -1119,7 +1171,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     ], function () {
         Route::get('/bahan-baku',       'antrian')->name('bahan-baku')->middleware('permission:qc.view');
         Route::get('/kemasan',          'antrian')->name('kemasan')->middleware('permission:qc.view');
-        Route::get('/produk-jadi',      'antrian')->name('produk-jadi')->middleware('permission:qc.view');
+        Route::get('/finish-goods',     'antrian')->name('produk-jadi')->middleware('permission:qc.view');
         Route::get('/proses/{stock}',   'prosesQc')->name('proses')->middleware('permission:qc.process');
         Route::post('/update/{stock}',  'updateQc')->name('update')->middleware('permission:qc.process');
         Route::get('/riwayat',          'riwayat')->name('riwayat')->middleware('permission:qc.view');
@@ -1321,6 +1373,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         # Filling
         Route::prefix('filling')->name('filling.')->controller(FillingController::class)->middleware('permission:ppic.produksi.view')->group(function () {
             Route::get('/', 'index')->name('index');
+            Route::get('/{item}/process', 'edit')->name('process')->middleware('permission:ppic.produksi.update');
             Route::get('/{item}/edit', 'edit')->name('edit')->middleware('permission:ppic.produksi.update');
             Route::put('/{item}/update', 'update')->name('update')->middleware('permission:ppic.produksi.update');
             Route::get('/{item}', 'show')->name('show');
@@ -1368,6 +1421,27 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{item}/box/{box}/update-qty', 'updateBoxQty')->name('box.update-qty')->middleware('permission:ppic.produksi.update');
             Route::delete('/{item}/box/{box}', 'destroyBox')->name('box.destroy')->middleware('permission:ppic.produksi.update');
             Route::get('/{item}/print-label', 'printLabel')->name('print-label')->middleware('permission:ppic.produksi.update');
+        });
+
+        # Sekunder Label (halaman ringkas operator: input batch -> label terisi -> kirim GPJ)
+        Route::prefix('sekunder-label')->name('sekunder-label.')->controller(SekunderLabelController::class)->middleware('permission:ppic.produksi.view')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/lookup', 'lookup')->name('lookup');
+            Route::get('/batches', 'batches')->name('batches');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/save', 'save')->name('save')->middleware('permission:ppic.produksi.update');
+            Route::post('/kirim', 'kirim')->name('kirim')->middleware('permission:ppic.produksi.update');
+            Route::get('/{item}/edit', 'edit')->name('edit');
+            Route::put('/{item}', 'update')->name('update')->middleware('permission:ppic.produksi.update');
+            Route::get('/{item}', 'show')->name('show');
+            Route::get('/{item}/print-label', 'print')->name('print-label');
+        });
+
+        # QC Sekunder
+        Route::prefix('sekunder-qc')->name('sekunder-qc.')->controller(\App\Http\Controllers\Admin\Ppic\QcSekunderController::class)->middleware('permission:ppic.produksi.view')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{item}', 'check')->name('check');
+            Route::post('/{item}', 'store')->name('store')->middleware('permission:ppic.produksi.update');
         });
 
         # Scan QR

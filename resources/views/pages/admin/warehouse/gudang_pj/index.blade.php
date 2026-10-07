@@ -61,7 +61,7 @@
             <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
                 <h3 class="panel-title" style="margin:0">Stok Gudang Produk Jadi</h3>
                 <div class="panel-options" style="margin:0">
-                    <a href="{{ route('warehouse.gudang-pj.create') }}" class="btn btn-sm btn-success">
+                    <a href="{{ route('warehouse.gudang-pj.create') }}" class="btn btn-sm btn-white">
                         <i class="fa fa-plus"></i> Tambah Produk Jadi
                     </a>
                 </div>
@@ -95,14 +95,16 @@
                             @php
                                 $isExpired      = $stock->expiry_date && $stock->expiry_date->isPast();
                                 $isExpiringSoon = $stock->expiry_date && !$isExpired
-                                                  && $stock->expiry_date->diffInDays(now()) <= 30;
+                                                  && now()->startOfDay()->diffInDays($stock->expiry_date, false) <= 3;
+                                $qcStatus       = $stock->qc_status_display;
+                                $canRelease     = $stock->canReleaseManually();
                                 $badgeMap = [
                                     'Release'   => 'success',
                                     'Check QC'  => 'warning',
                                     'Tolak'     => 'danger',
                                     'Karantina' => 'info',
                                 ];
-                                $badge = $badgeMap[$stock->status_qc] ?? 'default';
+                                $badge = $badgeMap[$qcStatus] ?? 'default';
                             @endphp
                             <tr>
                                 <td>
@@ -125,13 +127,13 @@
                                 <td>{{ fmt_qty($stock->qty_total) }} {{ uom_lowest_label($stock->uom) }}</td>
                                 <td>
                                     {{ fmt_qty($stock->qty_available) }}
-                                    @if($stock->qty_available <= 0 && $stock->status_qc === 'Release')
+                                    @if($stock->qty_available <= 0 && $canRelease)
                                         <span class="label label-danger">STOK HABIS</span>
                                     @endif
                                 </td>
                                 <td>{{ fmt_qty($stock->qty_reserved) }}</td>
                                 <td>
-                                    <span class="label label-{{ $badge }}">{{ $stock->status_qc }}</span>
+                                    <span class="label label-{{ $badge }}">{{ $qcStatus }}</span>
                                 </td>
                                 <td>
                                     <div class="btn-group">
@@ -141,26 +143,15 @@
                                         <ul class="dropdown-menu dropdown-menu-right">
                                             <li><a href="{{ route('warehouse.gudang-pj.show', $stock) }}"><i class="fa fa-eye"></i> Detail</a></li>
                                             <li><a href="{{ route('warehouse.gudang-pj.edit', $stock) }}"><i class="fa fa-edit"></i> Edit</a></li>
-                                            @if($stock->status_qc === 'Release' && $stock->qty_available > 0 && !$isExpired)
+                                            @if($canRelease && $stock->qty_available > 0 && !$isExpired)
                                             <li class="divider"></li>
+                                            @if($stock->item_type === 'FinishGoodItem')
                                             <li>
-                                                <a href="#" class="btn-keluar-sebagian"
-                                                   data-stock-id="{{ $stock->id }}"
-                                                   data-batch="{{ $stock->batch_number }}"
-                                                   data-item="{{ $stock->produk_label ?? '-' }}"
-                                                   data-qty="{{ $stock->qty_available }}"
-                                                   data-uom="{{ uom_lowest_label($stock->uom) }}">
-                                                    <i class="fa fa-sign-out"></i> Keluar (Sebagian)
+                                                <a href="{{ route('warehouse.gudang-pj.keluar-dus.page', $stock) }}">
+                                                    <i class="fa fa-cube"></i> Pengeluaran Manual
                                                 </a>
                                             </li>
-                                            <li>
-                                                <a href="#" class="btn-keluar-semua"
-                                                   data-stock-id="{{ $stock->id }}"
-                                                   data-stock="{{ $stock->batch_number }}"
-                                                   data-qty="{{ $stock->qty_available }}">
-                                                    <i class="fa fa-sign-out"></i> Keluar Semua
-                                                </a>
-                                            </li>
+                                            @endif
                                             @endif
                                         </ul>
                                     </div>
@@ -182,116 +173,4 @@
     </div>
 </div>
 
-{{-- Modal Pengeluaran Manual --}}
-<div class="modal fade" id="modalKeluar" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <form action="{{ route('warehouse.gudang-pj.keluar') }}" method="POST">
-                @csrf
-                <input type="hidden" name="stock_id" id="modal_stock_id">
-                <input type="hidden" id="modal_qty_raw">
-                <div class="modal-header">
-                    <button type="button" class="close" data-dismiss="modal">&times;</button>
-                    <h4 class="modal-title"><i class="fa fa-sign-out"></i> Pengeluaran Produk Jadi</h4>
-                </div>
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label>Batch</label>
-                        <input type="text" id="modal_batch" class="form-control" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Item</label>
-                        <input type="text" id="modal_item" class="form-control" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Qty Tersedia</label>
-                        <input type="text" id="modal_qty_available" class="form-control" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label>Qty Keluar <span class="text-danger">*</span></label>
-                        <div class="input-group">
-                            <input type="number" name="qty" id="modal_qty" class="form-control"
-                                   step="0.001" min="0.001" required placeholder="Masukkan jumlah">
-                            <span class="input-group-btn">
-                                <button type="button" class="btn btn-info" id="btn-ambil-semua">
-                                    <i class="fa fa-copy"></i> Ambil Semua
-                                </button>
-                            </span>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label>Nomor Referensi <span class="text-danger">*</span></label>
-                        <input type="text" name="reference_no" class="form-control"
-                               required placeholder="Contoh: DO-001 / SPK-001">
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-danger">
-                        <i class="fa fa-sign-out"></i> Proses Keluar
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
 @endsection
-
-@push('scripts')
-<script>
-$(document).ready(function () {
-    $(document).on('click', '.btn-keluar-sebagian', function () {
-        var btn = $(this);
-        $('#modal_stock_id').val(btn.data('stock-id'));
-        $('#modal_batch').val(btn.data('batch'));
-        $('#modal_item').val(btn.data('item'));
-        var qty = btn.data('qty');
-        var uom = btn.data('uom');
-        $('#modal_qty_available').val(qty + ' ' + uom);
-        $('#modal_qty_raw').val(qty);
-        $('#modal_qty').val('');
-        $('#modalKeluar').modal('show');
-    });
-
-    $('#btn-ambil-semua').on('click', function () {
-        var qty = $('#modal_qty_raw').val();
-        $('#modal_qty').val(qty);
-    });
-
-    $(document).on('click', '.btn-keluar-semua', function () {
-        var btn = $(this);
-        var stockId = btn.data('stock-id');
-        var batch = btn.data('stock');
-        var qty = btn.data('qty');
-        if (!confirm('Yakin ingin mengeluarkan semua stok batch ' + batch + ' (qty: ' + qty + ')?')) return;
-        $.ajax({
-            url: '{{ route("warehouse.gudang-pj.keluar") }}',
-            type: 'POST',
-            data: {
-                _token: '{{ csrf_token() }}',
-                stock_id: stockId,
-                qty: qty,
-                reference_no: 'LANGSUNG/' + batch
-            },
-            success: function (res) {
-                if (res.success) {
-                    location.reload();
-                } else {
-                    alert(res.message || 'Gagal');
-                }
-            },
-            error: function (xhr) {
-                var msg = 'Gagal memproses pengeluaran';
-                if (xhr.responseJSON && xhr.responseJSON.message) {
-                    msg = xhr.responseJSON.message;
-                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
-                    msg = Object.values(xhr.responseJSON.errors).flat().join('\n');
-                }
-                alert(msg);
-            }
-        });
-    });
-});
-</script>
-@endpush

@@ -45,6 +45,11 @@ class MixingQcIndexTest extends TestCase
                     } else {
                         $this->assertStringNotContainsString('QC:', $statusCol, "unexpected QC badge for $status in $routeName");
                     }
+                    if ($status === 'diterima') {
+                        $this->assertStringContainsString('Kirim Gudang', $statusCol, "ruahan indicator missing for diterima in $routeName");
+                    } else {
+                        $this->assertStringNotContainsString('Kirim Gudang', $statusCol, "ruahan indicator should not show for $status in $routeName");
+                    }
                 }
             }
         } finally {

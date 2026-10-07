@@ -20,6 +20,8 @@ class ExpiredProductController extends Controller
                     't_production_items.*',
                     'p.production_no',
                     'p.product_id',
+                    'p.formula_id',
+                    'f.formula_no',
                     'prod.name as product_name',
                     'b.brand_name',
                     'p.netto',
@@ -27,6 +29,7 @@ class ExpiredProductController extends Controller
                 ])
                 ->from('t_production_items')
                 ->join('t_production as p', 'p.id', '=', 't_production_items.production_id')
+                ->leftJoin('t_formula as f', 'f.id', '=', 'p.formula_id')
                 ->leftJoin('m_products as prod', 'prod.id', '=', 'p.product_id')
                 ->leftJoin('m_brand as b', 'b.id', '=', 'prod.brand_id')
                 ->leftJoin('m_uom as u', 'u.id', '=', 'p.uom_id')
@@ -49,6 +52,9 @@ class ExpiredProductController extends Controller
                         : rtrim(rtrim(number_format($netto, 3, ',', '.'), '0'), ',');
                     $uom = $pi->uom_symbol ?? 'gr';
                     return '<strong>' . e($name) . ' ' . $fmt . ' ' . $uom . '</strong>';
+                })
+                ->addColumn('no_formulasi', function ($pi) {
+                    return $pi->formula_no ?: '-';
                 })
                 ->addColumn('production_date', function ($pi) {
                     return $pi->production_date ? date('d/m/Y', strtotime($pi->production_date)) : '-';
@@ -75,6 +81,9 @@ class ExpiredProductController extends Controller
                         . '<i class="fa fa-calendar"></i> ' . $label . '</button>';
                 })
                 ->rawColumns(['produk', 'expired_date_display', 'action'])
+                ->filterColumn('no_formulasi', function ($query, $keyword) {
+                    $query->where('f.formula_no', 'like', "%{$keyword}%");
+                })
                 ->filterColumn('produk', function ($query, $keyword) {
                     $query->where(function ($q) use ($keyword) {
                         $q->where('prod.name', 'like', "%{$keyword}%")

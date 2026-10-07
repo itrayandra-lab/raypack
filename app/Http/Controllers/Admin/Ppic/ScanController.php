@@ -4,11 +4,16 @@ namespace App\Http\Controllers\Admin\Ppic;
 
 use App\Http\Controllers\Controller;
 use App\Models\SekunderBox;
+use App\Models\Stock;
+use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class ScanController extends Controller
 {
+    public function __construct(private StockService $stockService) {}
+
     public function scanPage()
     {
         abort_unless(auth()->user()?->can('ppic.produksi.view') || auth()->user()?->can('qc.view') || auth()->user()?->can('gudang-pj.view'), 403);
@@ -34,7 +39,11 @@ class ScanController extends Controller
         $canGudang = $user && $user->can('gudang-pj.view');
 
         if ($user) {
-            return view('pages.admin.ppic.scan.detail', compact('box', 'canQc', 'canGudang'));
+            $stocks = Stock::where('item_type', 'FinishGoodItem')
+                ->where('item_id', $box->production_item_id)
+                ->where('warehouses_category', 'Gudang Produk Jadi')
+                ->get(['id', 'batch_number', 'qty_available', 'qty_total', 'status_qc']);
+            return view('pages.admin.ppic.scan.detail', compact('box', 'canQc', 'canGudang', 'stocks'));
         }
 
         return view('pages.admin.ppic.scan.public', compact('box'));
@@ -77,16 +86,54 @@ class ScanController extends Controller
         abort_unless(auth()->user()->can('gudang-pj.view'), 403);
 
         $request->validate([
+            'qty' => 'nullable|numeric|min:0.001',
             'note' => 'nullable|string|max:500',
         ]);
 
-        $box = SekunderBox::where('uuid', $uuid)->where('status_gudang', 'diterima')->firstOrFail();
-        $box->update([
-            'status_gudang' => 'dikeluarkan',
-            'keterangan' => $request->note ? ($box->keterangan ? $box->keterangan . "\n[Keluar] " . $request->note : '[Keluar] ' . $request->note) : $box->keterangan,
-            'updated_by' => Auth::id(),
-        ]);
+        $box = SekunderBox::with('productionItem')
+            ->where('uuid', $uuid)
+            ->where('status_gudang', 'diterima')
+            ->firstOrFail();
 
-        return response()->json(['success' => true, 'message' => 'Barang berhasil dikeluarkan.']);
+        $qty = $request->filled('qty') ? (float) $request->qty : (float) $box->qty_dus;
+
+        try {
+            DB::transaction(function () use ($box, $qty, $request) {
+                $item = $box->productionItem;
+
+                $stock = Stock::where('item_type', 'FinishGoodItem')
+                    ->where('item_id', $item->id)
+                    ->where('warehouses_category', 'Gudang Produk Jadi')
+                    ->where('qty_available', '>', 0)
+                    ->orderBy('id')
+                    ->first();
+
+                if (!$stock) {
+                    throw new \Exception('Stok produk jadi untuk box ini tidak ditemukan atau habis.');
+                }
+
+                if ($stock->status_qc !== 'Release') {
+                    throw new \Exception("Stok belum berstatus QC Release (saat ini: {$stock->status_qc}).");
+                }
+
+                $this->stockService->directRelease(
+                    $stock,
+                    $qty,
+                    'SCAN-' . ($box->id_dus ?? $box->no_dus),
+                    Auth::id(),
+                    $request->note ? ('Box: ' . ($box->id_dus ?? $box->no_dus) . ' | ' . $item->batch_no . ' | ' . $request->note) : ('Box: ' . ($box->id_dus ?? $box->no_dus) . ' | ' . $item->batch_no)
+                );
+
+                $box->update([
+                    'status_gudang' => 'dikeluarkan',
+                    'keterangan' => $request->note ? ($box->keterangan ? $box->keterangan . "\n[Keluar] " . $request->note : '[Keluar] ' . $request->note) : $box->keterangan,
+                    'updated_by' => Auth::id(),
+                ]);
+            });
+
+            return response()->json(['success' => true, 'message' => 'Stok berhasil dikeluarkan (' . $qty . ' pcs).']);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => 'Gagal mengeluarkan: ' . $e->getMessage()], 422);
+        }
     }
 }

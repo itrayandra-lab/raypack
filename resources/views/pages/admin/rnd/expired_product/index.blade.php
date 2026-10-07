@@ -67,6 +67,7 @@
                             <tr>
                                 <th style="width:30px;">No</th>
                                 <th>Batch / Produksi</th>
+                                <th>No. Formulasi</th>
                                 <th>Produk</th>
                                 <th>Tgl Produksi</th>
                                 <th>Expired Date</th>
@@ -186,6 +187,7 @@ $(document).ready(function () {
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
             { data: 'batch_no', name: 'batch_no' },
+            { data: 'no_formulasi', name: 'f.formula_no' },
             { data: 'produk', name: 'produk', orderable: false },
             { data: 'production_date', name: 'production_date', searchable: false },
             { data: 'expired_date_display', name: 'expired_date', orderable: false, searchable: false },

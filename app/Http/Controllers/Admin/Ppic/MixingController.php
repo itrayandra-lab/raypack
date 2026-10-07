@@ -159,6 +159,13 @@ class MixingController extends Controller
                 if ($qc) {
                     $html .= '<br><span class="label ' . $qc['class'] . '" style="margin-top:4px;display:inline-block;">QC: ' . $qc['label'] . '</span>';
                 }
+                if ($mixingStatus === 'diterima') {
+                    if ($pi->mixing_berat_ruahan_aktual) {
+                        $html .= '<br><span class="label label-success" style="margin-top:4px;display:inline-block;"><i class="fa fa-check"></i> Sudah Kirim Gudang</span>';
+                    } else {
+                        $html .= '<br><span class="label label-warning" style="margin-top:4px;display:inline-block;"><i class="fa fa-hourglass-half"></i> Belum Kirim Gudang</span>';
+                    }
+                }
                 return $html;
             };
 
@@ -1740,6 +1747,7 @@ class MixingController extends Controller
                     'm.status as mixing_status',
                     'm.completed_at as mixing_completed_at',
                     'm.operator_id as mixing_operator_id',
+                    'm.berat_ruahan_aktual as mixing_berat_ruahan_aktual',
                     'op.name as operator_name',
                     'q.status as qc_status',
                 ])
@@ -1817,6 +1825,13 @@ class MixingController extends Controller
                     $html = '<span class="label ' . $pClass . '">' . $pLabel . '</span>';
                     if (isset($qcLabels[$st])) {
                         $html .= ' <span class="label ' . $qcLabels[$st]['class'] . '">QC: ' . $qcLabels[$st]['label'] . '</span>';
+                    }
+                    if ($st === 'diterima') {
+                        if ($pi->mixing_berat_ruahan_aktual) {
+                            $html .= '<br><span class="label label-success" style="margin-top:4px;display:inline-block;"><i class="fa fa-check"></i> Sudah Kirim Gudang</span>';
+                        } else {
+                            $html .= '<br><span class="label label-warning" style="margin-top:4px;display:inline-block;"><i class="fa fa-hourglass-half"></i> Belum Kirim Gudang</span>';
+                        }
                     }
                     return $html;
                 })

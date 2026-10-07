@@ -455,6 +455,52 @@
                                     </div>
                                 </div>
 
+                            @elseif($isValid && $type === 'surat_jalan' && $sjSignoff)
+                                @php
+                                    $sjRoleLabel = ['pengirim' => 'Pengirim', 'gudang' => 'Gudang', 'qc' => 'QC', 'driver' => 'Driver', 'penerima' => 'Penerima'][$sjSignoff->role] ?? $sjSignoff->role;
+                                    $sjDn = $sjSignoff->deliveryNote;
+                                @endphp
+                                <div class="document-wrap">
+                                    <div class="doc-header">
+                                        <div class="doc-logo">
+                                            <img src="/assets/logo.png" alt="Logo">
+                                        </div>
+                                        <div class="doc-left">
+                                            <p class="company-name">Lunaray Beauty Factory</p>
+                                            <p class="company-addr">Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih, Kabupaten Bandung, Jawa Barat 40217</p>
+                                            <p class="company-telp">Telp. 0822-8959-4567 / (022) 86691991</p>
+                                            <p class="company-url">www.lunaray.id</p>
+                                        </div>
+                                        <div class="doc-right">
+                                            <p class="doc-title-main">VERIFIKASI SURAT JALAN</p>
+                                        </div>
+                                    </div>
+                                    <hr class="doc-divider">
+
+                                    <div class="doc-ref-code">Kode: <strong>{{ $sjSignoff->verification_code }}</strong></div>
+
+                                    <table class="doc-table">
+                                        <tr><td class="label-cell">No. Surat Jalan</td><td class="colon-cell">:</td><td class="value-cell"><strong>{{ $sjDn->sj_no ?? '-' }}</strong></td></tr>
+                                        <tr><td class="label-cell">Tanggal SJ</td><td class="colon-cell">:</td><td class="value-cell">{{ $sjDn->delivery_date ? $sjDn->delivery_date->format('d F Y') : '-' }}</td></tr>
+                                        <tr><td class="label-cell">Customer</td><td class="colon-cell">:</td><td class="value-cell">{{ $sjDn->customer->full_name ?? '-' }}</td></tr>
+                                        <tr><td class="label-cell">Role</td><td class="colon-cell">:</td><td class="value-cell"><span class="label label-info badge-custom">{{ $sjRoleLabel }}</span></td></tr>
+                                        <tr><td class="label-cell">Ditandatangani Oleh</td><td class="colon-cell">:</td><td class="value-cell"><strong>{{ $sjSignoff->displayName() }}</strong></td></tr>
+                                        @if($sjSignoff->employee_no)<tr><td class="label-cell">No. Karyawan</td><td class="colon-cell">:</td><td class="value-cell">{{ $sjSignoff->employee_no }}</td></tr>@endif
+                                        <tr><td class="label-cell">Tanggal &amp; Waktu</td><td class="colon-cell">:</td><td class="value-cell">{{ $sjSignoff->signed_at ? $sjSignoff->signed_at->format('d F Y, H:i:s') : '-' }} WIB</td></tr>
+                                        <tr><td class="label-cell">Status</td><td class="colon-cell">:</td><td class="value-cell"><span class="label label-success badge-custom"><i class="fa fa-check"></i> Approved</span></td></tr>
+                                        @if($sjSignoff->note)<tr><td class="label-cell">Catatan</td><td class="colon-cell">:</td><td class="value-cell">{{ $sjSignoff->note }}</td></tr>@endif
+                                    </table>
+
+                                    <div class="doc-footer-note">
+                                        Tanda tangan digital ini tercatat dalam sistem pada {{ $sjSignoff->updated_at->format('d F Y, H:i:s') }} WIB
+                                    </div>
+                                    <div style="text-align:right;margin-top:10px;">
+                                        <a href="{{ route('verification.print', $sjSignoff->verification_code) }}" target="_blank" class="btn btn-default btn-sm">
+                                            <i class="fa fa-print"></i> Print PDF
+                                        </a>
+                                    </div>
+                                </div>
+
                             @else
                                 <div class="document-wrap">
                                     <div class="doc-invalid">

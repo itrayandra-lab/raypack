@@ -2,6 +2,17 @@
 @section('title', $page)
 @section('content')
 @php
+    $pi = $box->productionItem;
+    $prod = $pi?->production ?? null;
+    $product = $prod?->product ?? null;
+    $brand = $product?->brand ?? null;
+    $uom = $prod?->uom ?? null;
+    $netto = $prod?->netto ?? 0;
+    $nettoFmt = $netto ? ((float)$netto == (int)$netto ? number_format((float)$netto, 0, ',', '.') : rtrim(rtrim(number_format((float)$netto, 3, ',', '.'), '0'), ',')) : null;
+    $expDate = $pi?->expired_date ?? null;
+    $expStr = $expDate ? date('m/y', strtotime($expDate)) : '-';
+    $productLabel = trim(($brand->brand_name ?? '') . ' ' . ($product->name ?? $box->nama_produk));
+
     $statusQcMap = [
         'check_qc'  => ['label' => 'Check QC',     'class' => 'label-warning'],
         'qc_pass'   => ['label' => 'QC Release',    'class' => 'label-success'],
@@ -32,15 +43,26 @@
                         <table class="table table-bordered table-striped">
                             <tr><th style="width:150px;">ID Dus</th><td>{{ $box->id_dus }}</td></tr>
                             <tr><th>No Dus</th><td>{{ $box->no_dus }}</td></tr>
-                            <tr><th>Produk</th><td>{{ $box->nama_produk }}</td></tr>
+                            <tr><th>Produk</th><td>{{ $productLabel }}</td></tr>
+                            @if($nettoFmt)
+                            <tr><th>Berat Bersih</th><td>{{ $nettoFmt }} {{ $uom->symbol ?? 'gr' }}</td></tr>
+                            @endif
                             <tr><th>No Batch</th><td>{{ $box->no_batch }}</td></tr>
-                            <tr><th>Qty</th><td>{{ number_format((float)$box->qty_dus, 0, ',', '.') }} pcs</td></tr>
+                            <tr><th>Qty / Dus</th><td>{{ number_format((float)$box->qty_dus, 0, ',', '.') }} pcs</td></tr>
+                            <tr><th>Expired</th><td>{{ $expStr }}</td></tr>
                         </table>
                     </div>
                     <div class="col-md-6">
                         <table class="table table-bordered table-striped">
                             <tr><th style="width:150px;">Status QC</th><td><span class="label {{ $sql['class'] }}">{{ $sql['label'] }}</span></td></tr>
                             <tr><th>Status Gudang</th><td><span class="label {{ $sgl['class'] }}" id="current-status-gudang">{{ $sgl['label'] }}</span></td></tr>
+                            @if($stocks->isNotEmpty())
+                            <tr><th>Stok Gudang PJ</th><td>
+                                @foreach($stocks as $st)
+                                    <div>{{ $st->batch_number }}: {{ number_format((float)$st->qty_available, 0, ',', '.') }} pcs <small class="text-muted">({{ $st->status_qc }})</small></div>
+                                @endforeach
+                            </td></tr>
+                            @endif
                             <tr><th>Keterangan</th><td style="white-space:pre-wrap;">{{ $box->keterangan ?? '-' }}</td></tr>
                         </table>
                     </div>
@@ -68,12 +90,23 @@
                     <button type="button" class="btn btn-success" id="btn-terima"><i class="fa fa-check-circle"></i> Diterima</button>
                 </p>
                 @elseif($box->status_gudang === 'diterima')
-                <div class="form-group">
-                    <label>Catatan (opsional)</label>
-                    <textarea id="keluar-note" class="form-control" rows="2" placeholder="Catatan untuk pengeluaran..."></textarea>
+                <div class="row">
+                    <div class="col-sm-4">
+                        <div class="form-group">
+                            <label>Qty Keluar (pcs)</label>
+                            <input type="number" id="keluar-qty" class="form-control" min="0.001" step="any" value="{{ $box->qty_dus }}">
+                            <small class="text-muted">Terisi otomatis sesuai qty dus, bisa diubah.</small>
+                        </div>
+                    </div>
+                    <div class="col-sm-8">
+                        <div class="form-group">
+                            <label>Catatan (opsional)</label>
+                            <textarea id="keluar-note" class="form-control" rows="2" placeholder="Catatan untuk pengeluaran..."></textarea>
+                        </div>
+                    </div>
                 </div>
                 <p>
-                    <button type="button" class="btn btn-danger" id="btn-keluarkan"><i class="fa fa-sign-out"></i> Dikeluarkan</button>
+                    <button type="button" class="btn btn-danger" id="btn-keluarkan"><i class="fa fa-sign-out"></i> Keluarkan Stok</button>
                 </p>
                 @endif
                 @endif
@@ -158,11 +191,17 @@ $(document).ready(function () {
 
     // Gudang Keluarkan
     $('#btn-keluarkan').on('click', function () {
+        var qty = $('#keluar-qty').val();
         var note = $('#keluar-note').val();
 
+        if (!qty || parseFloat(qty) <= 0) {
+            Swal.fire({ icon: 'warning', title: 'Qty tidak valid!', text: 'Masukkan jumlah qty yang akan dikeluarkan.', confirmButtonText: 'OK' });
+            return;
+        }
+
         Swal.fire({
-            title: 'Keluarkan Barang?',
-            text: 'Konfirmasi pengeluaran barang ini dari gudang.',
+            title: 'Keluarkan Stok?',
+            text: 'Stok ' + qty + ' pcs akan dikeluarkan dari gudang.',
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'Ya, Keluarkan',
@@ -174,6 +213,7 @@ $(document).ready(function () {
                     method: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',
+                        qty: qty,
                         note: note
                     },
                     dataType: 'json',

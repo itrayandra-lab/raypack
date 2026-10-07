@@ -31,13 +31,6 @@
             </div>
             <div class="panel-body">
 
-                <a href="{{ route('ppic.filling.index') }}" class="btn btn-default" style="margin-bottom:15px;">
-                    <i class="fa fa-arrow-left"></i> Kembali
-                </a>
-                <button onclick="window.print()" class="btn btn-success" style="margin-bottom:15px;">
-                    <i class="fa fa-print"></i> Print
-                </button>
-
                 @if(session('success'))
                     <div class="alert alert-success alert-dismissible">
                         <button type="button" class="close" data-dismiss="alert">&times;</button>
@@ -311,9 +304,13 @@
                         @endif
 
                         {{-- Action Buttons --}}
-                        @if(!$filling || $filling->status !== 'selesai')
-                        <a href="{{ route('ppic.filling.edit', $item->id) }}" class="btn btn-warning" style="margin-top:10px;"><i class="fa fa-pencil"></i> Lanjutkan Proses</a>
+                        @if($filling && $filling->status === 'proses')
+                        <a href="{{ route('ppic.filling.process', $item->id) }}" class="btn btn-warning" style="margin-top:10px;"><i class="fa fa-play"></i> Lanjutkan Proses</a>
                         @endif
+
+                        <a href="{{ route('ppic.filling.index') }}" class="btn btn-default" style="margin-top:10px;">
+                            <i class="fa fa-arrow-left"></i> Kembali
+                        </a>
                     </div>
                 </div>
 

@@ -78,12 +78,21 @@ class Stock extends Model
             return $this->belongsTo(Product::class, 'item_id');
         }
 
-        if ($this->item_type === 'ProductionItem') {
+        if ($this->isProdukJadi()) {
             return $this->belongsTo(ProductionItem::class, 'item_id');
         }
 
         // Default: IngredientsTechnical
         return $this->belongsTo(IngredientsTechnical::class, 'item_id');
+    }
+
+    /**
+     * Apakah stok ini barang produksi jadi (ruahan ataupun finish good).
+     * FinishGoodItem: Gudang Produk Jadi, ProductionItem: Gudang Ruahan.
+     */
+    public function isProdukJadi(): bool
+    {
+        return in_array($this->item_type, ['ProductionItem', 'FinishGoodItem'], true);
     }
 
     public function getProdukLabelAttribute()
@@ -96,6 +105,60 @@ class Stock extends Model
         return $this->buildProdukLabel(false);
     }
 
+    /**
+     * Status QC yang ditampilkan.
+     * Untuk produk jadi (ProductionItem), diambil dari hasil QC sekunder:
+     *   diluluskan => Release, dikarantina => Karantina, ditolak => Tolak, tanpa QC => Check QC.
+     * Untuk jenis lain, pakai kolom status_qc.
+     */
+    public function getQcStatusDisplayAttribute(): string
+    {
+        if (!$this->isProdukJadi()) {
+            return $this->status_qc ?? 'Check QC';
+        }
+
+        $map = [
+            'diluluskan'  => 'Release',
+            'dikarantina' => 'Karantina',
+            'ditolak'     => 'Tolak',
+        ];
+
+        return $map[optional($this->qcFinishGoods)->conclusion] ?? 'Check QC';
+    }
+
+    /**
+     * Apakah stok boleh dikeluarkan manual.
+     * Produk jadi: QC sekunder diluluskan. Lainnya: status_qc Release.
+     */
+    public function canReleaseManually(): bool
+    {
+        return $this->qc_status_display === 'Release';
+    }
+
+    public function getProdukCategoryAttribute(): ?string
+    {
+        $product = null;
+
+        if ($this->item_type === 'Product') {
+            $product = $this->item;
+        } elseif ($this->isProdukJadi()) {
+            $product = optional($this->item->production ?? null)->product;
+        }
+
+        if (!$product) {
+            $prodItem = ProductionItem::where('batch_no', $this->batch_number)
+                ->with('production.product.category')
+                ->first();
+            $product = optional($prodItem->production ?? null)->product;
+        }
+
+        if (!$product || !$product->category) {
+            return $this->item_category;
+        }
+
+        return $product->category->full_name;
+    }
+
     protected function buildProdukLabel(bool $withNetto): string
     {
         $product = null;
@@ -103,7 +166,7 @@ class Stock extends Model
 
         if ($this->item_type === 'Product') {
             $product = $this->item;
-        } elseif ($this->item_type === 'ProductionItem') {
+        } elseif ($this->isProdukJadi()) {
             $prodItem = $this->item;
             $production = optional($prodItem)->production;
             $product = optional($production)->product;
@@ -148,6 +211,18 @@ class Stock extends Model
     public function packagingType()
     {
         return $this->belongsTo(PackagingType::class, 'item_id');
+    }
+
+    // Relasi spesifik untuk produk jadi (item_type = ProductionItem)
+    public function productionItem()
+    {
+        return $this->belongsTo(ProductionItem::class, 'item_id');
+    }
+
+    // Hasil QC sekunder untuk produk jadi (t_qc_finish_goods)
+    public function qcFinishGoods()
+    {
+        return $this->hasOne(QcFinishGoods::class, 'production_item_id', 'item_id');
     }
 
     public function movements()

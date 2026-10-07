@@ -54,12 +54,9 @@
                                     <td>{{ number_format((float) $box->qty_dus, 0, ',', '.') }}</td>
                                     <td>{{ $box->keterangan ?? '-' }}</td>
                                     <td>
-                                        <form action="{{ route('warehouse.gudang-pj.receiving.terima-box', $box) }}" method="POST" style="display:inline">
-                                            @csrf
-                                            <button type="submit" class="btn btn-xs btn-success" onclick="return confirm('Terima dus {{ $box->no_dus }}?')">
-                                                <i class="fa fa-check"></i> Terima
-                                            </button>
-                                        </form>
+                                        <button type="submit" form="form-terima-box-{{ $box->id }}" class="btn btn-xs btn-success" onclick="return confirm('Terima dus {{ $box->no_dus }}?')">
+                                            <i class="fa fa-check"></i> Terima
+                                        </button>
                                     </td>
                                 </tr>
                                 @empty
@@ -81,6 +78,12 @@
                     </div>
                     @endif
                 </form>
+
+                @foreach($boxes as $box)
+                <form id="form-terima-box-{{ $box->id }}" action="{{ route('warehouse.gudang-pj.receiving.terima-box', $box) }}" method="POST" style="display:none;">
+                    @csrf
+                </form>
+                @endforeach
             </div>
         </div>
     </div>

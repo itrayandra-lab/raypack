@@ -183,6 +183,7 @@
                 <ul class="nav nav-tabs">
                     <li class="active"><a href="#edit-cust-info-tab" data-toggle="tab"><i class="fa fa-user"></i> Info Customer</a></li>
                     <li><a href="#edit-cust-bank-tab" data-toggle="tab" id="edit-cust-bank-tab-link"><i class="fa fa-bank"></i> Rekening Bank</a></li>
+                    <li><a href="#edit-cust-address-tab" data-toggle="tab" id="edit-cust-address-tab-link"><i class="fa fa-truck"></i> Alamat Pengiriman</a></li>
                 </ul>
             </div>
             <div class="tab-content">
@@ -328,10 +329,72 @@
                         <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
                     </div>
                 </div>
+
+                {{-- TAB ALAMAT PENGIRIMAN --}}
+                <div class="tab-pane" id="edit-cust-address-tab">
+                <div class="modal-body" style="padding-top:15px;">
+                    <div class="row" style="margin-bottom:10px;">
+                        <div class="col-md-12">
+                            <button type="button" class="btn btn-success btn-sm" id="btn-add-cust-address">
+                                <i class="fa fa-plus"></i> Tambah Alamat
+                            </button>
+                        </div>
+                    </div>
+                    <div id="cust-address-list">
+                        <div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>
+                    </div>
+                    <div id="cust-address-form-wrapper" style="display:none; margin-top:15px;">
+                        <div class="panel panel-default">
+                            <div class="panel-heading">
+                                <span id="cust-address-form-title">Tambah Alamat</span>
+                                <button type="button" class="close" id="btn-cancel-cust-address"><span>&times;</span></button>
+                            </div>
+                            <div class="panel-body">
+                                <input type="hidden" id="cust_address_id">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>Nama Alamat <span class="text-danger">*</span></label>
+                                            <input type="text" id="cust_addr_name" class="form-control" placeholder="Contoh: Alamat Kantor, Gudang, Rumah">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label>No. Telepon</label>
+                                            <input type="text" id="cust_addr_phone_number" class="form-control" placeholder="No. telepon penerima">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label>Nama Penerima</label>
+                                            <input type="text" id="cust_addr_receiver_name" class="form-control" placeholder="Nama penerima / contact person (otomatis terisi di surat jalan)">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Alamat <span class="text-danger">*</span></label>
+                                    <textarea id="cust_addr_address" class="form-control" rows="3" placeholder="Alamat lengkap pengiriman"></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label><input type="checkbox" id="cust_addr_is_primary"> Alamat Utama</label>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm" id="btn-save-cust-address">
+                                    <i class="fa fa-save"></i> Simpan Alamat
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+                </div>
             </div>
         </div>
     </div>
-</div>
 @endcan
 
 @can('create customers')
@@ -719,6 +782,133 @@ $(document).ready(function() {
         });
     });
     // ===================== END CUSTOMER BANK ACCOUNT LOGIC =====================
+
+    // ===================== CUSTOMER ADDRESS LOGIC =====================
+    let custAddressLoaded = false;
+
+    function loadCustAddresses(custId) {
+        $.get("{{ route('customer-addresses.index') }}", { customer_id: custId }, function(res) {
+            const list = $('#cust-address-list');
+            if (!res.success || res.data.length === 0) {
+                list.html('<p class="text-muted text-center">Belum ada alamat pengiriman.</p>');
+                return;
+            }
+            let html = '<table class="table table-bordered table-sm"><thead><tr><th>Nama Alamat</th><th>No. Telepon</th><th>Nama Penerima</th><th>Alamat</th><th>Utama</th><th>Aksi</th></tr></thead><tbody>';
+            res.data.forEach(function(addr) {
+                const primary = addr.is_primary ? '<span class="badge badge-success">Utama</span>' : '';
+                html += `<tr>
+                    <td>${addr.name}</td>
+                    <td>${addr.phone_number || '-'}</td>
+                    <td>${addr.receiver_name || '-'}</td>
+                    <td>${addr.address}</td>
+                    <td>${primary}</td>
+                    <td>
+                        <button class="btn btn-xs btn-warning btn-edit-cust-address"
+                            data-id="${addr.id}" data-name="${addr.name}"
+                            data-phone_number="${addr.phone_number || ''}" data-receiver_name="${addr.receiver_name || ''}"
+                            data-address="${addr.address}"
+                            data-is_primary="${addr.is_primary ? 1 : 0}">
+                            <i class="fa fa-edit"></i>
+                        </button>
+                        <button class="btn btn-xs btn-danger btn-delete-cust-address" data-id="${addr.id}">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            list.html(html);
+        });
+    }
+
+    $('#edit-cust-address-tab-link').on('click', function() {
+        if (!custAddressLoaded && currentCustId) {
+            loadCustAddresses(currentCustId);
+            custAddressLoaded = true;
+        }
+    });
+
+    $('#btn-add-cust-address').on('click', function() {
+        $('#cust_address_id').val('');
+        $('#cust_addr_name, #cust_addr_phone_number, #cust_addr_receiver_name, #cust_addr_address').val('');
+        $('#cust_addr_is_primary').prop('checked', false);
+        $('#cust-address-form-title').text('Tambah Alamat');
+        $('#cust-address-form-wrapper').show();
+    });
+
+    $(document).on('click', '.btn-edit-cust-address', function() {
+        const d = $(this).data();
+        $('#cust_address_id').val(d.id);
+        $('#cust_addr_name').val(d.name);
+        $('#cust_addr_phone_number').val(d.phone_number);
+        $('#cust_addr_receiver_name').val(d.receiver_name);
+        $('#cust_addr_address').val(d.address);
+        $('#cust_addr_is_primary').prop('checked', d.is_primary == 1);
+        $('#cust-address-form-title').text('Edit Alamat');
+        $('#cust-address-form-wrapper').show();
+    });
+
+    $('#btn-cancel-cust-address').on('click', function() { $('#cust-address-form-wrapper').hide(); });
+
+    $('#btn-save-cust-address').on('click', function() {
+        const addressId = $('#cust_address_id').val();
+        const payload = {
+            name: $('#cust_addr_name').val(),
+            phone_number: $('#cust_addr_phone_number').val(),
+            receiver_name: $('#cust_addr_receiver_name').val(),
+            address: $('#cust_addr_address').val(),
+            is_primary: $('#cust_addr_is_primary').is(':checked') ? 1 : 0,
+            _token: '{{ csrf_token() }}'
+        };
+        if (!payload.name || !payload.address) {
+            Swal.fire('Perhatian', 'Nama Alamat dan Alamat wajib diisi.', 'warning');
+            return;
+        }
+        let url, method;
+        if (addressId) {
+            url = "{{ url('portal/customer-addresses') }}/" + addressId;
+            method = 'PUT';
+        } else {
+            url = "{{ route('customer-addresses.store') }}";
+            method = 'POST';
+            payload.customer_id = currentCustId;
+        }
+        $.ajax({
+            url, method, data: payload,
+            success: function(res) {
+                if (res.success) {
+                    $('#cust-address-form-wrapper').hide();
+                    loadCustAddresses(currentCustId);
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+                }
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Terjadi kesalahan', 'error');
+            }
+        });
+    });
+
+    $(document).on('click', '.btn-delete-cust-address', function() {
+        const id = $(this).data('id');
+        Swal.fire({
+            title: 'Hapus alamat ini?', icon: 'warning',
+            showCancelButton: true, confirmButtonColor: '#d33',
+            confirmButtonText: 'Hapus', cancelButtonText: 'Batal'
+        }).then(result => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: "{{ url('portal/customer-addresses') }}/" + id,
+                    method: 'DELETE',
+                    data: { _token: '{{ csrf_token() }}' },
+                    success: function() {
+                        loadCustAddresses(currentCustId);
+                        Swal.fire({ icon: 'success', title: 'Terhapus', timer: 1500, showConfirmButton: false });
+                    }
+                });
+            }
+        });
+    });
+    // ===================== END CUSTOMER ADDRESS LOGIC =====================
     @endcan
 
     @can('delete customers')
