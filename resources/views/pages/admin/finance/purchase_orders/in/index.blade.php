@@ -223,18 +223,17 @@
                     @endcan
                 </div>
 
-                <table id="po-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                <table id="po-table" class="table table-striped table-bordered dt-responsive" style="width:100%">
                     <thead>
                         <tr>
                             <th><input type="checkbox" id="select-all-checkbox"></th>
-                            <th>Date</th>
-                            <th>PO Number</th>
-                            <th>Customer</th>
-                            <th>Status</th>
+                            <th>Informasi PO</th>
+                            <th>Informasi Invoice</th>
+                            <th>Informasi Pengiriman</th>
                             @can('view purchase order prices')
                             <th>Grand Total</th>
                             @endcan
-                            <th>Action</th>
+                            <th>Aksi</th>
                         </tr>
                     </thead>
 </table>
@@ -374,6 +373,8 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
 <style>
+#po-table td { white-space: normal !important; vertical-align: top; }
+#po-table .small { line-height: 1.5; }
 #requestModal {
     z-index: 1050 !important;
 }
@@ -590,12 +591,11 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false, render: function(data, type, row) { return '<input type="checkbox" class="row-checkbox" value="' + row.id + '"> ' + data; } },
-            { data: 'date', name: 'po_date' },
-            { data: 'po_number', name: 'po_number' },
-            { data: 'customer_name', name: 'customer.nama_customer' },
-            { data: 'status_label', name: 'status_label' },
+            { data: 'info_po', name: 'info_po', orderable: false },
+            { data: 'info_invoice', name: 'info_invoice', orderable: false },
+            { data: 'info_pengiriman', name: 'info_pengiriman', orderable: false },
             @can('view purchase order prices')
-            { data: 'grand_total', name: 'grand_total', render: $.fn.dataTable.render.number('.', ',', 2, 'Rp ') },
+            { data: 'grand_total', name: 't_purchase_orders.grand_total', searchable: false, render: $.fn.dataTable.render.number('.', ',', 2, 'Rp ') },
             @endcan
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ]
