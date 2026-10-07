@@ -270,14 +270,12 @@ class CatatanInspeksiJalurPengemasanFpdf extends Fpdf
         $productName = $item?->production?->product?->name ?? '';
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';
-        $productionDate = $item?->production_date ? \Carbon\Carbon::parse($item->production_date)->locale('id')->isoFormat('D MMMM YYYY') : '';
-        $packagingName = $item?->production?->formula?->specification?->packagingType?->package_name ?? '';
+        $productionDate = '';
 
         $rows = [
             ['Nama Produk', $displayProductName],
             ['No. Batch', $batchNo],
             ['Tanggal Produksi', $productionDate],
-            ['Ukuran Kemasan', $packagingName],
             ['Diperiksa Oleh', ''],
         ];
 
