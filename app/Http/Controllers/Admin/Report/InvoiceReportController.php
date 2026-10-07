@@ -513,6 +513,7 @@ class InvoiceReportController extends Controller
                 DB::raw("SUM(CASE WHEN t_invoices.unpaid_balance <= 0 AND t_invoices.grand_total > 0 AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as lunas"),
                 DB::raw("SUM(CASE WHEN t_invoices.total_paid > 0 AND t_invoices.unpaid_balance > 0 AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as sebagian"),
                 DB::raw("SUM(CASE WHEN (t_invoices.total_paid <= 0 OR t_invoices.grand_total <= 0) AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as belum"),
+                DB::raw("SUM(CASE WHEN t_invoices.type = 'PROFORMA' AND t_invoices.closed_at IS NOT NULL THEN 1 ELSE 0 END) as sudah_final"),
                 DB::raw("COUNT(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE NULL END) as total")
             )
             ->groupBy('month_num')
@@ -525,18 +526,20 @@ class InvoiceReportController extends Controller
                 'lunas'    => (int) $r->lunas,
                 'sebagian' => (int) $r->sebagian,
                 'belum'    => (int) $r->belum,
-                'total'    => (int) $r->total,
+                'sudah_final' => (int) $r->sudah_final,
+                'total'    => (int) $r->total + (int) $r->sudah_final,
             ];
         }
 
         $result = [];
         for ($m = 1; $m <= 12; $m++) {
-            $g = $grouped[$m] ?? ['lunas' => 0, 'sebagian' => 0, 'belum' => 0, 'total' => 0];
+            $g = $grouped[$m] ?? ['lunas' => 0, 'sebagian' => 0, 'belum' => 0, 'sudah_final' => 0, 'total' => 0];
             $result[] = [
                 'bulan'    => $monthNames[$m - 1],
                 'lunas'    => $g['lunas'],
                 'sebagian' => $g['sebagian'],
                 'belum'    => $g['belum'],
+                'sudah_final' => $g['sudah_final'],
                 'total'    => $g['total'],
             ];
         }
@@ -563,6 +566,22 @@ class InvoiceReportController extends Controller
         }
 
         $overallTotal = array_sum($monthlyTotals);
+
+        // ── Total terbayar & belum dibayar (angsuran aktif dari FINAL + proforma aktif) ──
+        $paidQuery = Invoice::query()
+            ->leftJoin('t_purchase_orders', 't_purchase_orders.id', '=', 't_invoices.po_id');
+        $this->applyCompanyAccess($paidQuery, $user);
+        $this->applyChartFilters($paidQuery, $request);
+
+        $paidRow = (clone $paidQuery)
+            ->select(
+                DB::raw("COALESCE(SUM(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN t_invoices.total_paid ELSE 0 END), 0) as total_paid"),
+                DB::raw("COALESCE(SUM(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN t_invoices.unpaid_balance ELSE 0 END), 0) as total_unpaid")
+            )
+            ->first();
+
+        $overallPaid   = (float) ($paidRow->total_paid ?? 0);
+        $overallUnpaid = (float) ($paidRow->total_unpaid ?? 0);
 
         // ── Per-type total (doughnut) ────────────────────────────────────────
         $typeQuery = Invoice::query()
@@ -600,7 +619,8 @@ class InvoiceReportController extends Controller
                 DB::raw("SUM(CASE WHEN t_invoices.unpaid_balance <= 0 AND t_invoices.grand_total > 0 AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as lunas"),
                 DB::raw("SUM(CASE WHEN t_invoices.total_paid > 0 AND t_invoices.unpaid_balance > 0 AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as sebagian"),
                 DB::raw("SUM(CASE WHEN (t_invoices.total_paid <= 0 OR t_invoices.grand_total <= 0) AND (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE 0 END) as belum"),
-                DB::raw("COUNT(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE NULL END) as total")
+                DB::raw("COUNT(CASE WHEN (t_invoices.type <> 'PROFORMA' OR t_invoices.closed_at IS NULL) THEN 1 ELSE NULL END) as total"),
+                DB::raw("SUM(CASE WHEN t_invoices.type = 'PROFORMA' AND t_invoices.closed_at IS NOT NULL THEN 1 ELSE 0 END) as sudah_final")
             )
             ->first();
 
@@ -608,6 +628,7 @@ class InvoiceReportController extends Controller
             'lunas'    => (int) ($paymentRows->lunas ?? 0),
             'sebagian' => (int) ($paymentRows->sebagian ?? 0),
             'belum'    => (int) ($paymentRows->belum ?? 0),
+            'sudah_final' => (int) ($paymentRows->sudah_final ?? 0),
         ];
 
         // ── Top 10 Customers (by total grand total) ─────────────────────────
@@ -655,6 +676,8 @@ class InvoiceReportController extends Controller
             'type_values'    => $typeValues,
             'payment_totals' => $paymentTotals,
             'overall_total'  => $overallTotal,
+            'overall_paid'   => $overallPaid,
+            'overall_unpaid' => $overallUnpaid,
             'top_customers'  => $topCustomers,
         ]);
     }
