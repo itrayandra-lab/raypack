@@ -70,11 +70,18 @@ class SuratJalanController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
+            if ($request->has('get_counts')) {
+                return response()->json(['statusCounts' => $this->getStatusCounts()]);
+            }
+
             $query = DeliveryNote::select('t_delivery_note.*')
                 ->with(['customer', 'po'])
                 ->withCount('items')
                 ->orderByDesc('t_delivery_note.id');
 
+            if ($request->filled('status') && $request->status !== 'all') {
+                $query->where('t_delivery_note.status', $request->status);
+            }
             if ($request->filled('category_code')) {
                 $query->where('category_code', $request->category_code);
             }
@@ -134,6 +141,20 @@ class SuratJalanController extends Controller
                           ->orWhere('phone_number', 'like', "%{$keyword}%");
                     });
                 })
+                ->addColumn('status_info', function ($row) {
+                    $badges = [
+                        'draft'     => 'label-default',
+                        'warehouse' => 'label-info',
+                        'qc'        => 'label-primary',
+                        'driver'    => 'label-warning',
+                        'received'  => 'label-success',
+                        'pending'   => 'label-warning',
+                        'cancelled' => 'label-danger',
+                    ];
+                    $class = $badges[$row->status] ?? 'label-default';
+
+                    return '<span class="label ' . $class . '">' . e($row->status_label) . '</span>';
+                })
                 ->addColumn('action', function ($row) {
                     $actions = '<div class="btn-group dropup">
                                     <button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
@@ -158,14 +179,29 @@ class SuratJalanController extends Controller
 
                     return $actions;
                 })
-                ->rawColumns(['sj_info', 'po_info', 'shipping_info', 'action'])
+                ->rawColumns(['sj_info', 'po_info', 'shipping_info', 'status_info', 'action'])
                 ->make(true);
         }
 
         $categories = $this->getCategories();
+        $statusCounts = $this->getStatusCounts();
         $page = 'Surat Jalan Pengiriman';
 
-        return view('pages.admin.surat_jalan.index', compact('categories', 'page'));
+        return view('pages.admin.surat_jalan.index', compact('categories', 'page', 'statusCounts'));
+    }
+
+    public function getStatusCounts(): array
+    {
+        return [
+            'all'       => DeliveryNote::count(),
+            'draft'     => DeliveryNote::where('status', 'draft')->count(),
+            'warehouse' => DeliveryNote::where('status', 'warehouse')->count(),
+            'qc'        => DeliveryNote::where('status', 'qc')->count(),
+            'driver'    => DeliveryNote::where('status', 'driver')->count(),
+            'received'  => DeliveryNote::where('status', 'received')->count(),
+            'pending'   => DeliveryNote::where('status', 'pending')->count(),
+            'cancelled' => DeliveryNote::where('status', 'cancelled')->count(),
+        ];
     }
 
     public function create()
@@ -1268,7 +1304,7 @@ class SuratJalanController extends Controller
 
         $photoPath = null;
         if ($request->hasFile('photo')) {
-            $photoPath = $this->storeDriverPhoto($request->file('photo'), $signoff->delivery_note_id);
+            $photoPath = $this->storeSignoffPhoto($request->file('photo'), $signoff->delivery_note_id);
         }
 
         $signoff->update([
@@ -1282,7 +1318,7 @@ class SuratJalanController extends Controller
         return response()->json(['success' => true, 'message' => 'Terima kasih! Konfirmasi penerimaan barang berhasil dicatat.', 'verify_url' => route('verification.verify', $code)]);
     }
 
-    protected function storeDriverPhoto($file, int $deliveryNoteId): ?string
+    protected function storeSignoffPhoto($file, int $deliveryNoteId): ?string
     {
         $isWebp = $file->getMimeType() === 'image/webp'
             || strtolower((string) $file->getClientOriginalExtension()) === 'webp';
@@ -1296,7 +1332,7 @@ class SuratJalanController extends Controller
             return null;
         }
 
-        $tmp = tempnam(sys_get_temp_dir(), 'drv_') . '.jpg';
+        $tmp = tempnam(sys_get_temp_dir(), 'sjp_') . '.jpg';
         imagejpeg($image, $tmp, 82);
         imagedestroy($image);
 
@@ -1304,7 +1340,7 @@ class SuratJalanController extends Controller
             return null;
         }
 
-        $path = 'signatures/sj/driver-' . $deliveryNoteId . '-' . time() . '.jpg';
+        $path = 'signatures/sj/signoff-' . $deliveryNoteId . '-' . time() . '.jpg';
         Storage::disk('public')->put($path, file_get_contents($tmp));
         @unlink($tmp);
 
@@ -1322,6 +1358,43 @@ class SuratJalanController extends Controller
             return response()->json(['success' => false, 'message' => 'Sudah dikonfirmasi sebelumnya.'], 403);
         }
 
+        return $this->compressPhotoResponse($request);
+    }
+
+    /**
+     * Proxy kompresi foto untuk tanda tangan Gudang / QC.
+     */
+    public function compressRolePhoto(Request $request, string $role, string $code)
+    {
+        if (!in_array($role, ['gudang', 'qc'], true)) {
+            return response()->json(['message' => 'Peran tidak valid.'], 404);
+        }
+
+        $signoff = $this->findSignoff($code, $role);
+
+        if ($signoff->isApproved()) {
+            return response()->json(['success' => false, 'message' => 'Sudah ditandatangani sebelumnya.'], 403);
+        }
+
+        return $this->compressPhotoResponse($request);
+    }
+
+    /**
+     * Proxy kompresi foto untuk tanda tangan penerima.
+     */
+    public function compressReceiverPhoto(Request $request, string $code)
+    {
+        $signoff = $this->findSignoff($code, 'penerima');
+
+        if ($signoff->isApproved()) {
+            return response()->json(['success' => false, 'message' => 'Surat jalan ini sudah ditandatangani penerima.'], 403);
+        }
+
+        return $this->compressPhotoResponse($request);
+    }
+
+    protected function compressPhotoResponse(Request $request)
+    {
         $request->validate([
             'photo' => 'required|file|mimes:jpeg,jpg,png,webp|max:10240',
         ]);
@@ -1397,10 +1470,14 @@ class SuratJalanController extends Controller
             'receiver_name' => 'required|string|max:255',
             'method'        => 'required|in:qr,wet',
             'signature'     => 'required_if:method,wet|string|nullable',
+            'photo'         => 'nullable|image|mimes:jpeg,jpg,png,webp|max:2048',
+            'agree'         => 'accepted',
         ]);
 
         $photo = null;
-        if ($request->method === 'wet') {
+        if ($request->hasFile('photo')) {
+            $photo = $this->storeSignoffPhoto($request->file('photo'), $signoff->delivery_note_id);
+        } elseif ($request->method === 'wet') {
             $photo = $this->storeSignatureImage($request->signature, 'receiver-' . $signoff->delivery_note_id);
             if (!$photo) {
                 return response()->json(['success' => false, 'message' => 'Gambar tanda tangan tidak valid.'], 422);
@@ -1458,6 +1535,8 @@ class SuratJalanController extends Controller
         $request->validate([
             'name'        => 'required|string|max:255',
             'employee_no' => 'required|string|max:50',
+            'photo'       => 'nullable|image|mimes:jpeg,jpg,png,webp|max:2048',
+            'agree'       => 'accepted',
         ]);
 
         $name = trim($request->name);
@@ -1492,12 +1571,18 @@ class SuratJalanController extends Controller
             ], 422);
         }
 
+        $photoPath = null;
+        if ($request->hasFile('photo')) {
+            $photoPath = $this->storeSignoffPhoto($request->file('photo'), $signoff->delivery_note_id);
+        }
+
         $signoff->update([
             'sign_status' => 'approved',
             'signed_by'   => $employee->user?->id,
             'signed_name' => $employee->name,
             'employee_no' => $employee->employee_id,
             'signed_at'   => now(),
+            'photo'       => $photoPath,
         ]);
         $signoff->deliveryNote->syncStatusFromSignoffs();
 

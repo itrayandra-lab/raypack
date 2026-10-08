@@ -72,12 +72,13 @@
     }
 
     function syncAddressMode() {
-        var hasPo = !!$('#po_id').val();
-        $('#address-select-wrap').toggle(hasPo);
-        $('#address-manual-wrap').toggle(!hasPo);
-        if (hasPo) {
+        var hasCustomer = !!$('#customer_id').val();
+        $('#address-select-wrap').toggle(hasCustomer);
+        $('#address-manual-wrap').toggle(!hasCustomer);
+        if (hasCustomer) {
             var opt = $('#customer_address_id').find('option:selected');
-            $('#delivery_address').val(opt.data('address') || '');
+            var selectedAddress = opt.data('address') || '';
+            $('#delivery_address').val(selectedAddress || $('#delivery_address_manual').val() || '');
         } else {
             $('#customer_address_id').val('').trigger('change.select2');
             $('#delivery_address').val($('#delivery_address_manual').val() || '');
@@ -361,6 +362,8 @@
             $('#phone_number').val('');
             $('#address_name').val('');
 
+            syncAddressMode();
+
             if (!cid) {
                 refreshNumber();
                 return;
@@ -381,6 +384,13 @@
                     if (SJ.mode === 'edit' && SJ.editAddressId) {
                         if ($addr.find('option[value="' + SJ.editAddressId + '"]').length) {
                             $addr.val(SJ.editAddressId).trigger('change');
+                        }
+                    } else if (SJ.mode !== 'edit') {
+                        var $first = $addr.find('option').filter(function () {
+                            return this.value !== '';
+                        }).first();
+                        if ($first.length) {
+                            $addr.val($first.val()).trigger('change');
                         }
                     }
                 });

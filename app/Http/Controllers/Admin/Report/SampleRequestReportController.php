@@ -162,13 +162,17 @@ class SampleRequestReportController extends Controller
                         foreach ($companyCodes as $code) {
                             $q->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
                         }
+                        $q->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
                     });
                 }
             }
         } else {
             $company = Company::find($companyId);
             if ($company && $company->code) {
-                $query->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                $query->where(function ($q) use ($company) {
+                    $q->whereRaw('LEFT(no_request, 3) = ?', [$company->code])
+                      ->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
+                });
             }
         }
 

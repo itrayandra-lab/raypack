@@ -131,21 +131,13 @@
             margin-bottom: 20px;
             color: #2c3e50;
         }
-        .nav-tabs {
-            margin-bottom: 20px;
-            border-bottom: 1px solid #dee2e6;
-        }
-        .nav-tabs > li > a {
-            color: #6c757d;
-            font-weight: 600;
-            font-size: 14px;
-        }
-        .nav-tabs > li.active > a,
-        .nav-tabs > li.active > a:hover,
-        .nav-tabs > li.active > a:focus {
-            color: #2c3e50;
-            border: 1px solid #dee2e6;
-            border-bottom-color: transparent;
+        #recv-photo-preview {
+            max-width: 100%;
+            max-height: 220px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            display: none;
+            margin-top: 10px;
         }
         .btn-approve {
             background: #28a745;
@@ -160,15 +152,6 @@
         .btn-approve:hover {
             background: #218838;
             color: white;
-        }
-        #sign-pad {
-            border: 2px dashed #bbb;
-            border-radius: 6px;
-            width: 100%;
-            height: 200px;
-            touch-action: none;
-            background: #fff;
-            cursor: crosshair;
         }
         .footer {
             background: #f8f9fa;
@@ -198,6 +181,14 @@
             .approval-card,
             .form-section {
                 padding: 25px 18px;
+            }
+            .btn-approve {
+                display: block;
+                width: 100%;
+                padding: 12px 15px;
+                font-size: 14px;
+                line-height: 1.4;
+                white-space: normal;
             }
         }
     </style>
@@ -289,41 +280,36 @@
                     <div class="form-section">
                         <h3><i class="fa fa-pencil"></i> Tanda Tangan Penerimaan</h3>
 
-                        <ul class="nav nav-tabs">
-                            <li class="active"><a href="#tab-qr" data-toggle="tab"><i class="fa fa-check-circle"></i> Konfirmasi Terima</a></li>
-                            <li><a href="#tab-wet" data-toggle="tab"><i class="fa fa-pencil"></i> Tanda Tangan Basah</a></li>
-                        </ul>
-                        <div class="tab-content">
-                            <div class="tab-pane active" id="tab-qr">
-                                <p class="text-muted">Cek fisik barang di atas, lalu konfirmasi penerimaan.</p>
-                                <div class="form-group">
-                                    <label>Nama Penerima <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control input-lg" id="recv_name_qr" placeholder="Nama jelas penerima" value="{{ $delivery->receiver_name }}" style="height: 50px; font-size: 15px;">
-                                </div>
-                                <div class="text-center" style="margin-top: 30px;">
-                                    <button type="button" class="btn btn-approve" id="btn-confirm-qr">
-                                        <i class="fa fa-check-circle"></i> Saya Sudah Menerima Barang Sesuai Surat Jalan
-                                    </button>
-                                </div>
+                        <p class="text-muted">Cek fisik barang di atas, lalu isi nama penerima dan unggah foto sebagai bukti, kemudian konfirmasi penerimaan.</p>
+
+                        <div class="form-group">
+                            <label>Nama Penerima <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control input-lg" id="recv_name" placeholder="Nama jelas penerima" value="{{ $delivery->receiver_name }}" style="height: 50px; font-size: 15px;">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Foto (Opsional)</label>
+                            <input type="file" class="form-control" id="recv_photo" accept="image/*" style="font-size: 15px;">
+                            <small class="text-muted">
+                                <i class="fa fa-info-circle"></i> Foto barang / diri sebagai bukti (maks 2MB)
+                            </small>
+                            <img id="recv-photo-preview" alt="Pratinjau foto">
+                            <div id="recv-photo-info" style="font-size:12px;margin-top:6px;"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <div class="checkbox">
+                                <label style="font-size:14px;">
+                                    <input type="checkbox" id="recv_agree">
+                                    Saya sudah memeriksa barang dan menyatakan data penerimaan di atas benar
+                                </label>
                             </div>
-                            <div class="tab-pane" id="tab-wet">
-                                <div class="form-group">
-                                    <label>Nama Penerima <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control input-lg" id="recv_name_wet" placeholder="Nama jelas penerima" value="{{ $delivery->receiver_name }}" style="height: 50px; font-size: 15px;">
-                                </div>
-                                <div class="form-group">
-                                    <label>Tanda tangan di bawah ini <span class="text-danger">*</span></label>
-                                    <canvas id="sign-pad"></canvas>
-                                    <button type="button" class="btn btn-default btn-sm" id="btn-clear-pad" style="margin-top:5px;">
-                                        <i class="fa fa-eraser"></i> Hapus
-                                    </button>
-                                </div>
-                                <div class="text-center" style="margin-top: 30px;">
-                                    <button type="button" class="btn btn-approve" id="btn-confirm-wet">
-                                        <i class="fa fa-pencil"></i> Simpan Tanda Tangan
-                                    </button>
-                                </div>
-                            </div>
+                        </div>
+
+                        <div class="text-center" style="margin-top: 20px;">
+                            <button type="button" class="btn btn-approve" id="btn-confirm" disabled>
+                                <i class="fa fa-check-circle"></i> Saya Sudah Menerima Barang Sesuai Surat Jalan
+                            </button>
                         </div>
 
                         <div id="sign-result" style="margin-top:15px;"></div>
@@ -352,6 +338,7 @@
     (function () {
         var token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
         var postUrl = @json(route('public.surat-jalan.sign', $signoff->verification_code));
+        var compressUrl = @json(route('public.surat-jalan.receive-compress-photo', $signoff->verification_code));
 
         function showSuccess(msg, verifyUrl) {
             Swal.fire({
@@ -377,7 +364,7 @@
                 '<div class="alert alert-danger"><i class="fa fa-exclamation-circle"></i> ' + msg + '</div>';
         }
 
-        function post(payload, btn, onDone) {
+        function post(formData, btn, onDone) {
             var btnHtml = btn.innerHTML;
             btn.disabled = true;
             btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Memproses...';
@@ -385,8 +372,8 @@
 
             fetch(postUrl, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
-                body: JSON.stringify(payload)
+                headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+                body: formData
             }).then(function (r) { return r.json(); })
               .then(function (res) {
                   if (res.success) {
@@ -394,73 +381,142 @@
                       return;
                   }
                   showError(res.message || 'Terjadi kesalahan.');
-                  btn.disabled = false;
                   btn.innerHTML = btnHtml;
+                  syncConfirmState();
               })
               .catch(function () {
                   showError('Gagal mengirim. Coba lagi.');
-                  btn.disabled = false;
                   btn.innerHTML = btnHtml;
+                  syncConfirmState();
               });
         }
 
-        var btnQr = document.getElementById('btn-confirm-qr');
-        if (btnQr) {
-            btnQr.addEventListener('click', function () {
-                var name = document.getElementById('recv_name_qr').value.trim();
-                if (!name) { alert('Isi nama penerima terlebih dahulu.'); return; }
-                if (btnQr.disabled) return;
+        var btnConfirm = document.getElementById('btn-confirm');
+        var btnDefaultHtml = btnConfirm ? btnConfirm.innerHTML : '';
+        var agreeCheckbox = document.getElementById('recv_agree');
+        var compressedFile = null;
+        var compressing = false;
 
-                post({ receiver_name: name, method: 'qr' }, btnQr, function (res) {
-                    showSuccess(res.message, res.verify_url);
+        function syncConfirmState() {
+            if (!btnConfirm) return;
+            var agreed = !!(agreeCheckbox && agreeCheckbox.checked);
+            btnConfirm.disabled = compressing || !agreed;
+        }
+
+        function fmtSize(bytes) {
+            if (!bytes) return '0 B';
+            var units = ['B', 'KB', 'MB'];
+            var i = Math.floor(Math.log(bytes) / Math.log(1024));
+            if (i > 2) i = 2;
+            return (bytes / Math.pow(1024, i)).toFixed(i ? 1 : 0) + ' ' + units[i];
+        }
+
+        function setCompressing(busy) {
+            compressing = busy;
+            if (!btnConfirm) return;
+            btnConfirm.innerHTML = busy
+                ? '<i class="fa fa-spinner fa-spin"></i> Memproses foto...'
+                : btnDefaultHtml;
+            syncConfirmState();
+        }
+
+        if (agreeCheckbox) {
+            agreeCheckbox.addEventListener('change', syncConfirmState);
+        }
+        syncConfirmState();
+
+        var photoInput = document.getElementById('recv_photo');
+        if (photoInput) {
+            photoInput.addEventListener('change', function () {
+                var f = this.files[0];
+                var prev = document.getElementById('recv-photo-preview');
+                var info = document.getElementById('recv-photo-info');
+
+                compressedFile = null;
+                info.innerHTML = '';
+
+                if (!f) {
+                    prev.style.display = 'none';
+                    return;
+                }
+
+                prev.src = URL.createObjectURL(f);
+                prev.style.display = 'block';
+
+                if (f.size > 10 * 1024 * 1024) {
+                    info.innerHTML = '<span class="text-danger"><i class="fa fa-exclamation-circle"></i> Ukuran foto terlalu besar.</span>';
+                    return;
+                }
+
+                setCompressing(true);
+                info.innerHTML = '<span class="text-muted"><i class="fa fa-spinner fa-spin"></i> Memproses foto...</span>';
+
+                var fd = new FormData();
+                fd.append('photo', f);
+
+                fetch(compressUrl, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+                    body: fd
+                }).then(function (r) {
+                    if (!r.ok) throw new Error('compress failed');
+                    return r.blob();
+                }).then(function (blob) {
+                    var type = blob.type || 'image/jpeg';
+                    var ext = type.indexOf('webp') >= 0 ? 'webp' : (type.indexOf('png') >= 0 ? 'png' : 'jpg');
+                    var file = new File([blob], 'receiver-photo.' + ext, { type: type });
+                    prev.src = URL.createObjectURL(file);
+
+                    if (file.size > 2 * 1024 * 1024) {
+                        compressedFile = null;
+                        info.innerHTML = '<span class="text-danger"><i class="fa fa-exclamation-circle"></i> Ukuran foto setelah kompresi melebihi 2MB.</span>';
+                        return;
+                    }
+
+                    compressedFile = file;
+                    info.innerHTML = '<span class="text-success"><i class="fa fa-check"></i> Foto dikompres: ' + fmtSize(f.size) + ' &rarr; ' + fmtSize(compressedFile.size) + '</span>';
+                }).catch(function () {
+                    compressedFile = null;
+                    info.innerHTML = '<span class="text-warning"><i class="fa fa-exclamation-triangle"></i> Gagal memproses foto, foto asli akan dipakai.</span>';
+                }).then(function () {
+                    setCompressing(false);
                 });
             });
         }
 
-        var canvas = document.getElementById('sign-pad');
-        if (canvas) {
-            var ctx = canvas.getContext('2d');
-            var drawing = false, hasInk = false;
-            function resizePad() {
-                var w = canvas.offsetWidth;
-                if (!w) return;
-                if (canvas.width !== w || canvas.height !== 200) {
-                    canvas.width = w;
-                    canvas.height = 200;
+        if (btnConfirm) {
+            btnConfirm.addEventListener('click', function () {
+                var result = document.getElementById('sign-result');
+                var name = (document.getElementById('recv_name').value || '').trim();
+
+                if (!name) {
+                    result.innerHTML = '<div class="alert alert-warning"><i class="fa fa-exclamation-circle"></i> Isi nama penerima terlebih dahulu.</div>';
+                    return;
                 }
-                ctx.lineWidth = 2.5;
-                ctx.lineCap = 'round';
-                ctx.strokeStyle = '#111';
-            }
-            resizePad();
-            window.addEventListener('resize', resizePad);
-            $(document).on('shown.bs.tab', 'a[href="#tab-wet"]', resizePad);
-            function pos(e) {
-                var r = canvas.getBoundingClientRect();
-                var t = e.touches ? e.touches[0] : e;
-                return { x: t.clientX - r.left, y: t.clientY - r.top };
-            }
-            function start(e) { e.preventDefault(); drawing = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
-            function move(e) { if (!drawing) return; e.preventDefault(); var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); hasInk = true; }
-            function end() { drawing = false; }
-            canvas.addEventListener('mousedown', start);
-            canvas.addEventListener('mousemove', move);
-            canvas.addEventListener('mouseup', end);
-            canvas.addEventListener('touchstart', start, { passive: false });
-            canvas.addEventListener('touchmove', move, { passive: false });
-            canvas.addEventListener('touchend', end);
-            document.getElementById('btn-clear-pad').addEventListener('click', function () {
-                ctx.clearRect(0, 0, canvas.width, canvas.height); hasInk = false;
-            });
 
-            var btnWet = document.getElementById('btn-confirm-wet');
-            btnWet.addEventListener('click', function () {
-                var name = document.getElementById('recv_name_wet').value.trim();
-                if (!name) { alert('Isi nama penerima terlebih dahulu.'); return; }
-                if (!hasInk) { alert('Tanda tangani dulu pada kanvas.'); return; }
-                if (btnWet.disabled) return;
+                if (!agreeCheckbox || !agreeCheckbox.checked) {
+                    result.innerHTML = '<div class="alert alert-warning"><i class="fa fa-exclamation-circle"></i> Centang pernyataan persetujuan terlebih dahulu.</div>';
+                    return;
+                }
 
-                post({ receiver_name: name, method: 'wet', signature: canvas.toDataURL('image/png') }, btnWet, function (res) {
+                if (compressing) {
+                    result.innerHTML = '<div class="alert alert-warning"><i class="fa fa-exclamation-circle"></i> Tunggu proses foto selesai.</div>';
+                    return;
+                }
+
+                if (btnConfirm.disabled) return;
+
+                var fd = new FormData();
+                fd.append('receiver_name', name);
+                fd.append('method', 'qr');
+                fd.append('agree', '1');
+                if (compressedFile) {
+                    fd.append('photo', compressedFile);
+                } else if (photoInput && photoInput.files[0]) {
+                    fd.append('photo', photoInput.files[0]);
+                }
+
+                post(fd, btnConfirm, function (res) {
                     showSuccess(res.message, res.verify_url);
                 });
             });

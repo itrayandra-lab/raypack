@@ -12,6 +12,7 @@ class DeliveryNote extends Model
     protected $table = 't_delivery_note';
 
     protected $fillable = [
+        'company_id',
         'sj_no',
         'uuid',
         'order_number',
@@ -42,6 +43,11 @@ class DeliveryNote extends Model
     public function po()
     {
         return $this->belongsTo(PurchaseOrder::class, 'po_id');
+    }
+
+    public function company()
+    {
+        return $this->belongsTo(Company::class, 'company_id');
     }
 
     /**

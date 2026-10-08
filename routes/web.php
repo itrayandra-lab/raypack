@@ -125,7 +125,10 @@ Route::post('/approval/{approval}/customer-sign/{token}', [ProductApprovalContro
 
 # Public Surat Jalan: terima + tanda tangan penerima via kode verifikasi (tanpa login)
 Route::get('/s/sj/{code}',        [SuratJalanController::class, 'publicPage'])->name('public.surat-jalan.receive');
-Route::post('/s/sj/{code}/sign',  [SuratJalanController::class, 'publicSign'])->name('public.surat-jalan.sign');
+Route::post('/s/sj/{code}/sign',  [SuratJalanController::class, 'publicSign'])->name('public.surat-jalan.sign')->middleware('throttle:10,1');
+Route::post('/s/sj/{code}/compress-photo', [SuratJalanController::class, 'compressReceiverPhoto'])
+    ->name('public.surat-jalan.receive-compress-photo')
+    ->middleware('throttle:20,1');
 
 # Public Surat Jalan: konfirmasi driver via kode verifikasi (tanpa login, QR tetap)
 Route::get('/s/sjd/{code}',       [SuratJalanController::class, 'publicDriverPage'])->name('public.surat-jalan.driver');
@@ -137,6 +140,9 @@ Route::post('/s/sjd/{code}/compress-photo', [SuratJalanController::class, 'compr
 # Public Surat Jalan: tanda tangan Gudang / QC via QR masing-masing (tanpa login)
 Route::get('/s/sj-{role}/{code}',       [SuratJalanController::class, 'publicRolePage'])->name('public.surat-jalan.role-sign');
 Route::post('/s/sj-{role}/{code}/sign', [SuratJalanController::class, 'publicRoleSign'])->name('public.surat-jalan.role-sign-submit')->middleware('throttle:10,1');
+Route::post('/s/sj-{role}/{code}/compress-photo', [SuratJalanController::class, 'compressRolePhoto'])
+    ->name('public.surat-jalan.role-compress-photo')
+    ->middleware('throttle:20,1');
 
 # Public Surat Jalan: daftar nama karyawan untuk dropdown (rate limited)
 Route::get('/s/sj-{role}/{code}/employees', [SuratJalanController::class, 'employeeNames'])
