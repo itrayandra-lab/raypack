@@ -62,6 +62,17 @@
                 @endif
 
                 <div class="table-responsive">
+                    <div style="margin-bottom:12px; display:flex; gap:8px; flex-wrap:wrap;">
+                        <a href="#" id="btnExport" class="btn btn-sm btn-success">
+                            <i class="fa fa-file-excel-o"></i> Export Excel
+                        </a>
+                        @can('edit rnd expired products')
+                        <button type="button" class="btn btn-sm btn-warning" data-toggle="modal" data-target="#modalImport">
+                            <i class="fa fa-upload"></i> Import Excel
+                        </button>
+                        @endcan
+                        <span class="help-block" style="margin:6px 0 0 4px;">Export mengikuti filter aktif (Semua / Belum / Sudah). Kolom: Nama Produk, No Batch, Expired Date.</span>
+                    </div>
                     <table id="expired-table" class="table table-bordered table-striped table-hover">
                         <thead>
                             <tr>
@@ -115,6 +126,37 @@
         </form>
     </div>
 </div>
+
+{{-- Modal Import Expired Date --}}
+@can('edit rnd expired products')
+<div class="modal fade" id="modalImport" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <form method="POST" action="{{ route('expired-products.import') }}" enctype="multipart/form-data">
+            @csrf
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h4 class="modal-title">Import Expired Date via Excel</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>File Excel <span style="color:red;">*</span></label>
+                        <input type="file" name="file" class="form-control" accept=".xlsx,.xls,.csv" required>
+                        <p class="help-block">
+                            Gunakan file hasil <strong>Export Excel</strong>. Kolom yang dibaca: <strong>No Batch</strong> (kolom C) &amp; <strong>Expired Date</strong> (kolom D, format MM/YYYY contoh: 07/2026).<br>
+                            Kolom <strong>Nama Produk</strong> hanya info dan diabaikan saat import. Data dicocokkan berdasarkan <strong>No Batch</strong>.
+                        </p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning"><i class="fa fa-upload"></i> Upload &amp; Update</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+@endcan
 @endsection
 
 @push('styles')
@@ -217,6 +259,12 @@ $(document).ready(function () {
         $(this).addClass('active');
         currentFilter = $(this).data('filter');
         table.ajax.reload();
+    });
+
+    $('#btnExport').on('click', function (e) {
+        e.preventDefault();
+        var exportUrl = '{{ route("expired-products.export") }}' + '?filter=' + currentFilter;
+        window.location.href = exportUrl;
     });
 
     $(document).on('click', '.btn-input-expired', function () {

@@ -30,4 +30,9 @@ class PaymentLog extends Model
     {
         return $this->belongsTo(Invoice::class, 'invoice_id');
     }
+
+    public function receipt()
+    {
+        return $this->hasOne(Receipt::class, 'payment_log_id');
+    }
 }

@@ -550,6 +550,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # Expired Product
     Route::prefix('expired-products')->name('expired-products.')->controller(ExpiredProductController::class)->group(function () {
         Route::get('/', 'index')->name('index')->middleware('permission:view rnd expired products');
+        Route::get('/export', 'export')->name('export')->middleware('permission:view rnd expired products');
+        Route::post('/import', 'import')->name('import')->middleware('permission:edit rnd expired products');
         Route::post('/{item}', 'update')->name('update')->middleware('permission:edit rnd expired products');
     });
 
@@ -710,6 +712,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('search/customers',                [InvoiceController::class, 'searchCustomers'])->name('search-customers');
         Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
         Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
+        Route::get('payment-logs/{id}/receipt',         [InvoiceController::class, 'receiptPrint'])->name('receipt-print');
+        Route::put('receipts/{receipt}',                 [InvoiceController::class, 'updateReceipt'])->name('receipt-update');
 
         Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view invoices');
     });
