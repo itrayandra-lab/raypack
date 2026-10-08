@@ -560,7 +560,7 @@
 @endsection
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="{{ asset('assets/js/qr-helper.js') }}"></script>
 <script>
 function viewSignature(code, role, signedBy, signedAt) {
     $('#view_role').text(role);
@@ -568,24 +568,8 @@ function viewSignature(code, role, signedBy, signedAt) {
     $('#view_signed_at').text(signedAt);
     $('#view_verification_code').text(code);
     
-    $('#view_qr_code_container').html('');
-    const qrContainer = document.getElementById('view_qr_code_container');
-    qrContainer.style.position = 'relative';
-    
     const verifyUrl = window.location.origin + '/verify/' + code;
-    
-    new QRCode(qrContainer, {
-        text: verifyUrl,
-        width: 200,
-        height: 200
-    });
-    
-    setTimeout(function() {
-        const img = document.createElement('img');
-        img.src = '/assets/logo.png';
-        img.style.cssText = 'position: absolute; width: 65px; height: 40px; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 5px; border-radius: 4px;';
-        qrContainer.appendChild(img);
-    }, 100);
+    QrHelper.render(document.getElementById('view_qr_code_container'), verifyUrl, { width: 200, base64: true });
     
     $('#viewSignatureModal').modal('show');
 }
@@ -600,19 +584,7 @@ $(document).ready(function() {
         
         const verifyUrl = window.location.origin + '/verify/' + code;
         
-        new QRCode(element, {
-            text: verifyUrl,
-            width: 100,
-            height: 100
-        });
-        
-        setTimeout(function() {
-            const img = document.createElement('img');
-            img.src = '/assets/logo.png';
-            img.style.cssText = 'position: absolute; width: 32px; height: 20px; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 3px; border-radius: 2px;';
-            element.style.position = 'relative';
-            element.appendChild(img);
-        }, 100);
+        QrHelper.render(element, verifyUrl, { width: 100, base64: true });
         
         $(this).on('click', function() {
             viewSignature(code, role, signedBy, signedAt);
@@ -675,24 +647,8 @@ $(document).ready(function() {
                     $('#signModal').modal('hide');
                     $('#verification_code_display').text(response.verification_code);
                     
-                    $('#qr_code_container').html('');
-                    const qrVerifContainer = document.getElementById('qr_code_container');
-                    qrVerifContainer.style.position = 'relative';
-                    
                     const verifyUrl = window.location.origin + '/verify/' + response.verification_code;
-                    
-                    new QRCode(qrVerifContainer, {
-                        text: verifyUrl,
-                        width: 200,
-                        height: 200
-                    });
-                    
-                    setTimeout(function() {
-                        const img = document.createElement('img');
-                        img.src = '/assets/logo.png';
-                        img.style.cssText = 'position: absolute; width: 65px; height: 40px; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 5px; border-radius: 4px;';
-                        qrVerifContainer.appendChild(img);
-                    }, 100);
+                    QrHelper.render(document.getElementById('qr_code_container'), verifyUrl, { width: 200, base64: true });
                     
                     $('#verificationModal').modal('show');
                 } else {

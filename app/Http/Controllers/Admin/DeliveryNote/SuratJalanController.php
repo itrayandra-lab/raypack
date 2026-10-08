@@ -26,7 +26,9 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Yajra\DataTables\Facades\DataTables;
 
 class SuratJalanController extends Controller
 {
@@ -67,34 +69,103 @@ class SuratJalanController extends Controller
 
     public function index(Request $request)
     {
-        $query = DeliveryNote::with(['customer', 'po'])
-            ->withCount('items')
-            ->orderBy('delivery_date', 'desc')
-            ->orderBy('id', 'desc');
+        if ($request->ajax()) {
+            $query = DeliveryNote::select('t_delivery_note.*')
+                ->with(['customer', 'po'])
+                ->withCount('items')
+                ->orderByDesc('t_delivery_note.id');
 
-        if ($request->filled('search')) {
-            $s = $request->search;
-            $query->where(function ($q) use ($s) {
-                $q->where('sj_no', 'like', "%{$s}%")
-                  ->orWhere('receiver_name', 'like', "%{$s}%")
-                  ->orWhereHas('customer', fn($cq) => $cq->where('nama_customer', 'like', "%{$s}%"));
-            });
-        }
-        if ($request->filled('category_code')) {
-            $query->where('category_code', $request->category_code);
-        }
-        if ($request->filled('date_from')) {
-            $query->whereDate('delivery_date', '>=', $request->date_from);
-        }
-        if ($request->filled('date_to')) {
-            $query->whereDate('delivery_date', '<=', $request->date_to);
+            if ($request->filled('category_code')) {
+                $query->where('category_code', $request->category_code);
+            }
+            if ($request->filled('date_from')) {
+                $query->whereDate('delivery_date', '>=', $request->date_from);
+            }
+            if ($request->filled('date_to')) {
+                $query->whereDate('delivery_date', '<=', $request->date_to);
+            }
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('sj_info', function ($row) {
+                    return '
+                        <div class="font-weight-bold">' . e($row->sj_no) . '</div>
+                        <div class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->delivery_date ? $row->delivery_date->format('d/m/Y') : '-') . '</div>
+                        <div class="text-muted"><i class="fa fa-tag"></i> ' . e($row->category_label) . '</div>
+                    ';
+                })
+                ->filterColumn('sj_info', function ($query, $keyword) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->where('sj_no', 'like', "%{$keyword}%")
+                          ->orWhere('receiver_name', 'like', "%{$keyword}%")
+                          ->orWhereHas('customer', fn($cq) => $cq->where('nama_customer', 'like', "%{$keyword}%"));
+                    });
+                })
+                ->addColumn('po_info', function ($row) {
+                    return '
+                        <div><i class="fa fa-file-text-o text-muted"></i> ' . e($row->po ? ($row->po->po_number ?: '-') : '-') . '</div>
+                        <div><i class="fa fa-user text-muted"></i> ' . e($row->customer ? $row->customer->full_name : '-') . '</div>
+                        ' . ($row->po_date ? '<div class="text-muted"><i class="fa fa-calendar"></i> ' . $row->po_date->format('d/m/Y') . '</div>' : '') . '
+                    ';
+                })
+                ->filterColumn('po_info', function ($query, $keyword) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->whereHas('po', fn($pq) => $pq->where('po_number', 'like', "%{$keyword}%"))
+                          ->orWhereHas('customer', fn($cq) => $cq->where('nama_customer', 'like', "%{$keyword}%"));
+                    });
+                })
+                ->addColumn('shipping_info', function ($row) {
+                    return '
+                        <div>
+                            <i class="fa fa-phone text-muted"></i> ' . e($row->receiver_name ?: '-') . '
+                            ' . ($row->phone_number ? '<span class="text-muted">(' . e($row->phone_number) . ')</span>' : '') . '
+                        </div>
+                        <div class="text-muted sj-addr" style="max-width:280px;">
+                            <i class="fa fa-map-marker"></i>
+                            <div class="sj-addr-text" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '</div>
+                            <a href="javascript:void(0)" class="sj-addr-toggle" style="font-size:11px;">Baca selengkapnya</a>
+                        </div>
+                    ';
+                })
+                ->filterColumn('shipping_info', function ($query, $keyword) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->where('receiver_name', 'like', "%{$keyword}%")
+                          ->orWhere('delivery_address', 'like', "%{$keyword}%")
+                          ->orWhere('phone_number', 'like', "%{$keyword}%");
+                    });
+                })
+                ->addColumn('action', function ($row) {
+                    $actions = '<div class="btn-group dropup">
+                                    <button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                        <i class="fa fa-gear"></i> Aksi <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-right">';
+
+                    $actions .= '<li><a href="' . route('surat-jalan.show', $row->id) . '"><i class="fa fa-eye"></i> Lihat</a></li>';
+
+                    if (auth()->user()->can('print surat jalan')) {
+                        $actions .= '<li><a href="' . route('surat-jalan.print', $row->id) . '" target="_blank"><i class="fa fa-print"></i> Cetak</a></li>';
+                    }
+                    if (auth()->user()->can('edit surat jalan')) {
+                        $actions .= '<li><a href="' . route('surat-jalan.edit', $row->id) . '"><i class="fa fa-pencil"></i> Edit</a></li>';
+                    }
+                    if (auth()->user()->can('delete surat jalan')) {
+                        $actions .= '<li class="divider"></li>';
+                        $actions .= '<li><a href="#" class="delete-sj text-danger" data-id="' . $row->id . '"><i class="fa fa-trash"></i> Hapus</a></li>';
+                    }
+
+                    $actions .= '</ul></div>';
+
+                    return $actions;
+                })
+                ->rawColumns(['sj_info', 'po_info', 'shipping_info', 'action'])
+                ->make(true);
         }
 
-        $deliveries = $query->paginate(20)->withQueryString();
         $categories = $this->getCategories();
         $page = 'Surat Jalan Pengiriman';
 
-        return view('pages.admin.surat_jalan.index', compact('deliveries', 'categories', 'page'));
+        return view('pages.admin.surat_jalan.index', compact('categories', 'page'));
     }
 
     public function create()
@@ -207,9 +278,12 @@ class SuratJalanController extends Controller
 
                 // Siapkan 5 baris signoff + pengirim otomatis tanda tangan
                 DeliveryNoteSignoff::ensureFor($delivery->id);
+                $creator = $user->employee;
                 $delivery->signoffs()->where('role', 'pengirim')->update([
                     'sign_status' => 'approved',
                     'signed_by'   => $user->id,
+                    'signed_name' => $creator?->name ?? $user->name,
+                    'employee_no' => $creator?->employee_id,
                     'signed_at'   => now(),
                 ]);
 
@@ -236,7 +310,13 @@ class SuratJalanController extends Controller
             });
 
             if ($request->expectsJson()) {
-                return response()->json(['success' => true, 'message' => 'Surat jalan berhasil disimpan.', 'sj_no' => $sjNo, 'id' => $created->id]);
+                return response()->json([
+                    'success'      => true,
+                    'message'      => 'Surat jalan berhasil disimpan.',
+                    'sj_no'        => $sjNo,
+                    'id'           => $created->id,
+                    'redirect_url' => route('surat-jalan.show', $created->id),
+                ]);
             }
 
             return redirect()->route('surat-jalan.show', $created->id)
@@ -334,7 +414,11 @@ class SuratJalanController extends Controller
             });
 
             if ($request->expectsJson()) {
-                return response()->json(['success' => true, 'message' => 'Surat jalan berhasil diperbarui.']);
+                return response()->json([
+                    'success'      => true,
+                    'message'      => 'Surat jalan berhasil diperbarui.',
+                    'redirect_url' => route('surat-jalan.show', $delivery->id),
+                ]);
             }
 
             return redirect()->route('surat-jalan.show', $delivery->id)
@@ -347,11 +431,19 @@ class SuratJalanController extends Controller
         }
     }
 
-    public function destroy(DeliveryNote $delivery)
+    public function destroy(Request $request, DeliveryNote $delivery)
     {
         $sjNo = $delivery->sj_no;
         $delivery->items()->delete();
+        $delivery->signoffs()->delete();
         $delivery->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Surat Jalan {$sjNo} berhasil dihapus.",
+            ]);
+        }
 
         return redirect()->route('surat-jalan.index')
             ->with('success', "Surat Jalan {$sjNo} berhasil dihapus.");
@@ -1045,9 +1137,13 @@ class SuratJalanController extends Controller
             return back()->with('error', 'Sudah ditandatangani sebelumnya.');
         }
 
+        $signer = \App\Models\User::with('employee')->find($request->user_id ?: Auth::id());
+
         $signoff->update([
             'sign_status' => 'approved',
-            'signed_by'   => $request->user_id ?: Auth::id(),
+            'signed_by'   => $signer?->id ?? Auth::id(),
+            'signed_name' => $signer?->employee?->name ?? $signer?->name,
+            'employee_no' => $signer?->employee?->employee_id,
             'signed_at'   => now(),
         ]);
         $delivery->syncStatusFromSignoffs();
@@ -1081,28 +1177,52 @@ class SuratJalanController extends Controller
     }
 
     /**
-     * Cari user untuk dropdown penandatangan (select2 ajax).
+     * Cari user untuk dropdown penandatangan (select2 ajax, 10 per halaman).
      */
     public function searchUsers(Request $request)
     {
-        $q = trim($request->q ?? '');
-        $users = \App\Models\User::with('employee.division')
-            ->when($q, fn($query) => $query->where('name', 'like', "%{$q}%"))
-            ->orderBy('name')
-            ->limit(30)
-            ->get()
-            ->map(fn($u) => [
-                'id'   => $u->id,
-                'text' => $u->name . ($u->employee && $u->employee->division ? ' - ' . $u->employee->division->nama_divisi : ''),
-            ]);
+        $request->validate([
+            'q'    => 'nullable|string|max:100',
+            'page' => 'nullable|integer|min:1|max:500',
+        ]);
 
-        // Pastikan user login selalu ada di pilihan
-        $me = Auth::user();
-        if ($me && !$users->contains('id', $me->id)) {
-            $users->prepend(['id' => $me->id, 'text' => $me->name . ' (Saya)']);
+        $q = trim((string) $request->query('q', ''));
+        if ($q !== '') {
+            $q = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $q);
         }
 
-        return response()->json(['results' => $users->values()]);
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = 10;
+
+        $me = Auth::user();
+
+        $users = \App\Models\User::with('employee.division')
+            ->when($q !== '', fn($query) => $query->where('name', 'like', "%{$q}%"))
+            ->when($q === '' && $me, fn($query) => $query->where('id', '!=', $me->id))
+            ->orderBy('name')
+            ->forPage($page, $perPage + 1)
+            ->get();
+
+        $hasMore = $users->count() > $perPage;
+        $users = $users->take($perPage);
+
+        $results = $users->map(fn($u) => [
+            'id'   => $u->id,
+            'text' => $u->name . ($u->employee && $u->employee->division && $u->employee->division->nama_divisi ? ' - ' . $u->employee->division->nama_divisi : ''),
+        ])->values();
+
+        // Pastikan user login selalu ada di pilihan (halaman pertama tanpa pencarian)
+        if ($me && $page === 1 && $q === '') {
+            $results->prepend(['id' => $me->id, 'text' => $me->name . ' (Saya)']);
+        }
+
+        return response()
+            ->json([
+                'results'   => $results,
+                'has_more'  => $hasMore,
+                'next_page' => $hasMore ? $page + 1 : null,
+            ])
+            ->header('Cache-Control', 'no-store');
     }
 
     protected function findSignoff(string $code, ?string $role = null): DeliveryNoteSignoff
@@ -1143,20 +1263,107 @@ class SuratJalanController extends Controller
 
         $request->validate([
             'driver_name' => 'required|string|max:255',
-            'photo'       => 'nullable|image|mimes:jpeg,jpg,png|max:2048',
+            'photo'       => 'nullable|image|mimes:jpeg,jpg,png,webp|max:2048',
         ]);
+
+        $photoPath = null;
+        if ($request->hasFile('photo')) {
+            $photoPath = $this->storeDriverPhoto($request->file('photo'), $signoff->delivery_note_id);
+        }
 
         $signoff->update([
             'sign_status' => 'approved',
             'signed_name' => $request->driver_name,
             'signed_at'   => now(),
-            'photo'       => $request->hasFile('photo')
-                ? $request->file('photo')->store('signatures/sj', 'public')
-                : null,
+            'photo'       => $photoPath,
         ]);
         $signoff->deliveryNote->syncStatusFromSignoffs();
 
         return response()->json(['success' => true, 'message' => 'Terima kasih! Konfirmasi penerimaan barang berhasil dicatat.', 'verify_url' => route('verification.verify', $code)]);
+    }
+
+    protected function storeDriverPhoto($file, int $deliveryNoteId): ?string
+    {
+        $isWebp = $file->getMimeType() === 'image/webp'
+            || strtolower((string) $file->getClientOriginalExtension()) === 'webp';
+
+        if (!$isWebp) {
+            return $file->store('signatures/sj', 'public');
+        }
+
+        $image = @imagecreatefromstring(file_get_contents($file->getRealPath()));
+        if (!$image) {
+            return null;
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'drv_') . '.jpg';
+        imagejpeg($image, $tmp, 82);
+        imagedestroy($image);
+
+        if (!file_exists($tmp)) {
+            return null;
+        }
+
+        $path = 'signatures/sj/driver-' . $deliveryNoteId . '-' . time() . '.jpg';
+        Storage::disk('public')->put($path, file_get_contents($tmp));
+        @unlink($tmp);
+
+        return $path;
+    }
+
+    /**
+     * Proxy kompresi foto driver ke layanan eksternal (API key tetap di server).
+     */
+    public function compressPhoto(Request $request, string $code)
+    {
+        $signoff = $this->findSignoff($code, 'driver');
+
+        if ($signoff->isApproved()) {
+            return response()->json(['success' => false, 'message' => 'Sudah dikonfirmasi sebelumnya.'], 403);
+        }
+
+        $request->validate([
+            'photo' => 'required|file|mimes:jpeg,jpg,png,webp|max:10240',
+        ]);
+
+        $url = config('services.image_compression.url');
+        $key = config('services.image_compression.key');
+
+        if (!$url || !$key) {
+            return response()->json(['success' => false, 'message' => 'Layanan kompresi belum dikonfigurasi.'], 500);
+        }
+
+        $file = $request->file('photo');
+
+        try {
+            $response = Http::timeout(30)
+                ->withHeaders(['X-API-KEY' => $key])
+                ->attach('file', file_get_contents($file->getRealPath()), $file->getClientOriginalName())
+                ->post($url, [
+                    'quality' => (string) config('services.image_compression.quality', '10'),
+                    'format'  => (string) config('services.image_compression.format', 'webp'),
+                ]);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => 'Gagal menghubungi layanan kompresi.'], 502);
+        }
+
+        if (!$response->successful()) {
+            return response()->json(['success' => false, 'message' => 'Kompresi gagal (HTTP ' . $response->status() . ').'], 422);
+        }
+
+        $binary = $response->body();
+        if (!$binary || strlen($binary) < 100) {
+            return response()->json(['success' => false, 'message' => 'Hasil kompresi tidak valid.'], 422);
+        }
+
+        $contentType = (string) ($response->header('Content-Type') ?: 'image/webp');
+        if (!str_starts_with($contentType, 'image/')) {
+            $contentType = 'image/webp';
+        }
+
+        return response($binary)
+            ->header('Content-Type', $contentType)
+            ->header('Cache-Control', 'no-store');
     }
 
     /**
@@ -1256,11 +1463,32 @@ class SuratJalanController extends Controller
         $name = trim($request->name);
         $employeeNo = trim($request->employee_no);
 
+        $normalizeName = function (string $value): string {
+            $value = str_replace(["\xC2\xA0", "\xE2\x80\xAF"], ' ', $value);
+            $value = preg_replace('/\s+/u', ' ', $value);
+            return mb_strtolower(trim($value));
+        };
+
         $employee = \App\Models\Employee::where('employee_id', $employeeNo)->first();
-        if (!$employee || mb_strtolower(trim($employee->name)) !== mb_strtolower($name)) {
+
+        if (!$employee) {
             return response()->json([
                 'success' => false,
-                'message' => 'Nama dan NIK Karyawan tidak cocok dengan database karyawan (cek di menu Employees).',
+                'message' => 'NIK/ID Karyawan tidak ditemukan di database karyawan (cek di menu Employees).',
+            ], 422);
+        }
+
+        if (strcasecmp((string) $employee->status, 'Active') !== 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Karyawan dengan NIK tersebut berstatus tidak aktif dan tidak dapat menandatangani.',
+            ], 422);
+        }
+
+        if ($normalizeName($employee->name) !== $normalizeName($name)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Nama tidak cocok dengan NIK tersebut. Pastikan penulisan nama sama persis dengan data karyawan.',
             ], 422);
         }
 
@@ -1275,6 +1503,56 @@ class SuratJalanController extends Controller
 
         $label = $role === 'gudang' ? 'Gudang' : 'QC';
         return response()->json(['success' => true, 'message' => "Terima kasih! Tanda tangan {$label} berhasil dicatat.", 'verify_url' => route('verification.verify', $code)]);
+    }
+
+    /**
+     * Daftar nama karyawan (dropdown) untuk halaman tanda tangan Gudang/QC.
+     * Hanya mengembalikan nama, 10 per halaman, terikat kode verifikasi.
+     */
+    public function employeeNames(Request $request, string $role, string $code)
+    {
+        if (!in_array($role, ['gudang', 'qc'], true)) {
+            return response()->json(['message' => 'Peran tidak valid.'], 404);
+        }
+
+        $signoff = $this->findSignoff($code, $role);
+        if ($signoff->isApproved()) {
+            return response()->json(['message' => 'Sudah ditandatangani sebelumnya.'], 403);
+        }
+
+        $request->validate([
+            'q'    => 'nullable|string|max:100',
+            'page' => 'nullable|integer|min:1|max:500',
+        ]);
+
+        $q = trim((string) $request->query('q', ''));
+        if ($q !== '') {
+            $q = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $q);
+        }
+
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = 10;
+
+        $names = \App\Models\Employee::query()
+            ->where('status', 'Active')
+            ->whereNotNull('name')
+            ->where('name', '!=', '')
+            ->when($q !== '', fn($query) => $query->where('name', 'like', "%{$q}%"))
+            ->orderBy('name')
+            ->select('name')
+            ->distinct()
+            ->forPage($page, $perPage + 1)
+            ->pluck('name');
+
+        $hasMore = $names->count() > $perPage;
+
+        return response()
+            ->json([
+                'results'   => $names->take($perPage)->values(),
+                'has_more'  => $hasMore,
+                'next_page' => $hasMore ? $page + 1 : null,
+            ])
+            ->header('Cache-Control', 'no-store');
     }
 
     /**

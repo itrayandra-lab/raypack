@@ -85,8 +85,12 @@
                     <select id="customer_address_id" name="customer_address_id" class="form-control select2-address">
                         <option value="">-- Pilih Alamat --</option>
                         @if($d && $d->customerAddress)
-                            <option value="{{ $d->customer_address_id }}" selected>
-                                {{ $d->address_name ? $d->address_name . ' - ' : '' }}{{ $d->delivery_address }}
+                            <option value="{{ $d->customer_address_id }}" selected
+                                data-address="{{ $d->customerAddress->address }}"
+                                data-phone="{{ $d->customerAddress->phone_number }}"
+                                data-name="{{ $d->customerAddress->name }}"
+                                data-receiver="{{ $d->customerAddress->receiver_name }}">
+                                {{ ($d->customerAddress->name ? $d->customerAddress->name . ' - ' : '') . ($d->customerAddress->address ?: $d->delivery_address) }}
                             </option>
                         @endif
                     </select>

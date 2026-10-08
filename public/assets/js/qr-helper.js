@@ -14,8 +14,28 @@
         logoRatio: 0.35,
         base64: false,
         width: 110,
-        height: null
+        height: null,
+        timeout: 15000
     };
+
+    var STYLE_ID = 'qr-helper-style';
+
+    function ensureStyles() {
+        if (document.getElementById(STYLE_ID)) {
+            return;
+        }
+        var style = document.createElement('style');
+        style.id = STYLE_ID;
+        style.textContent = [
+            '.qr-helper{position:relative;display:inline-block;}',
+            '.qr-helper-spinner{position:absolute;top:50%;left:50%;z-index:1;width:28px;height:28px;margin:-14px 0 0 -14px;border:3px solid rgba(44,62,80,.2);border-top-color:#2c3e50;border-radius:50%;animation:qr-helper-spin .8s linear infinite;}',
+            '.qr-helper-qr{display:block;opacity:0;transition:opacity .25s ease;}',
+            '.qr-helper-qr.qr-helper-ready{opacity:1;}',
+            '.qr-helper-error{display:flex;align-items:center;justify-content:center;padding:6px;box-sizing:border-box;background:#fff8f8;border:1px dashed #f5c6cb;border-radius:4px;color:#c82333;font-size:11px;text-align:center;}',
+            '@keyframes qr-helper-spin{to{transform:rotate(360deg);}}'
+        ].join('');
+        document.head.appendChild(style);
+    }
 
     function mergeOptions(options) {
         var result = {};
@@ -74,26 +94,31 @@
         var width = parseInt(o.width, 10) || 110;
         var height = parseInt(o.height, 10) || width;
 
+        ensureStyles();
+
         el.innerHTML = '';
+        el.classList.add('qr-helper');
         el.style.position = 'relative';
         el.style.display = el.style.display || 'inline-block';
 
+        var spinner = document.createElement('div');
+        spinner.className = 'qr-helper-spinner';
+        el.appendChild(spinner);
+
         var qr = document.createElement('img');
+        qr.className = 'qr-helper-qr';
         qr.alt = 'QR Code';
         qr.width = width;
         qr.height = height;
-
-        if (o.base64) {
-            dataUri(data, options, function (uri) {
-                qr.src = uri || imageUrl(data, options);
-            });
-        } else {
-            qr.src = imageUrl(data, options);
-        }
-
         el.appendChild(qr);
 
-        if (!o.base64 && o.logo !== false && o.logo) {
+        var timer = null;
+        var finished = false;
+
+        function showBadge() {
+            if (o.base64 || o.logo === false || !o.logo) {
+                return;
+            }
             var badge = document.createElement('img');
             var logoWidth = width * o.logoRatio;
             badge.src = o.logo;
@@ -107,6 +132,57 @@
             badge.style.padding = '2px';
             badge.style.borderRadius = '3px';
             el.appendChild(badge);
+        }
+
+        function done() {
+            if (finished) {
+                return;
+            }
+            finished = true;
+            if (timer) {
+                clearTimeout(timer);
+            }
+            if (spinner.parentNode) {
+                spinner.parentNode.removeChild(spinner);
+            }
+            qr.className = 'qr-helper-qr qr-helper-ready';
+            showBadge();
+        }
+
+        function fail() {
+            if (finished) {
+                return;
+            }
+            finished = true;
+            if (timer) {
+                clearTimeout(timer);
+            }
+            if (spinner.parentNode) {
+                spinner.parentNode.removeChild(spinner);
+            }
+            qr.style.display = 'none';
+            var err = document.createElement('div');
+            err.className = 'qr-helper-error';
+            err.style.width = width + 'px';
+            err.style.height = height + 'px';
+            err.textContent = 'QR gagal dimuat';
+            el.appendChild(err);
+        }
+
+        qr.onload = done;
+        qr.onerror = fail;
+
+        var timeout = parseInt(o.timeout, 10);
+        if (timeout > 0) {
+            timer = setTimeout(fail, timeout);
+        }
+
+        if (o.base64) {
+            dataUri(data, options, function (uri) {
+                qr.src = uri || imageUrl(data, options);
+            });
+        } else {
+            qr.src = imageUrl(data, options);
         }
 
         return el;

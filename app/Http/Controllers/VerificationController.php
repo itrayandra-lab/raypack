@@ -262,6 +262,40 @@ class VerificationController extends Controller
         }
         Fpdf::Ln(18);
 
+        if ($type === 'surat_jalan' && $sjSignoff && $sjSignoff->photo) {
+            $photoPath = Storage::disk('public')->path($sjSignoff->photo);
+
+            if (file_exists($photoPath)) {
+                $photoInfo = @getimagesize($photoPath);
+
+                if ($photoInfo) {
+                    if (Fpdf::GetY() > $pageH - 110) {
+                        Fpdf::AddPage('P', 'A4');
+                        if (file_exists($wmPath)) {
+                            Fpdf::Image($wmPath, ($pageW - 80) / 2, ($pageH - 50) / 2, 80, 50);
+                        }
+                    }
+
+                    Fpdf::SetFont('Arial', 'B', 9);
+                    Fpdf::Cell(0, 6, 'Foto ' . ($roleLabel ?? ucfirst($sjSignoff->role)), 0, 1, 'L');
+
+                    $maxW = 80;
+                    $maxH = 80;
+                    $ratio = $photoInfo[0] / max(1, $photoInfo[1]);
+                    $dispW = $maxW;
+                    $dispH = $dispW / $ratio;
+
+                    if ($dispH > $maxH) {
+                        $dispH = $maxH;
+                        $dispW = $dispH * $ratio;
+                    }
+
+                    Fpdf::Image($photoPath, $margin, Fpdf::GetY(), $dispW, $dispH);
+                    Fpdf::Ln($dispH + 4);
+                }
+            }
+        }
+
         // === SIGNATURE (right aligned, like batch print) ===
         $signatureUrl = null;
         $signerName = null;
@@ -321,13 +355,10 @@ class VerificationController extends Controller
             Fpdf::Cell($signW, 4, $signerRole, 0, 1, 'C');
         }
 
-        // Footer
-        $createdAt = $type === 'invoice' ? $invoice->signed_at : ($signoff?->created_at ?? $poSignoff?->created_at);
         Fpdf::Ln(4);
         Fpdf::SetFont('Arial', '', 7);
         Fpdf::SetTextColor(136, 136, 136);
-        $footerText = 'Tanda tangan digital ini tercatat dalam sistem pada ' . ($createdAt ? $createdAt->format('d F Y, H:i:s') : '-') . ' WIB';
-        Fpdf::Cell(0, 4, $footerText, 0, 1, 'L');
+        Fpdf::Cell(0, 4, 'Di cetak pada tanggal ' . now()->format('d M Y H:i:s') . ' WIB', 0, 1, 'L');
         Fpdf::SetTextColor(0, 0, 0);
 
         Fpdf::Output('I', 'Verifikasi_' . $code . '.pdf');

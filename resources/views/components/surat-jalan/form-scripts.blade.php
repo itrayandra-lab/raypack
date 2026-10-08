@@ -8,6 +8,7 @@
         sjManual: false,
         selectedProduct: null,
         targetRow: null,
+        submitting: false,
         editAddressId: @json($d ? $d->customer_address_id : null),
     };
 
@@ -190,7 +191,7 @@
 
         var actTd = $('<td>');
         if (SJ.isFg && p.product_id) {
-            actTd.append($('<button>').addClass('btn btn-info btn-xs btn-pilih-batch btn-batch-row').attr('title', 'Pilih Batch dari Gudang Produk Jadi').html('<i class="fa fa-cube"></i> Batch'));
+            actTd.append($('<button>').addClass('btn btn-info btn-xs btn-pilih-batch btn-batch-row').attr({ 'title': 'Fitur Batch belum release', 'disabled': true }).html('<i class="fa fa-lock"></i> Batch'));
         }
         actTd.append($('<button>').addClass('btn btn-danger btn-xs btn-remove-row').attr('title', 'Hapus').html('<i class="fa fa-trash"></i>'));
         tr.append(actTd);
@@ -284,7 +285,7 @@
             allowClear: true
         });
 
-        var lockAddProduct = (SJ.mode === 'create');
+        var lockAddProduct = true;
 
         if (lockAddProduct) {
             $('#product_select').prop('disabled', true);
@@ -329,12 +330,6 @@
                 .addClass('select2-container--disabled')
                 .attr('title', 'Fitur Tambah Produk belum release');
         }
-
-        @if($d && $d->po)
-            var $poSel = $('#po_id');
-            $poSel.append($('<option>').val(@json($d->po_id)).text(@json($d->po->po_number)));
-            $poSel.val(@json($d->po_id)).trigger('change');
-        @endif
 
         $('#delivery_date, #category_id, #customer_id').on('change', function () {
             refreshNumber();
@@ -656,7 +651,11 @@
             $('#batchModal').modal('hide');
         });
 
-        $('#form-surat-jalan').on('submit', function () {
+        $('#form-surat-jalan').on('submit', function (e) {
+            e.preventDefault();
+            if (SJ.submitting) return;
+            SJ.submitting = true;
+
             var items = [];
             $('#items-table tbody tr').each(function () {
                 var $tr = $(this);
@@ -679,6 +678,44 @@
                 .attr({ type: 'hidden', id: 'items_json', name: 'items_json' })
                 .val(JSON.stringify(items))
                 .appendTo('#form-surat-jalan');
+
+            var form = this;
+            var $btn = $(form).find('button[type="submit"]');
+            var btnHtml = $btn.html();
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+            $.ajax({
+                url: $(form).attr('action'),
+                type: 'POST',
+                data: new FormData(form),
+                processData: false,
+                contentType: false,
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                success: function (res) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil!',
+                        text: res.message || 'Data berhasil disimpan.',
+                        confirmButtonColor: '#28a745',
+                        allowOutsideClick: false
+                    }).then(function () {
+                        window.location.href = res.redirect_url || '{{ route('surat-jalan.index') }}';
+                    });
+                },
+                error: function (xhr) {
+                    SJ.submitting = false;
+                    $btn.prop('disabled', false).html(btnHtml);
+
+                    var message = 'Terjadi kesalahan.';
+                    if (xhr.responseJSON && xhr.responseJSON.errors) {
+                        message = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                    } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                        message = xhr.responseJSON.message;
+                    }
+
+                    Swal.fire({ icon: 'error', title: 'Gagal Menyimpan', text: message });
+                }
+            });
         });
 
         $(document).on('blur', '.item-qty', function () {
@@ -843,6 +880,12 @@
                 }
             });
         });
+
+        @if($d && $d->po)
+            var $poSel = $('#po_id');
+            $poSel.append($('<option>').val(@json($d->po_id)).text(@json($d->po->po_number)));
+            $poSel.val(@json($d->po_id)).trigger('change');
+        @endif
 
         syncFgColumn();
         syncAddressMode();
