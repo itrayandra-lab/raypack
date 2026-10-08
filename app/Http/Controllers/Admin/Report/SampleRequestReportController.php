@@ -169,10 +169,7 @@ class SampleRequestReportController extends Controller
         } else {
             $company = Company::find($companyId);
             if ($company && $company->code) {
-                $query->where(function ($q) use ($company) {
-                    $q->whereRaw('LEFT(no_request, 3) = ?', [$company->code])
-                      ->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
-                });
+                $query->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
             }
         }
 

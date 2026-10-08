@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\DeliveryNote;
 use App\Enums\SuratJalanCategory;
 use App\Fpdf\SuratJalanPrintFpdf;
 use App\Http\Controllers\Controller;
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\DeliveryNote;
@@ -208,6 +209,7 @@ class SuratJalanController extends Controller
     {
         $categories   = $this->getCategories();
         $customers    = Customer::orderBy('nama_customer')->get();
+        $companies    = Company::orderBy('nama')->get();
         $companyCode  = Auth::user()->company_code ?: 'LBF';
         $currentCategory = $categories[0] ?? null;
         $previewNumber = $this->resolveSjNumber(null, $currentCategory?->value, null);
@@ -216,7 +218,7 @@ class SuratJalanController extends Controller
 
         $uoms = Uom::orderBy('name')->get();
 
-        return view('pages.admin.surat_jalan.create', compact('categories', 'customers', 'companyCode', 'previewNumber', 'page', 'uoms'));
+        return view('pages.admin.surat_jalan.create', compact('categories', 'customers', 'companies', 'companyCode', 'previewNumber', 'page', 'uoms'));
     }
 
     private function formatNetto($value): string
@@ -248,6 +250,7 @@ class SuratJalanController extends Controller
         $request->validate([
             'delivery_date'       => 'required|date',
             'category_code'       => 'required|in:BB,FG,KMS,BRG',
+            'company_id'          => 'nullable|exists:m_company,id',
             'customer_id'         => 'nullable|exists:m_customer,id',
             'customer_address_id' => 'nullable|exists:m_address,id',
             'delivery_address'    => 'nullable|string',
@@ -296,6 +299,7 @@ class SuratJalanController extends Controller
                 $delivery = DeliveryNote::create([
                     'sj_no'               => $sjNo,
                     'order_number'        => $seq,
+                    'company_id'          => $request->company_id ?: null,
                     'po_id'               => $request->po_id,
                     'po_date'             => $poDate,
                     'category_code'       => $category->value,
@@ -377,12 +381,13 @@ class SuratJalanController extends Controller
     {
         $categories = $this->getCategories();
         $customers  = Customer::orderBy('nama_customer')->get();
+        $companies  = Company::orderBy('nama')->get();
         $delivery->load(['items', 'customer', 'po', 'customerAddress']);
         $page = 'Surat Jalan Pengiriman - Edit';
 
         $uoms = Uom::orderBy('name')->get();
 
-        return view('pages.admin.surat_jalan.edit', compact('delivery', 'categories', 'customers', 'page', 'uoms'));
+        return view('pages.admin.surat_jalan.edit', compact('delivery', 'categories', 'customers', 'companies', 'page', 'uoms'));
     }
 
     public function update(Request $request, DeliveryNote $delivery)
@@ -392,6 +397,7 @@ class SuratJalanController extends Controller
         $request->validate([
             'delivery_date'       => 'required|date',
             'category_code'       => 'required|in:BB,FG,KMS,BRG',
+            'company_id'          => 'nullable|exists:m_company,id',
             'customer_id'         => 'nullable|exists:m_customer,id',
             'customer_address_id' => 'nullable|exists:m_address,id',
             'delivery_address'    => 'nullable|string',
@@ -415,6 +421,7 @@ class SuratJalanController extends Controller
                 }
 
                 $delivery->update([
+                    'company_id'          => $request->company_id ?: null,
                     'po_id'               => $request->po_id,
                     'po_date'             => $poDate,
                     'category_code'       => $request->category_code,
@@ -487,7 +494,7 @@ class SuratJalanController extends Controller
 
     public function print(DeliveryNote $delivery)
     {
-        $delivery->load(['customer', 'po', 'sender', 'items.uom', 'customerAddress', 'signoffs.signedBy']);
+        $delivery->load(['customer', 'po', 'sender', 'items.uom', 'customerAddress', 'signoffs.signedBy', 'company']);
 
         $pdf = new SuratJalanPrintFpdf($delivery);
         $output = $pdf->build();

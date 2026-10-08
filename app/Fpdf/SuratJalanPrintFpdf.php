@@ -8,6 +8,7 @@ use Codedge\Fpdf\Fpdf\Fpdf;
 class SuratJalanPrintFpdf extends Fpdf
 {
     protected $delivery;
+    protected $company;
     protected $printableWidth;
     protected $pageHeight = 297;
     protected $lm = 10;
@@ -21,6 +22,23 @@ class SuratJalanPrintFpdf extends Fpdf
     {
         parent::__construct('P', 'mm', 'A4');
         $this->delivery = $delivery;
+        $this->company = $delivery->company ?? null;
+
+        $companyColor = ($this->company && $this->company->color) ? ltrim($this->company->color, '#') : '005496';
+        if (strlen($companyColor) === 3) {
+            $companyColor = $companyColor[0] . $companyColor[0] . $companyColor[1] . $companyColor[1] . $companyColor[2] . $companyColor[2];
+        }
+        $hexR = hexdec(substr($companyColor, 0, 2));
+        $hexG = hexdec(substr($companyColor, 2, 2));
+        $hexB = hexdec(substr($companyColor, 4, 2));
+        $this->blue = [$hexR, $hexG, $hexB];
+        // Warna perusahaan yang dicerahkan untuk background kartu Penerima
+        $this->lblue = [
+            (int) ($hexR + (255 - $hexR) * 0.7),
+            (int) ($hexG + (255 - $hexG) * 0.7),
+            (int) ($hexB + (255 - $hexB) * 0.7),
+        ];
+
         $this->SetMargins(10, 10, 10);
         $this->SetAutoPageBreak(true, 10);
         $this->AliasNbPages();
@@ -79,13 +97,13 @@ class SuratJalanPrintFpdf extends Fpdf
 
     protected function drawHeader()
     {
-        $logoPath = public_path('assets/logo.png');
+        $logoPath = $this->getLogoPath();
 
         $this->SetDrawColor(0, 0, 0);
         $this->SetLineWidth(0.4);
         $this->Line($this->lm, 33, 210 - $this->rm, 33);
 
-        if (file_exists($logoPath)) {
+        if ($logoPath && file_exists($logoPath)) {
             $this->Image($logoPath, $this->lm + 2, 10, 48);
         }
 
@@ -94,6 +112,19 @@ class SuratJalanPrintFpdf extends Fpdf
         $this->SetXY($this->lm + 55, 13);
         $this->Cell($this->printW - 55, 14, 'SURAT JALAN', 0, 1, 'R');
         $this->SetTextColor(0, 0, 0);
+    }
+
+    protected function getLogoPath(): ?string
+    {
+        if ($this->company && $this->company->logo_path) {
+            $companyLogo = storage_path('app/public/' . ltrim(str_replace('storage/', '', $this->company->logo_path), '/'));
+            if (file_exists($companyLogo)) {
+                return $companyLogo;
+            }
+        }
+
+        $fallback = public_path('assets/logo.png');
+        return file_exists($fallback) ? $fallback : null;
     }
 
     protected function drawInfoBox($sectionY)
