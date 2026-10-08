@@ -2,17 +2,12 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Storage;
-
 /**
  * QR Code surat jalan dengan logo di tengah (khusus surat jalan).
- * Hasil di-cache di storage/app/public/qr/sj/ agar tidak request
- * ulang ke API QR setiap dibuka.
+ * PNG dibuat on-the-fly, tidak disimpan ke storage.
  */
 class SuratJalanQrService
 {
-    protected string $disk = 'public';
-    protected string $dir = 'qr/sj';
     protected string $logoPath;
 
     public function __construct()
@@ -27,18 +22,10 @@ class SuratJalanQrService
     }
 
     /**
-     * Ambil (atau buat) file PNG QR ber-logo untuk satu URL.
-     * Return path relatif terhadap disk public, atau null bila gagal.
+     * Hasilkan PNG QR ber-logo untuk satu URL (binary), tanpa simpan file.
      */
-    public function imageFor(string $url, string $key): ?string
+    public function pngFor(string $url): ?string
     {
-        $safe = preg_replace('/[^A-Za-z0-9_-]/', '', $key);
-        $path = $this->dir . '/' . $safe . '.png';
-
-        if (Storage::disk($this->disk)->exists($path)) {
-            return $path;
-        }
-
         $qrContent = @file_get_contents(
             'https://api.qrserver.com/v1/create-qr-code/?size=500x500&ecc=M&data=' . urlencode($url)
         );
@@ -53,14 +40,12 @@ class SuratJalanQrService
 
         $this->overlayLogo($qrImage);
 
-        Storage::disk($this->disk)->makeDirectory($this->dir);
-        $tmp = tempnam(sys_get_temp_dir(), 'qrsj_') . '.png';
-        imagepng($qrImage, $tmp);
+        ob_start();
+        imagepng($qrImage);
+        $png = ob_get_clean();
         imagedestroy($qrImage);
-        Storage::disk($this->disk)->put($path, file_get_contents($tmp));
-        @unlink($tmp);
 
-        return $path;
+        return ($png === false || $png === '') ? null : $png;
     }
 
     protected function overlayLogo($qrImage): void

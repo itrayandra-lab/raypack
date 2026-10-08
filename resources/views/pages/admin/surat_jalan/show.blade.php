@@ -184,11 +184,7 @@
                     $soQc = $delivery->signoffFor('qc');
                     $soDriver = $delivery->signoffFor('driver');
                     $soPenerima = $delivery->signoffFor('penerima');
-                    $qrFor = fn($so) => $so && $so->verification_code ? route('public.surat-jalan.qr', $so->verification_code) : null;
-                    $qrUrl = $qrFor($soPenerima);
-                    $driverQrUrl = $qrFor($soDriver);
-                    $gudangQrUrl = $qrFor($soGudang);
-                    $qcQrUrl = $qrFor($soQc);
+                    $pengirimUrl = $soPengirim && $soPengirim->verification_code ? route('verification.verify', $soPengirim->verification_code) : null;
                     $shareUrl = $soPenerima ? route('public.surat-jalan.receive', $soPenerima->verification_code) : null;
                     $driverUrl = $soDriver ? route('public.surat-jalan.driver', $soDriver->verification_code) : null;
                     $gudangUrl = $soGudang ? route('public.surat-jalan.role-sign', ['role' => 'gudang', 'code' => $soGudang->verification_code]) : null;
@@ -205,8 +201,8 @@
                             <div class="panel panel-default" style="margin-bottom:0;">
                                 <div class="panel-heading" style="padding:6px;"><strong>Pengirim</strong></div>
                                 <div class="panel-body" style="min-height:170px;">
-                                    @if($qrUrl)
-                                    <img src="{{ $qrUrl }}" alt="QR Pengirim" width="110" height="110">
+                                    @if($pengirimUrl)
+                                    <div class="sj-qr" data-url="{{ $pengirimUrl }}" style="display:inline-block;"></div>
                                     @endif
                                     <div style="margin-top:6px; font-size:12px;">
                                         <strong>{{ $soPengirim ? $soPengirim->displayName() : ($delivery->sender ? $delivery->sender->name : '-') }}</strong><br>
@@ -221,14 +217,14 @@
                                 <div class="panel-heading" style="padding:6px;"><strong>Gudang</strong></div>
                                 <div class="panel-body" style="min-height:170px;">
                                     @if($soGudang?->isApproved())
-                                        @if($gudangQrUrl)<img src="{{ $gudangQrUrl }}" alt="QR Gudang" width="110" height="110">@endif
+                                        @if($gudangUrl)<div class="sj-qr" data-url="{{ $gudangUrl }}" style="display:inline-block;"></div>@endif
                                         <div style="margin-top:6px; font-size:12px;">
                                             <strong>{{ $gudangName }}</strong><br>
                                             <span class="text-muted">{{ $fmtTs($soGudang->signed_at) }}</span>
                                             @if($soGudang->employee_no)<br><span class="text-muted">NIK: {{ $soGudang->employee_no }}</span>@endif
                                         </div>
                                     @else
-                                        @if($gudangQrUrl)<img src="{{ $gudangQrUrl }}" alt="QR Gudang" width="110" height="110">@endif
+                                        @if($gudangUrl)<div class="sj-qr" data-url="{{ $gudangUrl }}" style="display:inline-block;"></div>@endif
                                         <div class="text-muted" style="font-size:12px;">Scan untuk tanda tangan<br>tanpa login</div>
                                         @can('edit surat jalan')
                                         <button type="button" class="btn btn-xs btn-success btn-open-sign" data-role="gudang" data-title="Gudang" style="margin-top:6px;">
@@ -253,14 +249,14 @@
                                 <div class="panel-heading" style="padding:6px;"><strong>QC</strong></div>
                                 <div class="panel-body" style="min-height:170px;">
                                     @if($soQc?->isApproved())
-                                        @if($qcQrUrl)<img src="{{ $qcQrUrl }}" alt="QR QC" width="110" height="110">@endif
+                                        @if($qcUrl)<div class="sj-qr" data-url="{{ $qcUrl }}" style="display:inline-block;"></div>@endif
                                         <div style="margin-top:6px; font-size:12px;">
                                             <strong>{{ $qcName }}</strong><br>
                                             <span class="text-muted">{{ $fmtTs($soQc->signed_at) }}</span>
                                             @if($soQc->employee_no)<br><span class="text-muted">NIK: {{ $soQc->employee_no }}</span>@endif
                                         </div>
                                     @else
-                                        @if($qcQrUrl)<img src="{{ $qcQrUrl }}" alt="QR QC" width="110" height="110">@endif
+                                        @if($qcUrl)<div class="sj-qr" data-url="{{ $qcUrl }}" style="display:inline-block;"></div>@endif
                                         <div class="text-muted" style="font-size:12px;">Scan untuk tanda tangan<br>tanpa login</div>
                                         @can('edit surat jalan')
                                         <button type="button" class="btn btn-xs btn-success btn-open-sign" data-role="qc" data-title="QC" style="margin-top:6px;">
@@ -287,15 +283,15 @@
                                     @if($soDriver?->isApproved())
                                         @if($soDriver->photo)
                                         <img src="{{ asset('storage/' . $soDriver->photo) }}" alt="Foto driver" style="max-width:100%; max-height:90px; border:1px solid #eee;">
-                                        @elseif($driverQrUrl)
-                                        <img src="{{ $driverQrUrl }}" alt="QR Driver" width="110" height="110">
+                                        @elseif($driverUrl)
+                                        <div class="sj-qr" data-url="{{ $driverUrl }}" style="display:inline-block;"></div>
                                         @endif
                                         <div style="margin-top:6px; font-size:12px;">
                                             <strong>{{ $soDriver->displayName() }}</strong><br>
                                             <span class="text-muted">{{ $fmtTs($soDriver->signed_at) }}</span>
                                         </div>
                                     @else
-                                        @if($driverQrUrl)<img src="{{ $driverQrUrl }}" alt="QR Driver" width="110" height="110">@endif
+                                        @if($driverUrl)<div class="sj-qr" data-url="{{ $driverUrl }}" style="display:inline-block;"></div>@endif
                                         <div class="text-muted" style="font-size:12px;">Scan untuk konfirmasi<br>tanpa login</div>
                                     @endif
                                     @if($driverUrl)
@@ -317,15 +313,15 @@
                                     @if($soPenerima?->isApproved())
                                         @if($soPenerima->sign_method === 'wet' && $soPenerima->photo)
                                         <img src="{{ asset('storage/' . $soPenerima->photo) }}" alt="TTD Penerima" style="max-width:100%; max-height:90px; border:1px solid #eee;">
-                                        @elseif($qrUrl)
-                                        <img src="{{ $qrUrl }}" alt="QR Penerima" width="110" height="110">
+                                        @elseif($shareUrl)
+                                        <div class="sj-qr" data-url="{{ $shareUrl }}" style="display:inline-block;"></div>
                                         @endif
                                         <div style="margin-top:6px; font-size:12px;">
                                             <strong>{{ $soPenerima->displayName() }}</strong><br>
                                             <span class="text-muted">{{ $fmtTs($soPenerima->signed_at) }}</span>
                                         </div>
                                     @else
-                                        @if($qrUrl)<img src="{{ $qrUrl }}" alt="QR Penerima" width="110" height="110">@endif
+                                        @if($shareUrl)<div class="sj-qr" data-url="{{ $shareUrl }}" style="display:inline-block;"></div>@endif
                                         <div class="text-muted" style="font-size:12px;">Scan untuk tanda tangan<br>tanpa login</div>
                                     @endif
                                     @if($shareUrl)
@@ -433,8 +429,15 @@
 @endpush
 
 @push('scripts')
+<script src="{{ asset('assets/js/qr-helper.js') }}"></script>
 <script>
 $(function () {
+    $('.sj-qr').each(function () {
+        var url = $(this).data('url');
+        if (!url) return;
+        QrHelper.render(this, url, { width: 110, base64: true });
+    });
+
     // Salin sharelink (driver / penerima)
     $('.btn-copy-sharelink').on('click', function () {
         var $input = $(this).closest('.input-group').find('.share-link-input');

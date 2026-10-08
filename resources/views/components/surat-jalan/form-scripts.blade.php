@@ -284,7 +284,13 @@
             allowClear: true
         });
 
-        $('#product_select').select2({
+        var lockAddProduct = (SJ.mode === 'create');
+
+        if (lockAddProduct) {
+            $('#product_select').prop('disabled', true);
+        }
+
+        var productSelectOptions = {
             placeholder: 'Cari / pilih produk...',
             allowClear: true,
             ajax: {
@@ -304,7 +310,25 @@
                 cache: true
             },
             minimumInputLength: 0
-        });
+        };
+
+        if (lockAddProduct) {
+            productSelectOptions.templateSelection = function () {
+                return $('<span><i class="fa fa-lock"></i> Belum Release</span>');
+            };
+        }
+
+        $('#product_select').select2(productSelectOptions);
+
+        if (lockAddProduct) {
+            $('#btn-add-product')
+                .prop('disabled', true)
+                .attr('title', 'Fitur Tambah Produk belum release')
+                .html('<i class="fa fa-lock"></i> Belum Release');
+            $('#product_select').next('.select2-container')
+                .addClass('select2-container--disabled')
+                .attr('title', 'Fitur Tambah Produk belum release');
+        }
 
         @if($d && $d->po)
             var $poSel = $('#po_id');

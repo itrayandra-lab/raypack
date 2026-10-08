@@ -131,9 +131,6 @@ Route::post('/s/sj/{code}/sign',  [SuratJalanController::class, 'publicSign'])->
 Route::get('/s/sjd/{code}',       [SuratJalanController::class, 'publicDriverPage'])->name('public.surat-jalan.driver');
 Route::post('/s/sjd/{code}/sign', [SuratJalanController::class, 'publicDriverSign'])->name('public.surat-jalan.driver-sign');
 
-# Public Surat Jalan: gambar QR ber-logo per peran
-Route::get('/s/qr/{code}.png', [SuratJalanController::class, 'qrImage'])->name('public.surat-jalan.qr');
-
 # Public Surat Jalan: tanda tangan Gudang / QC via QR masing-masing (tanpa login)
 Route::get('/s/sj-{role}/{code}',       [SuratJalanController::class, 'publicRolePage'])->name('public.surat-jalan.role-sign');
 Route::post('/s/sj-{role}/{code}/sign', [SuratJalanController::class, 'publicRoleSign'])->name('public.surat-jalan.role-sign-submit');

@@ -1216,28 +1216,6 @@ class SuratJalanController extends Controller
     }
 
     /**
-     * Gambar QR ber-logo untuk satu kode verifikasi (per peran).
-     * Dipakai di halaman web & PDF. QR tidak berubah setelah ditandatangani.
-     */
-    public function qrImage(string $code)
-    {
-        $signoff = $this->findSignoff($code);
-
-        $url = match ($signoff->role) {
-            'driver'         => route('public.surat-jalan.driver', $code),
-            'gudang', 'qc'   => route('public.surat-jalan.role-sign', ['role' => $signoff->role, 'code' => $code]),
-            default          => route('public.surat-jalan.receive', $code),
-        };
-
-        $path = (new \App\Services\SuratJalanQrService)->imageFor($url, $code);
-        if (!$path) {
-            abort(404);
-        }
-
-        return response()->file(Storage::disk('public')->path($path));
-    }
-
-    /**
      * Halaman publik tanda tangan Gudang / QC via QR masing-masing (tanpa login).
      * Validasi: nama + no karyawan harus cocok dengan database karyawan.
      */

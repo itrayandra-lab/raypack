@@ -293,9 +293,10 @@ class SuratJalanPrintFpdf extends Fpdf
             if (!$signoff || !$signoff->verification_code || !$url) {
                 return null;
             }
-            return $this->qrTempFromService($qrService, $url, $signoff->verification_code);
+            return $this->qrTempFromService($qrService, $url);
         };
 
+        $pengirimQrFile = $qrFor($soPengirim, $soPengirim ? route('verification.verify', $soPengirim->verification_code) : null);
         $qrFile = $qrFor($soPenerima, $soPenerima ? route('public.surat-jalan.receive', $soPenerima->verification_code) : null);
         $driverQrFile = $qrFor($soDriver, $soDriver ? route('public.surat-jalan.driver', $soDriver->verification_code) : null);
         $gudangQrFile = $qrFor($soGudang, $soGudang ? route('public.surat-jalan.role-sign', ['role' => 'gudang', 'code' => $soGudang->verification_code]) : null);
@@ -328,7 +329,7 @@ class SuratJalanPrintFpdf extends Fpdf
                 'title' => 'Pengirim',
                 'name'  => $cleanName($soPengirim ? $soPengirim->displayName() : ($delivery->sender?->name ?? '')),
                 'at'    => $fmtTs($soPengirim?->signed_at),
-                'img'   => $qrFile,
+                'img'   => $pengirimQrFile,
             ],
             [
                 'title' => 'Gudang',
@@ -398,22 +399,21 @@ class SuratJalanPrintFpdf extends Fpdf
         }
         $this->Ln(6);
 
-        foreach ([$qrFile, $driverQrFile, $gudangQrFile, $qcQrFile] as $f) {
+        foreach ([$pengirimQrFile, $qrFile, $driverQrFile, $gudangQrFile, $qcQrFile] as $f) {
             if ($f && file_exists($f)) {
                 @unlink($f);
             }
         }
     }
 
-    protected function qrTempFromService(\App\Services\SuratJalanQrService $qrService, string $url, string $key): ?string
+    protected function qrTempFromService(\App\Services\SuratJalanQrService $qrService, string $url): ?string
     {
-        $rel = $qrService->imageFor($url, $key);
-        if (!$rel) {
+        $png = $qrService->pngFor($url);
+        if (!$png) {
             return null;
         }
-        // Salin ke temp agar file cache tidak terhapus setelah dipakai
         $tmp = tempnam(sys_get_temp_dir(), 'qr_sj_') . '.png';
-        @copy(\Illuminate\Support\Facades\Storage::disk('public')->path($rel), $tmp);
+        @file_put_contents($tmp, $png);
         return file_exists($tmp) ? $tmp : null;
     }
 
