@@ -468,39 +468,7 @@ class InvoicePrintFpdf extends Fpdf
 
     protected function generateQrTempFile(string $url): ?string
     {
-        try {
-            $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=' . urlencode($url);
-            $qrContent = @file_get_contents($qrApiUrl);
-            if (!$qrContent) return null;
-
-            $qrImage = imagecreatefromstring($qrContent);
-            if (!$qrImage) return null;
-
-            $logoPath = public_path('assets/logo.png');
-            if (file_exists($logoPath)) {
-                $logo = imagecreatefrompng($logoPath);
-                $qrW = imagesx($qrImage);
-                $qrH = imagesy($qrImage);
-                $logoW = imagesx($logo);
-                $logoH = imagesy($logo);
-                $logoQrW = (int)($qrW / 5);
-                $scale = $logoQrW / $logoW;
-                $logoQrH = (int)($logoH * $scale);
-                $fromW = (int)(($qrW - $logoQrW) / 2);
-                $fromH = (int)(($qrH - $logoQrH) / 2);
-                $white = imagecolorallocate($qrImage, 255, 255, 255);
-                imagefilledrectangle($qrImage, $fromW - 5, $fromH - 5, $fromW + $logoQrW + 5, $fromH + $logoQrH + 5, $white);
-                imagecopyresampled($qrImage, $logo, $fromW, $fromH, 0, 0, $logoQrW, $logoQrH, $logoW, $logoH);
-                imagedestroy($logo);
-            }
-
-            $tmpFile = tempnam(sys_get_temp_dir(), 'qr_inv_') . '.png';
-            imagepng($qrImage, $tmpFile);
-            imagedestroy($qrImage);
-
-            return $tmpFile;
-        } catch (\Exception $e) {
-            return null;
-        }
+        // size kecil (20mm di print), logo kecil + ecc H supaya tetap ter-scan
+        return qr_generate_temp_file($url, ['size' => 400, 'ecc' => 'H', 'logo_ratio' => 0.25]);
     }
 }

@@ -124,6 +124,14 @@
                         <input type="text" id="filter-search" class="form-control" placeholder="Cari No. SJ / Customer / Penerima...">
                     </div>
                     <div class="form-group">
+                        <select id="filter-company" class="form-control" style="min-width:190px;">
+                            <option value="">-- Semua Company --</option>
+                            @foreach($companies as $company)
+                            <option value="{{ $company->id }}"{{ request('company_id') == $company->id ? ' selected' : '' }}>{{ $company->nama }}{{ $company->code ? ' (' . $company->code . ')' : '' }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <select id="filter-category" class="form-control">
                             <option value="">-- Semua Kategori --</option>
                             @foreach($categories as $cat)
@@ -270,6 +278,7 @@ $(function () {
             data: function (d) {
                 d.status = currentStatusFilter;
                 d.category_code = $('#filter-category').val();
+                d.company_id = $('#filter-company').val();
                 d.date_from = $('#filter-date-from').val();
                 d.date_to = $('#filter-date-to').val();
             }
@@ -296,6 +305,15 @@ $(function () {
         }
     });
 
+    // Filter Company (searchable)
+    if ($.fn.select2) {
+        $('#filter-company').select2({
+            placeholder: '-- Semua Company --',
+            allowClear: true,
+            width: 'resolve'
+        });
+    }
+
     $('#sj-filter-form').on('submit', function (e) {
         e.preventDefault();
     });
@@ -309,13 +327,14 @@ $(function () {
         }, 400);
     });
 
-    $('#filter-category, #filter-date-from, #filter-date-to').on('change', function () {
+    $('#filter-category, #filter-company, #filter-date-from, #filter-date-to').on('change', function () {
         table.ajax.reload();
     });
 
     $('#filter-reset').on('click', function () {
         $('#filter-search').val('');
         $('#filter-category').val('');
+        $('#filter-company').val('').trigger('change.select2');
         $('#filter-date-from').val('');
         $('#filter-date-to').val('');
         table.search('');

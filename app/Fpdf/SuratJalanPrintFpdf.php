@@ -323,7 +323,7 @@ class SuratJalanPrintFpdf extends Fpdf
             if (!$signoff || !$signoff->verification_code || !$url) {
                 return null;
             }
-            return qr_temp_file($url, ['size' => 500, 'ecc' => 'M']);
+            return qr_generate_temp_file($url, ['size' => 500, 'ecc' => 'M']);
         };
 
         $pengirimQrFile = $qrFor($soPengirim, $soPengirim ? route('verification.verify', $soPengirim->verification_code) : null);

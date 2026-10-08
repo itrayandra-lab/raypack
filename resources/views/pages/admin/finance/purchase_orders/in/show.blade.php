@@ -1,5 +1,18 @@
 @extends('layouts.admin.app')
 @section('title', 'View Purchase Order Internal')
+@php
+    // QR lokal (QRGenerateHelper) — tanpa CDN/API remote
+    $qrOpts = ['size' => 300, 'ecc' => 'M', 'logo_ratio' => 0.2];
+    $poQrMap = [];
+    foreach ($purchaseOrder->signoffs as $poSo) {
+        if ($poSo->verification_code) {
+            $poQrMap[$poSo->verification_code] = qr_generate_data_uri(
+                route('verification.verify', $poSo->verification_code),
+                $qrOpts
+            ) ?: '';
+        }
+    }
+@endphp
 @section('content')
 
 <div class="row">
@@ -579,7 +592,7 @@
                                         <div class="qr-signoff-box"
                                              data-code="{{ $financeSignoff->verification_code }}"
                                              style="display:inline-block; padding:6px; border:2px solid #ddd; border-radius:4px; background:white; cursor:pointer;"
-                                             title="Klik untuk lihat detail"></div>
+                                             title="Klik untuk lihat detail">{!! $poQrMap[$financeSignoff->verification_code] ? '<img src="' . $poQrMap[$financeSignoff->verification_code] . '" alt="QR" width="100" height="100">' : '' !!}</div>
                                         <div style="margin-top:8px;">
                                             <strong>{{ $financeSignoff->signedBy->name ?? '-' }}</strong><br>
                                             <small class="text-muted">{{ $financeSignoff->signedBy->division_name ?? '' }}</small><br>
@@ -611,7 +624,7 @@
                                         <div class="qr-signoff-box"
                                              data-code="{{ $customerSignoff->verification_code }}"
                                              style="display:inline-block; padding:6px; border:2px solid #ddd; border-radius:4px; background:white; cursor:pointer;"
-                                             title="Klik untuk lihat detail"></div>
+                                             title="Klik untuk lihat detail">{!! $poQrMap[$customerSignoff->verification_code] ? '<img src="' . $poQrMap[$customerSignoff->verification_code] . '" alt="QR" width="100" height="100">' : '' !!}</div>
                                         <div style="margin-top:8px;">
                                             <strong>{{ $customerSignoff->signed_name ?? '-' }}</strong><br>
                                             <small class="text-muted">{{ $customerSignoff->signed_at->format('d/m/Y H:i') }}</small>
@@ -1157,30 +1170,11 @@
     }
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script>
-// Generate QR untuk setiap signoff yang sudah approved
-$(document).ready(function() {
-    $('.qr-signoff-box').each(function() {
-        const el   = this;
-        const code = $(this).data('code');
-        const url  = window.location.origin + '/verify/' + code;
-
-        new QRCode(el, { text: url, width: 100, height: 100, correctLevel: QRCode.CorrectLevel.M });
-
-        setTimeout(function() {
-            const img = document.createElement('img');
-            img.src = '/assets/logo.png';
-            img.style.cssText = 'position: absolute; width: 32px; height: 20px; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 3px; border-radius: 2px;';
-            el.style.position = 'relative';
-            el.appendChild(img);
-        }, 100);
-    });
-
-    $(document).on('click', '.qr-signoff-box', function() {
-        const code = $(this).data('code');
-        window.open('/verify/' + code, '_blank');
-    });
+// QR sudah digenerate server-side (QRGenerateHelper) — tanpa CDN/API remote
+$(document).on('click', '.qr-signoff-box', function() {
+    const code = $(this).data('code');
+    window.open('/verify/' + code, '_blank');
 });
 
 // PO Signoff

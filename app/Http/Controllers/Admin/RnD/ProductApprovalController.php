@@ -548,7 +548,11 @@ class ProductApprovalController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => 'Berhasil menandatangani approval',
-                    'verification_code' => $signoff->verification_code
+                    'verification_code' => $signoff->verification_code,
+                    'qr_data_uri' => qr_generate_data_uri(
+                        route('verification.verify', $signoff->verification_code),
+                        ['size' => 440, 'ecc' => 'M', 'logo_ratio' => 0.2]
+                    ),
                 ]);
             } elseif ($action === 'reject') {
                 if (!$note) {

@@ -76,7 +76,7 @@ class SuratJalanController extends Controller
             }
 
             $query = DeliveryNote::select('t_delivery_note.*')
-                ->with(['customer', 'po'])
+                ->with(['customer', 'po', 'company'])
                 ->withCount('items')
                 ->orderByDesc('t_delivery_note.id');
 
@@ -85,6 +85,9 @@ class SuratJalanController extends Controller
             }
             if ($request->filled('category_code')) {
                 $query->where('category_code', $request->category_code);
+            }
+            if ($request->filled('company_id')) {
+                $query->where('t_delivery_note.company_id', $request->company_id);
             }
             if ($request->filled('date_from')) {
                 $query->whereDate('delivery_date', '>=', $request->date_from);
@@ -96,7 +99,17 @@ class SuratJalanController extends Controller
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('sj_info', function ($row) {
-                    return '
+                    $company = $row->company;
+                    $companyLine = '';
+                    if ($company) {
+                        $color = $company->color ? '#' . ltrim($company->color, '#') : null;
+                        $companyLine = '<div><i class="fa fa-building-o text-muted"></i> '
+                            . '<span style="font-weight:600;' . ($color ? 'color:' . e($color) . ';' : '') . '">' . e($company->nama) . '</span>'
+                            . ($company->code ? ' <span class="text-muted">(' . e($company->code) . ')</span>' : '')
+                            . '</div>';
+                    }
+
+                    return $companyLine . '
                         <div class="font-weight-bold">' . e($row->sj_no) . '</div>
                         <div class="text-muted"><i class="fa fa-calendar"></i> ' . ($row->delivery_date ? $row->delivery_date->format('d/m/Y') : '-') . '</div>
                         <div class="text-muted"><i class="fa fa-tag"></i> ' . e($row->category_label) . '</div>
@@ -106,7 +119,11 @@ class SuratJalanController extends Controller
                     $query->where(function ($q) use ($keyword) {
                         $q->where('sj_no', 'like', "%{$keyword}%")
                           ->orWhere('receiver_name', 'like', "%{$keyword}%")
-                          ->orWhereHas('customer', fn($cq) => $cq->where('nama_customer', 'like', "%{$keyword}%"));
+                          ->orWhereHas('customer', fn($cq) => $cq->where('nama_customer', 'like', "%{$keyword}%"))
+                          ->orWhereHas('company', function ($cq) use ($keyword) {
+                              $cq->where('nama', 'like', "%{$keyword}%")
+                                 ->orWhere('code', 'like', "%{$keyword}%");
+                          });
                     });
                 })
                 ->addColumn('po_info', function ($row) {
@@ -185,10 +202,11 @@ class SuratJalanController extends Controller
         }
 
         $categories = $this->getCategories();
+        $companies = Company::orderBy('nama')->get();
         $statusCounts = $this->getStatusCounts();
         $page = 'Surat Jalan Pengiriman';
 
-        return view('pages.admin.surat_jalan.index', compact('categories', 'page', 'statusCounts'));
+        return view('pages.admin.surat_jalan.index', compact('categories', 'companies', 'page', 'statusCounts'));
     }
 
     public function getStatusCounts(): array
