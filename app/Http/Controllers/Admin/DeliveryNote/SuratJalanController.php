@@ -1325,6 +1325,7 @@ class SuratJalanController extends Controller
         $request->validate([
             'driver_name' => 'required|string|max:255',
             'photo'       => 'nullable|image|mimes:jpeg,jpg,png,webp|max:2048',
+            'agree'       => 'accepted',
         ]);
 
         $photoPath = null;

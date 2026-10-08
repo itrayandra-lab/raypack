@@ -104,7 +104,7 @@ class SuratJalanPrintFpdf extends Fpdf
         $this->Line($this->lm, 33, 210 - $this->rm, 33);
 
         if ($logoPath && file_exists($logoPath)) {
-            $this->Image($logoPath, $this->lm + 2, 10, 48);
+            $this->Image($logoPath, $this->lm + 2, 10, 36);
         }
 
         $this->SetTextColor(...$this->blue);
