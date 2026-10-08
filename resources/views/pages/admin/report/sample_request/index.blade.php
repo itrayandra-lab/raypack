@@ -54,6 +54,15 @@
                                 </select>
                             </div>
                             <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Pembuat Sample</label>
+                                <select id="filter-creator" class="form-control input-sm select2-filter" style="width:100%">
+                                    <option value="all">Semua Pembuat</option>
+                                    @foreach($creators as $creator)
+                                        <option value="{{ $creator->id }}">{{ $creator->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-2">
                                 <label class="control-label" style="font-size:11px;">Dari Tanggal</label>
                                 <input type="date" id="filter-start" class="form-control input-sm">
                             </div>
@@ -103,6 +112,7 @@
                                 <th>Customer</th>
                                 <th>Brand</th>
                                 <th>Kategori</th>
+                                <th>Dibuat Oleh</th>
                                 <th>Status</th>
                                 <th>Tanggal</th>
                             </tr>
@@ -246,6 +256,8 @@
 <script>
 $(document).ready(function() {
 
+    $('.select2-filter').select2({ placeholder: 'Cari Pembuat Sample', allowClear: true });
+
     const year = new Date().getFullYear();
     $('#filter-start').val(year + '-01-01');
     $('#filter-end').val(year + '-06-30');
@@ -260,6 +272,7 @@ $(document).ready(function() {
                 d.company_id  = $('#filter-company').val();
                 d.request_type = $('#filter-type').val();
                 d.status      = $('#filter-status').val();
+                d.creator_id  = $('#filter-creator').val();
                 d.start_date  = $('#filter-start').val();
                 d.end_date    = $('#filter-end').val();
             }
@@ -271,10 +284,11 @@ $(document).ready(function() {
             { data: 'customer_name', name: 'customer_name', orderable: false },
             { data: 'brand_name',    name: 'brand_name', orderable: false },
             { data: 'category_name', name: 'category_name', orderable: false },
+            { data: 'creator_name',  name: 'creator_name', orderable: false },
             { data: 'status_badge',  name: 'status', orderable: false },
             { data: 'created_date',  name: 'created_at' },
         ],
-        order: [[7, 'desc']],
+        order: [[8, 'desc']],
         pageLength: 25,
         language: { processing: "Memuat...", zeroRecords: "Tidak ada data", emptyTable: "Tidak ada data" }
     });
@@ -401,6 +415,7 @@ $(document).ready(function() {
             company_id:   $('#filter-company').val(),
             request_type: $('#filter-type').val(),
             status:       $('#filter-status').val(),
+            creator_id:   $('#filter-creator').val(),
             start_date:   $('#filter-start').val(),
             end_date:     $('#filter-end').val(),
         };
@@ -587,6 +602,7 @@ $(document).ready(function() {
     $('#btn-reset').on('click', function() {
         const y = new Date().getFullYear();
         $('#filter-status').val('all');
+        $('#filter-creator').val('all').trigger('change');
         $('#filter-start').val(y + '-01-01');
         $('#filter-end').val(y + '-06-30');
         if ($('#view-chart').is(':visible')) loadCharts();
@@ -603,6 +619,7 @@ $(document).ready(function() {
         params.set('company_id', $('#filter-company').val());
         params.set('request_type', $('#filter-type').val());
         params.set('status', $('#filter-status').val());
+        params.set('creator_id', $('#filter-creator').val());
         if (s) params.set('start_date', s);
         if (e) params.set('end_date', e);
         window.location.href = "{{ route('report.sample-request.export-excel') }}?" + params.toString();

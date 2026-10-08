@@ -41,6 +41,12 @@ class SampleRequestReportController extends Controller
                 ->addColumn('customer_name', fn($r) => $r->customer?->full_name ?? '-')
                 ->addColumn('brand_name',    fn($r) => $r->brand?->brand_name ?? '-')
                 ->addColumn('category_name', fn($r) => $r->category?->category_name ?? '-')
+                ->addColumn('creator_name',  fn($r) => $r->creator?->name ?? '-')
+                ->filterColumn('creator_name', function ($query, $keyword) {
+                    $query->whereHas('creator', function ($q) use ($keyword) {
+                        $q->where('name', 'like', "%{$keyword}%");
+                    });
+                })
                 ->addColumn('status_badge',  function ($r) {
                     $colors = ['new'=>'badge-info','pending'=>'badge-warning','release'=>'badge-success','reject'=>'badge-danger','cancel'=>'badge-secondary','hold'=>'badge-primary'];
                     $labels = ['new'=>'Baru','pending'=>'Menunggu Review','release'=>'Disetujui','reject'=>'Ditolak','cancel'=>'Dibatalkan','hold'=>'Hold'];
@@ -77,8 +83,12 @@ class SampleRequestReportController extends Controller
 
         $companies = $userCompanies;
 
+        $creators = \App\Models\User::whereIn('id', SampleRequest::select('created_by')->distinct()->pluck('created_by'))
+            ->orderBy('name')
+            ->get();
+
         $page = 'Report Sample Request';
-        return view('pages.admin.report.sample_request.index', compact('page', 'companies', 'activeCompanyId', 'hasMultipleCompanies', 'isExcludedRole'));
+        return view('pages.admin.report.sample_request.index', compact('page', 'companies', 'activeCompanyId', 'hasMultipleCompanies', 'isExcludedRole', 'creators'));
     }
 
     private function monthlyData(Request $request)
@@ -173,6 +183,9 @@ class SampleRequestReportController extends Controller
 
         if ($request->filled('status') && $request->status !== 'all') {
             $query->where('status', $request->status);
+        }
+        if ($request->filled('creator_id') && $request->creator_id !== 'all') {
+            $query->where('created_by', $request->creator_id);
         }
         if ($request->filled('start_date')) {
             $query->whereDate('created_at', '>=', $request->start_date);
