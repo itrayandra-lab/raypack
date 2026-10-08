@@ -45,6 +45,7 @@ if (!function_exists('skin_types')) {
             'Dry',
             'Oily',
             'All Skin Type',
+            'Sensitif'
         ];
     }
 }
