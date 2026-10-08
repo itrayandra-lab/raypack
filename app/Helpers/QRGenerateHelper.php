@@ -109,14 +109,14 @@ class QRGenerateHelper
             // Logo TIDAK dipakai oleh endroid: punchout-nya menghasilkan piksel
             // transparan yang ter-render hitam di PDF. Overlay logo dilakukan
             // sendiri di overlayLogo() dengan latar putih solid (opaque).
-            return (new Builder())->build(
-                data: $data,
-                errorCorrectionLevel: self::ecc($options['ecc']),
-                size: max(50, min(2000, (int) $options['size'])),
-                margin: max(0, (int) $options['margin']),
-                foregroundColor: self::color($options['color_dark']),
-                backgroundColor: self::color($options['color_light']),
-            );
+            return (new Builder())
+                ->data($data)
+                ->errorCorrectionLevel(self::ecc($options['ecc']))
+                ->size(max(50, min(2000, (int) $options['size'])))
+                ->margin(max(0, (int) $options['margin']))
+                ->foregroundColor(self::color($options['color_dark']))
+                ->backgroundColor(self::color($options['color_light']))
+                ->build();
         } catch (\Throwable $e) {
             report($e);
             return null;
