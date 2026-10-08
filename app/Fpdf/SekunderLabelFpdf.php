@@ -120,7 +120,7 @@ class SekunderLabelFpdf extends Fpdf
         $this->SetXY($x0, $row6y);
         $this->Cell($cw, $rh, 'Kadaluarsa', 0, 0, 'L');
         $this->Line($x0 + $cw, $row6y, $x0 + $cw, $row6y + $rh);
-        $expDateStr = $expDate ? date('m/y', strtotime($expDate)) : '-';
+        $expDateStr = $expDate ? date('my', strtotime($expDate)) : '-';
         $this->SetFont('Helvetica', '', 8);
         $this->SetXY($x0 + $cw, $row6y);
         $this->Cell($cw, $rh, $expDateStr, 0, 0, 'L');

@@ -166,7 +166,7 @@
             $netto = $prod?->netto ?? 0;
             $nettoFmt = $netto ? ((float)$netto == (int)$netto ? number_format((float)$netto, 0, ',', '.') : rtrim(rtrim(number_format((float)$netto, 3, ',', '.'), '0'), ',')) : null;
             $expDate = $pi?->expired_date ?? null;
-            $expStr = $expDate ? date('m/y', strtotime($expDate)) : '-';
+            $expStr = $expDate ? date('my', strtotime($expDate)) : '-';
             $productLabel = trim(($brand->brand_name ?? '') . ' ' . ($product->name ?? $box->nama_produk));
         @endphp
 

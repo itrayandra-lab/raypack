@@ -33,7 +33,7 @@
                     </tr>
                     <tr>
                         <th>Netto / Expired</th>
-                        <td>{{ $nettoFmt }}{{ $prod?->uom?->symbol ?? '' }} / {{ $item->expired_date ?? '-' }}</td>
+                        <td>{{ $nettoFmt }}{{ $prod?->uom?->symbol ?? '' }} / {{ $item->expired_date ? date('my', strtotime($item->expired_date)) : '-' }}</td>
                         <th>Qty Dikerjakan</th>
                         <td><strong>{{ number_format($sekunder?->qty_dikerjakan ?? 0, 0, ',', '.') }}</strong> pcs (per dus: {{ number_format($sekunder?->qty_per_dus ?? 0, 0, ',', '.') }})</td>
                     </tr>
