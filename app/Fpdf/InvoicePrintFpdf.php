@@ -344,6 +344,27 @@ class InvoicePrintFpdf extends Fpdf
         $this->MultiCell($sumW, 4, 'Harap kirimkan bukti pembayaran ke email: ' . $paymentEmail, 0, 'L');
 
         $this->SetTextColor(0, 0, 0);
+
+        // Keterangan proforma yang sudah digabung ke FINAL / FINAL yang mencakup proforma
+        $proformaNotes = [];
+        if ($invoice->type === 'PROFORMA' && $invoice->closed_at) {
+            $finalNo = $invoice->finalInvoice ? $invoice->finalInvoice->invoice_no : '-';
+            $proformaNotes[] = 'Proforma ini telah ditutup dan sisa tagihannya sudah digabung ke Invoice Final ' . $finalNo . '.';
+        }
+        if ($invoice->type === 'FINAL') {
+            $closedProformas = \App\Models\Invoice::where('final_invoice_id', $invoice->id)->pluck('invoice_no');
+            if ($closedProformas->isNotEmpty()) {
+                $proformaNotes[] = 'Invoice Final ini sudah mencakup sisa tagihan dari Proforma: ' . $closedProformas->implode(', ') . '.';
+            }
+        }
+        if (!empty($proformaNotes)) {
+            $noteY = $this->GetY() + 1;
+            $this->SetXY($sumX, $noteY);
+            $this->SetFont('Arial', 'I', 7);
+            $this->SetTextColor(90, 90, 90);
+            $this->MultiCell($sumW, 4, implode(' ', $proformaNotes), 0, 'L');
+        }
+
         if ($invoice->notes) {
             $noteY = max($this->GetY() + 1, $sy + 9);
             $this->SetXY($sumX, $noteY);

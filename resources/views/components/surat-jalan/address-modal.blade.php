@@ -32,8 +32,9 @@
                         <textarea class="form-control" id="addr_address" name="address" rows="3"
                                   placeholder="Alamat lengkap pengiriman" required></textarea>
                     </div>
-                    <div class="checkbox">
-                        <label><input type="checkbox" id="addr_is_primary" name="is_primary" value="1"> Jadikan alamat utama</label>
+                    <div class="checkbox checkbox-success">
+                        <input type="checkbox" id="addr_is_primary" name="is_primary" value="1">
+                        <label for="addr_is_primary">Jadikan alamat utama</label>
                     </div>
                 </div>
                 <div class="modal-footer">

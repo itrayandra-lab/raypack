@@ -147,3 +147,10 @@
 ## REPORT PURCHASING
 96. `view report purchasing` — Akses menu Report Purchasing (analisis procurement): list header & list item, grafik (tren nominal, top barang, top supplier, top BB), filter supplier/item nama (index & export)
 97. `export report purchasing` — Export/download data Report Purchasing (Export Excel: Daftar PO, Top Barang, Top Supplier, Top Bahan Baku)
+
+## SURAT JALAN (Universal)
+98. `view surat jalan` — akses halaman daftar & detail (show), pencarian PO/produk, generate nomor, daftar alamat customer, data batch & produksi
+99. `create surat jalan` — membuat surat jalan baru (create & store) + tambah stok FG dari form
+100. `edit surat jalan` — edit/update surat jalan, tanda tangan internal Gudang/QC, ubah status manual (Tunda/Batalkan/Aktifkan Lagi)
+101. `delete surat jalan` — menghapus surat jalan (tombol Hapus di daftar)
+102. `print surat jalan` — cetak/print PDF surat jalan

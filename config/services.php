@@ -36,4 +36,11 @@ return [
         'redirect'      => env('APP_URL') . '/auth/google/callback',
     ],
 
+    'image_compression' => [
+        'url'     => env('IMAGE_COMPRESSION_URL', 'https://compression.raycorp.cloud/api/compress/image'),
+        'key'     => env('IMAGE_COMPRESSION_KEY'),
+        'quality' => env('IMAGE_COMPRESSION_QUALITY', '10'),
+        'format'  => env('IMAGE_COMPRESSION_FORMAT', 'webp'),
+    ],
+
 ];

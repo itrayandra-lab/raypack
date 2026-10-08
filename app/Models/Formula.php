@@ -31,13 +31,15 @@ class Formula extends Model
         'status',
         'notes',
         'created_by',
-        'updated_by'
+        'updated_by',
+        'is_innovation'
     ];
 
     protected $casts = [
         'trial_date' => 'date',
         'netto' => 'decimal:3',
-        'total_percentage' => 'decimal:4'
+        'total_percentage' => 'decimal:4',
+        'is_innovation' => 'boolean'
     ];
 
     public function sampleRequest()

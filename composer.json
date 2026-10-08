@@ -42,6 +42,7 @@
             "app/Helpers/CodeHelper.php",
             "app/Helpers/EnumHelper.php",
             "app/Helpers/EmailHelper.php",
+            "app/Helpers/QrHelper.php",
             "app/Helpers/warehouse_helpers.php"
         ]
     },

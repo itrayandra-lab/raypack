@@ -244,8 +244,36 @@
                             </th>
                         </tr>
                     </tfoot>
-                </table>
+                    </table>
             </div>
+
+            @if($invoice->type === 'PROFORMA' && $invoice->closed_at)
+                <div class="alert" style="margin-top:10px;background:#f5f5f5;border:1px solid #ddd;border-left:4px solid #999;color:#444;">
+                    <i class="fa fa-info-circle"></i>
+                    Proforma ini sudah ditutup pada {{ \Carbon\Carbon::parse($invoice->closed_at)->locale('id')->translatedFormat('d F Y') }}.
+                    Sisa tagihan yang belum dibayar sudah digabungkan ke invoice FINAL
+                    @if($invoice->finalInvoice)
+                        <a href="{{ route('invoices.show', $invoice->finalInvoice->id) }}"><strong>{{ $invoice->finalInvoice->invoice_no }}</strong></a>.
+                    @else
+                        terkait.
+                    @endif
+                </div>
+            @endif
+
+            @if($invoice->type === 'FINAL')
+                @php
+                    $closedProformas = \App\Models\Invoice::where('final_invoice_id', $invoice->id)->get();
+                @endphp
+                @if($closedProformas->isNotEmpty())
+                    <div class="alert" style="margin-top:10px;background:#f5f5f5;border:1px solid #ddd;border-left:4px solid #999;color:#444;">
+                        <i class="fa fa-info-circle"></i>
+                        Invoice FINAL ini sudah mencakup sisa tagihan dari proforma:
+                        @foreach($closedProformas as $cp)
+                            <a href="{{ route('invoices.show', $cp->id) }}"><strong>{{ $cp->invoice_no }}</strong></a>{{ !$loop->last ? ', ' : '' }}
+                        @endforeach
+                    </div>
+                @endif
+            @endif
         </div>
     </div>
 
@@ -460,8 +488,8 @@
                         <input type="number" name="amount_paid" class="form-control" value="{{ $actualUnpaid }}" required>
                     </div>
                     <div class="form-group">
-                        <label>File Bukti (JPG/PNG/PDF) <span class="text-danger">*</span></label>
-                        <input type="file" name="evidence_file" class="form-control" required>
+                        <label>File Bukti (JPG/PNG/PDF) <small class="text-muted">(opsional)</small></label>
+                        <input type="file" name="evidence_file" class="form-control">
                     </div>
                     <div class="form-group">
                         <label>Notes</label>

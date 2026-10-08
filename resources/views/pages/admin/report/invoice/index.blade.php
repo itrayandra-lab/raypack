@@ -51,6 +51,7 @@
                                     <option value="lunas">Lunas</option>
                                     <option value="sebagian">Sebagian</option>
                                     <option value="belum">Belum Bayar</option>
+                                    <option value="closed">Sudah Ditagihkan di FINAL</option>
                                 </select>
                             </div>
                             <div class="col-md-2">
@@ -338,6 +339,10 @@
 @endpush
 
 @push('scripts')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css" />
+<script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+<script src="{{ asset('js/driver-report-tour.js') }}"></script>
+<script>initReportTour('invoice', 'invoice_report_tour_seen');</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
@@ -590,6 +595,7 @@ function toggleRekapDetail(tr) {
         lunas:    { label: 'Lunas',       color: '#2ecc71' },
         sebagian: { label: 'Sebagian',    color: '#f39c12' },
         belum:    { label: 'Belum Bayar', color: '#e74c3c' },
+        sudah_final: { label: 'Sudah Ditagihkan FINAL', color: '#95a5a6' },
     };
     const typeConfig = {
         proforma: { label: 'PROFORMA', color: '#3498db' },
@@ -643,11 +649,32 @@ function toggleRekapDetail(tr) {
                   val: paymentTotals.sebagian || 0 },
                 { key: 'belum',   label: 'Belum Bayar',   color: '#e74c3c', icon: 'fa-times-circle',
                   val: paymentTotals.belum || 0 },
+                { key: 'sudah_final', label: 'Sudah Ditagihkan di FINAL', color: '#95a5a6', icon: 'fa-compress',
+                  val: paymentTotals.sudah_final || 0 },
             ];
-            let cardHtml = '';
-            cardDefs.forEach(c => {
+            const typeCards = cardDefs.filter(c => c.key === 'total' || c.key === 'proforma' || c.key === 'final');
+            const statusCards = cardDefs.filter(c => c.key !== 'total' && c.key !== 'proforma' && c.key !== 'final');
+            // Baris pertama: kartu nilai utama (lebih menonjol)
+            let cardHtml = `
+                <div class="col-md-6 col-sm-12">
+                    <div class="summary-card" style="background:#27ae60;">
+                        <i class="fa fa-check-circle card-icon"></i>
+                        <div class="card-value" style="font-size:20px;">${formatCurrency(res.overall_paid || 0)}</div>
+                        <div class="card-label">Terbayar (FINAL + Proforma Aktif)</div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-sm-12">
+                    <div class="summary-card" style="background:#e74c3c;">
+                        <i class="fa fa-exclamation-circle card-icon"></i>
+                        <div class="card-value" style="font-size:20px;">${formatCurrency(res.overall_unpaid || 0)}</div>
+                        <div class="card-label">Belum Dibayar / Piutang (FINAL + Proforma Aktif)</div>
+                    </div>
+                </div>`;
+
+            cardHtml += '<div class="col-md-12 text-muted" style="font-size:11px;margin:12px 0 4px;"><i class="fa fa-tags"></i> <strong>Berdasarkan Tipe:</strong></div>';
+            typeCards.forEach(c => {
                 cardHtml += `
-                    <div class="col-md-2 col-sm-4">
+                    <div class="col-md-4 col-sm-4">
                         <div class="summary-card" style="background:${c.color};">
                             <i class="fa ${c.icon} card-icon"></i>
                             <div class="card-value">${c.val}</div>
@@ -655,14 +682,18 @@ function toggleRekapDetail(tr) {
                         </div>
                     </div>`;
             });
-            cardHtml += `
-                <div class="col-md-2 col-sm-4">
-                    <div class="summary-card" style="background:#8e44ad;">
-                        <i class="fa fa-money card-icon"></i>
-                        <div class="card-value" style="font-size:20px;">${formatCurrency(overallTotal)}</div>
-                        <div class="card-label">Total Nilai</div>
-                    </div>
-                </div>`;
+
+            cardHtml += '<div class="col-md-12 text-muted" style="font-size:11px;margin:10px 0 4px;"><i class="fa fa-money"></i> <strong>Berdasarkan Status Pembayaran:</strong></div>';
+            statusCards.forEach(c => {
+                cardHtml += `
+                    <div class="col-md-3 col-sm-6">
+                        <div class="summary-card" style="background:${c.color};">
+                            <i class="fa ${c.icon} card-icon"></i>
+                            <div class="card-value">${c.val}</div>
+                            <div class="card-label">${c.label}</div>
+                        </div>
+                    </div>`;
+            });
             $('#summary-cards').html(cardHtml);
 
             // ── Stacked Bar Chart (per pembayaran) ───────────────────────────

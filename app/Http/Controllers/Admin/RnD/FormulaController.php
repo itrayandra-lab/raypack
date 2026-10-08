@@ -83,11 +83,18 @@ class FormulaController extends Controller
                               ->orWhereHas('customer', function($customerQuery) use ($searchValue) {
                                   $customerQuery->where('nama_customer', 'like', "%{$searchValue}%");
                               });
+
+                            if (stripos($searchValue, 'inovasi') !== false || stripos($searchValue, 'innovation') !== false) {
+                                $q->orWhere('is_innovation', true);
+                            }
                         });
                     }
                 })
                 ->addColumn('formula_no_link', function ($row) {
-                return '<a href="' . route('formulas.show', $row->id) . '" class="text-primary"><strong>' . $row->formula_no . '</strong></a>';
+                $badge = $row->is_innovation
+                    ? '<br><span class="label label-success" style="font-size: 11px;"><i class="fa fa-lightbulb-o"></i> Produk Inovasi</span>'
+                    : '';
+                return '<a href="' . route('formulas.show', $row->id) . '" class="text-primary"><strong>' . $row->formula_no . '</strong></a>' . $badge;
             })
                 ->addColumn('sample_request_no', function ($row) {
                 return $row->sampleRequest ? $row->sampleRequest->no_request : '-';
@@ -414,6 +421,7 @@ class FormulaController extends Controller
                     'netto_uom_id' => $uomId,
                     'status' => 'release',
                     'request_source' => 'rnd',
+                    'is_innovation' => $request->boolean('is_innovation'),
                     'created_by' => $user->id,
                     'updated_by' => $user->id
                 ]);
@@ -439,6 +447,7 @@ class FormulaController extends Controller
                 'unit' => $request->unit,
                 'status' => 'draft',
                 'notes' => $request->notes,
+                'is_innovation' => $request->boolean('is_innovation'),
                 'created_by' => $user->id
             ]);
 
@@ -696,6 +705,9 @@ class FormulaController extends Controller
                 case 'notes':
                     $rules[$field] = 'nullable|string';
                     break;
+                case 'is_innovation':
+                    $rules[$field] = 'required|in:0,1,true,false';
+                    break;
             }
 
             if (!empty($rules)) {
@@ -721,6 +733,10 @@ class FormulaController extends Controller
             }
             else {
                 $formula->update([$field => $value, 'updated_by' => Auth::id()]);
+
+                if ($field === 'is_innovation' && $formula->sample_request_id) {
+                    $formula->sampleRequest()->update(['is_innovation' => filter_var($value, FILTER_VALIDATE_BOOLEAN)]);
+                }
 
                 if ($field === 'netto') {
                     foreach ($formula->details as $detail) {

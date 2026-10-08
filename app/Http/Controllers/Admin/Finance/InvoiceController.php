@@ -121,7 +121,11 @@ class InvoiceController extends Controller
                     }
                     $html .= '<tr><td><strong>Grand Total</strong></td><td class="text-right"><strong>Rp ' . $grand . '</strong></td></tr>';
                     $html .= '<tr><td>Dibayar</td><td class="text-right text-success">Rp ' . $paid . '</td></tr>';
-                    $html .= '<tr><td>Sisa</td><td class="text-right ' . $sisaClass . '">Rp ' . $sisa . '</td></tr>';
+                    if ($row->type === 'PROFORMA' && $row->closed_at) {
+                        $html .= '<tr><td>Sisa</td><td class="text-right"><span class="label label-default">SUDAH DITAGIHKAN DI FINAL</span></td></tr>';
+                    } else {
+                        $html .= '<tr><td>Sisa</td><td class="text-right ' . $sisaClass . '">Rp ' . $sisa . '</td></tr>';
+                    }
                     $html .= '</table>';
                     return $html;
                 })
@@ -861,6 +865,7 @@ class InvoiceController extends Controller
             'bankAccount.bank',
             'taxAttribute',
             'company',
+            'finalInvoice',
         ])->findOrFail($id);
 
         $pdf = new InvoicePrintFpdf($invoice);
@@ -884,6 +889,7 @@ class InvoiceController extends Controller
             'paymentLogs.receipt',
             'taxAttribute',
             'company',
+            'finalInvoice',
         ])->findOrFail($id);
         $page = 'Detail Invoice';
         $bankAccounts = BankAccount::with('bank')->get();
@@ -980,6 +986,7 @@ class InvoiceController extends Controller
             'items'              => 'required|array',
             'due_date'           => 'nullable|date',
             'notes'              => 'nullable|string|max:1000',
+            'include_proformas'  => 'nullable|boolean',
             'discount_mode'      => 'nullable|in:percentage,nominal',
             'discount_percentage'=> 'nullable|numeric|min:0|max:100',
             'discount_amount'    => 'nullable|numeric|min:0',
@@ -1037,8 +1044,9 @@ class InvoiceController extends Controller
             'bank_account_id'     => $request->bank_account_id,
             'company_id'          => $request->company_id,
             'items'               => $request->items,
-            'due_date'            => $request->due_date,
-            'notes'               => $request->notes,
+            'due_date'           => $request->due_date,
+            'notes'              => $request->notes,
+            'include_proformas'  => $request->boolean('include_proformas'),
         ];
 
         try {
@@ -1095,10 +1103,10 @@ class InvoiceController extends Controller
         $request->validate([
             'amount_paid'   => 'required|numeric|min:1',
             'payment_date'  => 'nullable|date',
-            'evidence_file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'evidence_file' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ]);
 
-        $path = $request->file('evidence_file')->store('payment_proofs', 'public');
+        $path = $request->hasFile('evidence_file') ? $request->file('evidence_file')->store('payment_proofs', 'public') : null;
 
         $data = [
             'invoice_id'    => $invoice->id,

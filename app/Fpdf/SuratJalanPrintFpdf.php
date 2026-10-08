@@ -280,7 +280,6 @@ class SuratJalanPrintFpdf extends Fpdf
     protected function drawSignatureSection()
     {
         $delivery = $this->delivery;
-        $qrService = new \App\Services\SuratJalanQrService;
 
         $so = fn($role) => $delivery->signoffFor($role);
         $soPengirim = $so('pengirim');
@@ -289,13 +288,14 @@ class SuratJalanPrintFpdf extends Fpdf
         $soDriver = $so('driver');
         $soPenerima = $so('penerima');
 
-        $qrFor = function ($signoff, $url) use ($qrService) {
+        $qrFor = function ($signoff, $url) {
             if (!$signoff || !$signoff->verification_code || !$url) {
                 return null;
             }
-            return $this->qrTempFromService($qrService, $url, $signoff->verification_code);
+            return qr_temp_file($url, ['size' => 500, 'ecc' => 'M']);
         };
 
+        $pengirimQrFile = $qrFor($soPengirim, $soPengirim ? route('verification.verify', $soPengirim->verification_code) : null);
         $qrFile = $qrFor($soPenerima, $soPenerima ? route('public.surat-jalan.receive', $soPenerima->verification_code) : null);
         $driverQrFile = $qrFor($soDriver, $soDriver ? route('public.surat-jalan.driver', $soDriver->verification_code) : null);
         $gudangQrFile = $qrFor($soGudang, $soGudang ? route('public.surat-jalan.role-sign', ['role' => 'gudang', 'code' => $soGudang->verification_code]) : null);
@@ -318,17 +318,30 @@ class SuratJalanPrintFpdf extends Fpdf
             return $v;
         };
 
-        $driverPhoto = ($soDriver && $soDriver->photo) ? storage_path('app/public/' . $soDriver->photo) : null;
-        if ($driverPhoto && !file_exists($driverPhoto)) {
-            $driverPhoto = null;
-        }
+        $shortName = function ($v) {
+            $v = trim((string) $v);
+            if ($v === '') {
+                return '';
+            }
+
+            $words = preg_split('/\s+/u', $v);
+            if (count($words) > 2) {
+                $initials = '';
+                foreach (array_slice($words, 2) as $word) {
+                    $initials .= mb_substr($word, 0, 1);
+                }
+                $v = trim(implode(' ', array_slice($words, 0, 2)) . ' ' . $initials);
+            }
+
+            return mb_substr($v, 0, 22);
+        };
 
         $signers = [
             [
                 'title' => 'Pengirim',
                 'name'  => $cleanName($soPengirim ? $soPengirim->displayName() : ($delivery->sender?->name ?? '')),
                 'at'    => $fmtTs($soPengirim?->signed_at),
-                'img'   => $qrFile,
+                'img'   => $pengirimQrFile,
             ],
             [
                 'title' => 'Gudang',
@@ -346,7 +359,7 @@ class SuratJalanPrintFpdf extends Fpdf
                 'title' => 'Driver',
                 'name'  => $cleanName($soDriver ? $soDriver->displayName() : ($delivery->receiver_name ?? '')),
                 'at'    => $fmtTs($soDriver?->signed_at),
-                'img'   => $driverPhoto ?: $driverQrFile,
+                'img'   => $driverQrFile,
             ],
             [
                 'title' => 'Penerima',
@@ -384,7 +397,8 @@ class SuratJalanPrintFpdf extends Fpdf
         $startX = 10;
         foreach ($signers as $s) {
             $this->SetX($startX);
-            $label = trim($s['name']) !== '' ? '( ' . mb_substr($s['name'], 0, 22) . ' )' : '';
+            $short = $shortName($s['name'] ?? '');
+            $label = $short !== '' ? '( ' . $short . ' )' : '';
             $this->Cell($colW, 5, $label, 0, 0, 'C');
             $startX += $colW;
         }
@@ -398,23 +412,11 @@ class SuratJalanPrintFpdf extends Fpdf
         }
         $this->Ln(6);
 
-        foreach ([$qrFile, $driverQrFile, $gudangQrFile, $qcQrFile] as $f) {
+        foreach ([$pengirimQrFile, $qrFile, $driverQrFile, $gudangQrFile, $qcQrFile] as $f) {
             if ($f && file_exists($f)) {
                 @unlink($f);
             }
         }
-    }
-
-    protected function qrTempFromService(\App\Services\SuratJalanQrService $qrService, string $url, string $key): ?string
-    {
-        $rel = $qrService->imageFor($url, $key);
-        if (!$rel) {
-            return null;
-        }
-        // Salin ke temp agar file cache tidak terhapus setelah dipakai
-        $tmp = tempnam(sys_get_temp_dir(), 'qr_sj_') . '.png';
-        @copy(\Illuminate\Support\Facades\Storage::disk('public')->path($rel), $tmp);
-        return file_exists($tmp) ? $tmp : null;
     }
 
     protected function receiverSignatureImage($signoff = null): ?string

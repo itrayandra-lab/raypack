@@ -42,6 +42,12 @@ class FormulaReportController extends Controller
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('customer_name', fn($r) => $r->customer?->nama_customer ?? '-')
+                ->addColumn('formula_no', function ($r) {
+                    $badge = $r->is_innovation
+                        ? '<br><span class="label label-success" style="font-size: 11px;"><i class="fa fa-lightbulb-o"></i> Produk Inovasi</span>'
+                        : '';
+                    return $r->formula_no . $badge;
+                })
                 ->addColumn('netto_display', fn($r) => $this->fmtNum($r->netto) . ' ' . ($r->unit ?? ''))
                 ->addColumn('total_display', fn($r) => $this->fmtNum($r->total_percentage) . '%')
                 ->addColumn('status_badge', function ($r) {
@@ -51,7 +57,7 @@ class FormulaReportController extends Controller
                 })
                 ->addColumn('trial_date_display', fn($r) => $r->trial_date?->format('d/m/Y'))
                 ->addColumn('created_date', fn($r) => $r->created_at?->format('d/m/Y'))
-                ->rawColumns(['status_badge'])
+                ->rawColumns(['status_badge', 'formula_no'])
                 ->make(true);
         }
 
@@ -137,7 +143,46 @@ class FormulaReportController extends Controller
             $result[] = $row;
         }
 
-        return response()->json(['data' => $result]);
+        // Grafik 2 kategori is_innovation (abaikan filter innovation agar perbandingannya selalu tampil)
+        $originalInnovation = $request->input('innovation');
+        $request->merge(['innovation' => 'all']);
+
+        $inovQuery = Formula::select(
+            DB::raw('SUM(CASE WHEN is_innovation = 1 THEN 1 ELSE 0 END) as inovasi'),
+            DB::raw('SUM(CASE WHEN is_innovation = 0 OR is_innovation IS NULL THEN 1 ELSE 0 END) as biasa')
+        );
+        $this->applyFilters($inovQuery, $request);
+        $inovCounts = $inovQuery->first();
+
+        $inovPerMonth = Formula::select(
+            DB::raw('MONTH(created_at) as month_num'),
+            DB::raw('SUM(CASE WHEN is_innovation = 1 THEN 1 ELSE 0 END) as inovasi'),
+            DB::raw('SUM(CASE WHEN is_innovation = 0 OR is_innovation IS NULL THEN 1 ELSE 0 END) as biasa'),
+            DB::raw('COUNT(*) as total')
+        );
+        $this->applyFilters($inovPerMonth, $request);
+        $inovRows = $inovPerMonth->groupBy('month_num')->get()->keyBy('month_num');
+
+        $request->merge(['innovation' => $originalInnovation]);
+
+        $innovationData = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $r = $inovRows->get($m);
+            $innovationData[] = [
+                'bulan'   => $monthNames[$m - 1],
+                'inovasi' => (int) ($r->inovasi ?? 0),
+                'biasa'   => (int) ($r->biasa ?? 0),
+            ];
+        }
+
+        return response()->json([
+            'data' => $result,
+            'innovation' => [
+                'inovasi' => (int) ($inovCounts->inovasi ?? 0),
+                'biasa'   => (int) ($inovCounts->biasa ?? 0),
+            ],
+            'innovation_monthly' => $innovationData,
+        ]);
     }
 
     private function formulatorMonthlyData(Request $request)
@@ -418,7 +463,16 @@ class FormulaReportController extends Controller
     private function applyFilters($query, Request $request)
     {
         if ($request->filled('formula_no')) {
-            $query->where('formula_no', 'like', '%' . $request->formula_no . '%');
+            $keyword = $request->formula_no;
+            $query->where(function ($q) use ($keyword) {
+                $q->where('formula_no', 'like', '%' . $keyword . '%');
+                if (stripos($keyword, 'inovasi') !== false || stripos($keyword, 'innovation') !== false) {
+                    $q->orWhere('is_innovation', true);
+                }
+            });
+        }
+        if ($request->filled('innovation') && $request->innovation !== 'all') {
+            $query->where('is_innovation', $request->innovation === 'yes');
         }
         if ($request->filled('company_id') && $request->company_id !== 'all') {
             $query->where('sales_id', $request->company_id);

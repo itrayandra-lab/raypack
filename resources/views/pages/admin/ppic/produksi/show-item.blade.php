@@ -237,6 +237,77 @@
                     </div>
                 </div>
 
+                {{-- Kop Batch Records --}}
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="panel panel-default" style="border-left: 4px solid #8e44ad;">
+                            <div class="panel-heading" style="background:#f3e5f5; padding: 8px 15px;">
+                                <h4 class="panel-title"><i class="fa fa-file-text-o text-purple"></i> Dokumen Kop Batch Record</h4>
+                            </div>
+                            <div class="panel-body" style="padding: 0;">
+                                @if($item->kopBatchRecords)
+                                    <table class="table table-hover" style="margin-bottom:0;">
+                                        <thead>
+                                            <tr style="background:#f8f9fa;">
+                                                <th style="width:25%;">Type Dokumen</th>
+                                                <th style="width:35%;">Nomor Dokumen</th>
+                                                <th style="width:20%;">Mengganti</th>
+                                                <th style="width:20%;">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @php
+                                                $kopDocs = [
+                                                    'Catatan Penimbangan Batch' => $item->kopBatchRecords->batchWeighingRecord,
+                                                    'Catatan Pengolahan Batch' => $item->kopBatchRecords->rawMaterial,
+                                                    'Catatan Pengemasan Batch' => $item->kopBatchRecords->packaging,
+                                                    'Daftar Pemeriksaan Kesiapan Sarana' => $item->kopBatchRecords->facilityReadinessChecklist,
+                                                    'Catatan Inspeksi Jalur Pengemasan' => $item->kopBatchRecords->packagingLineInspection,
+                                                    'Catatan Pengkajian Batch' => $item->kopBatchRecords->batchReviewRecord,
+                                                ];
+                                            @endphp
+                                            @foreach($kopDocs as $label => $doc)
+                                                @if($doc)
+                                                    <tr>
+                                                        <td><strong>{{ $label }}</strong></td>
+                                                        <td>{{ $doc->number ?? '-' }}</td>
+                                                        <td>
+                                                            @if($doc->replaces)
+                                                                <span class="label label-info">{{ $doc->replaces->number }}</span>
+                                                            @else
+                                                                <span class="text-muted">-</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
+                                                            @if($doc->is_active)
+                                                                <span class="label label-success">Aktif</span>
+                                                            @else
+                                                                <span class="label label-default">Non-Aktif</span>
+                                                            @endif
+                                                        </td>
+                                                    </tr>
+                                                @else
+                                                    <tr>
+                                                        <td><strong>{{ $label }}</strong></td>
+                                                        <td class="text-muted">— Belum ditautkan —</td>
+                                                        <td></td>
+                                                        <td></td>
+                                                    </tr>
+                                                @endif
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                @else
+                                    <div style="padding: 20px; text-align: center; color: #999;">
+                                        <i class="fa fa-link-break" style="font-size:24px;margin-bottom:8px;"></i><br>
+                                        Belum ada data Kop Batch Record yang tertaut untuk batch ini.
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 {{-- Rincian PO Merge --}}
                 @if($isMerged)
                 <div class="row">

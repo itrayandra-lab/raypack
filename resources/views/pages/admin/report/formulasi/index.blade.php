@@ -19,7 +19,7 @@
                             </h4>
                         </div>
                         <div class="row">
-                            <div class="col-md-2">
+                            <div class="col-md-3">
                                 <label class="control-label" style="font-size:11px;">Company</label>
                                 <select id="filter-company" class="form-control input-sm select2-remote" style="width:100%;">
                                     @if ($hasMultipleCompanies)
@@ -30,17 +30,17 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-md-3">
                                 <label class="control-label" style="font-size:11px;">No. Formula</label>
                                 <input type="text" id="filter-formula-no" class="form-control input-sm" placeholder="Cari no formula...">
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-md-3">
                                 <label class="control-label" style="font-size:11px;">Customer</label>
                                 <select id="filter-customer" class="form-control input-sm select2-remote" style="width:100%;">
                                     <option value="all">Semua Customer</option>
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-md-3">
                                 <label class="control-label" style="font-size:11px;">Status</label>
                                 <select id="filter-status" class="form-control input-sm">
                                     <option value="all">Semua Status</option>
@@ -50,11 +50,21 @@
                                     <option value="update">Update</option>
                                 </select>
                             </div>
-                            <div class="col-md-2">
+                        </div>
+                        <div class="row" style="margin-top:8px;">
+                            <div class="col-md-3">
+                                <label class="control-label" style="font-size:11px;">Produk Inovasi</label>
+                                <select id="filter-innovation" class="form-control input-sm">
+                                    <option value="all">Semua</option>
+                                    <option value="yes">Produk Inovasi</option>
+                                    <option value="no">Bukan Inovasi</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
                                 <label class="control-label" style="font-size:11px;">Dari Tanggal</label>
                                 <input type="date" id="filter-start" class="form-control input-sm">
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-md-3">
                                 <label class="control-label" style="font-size:11px;">Sampai Tanggal</label>
                                 <input type="date" id="filter-end" class="form-control input-sm">
                             </div>
@@ -162,6 +172,32 @@
                                     <div id="status-legend" style="margin-top:12px;"></div>
                                     <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
                                         <i class="fa fa-info-circle"></i> <span id="chart-doughnut-info">Proporsi status dari total formulasi</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Grafik Produk Inovasi vs Bukan Inovasi --}}
+                    <div class="row" style="margin-top:20px;">
+                        <div class="col-md-12">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                            <i class="fa fa-lightbulb-o text-success"></i>
+                                            Produk Inovasi vs Bukan Inovasi per Bulan
+                                        </h4>
+                                        <button id="btn-download-innovation" class="btn btn-success btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-innovation-period-label" style="font-weight:400;"></small>
+                                </div>
+                                <div class="panel-body">
+                                    <canvas id="chart-innovation" height="100"></canvas>
+                                    <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
+                                        <i class="fa fa-info-circle"></i> Perbandingan jumlah formulasi produk inovasi dan bukan inovasi per bulan
                                     </p>
                                 </div>
                             </div>
@@ -338,9 +374,41 @@
 @endpush
 
 @push('scripts')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
+<script src="{{ asset('js/driver-formulasi-report.js') }}"></script>
+<button id="btn-tour-filter" class="btn btn-info" style="position: fixed; bottom: 24px; right: 24px; z-index: 999; border-radius: 30px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+    <i class="fa fa-question-circle"></i> Panduan Report
+</button>
+<style>
+@keyframes tourBounce {
+    0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-14px); }
+    60% { transform: translateY(-7px); }
+}
+.tour-bounce { animation: tourBounce 1.2s ease-in-out 3; }
+</style>
+<script>
+    document.getElementById('btn-tour-filter').addEventListener('click', function () {
+        startFormulasiTour();
+    });
+
+    (function () {
+        var KEY = 'formulasi_report_tour_seen';
+        var btn = document.getElementById('btn-tour-filter');
+        try {
+            if (!localStorage.getItem(KEY)) {
+                btn.classList.add('tour-bounce');
+                setTimeout(function () { btn.classList.remove('tour-bounce'); }, 4000);
+                setTimeout(function () { startFormulasiTour(); }, 800);
+                localStorage.setItem(KEY, '1');
+            }
+        } catch (e) {}
+    })();
+</script>
 <script>
 $(document).ready(function() {
 
@@ -394,6 +462,7 @@ $(document).ready(function() {
                 d.formula_no   = $('#filter-formula-no').val();
                 d.customer_id  = $('#filter-customer').val();
                 d.status       = $('#filter-status').val();
+                d.innovation   = $('#filter-innovation').val();
                 d.start_date   = $('#filter-start').val();
                 d.end_date     = $('#filter-end').val();
             }
@@ -425,6 +494,7 @@ $(document).ready(function() {
     // ── Chart instances ──────────────────────────────────────────────────────
     let barChart      = null;
     let doughnutChart = null;
+    let innovationChart = null;
     let chartApproved = null;
     let chartPendingReg = null;
 
@@ -471,6 +541,31 @@ $(document).ready(function() {
         }
     };
 
+    // Label angka di atas setiap batang (multi-dataset)
+    const multiBarValueLabels = {
+        id: 'multiBarValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = '600 11px "Helvetica Neue", Arial, sans-serif';
+            ctx.fillStyle = opts.color || '#2c3e50';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+
+            chart.data.datasets.forEach((dataset, di) => {
+                const meta = chart.getDatasetMeta(di);
+                if (!meta || meta.hidden) return;
+                meta.data.forEach((bar, i) => {
+                    const v = dataset.data[i];
+                    if (!v) return;
+                    ctx.fillText(v, bar.x, bar.y - 4);
+                });
+            });
+
+            ctx.restore();
+        }
+    };
+
     // Label jumlah di dalam slice doughnut (hanya slice >= minPercent)
     const doughnutValueLabels = {
         id: 'doughnutValueLabels',
@@ -510,6 +605,7 @@ $(document).ready(function() {
             formula_no:   $('#filter-formula-no').val(),
             customer_id:  $('#filter-customer').val(),
             status:       $('#filter-status').val(),
+            innovation:   $('#filter-innovation').val(),
             start_date:   $('#filter-start').val(),
             end_date:     $('#filter-end').val(),
         };
@@ -632,6 +728,55 @@ $(document).ready(function() {
             });
             legendHtml += '</div>';
             $('#status-legend').html(legendHtml);
+
+            // ── Summary Cards Produk Inovasi ────────────────────────────────
+            if (res.innovation) {
+                let inovCardHtml = `
+                    <div style="flex:1; min-width:170px; margin:5px;">
+                        <div class="summary-card" style="background:#16a085;">
+                            <i class="fa fa-lightbulb-o card-icon"></i>
+                            <div class="card-value">${res.innovation.inovasi}</div>
+                            <div class="card-label">Produk Inovasi</div>
+                        </div>
+                    </div>
+                    <div style="flex:1; min-width:170px; margin:5px;">
+                        <div class="summary-card" style="background:#7f8c8d;">
+                            <i class="fa fa-cube card-icon"></i>
+                            <div class="card-value">${res.innovation.biasa}</div>
+                            <div class="card-label">Bukan Inovasi</div>
+                        </div>
+                    </div>`;
+                $('#summary-cards').append(inovCardHtml);
+            }
+
+            // ── Innovation Chart ─────────────────────────────────────────────
+            $('#chart-innovation-period-label').text(periodText);
+            const inovMonthly = res.innovation_monthly || [];
+            if (innovationChart) innovationChart.destroy();
+            innovationChart = new Chart(document.getElementById('chart-innovation'), {
+                type: 'bar',
+                data: {
+                    labels: monthLabels,
+                    datasets: [
+                        { label: 'Produk Inovasi', data: inovMonthly.map(r => r.inovasi), backgroundColor: 'rgba(22,160,133,0.8)', borderRadius: 4 },
+                        { label: 'Bukan Inovasi', data: inovMonthly.map(r => r.biasa), backgroundColor: 'rgba(127,140,141,0.8)', borderRadius: 4 },
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    layout: { padding: { top: 36 } },
+                    plugins: {
+                        legend: { display: true, position: 'top' },
+                        tooltip: { mode: 'index', intersect: false },
+                        multiBarValueLabels: { color: '#2c3e50' }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } }
+                    }
+                },
+                plugins: [multiBarValueLabels]
+            });
 
             // ── Tabel per Person (Formulator / Operator / Created By) ─────────
             function buildMonthlyTable(res, listKey, columnLabel) {
@@ -832,6 +977,11 @@ $(document).ready(function() {
         downloadPanel(this, 'formula-acc-marketing-belum-registrasi-per-bulan.png');
     });
 
+    $('#btn-download-innovation').on('click', function() {
+        if (!innovationChart) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'produk-inovasi-vs-bukan-inovasi.png');
+    });
+
     function downloadWideTable(button, wrapperSel, fileName) {
         if ($(wrapperSel + ' table').length === 0) {
             alert('Data tabel belum dimuat. Buka tampilan Grafik terlebih dahulu.');
@@ -914,6 +1064,7 @@ $(document).ready(function() {
         $('#filter-formula-no').val('');
         $('#filter-customer').val('all').trigger('change');
         $('#filter-status').val('all');
+        $('#filter-innovation').val('all');
         $('#filter-start').val(y + '-01-01');
         $('#filter-end').val(y + '-06-30');
         if ($('#view-chart').is(':visible')) loadCharts();
@@ -931,6 +1082,7 @@ $(document).ready(function() {
         params.set('formula_no',  $('#filter-formula-no').val());
         params.set('customer_id', $('#filter-customer').val());
         params.set('status',      $('#filter-status').val());
+        params.set('innovation',  $('#filter-innovation').val());
         if (s) params.set('start_date', s);
         if (e) params.set('end_date', e);
         window.location.href = "{{ route('report.formulasi.export-excel') }}?" + params.toString();

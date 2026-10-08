@@ -37,10 +37,50 @@ class PrototypeRequestController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->filter(function ($q) use ($request) {
+                    if ($request->filled('search.value')) {
+                        $search = $request->input('search.value');
+                        $q->where(function ($sub) use ($search) {
+                            $sub->where('no_request', 'like', "%{$search}%")
+                                ->orWhere('no_formulasi', 'like', "%{$search}%")
+                                ->orWhere('nama_produk', 'like', "%{$search}%")
+                                ->orWhere('keterangan', 'like', "%{$search}%")
+                                ->orWhere('kemasan', 'like', "%{$search}%")
+                                ->orWhere('status', 'like', "%{$search}%")
+                                ->orWhere('netto', 'like', "%{$search}%")
+                                ->orWhere('quantity', 'like', "%{$search}%")
+                                ->orWhereHas('satuan', function ($ss) use ($search) {
+                                    $ss->where('symbol', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%");
+                                })
+                                ->orWhereHas('creator', function ($cc) use ($search) {
+                                    $cc->where('name', 'like', "%{$search}%");
+                                });
+                        });
+                    }
+                })
+                ->addColumn('info_prototype', function ($row) {
+                    $html  = '<div style="font-weight:600;">' . e($row->no_request) . '</div>';
+                    $html .= '<div><small class="text-muted">Formulasi: ' . e($row->no_formulasi ?: '-') . '</small></div>';
+                    $html .= '<div><strong>' . e($row->nama_produk ?: '-') . '</strong></div>';
+                    return $html;
+                })
                 ->addColumn('netto_satuan', fn($row) => number_format($row->netto, 0, ',', '.') . ' ' . ($row->satuan ? $row->satuan->symbol : ''))
                 ->addColumn('quantity_fmt', fn($row) => number_format($row->quantity, 0, ',', '.'))
-                ->addColumn('creator_name', fn($row) => $row->creator ? $row->creator->name : '-')
-                ->addColumn('created_date', fn($row) => $row->created_at->format('d/m/Y H:i'))
+                ->addColumn('created_date', fn($row) => ($row->creator ? $row->creator->name : '-') . '<br><small class="text-muted">pada tanggal ' . $row->created_at->format('d/m/Y H:i') . '</small>')
+                ->addColumn('keterangan', function ($row) {
+                    $plain = trim((string) ($row->keterangan ?? ''));
+                    if ($plain === '') return '-';
+                    $full  = e($plain);
+                    $short = e(\Illuminate\Support\Str::limit($plain, 80));
+                    if (mb_strlen($plain) <= 80) {
+                        return '<span style="white-space:pre-wrap;">' . $full . '</span>';
+                    }
+                    return '<div class="ket-wrap" style="white-space:pre-wrap; max-width:260px;">'
+                        . '<span class="ket-short">' . $short . '</span>'
+                        . '<span class="ket-full" style="display:none;">' . $full . '</span>'
+                        . ' <a href="javascript:void(0)" class="ket-toggle">read more</a>'
+                        . '</div>';
+                })
                 ->addColumn('status_badge', function ($row) {
                     $map   = \App\Models\PrototypeRequest::$statusMap;
                     $entry = $map[$row->status] ?? ['label' => $row->status, 'color' => 'default'];
@@ -65,7 +105,7 @@ class PrototypeRequestController extends Controller
                         </button>
                     ';
                 })
-                ->rawColumns(['status_badge', 'action'])
+                ->rawColumns(['status_badge', 'action', 'keterangan', 'info_prototype', 'created_date'])
                 ->make(true);
         }
 

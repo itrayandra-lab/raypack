@@ -68,8 +68,8 @@
                             <td><input type="text" class="form-control input-sm item-batch" value="{{ $item->batch_no }}"></td>
                             <td><input type="text" class="form-control input-sm item-ket" value="{{ $item->keterangan }}"></td>
                             <td>
-                                <button type="button" class="btn btn-info btn-xs btn-pilih-batch btn-batch-row" title="Pilih Batch dari Gudang Produk Jadi">
-                                    <i class="fa fa-cube"></i> Batch
+                                <button type="button" class="btn btn-info btn-xs btn-pilih-batch btn-batch-row" title="Fitur Batch belum release" disabled>
+                                    <i class="fa fa-lock"></i> Batch
                                 </button>
                                 <button type="button" class="btn btn-danger btn-xs btn-remove-row" title="Hapus">
                                     <i class="fa fa-trash"></i>

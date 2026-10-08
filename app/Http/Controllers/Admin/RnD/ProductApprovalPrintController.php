@@ -277,50 +277,13 @@ class ProductApprovalPrintController extends Controller
             
             if ($signoff && $signoff->verification_code) {
                 $verifyUrl = url('/verify/' . $signoff->verification_code);
-                $qrPath = tempnam(sys_get_temp_dir(), 'qr_') . '.png';
-                $logoPath = public_path('assets/logo.png');
+                $qrPath = qr_temp_file($verifyUrl);
                 
                 $qrSize = 20; 
                 $qrX = $colX + ($col2Width - $qrSize) / 2;
                 $qrY = $qrStartY + 4;
 
-                if (file_exists($logoPath)) {
-                    $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=' . urlencode($verifyUrl);
-                    $qrContent = @file_get_contents($qrUrl);
-                    
-                    if ($qrContent) {
-                        $qrImage = imagecreatefromstring($qrContent);
-                        $logo = imagecreatefrompng($logoPath);
-                        
-                        $qrW = imagesx($qrImage);
-                        $qrH = imagesy($qrImage);
-                        $logoW = imagesx($logo);
-                        $logoH = imagesy($logo);
-                        
-                        $logoQrW = $qrW / 5;
-                        $scale = $logoQrW / $logoW;
-                        $logoQrH = $logoH * $scale;
-                        
-                        $fromW = ($qrW - $logoQrW) / 2;
-                        $fromH = ($qrH - $logoQrH) / 2;
-                        
-                        $white = imagecolorallocate($qrImage, 255, 255, 255);
-                        imagefilledrectangle($qrImage, $fromW - 5, $fromH - 5, $fromW + $logoQrW + 5, $fromH + $logoQrH + 5, $white);
-                        imagecopyresampled($qrImage, $logo, $fromW, $fromH, 0, 0, $logoQrW, $logoQrH, $logoW, $logoH);
-                        
-                        imagepng($qrImage, $qrPath);
-                        imagedestroy($qrImage);
-                        imagedestroy($logo);
-                    }
-                } else {
-                    $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' . urlencode($verifyUrl);
-                    $qrContent = @file_get_contents($qrUrl);
-                    if ($qrContent) {
-                        file_put_contents($qrPath, $qrContent);
-                    }
-                }
-
-                if (file_exists($qrPath)) {
+                if ($qrPath && file_exists($qrPath)) {
                     Fpdf::Image($qrPath, $qrX, $qrY, $qrSize, $qrSize);
                     @unlink($qrPath);
                 }

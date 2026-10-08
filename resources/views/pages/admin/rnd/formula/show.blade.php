@@ -79,6 +79,12 @@
                     <div class="col-md-12">
                         <h4 class="text-primary"><i class="fa fa-info-circle"></i> Informasi Formulasi</h4>
                         <hr>
+                        @if($formula->is_innovation)
+                            <div class="alert alert-success" style="font-size: 18px; padding: 15px 20px; border-left: 6px solid #28a745;">
+                                <strong><i class="fa fa-lightbulb-o"></i> Produk Inovasi</strong>
+                                <span class="pull-right" style="font-size: 15px;">dibuat oleh: <strong>{{ $formula->creator->name ?? '-' }}</strong></span>
+                            </div>
+                        @endif
                     </div>
                 </div>
                 
@@ -105,9 +111,7 @@
                                 <td><strong>Sales</strong></td>
                                 <td>
                                     {{ $formula->customer->salesPic->name ?? '-' }}
-                                    @if(str_starts_with($formula->sampleRequest->no_request ?? '', 'RND'))
-                                        <br><small class="text-muted"><em>Produk Inovasi</em></small>
-                                    @endif
+
                                 </td>
                             </tr>
                             <tr>

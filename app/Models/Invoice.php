@@ -36,6 +36,8 @@ class Invoice extends Model
         'sign_token',
         'signed_by',
         'signed_at',
+        'closed_at',
+        'final_invoice_id',
     ];
 
     protected $casts = [
@@ -53,6 +55,7 @@ class Invoice extends Model
         'unpaid_balance' => 'decimal:2',
         'due_date' => 'date',
         'signed_at' => 'datetime',
+        'closed_at' => 'datetime',
     ];
 
     public function po()
@@ -88,5 +91,10 @@ class Invoice extends Model
     public function receipts()
     {
         return $this->hasMany(Receipt::class, 'invoice_id');
+    }
+
+    public function finalInvoice()
+    {
+        return $this->belongsTo(Invoice::class, 'final_invoice_id');
     }
 }

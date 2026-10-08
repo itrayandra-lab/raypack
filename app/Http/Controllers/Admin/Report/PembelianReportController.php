@@ -214,7 +214,17 @@ class PembelianReportController extends Controller
                 'po'       => $group->count(),
                 'nominal'  => round($group->sum(fn($p) => (float) $p->grand_total), 2),
             ];
-        })->sortByDesc('po')->take(10)->values()->all();
+            })->sortByDesc('po')->take(10)->values()->all();
+
+        // ── Top 10 supplier (by total nilai/nominal pembelian) ──────────────
+        $topSuppliersPrice = $supplierGroups->map(function ($group) {
+            $first = $group->first();
+            return [
+                'supplier' => $first->supplier?->full_name ?? ('Supplier #' . $first->supplier_id),
+                'po'       => $group->count(),
+                'nominal'  => round($group->sum(fn($p) => (float) $p->grand_total), 2),
+            ];
+        })->sortByDesc('nominal')->take(10)->values()->all();
 
         // ── Jumlah baris item (menghormati filter item) ─────────────────────
         $itemCountQuery = ProcurementOrderItem::select(DB::raw('COUNT(t_procurement_order_item.id) as cnt'))
@@ -224,6 +234,9 @@ class PembelianReportController extends Controller
 
         // ── Top 10 barang (by total quantity) ───────────────────────────────
         $topItems = $this->topItemRows($request, null);
+
+        // ── Top 10 barang (by total price/nilai pembelian) ─────────────────
+        $topItemsPrice = $this->topItemRows($request, null, 'total_value');
 
         // ── Top 10 bahan baku / BB (item_type INGREDIENT) ───────────────────
         $topBb = $this->topItemRows($request, 'INGREDIENT');
@@ -255,13 +268,15 @@ class PembelianReportController extends Controller
             'months'       => $monthLabels,
             'monthly'      => $monthly,
             'top_suppliers'=> $topSuppliers,
+            'top_suppliers_price' => $topSuppliersPrice,
             'top_items'    => $topItems,
+            'top_items_price' => $topItemsPrice,
             'top_bb'       => $topBb,
             'type_dist'    => $typeDist,
         ]);
     }
 
-    private function topItemRows(Request $request, ?string $forceType): array
+    private function topItemRows(Request $request, ?string $forceType, string $orderBy = 'total_qty'): array
     {
         $query = ProcurementOrderItem::select(
             't_procurement_order_item.item_name',
@@ -280,7 +295,7 @@ class PembelianReportController extends Controller
 
         $rows = $query
             ->groupBy('t_procurement_order_item.item_type', 't_procurement_order_item.item_id', 't_procurement_order_item.item_name')
-            ->orderByDesc('total_qty')
+            ->orderByDesc($orderBy)
             ->limit(10)
             ->get();
 

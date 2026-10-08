@@ -12,6 +12,7 @@
                     @csrf
                     
                     <input type="hidden" name="create_manual_request" value="1">
+                    <input type="hidden" name="is_innovation" value="0">
 
                     <!-- Manual Request Section -->
                     <div id="manual-request-section">
@@ -153,14 +154,32 @@
                         </div>
                     </div>
                     
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="form-group">
-                                <label>Catatan</label>
-                                <textarea name="notes" class="form-control" rows="3" placeholder="Catatan tambahan untuk formulasi ini..."></textarea>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>Catatan</label>
+                                    <textarea name="notes" class="form-control" rows="3" placeholder="Catatan tambahan untuk formulasi ini..."></textarea>
+                                </div>
                             </div>
                         </div>
-                    </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group" style="margin-top: 10px;">
+                                    <label style="font-weight: 600; display: block;">Produk Inovasi R&D ?</label>
+                                    <div class="innovation-switch-wrap">
+                                        <span class="innovation-side active" id="innovation-label-no">Tidak</span>
+                                        <label class="innovation-switch">
+                                            <input type="checkbox" name="is_innovation" value="1" id="is-innovation-toggle">
+                                            <span class="innovation-slider"></span>
+                                        </label>
+                                        <span class="innovation-side" id="innovation-label-yes">Ya</span>
+                                    </div>
+                                    <br>
+                                    <small class="text-muted">Aktifkan jika formulasi ini merupakan produk inovasi dari R&D</small>
+                                </div>
+                            </div>
+                        </div>
                     
                     <div class="row mt-4">
                         <div class="col-md-12 text-right">
@@ -205,12 +224,68 @@
     box-shadow: inset 0 1px 1px rgba(0,0,0,.075), 0 0 8px rgba(102, 175, 233, .6) !important;
 }
 .mt-4 { margin-top: 20px; }
+
+.innovation-switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+.innovation-side {
+    font-weight: 600;
+    color: #888;
+}
+.innovation-side.active {
+    color: #28a745;
+}
+.innovation-switch {
+    position: relative;
+    display: inline-block;
+    width: 46px;
+    height: 24px;
+    margin: 0;
+}
+.innovation-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.innovation-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #ccc;
+    border-radius: 24px;
+    transition: 0.3s;
+}
+.innovation-slider:before {
+    content: "";
+    position: absolute;
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    border-radius: 50%;
+    transition: 0.3s;
+}
+.innovation-switch input:checked + .innovation-slider {
+    background-color: #28a745;
+}
+.innovation-switch input:checked + .innovation-slider:before {
+    transform: translateX(22px);
+}
 </style>
 
 <script>
 $(document).ready(function() {
     $('.select2').select2({
         width: '100%'
+    });
+
+    $('#is-innovation-toggle').on('change', function() {
+        $('#innovation-label-yes').toggleClass('active', this.checked);
+        $('#innovation-label-no').toggleClass('active', !this.checked);
     });
 });
 </script>

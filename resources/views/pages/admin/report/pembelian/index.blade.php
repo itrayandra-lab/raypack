@@ -231,35 +231,60 @@
                                     </p>
                                 </div>
                             </div>
-                        </div>
                     </div>
+                </div>
 
-                    <div class="row" style="margin-top:20px;">
-                        <div class="col-md-12">
-                            <div class="panel panel-default">
-                                <div class="panel-heading">
-                                    <div style="display:flex; align-items:center; justify-content:space-between;">
-                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
-                                            <i class="fa fa-leaf text-success"></i>
-                                            Top 10 Bahan Baku (BB) Paling Banyak Dibeli
-                                        </h4>
-                                        <button id="btn-download-top-bb" class="btn btn-success btn-xs btn-download-chart">
-                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
-                                        </button>
-                                    </div>
-                                    <small class="text-muted" id="chart-top-bb-period-label" style="font-weight:400;"></small>
+                <div class="row" style="margin-top:20px;">
+                    <div class="col-md-12">
+                        <div class="panel panel-default">
+                            <div class="panel-heading">
+                                <div style="display:flex; align-items:center; justify-content:space-between;">
+                                    <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                        <i class="fa fa-money text-success"></i>
+                                        Top 10 Barang Berdasarkan Total Nilai Pembelian
+                                    </h4>
+                                    <button id="btn-download-top-price" class="btn btn-success btn-xs btn-download-chart">
+                                        <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                    </button>
                                 </div>
-                                <div class="panel-body">
-                                    <canvas id="chart-top-bb" height="170"></canvas>
-                                    <p class="text-muted text-center" style="font-size:10px; margin:4px 0 0;">
-                                        <i class="fa fa-info-circle"></i> Bahan baku (item_type INGREDIENT) dengan total quantity terbanyak
-                                    </p>
-                                </div>
+                                <small class="text-muted" id="chart-top-price-period-label" style="font-weight:400;"></small>
+                            </div>
+                            <div class="panel-body">
+                                <canvas id="chart-top-price" height="150"></canvas>
+                                <p class="text-muted text-center" style="font-size:10px; margin:4px 0 0;">
+                                    <i class="fa fa-info-circle"></i> Barang dengan total nilai pembelian terbesar
+                                </p>
                             </div>
                         </div>
                     </div>
-
                 </div>
+
+                <div class="row" style="margin-top:20px;">
+                    <div class="col-md-12">
+                        <div class="panel panel-default">
+                            <div class="panel-heading">
+                                <div style="display:flex; align-items:center; justify-content:space-between;">
+                                    <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
+                                        <i class="fa fa-bank text-primary"></i>
+                                        Top 10 Supplier Berdasarkan Total Nilai Pembelian
+                                    </h4>
+                                    <button id="btn-download-top-suppliers-price" class="btn btn-primary btn-xs btn-download-chart">
+                                        <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                    </button>
+                                </div>
+                                <small class="text-muted" id="chart-top-suppliers-price-period-label" style="font-weight:400;"></small>
+                            </div>
+                            <div class="panel-body">
+                                <canvas id="chart-top-suppliers-price" height="150"></canvas>
+                                <p class="text-muted text-center" style="font-size:10px; margin:4px 0 0;">
+                                    <i class="fa fa-info-circle"></i> Supplier dengan total nilai pembelian terbesar
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
 
             </div>
         </div>
@@ -299,6 +324,10 @@
 @endpush
 
 @push('scripts')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css" />
+<script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+<script src="{{ asset('js/driver-report-tour.js') }}"></script>
+<script>initReportTour('purchasing', 'purchasing_report_tour_seen');</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
@@ -441,7 +470,8 @@ $(document).ready(function() {
     let typeChart       = null;
     let topItemsChart   = null;
     let topSuppliersChart = null;
-    let topBbChart      = null;
+    let topPriceChart   = null;
+    let topSuppliersPriceChart = null;
 
     const monthLabels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
@@ -458,6 +488,32 @@ $(document).ready(function() {
         return 'Rp ' + Number(val).toLocaleString('id-ID');
     }
 
+    // Label nilai di ujung setiap batang horizontal (Chart.js inline plugin)
+    const hBarValueLabels = {
+        id: 'hBarValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const ctx = chart.ctx;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || meta.hidden) return;
+            const values = chart.data.datasets[0].data;
+
+            ctx.save();
+            ctx.font = '600 11px "Helvetica Neue", Arial, sans-serif';
+            ctx.fillStyle = opts.color || '#2c3e50';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+
+            meta.data.forEach((bar, i) => {
+                const v = values[i];
+                if (v === undefined || v === null) return;
+                const label = (opts.formatter ? opts.formatter(v) : v);
+                ctx.fillText(label, bar.x + 6, bar.y);
+            });
+
+            ctx.restore();
+        }
+    };
+
     function quantityLabel(val) {
         return Number(val).toLocaleString('id-ID', { maximumFractionDigits: 2 });
     }
@@ -468,9 +524,9 @@ $(document).ready(function() {
 
             const s = $('#filter-start').val(), e = $('#filter-end').val();
             const periodText = s && e ? ' — ' + formatDateId(s) + ' s/d ' + formatDateId(e) : '';
-            ['#chart-monthly-period-label', '#chart-type-period-label',
-             '#chart-top-items-period-label', '#chart-top-suppliers-period-label',
-             '#chart-top-bb-period-label'].forEach(function(id) {
+             ['#chart-monthly-period-label', '#chart-type-period-label',
+              '#chart-top-items-period-label', '#chart-top-suppliers-period-label',
+              '#chart-top-price-period-label', '#chart-top-suppliers-price-period-label'].forEach(function(id) {
                 $(id).text(periodText);
             });
 
@@ -616,6 +672,76 @@ $(document).ready(function() {
                 ctx.fillText('Belum ada data', ctx.canvas.width / 2, ctx.canvas.height / 2);
             }
 
+            // ── Top 10 Barang Berdasarkan Total Nilai Pembelian ─────────────
+            if (topPriceChart) topPriceChart.destroy();
+            if (res.top_items_price && res.top_items_price.length > 0) {
+                const labels = res.top_items_price.map(i => i.name).reverse();
+                const values = res.top_items_price.map(i => i.value).reverse();
+                const colors = values.map((v, i) => 'hsla(' + (260 - i * 10) + ', 60%, 50%, 0.8)').reverse();
+                topPriceChart = new Chart(document.getElementById('chart-top-price'), {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{ data: values, backgroundColor: colors, borderWidth: 1 }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        layout: { padding: { right: 90 } },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { callbacks: { label: ctx => ' ' + formatCurrency(ctx.parsed.x) } },
+                            hBarValueLabels: { color: '#2c3e50', formatter: function(v) { return formatCurrency(v); } }
+                        },
+                        scales: {
+                            x: { beginAtZero: true, ticks: { font: { size: 10 }, callback: function(v) { return 'Rp ' + Number(v).toLocaleString('id-ID'); } }, grid: { color: 'rgba(0,0,0,0.05)' } },
+                            y: { grid: { display: false }, ticks: { font: { size: 10 } } }
+                        }
+                    },
+                    plugins: [hBarValueLabels]
+                });
+            } else {
+                const ctx = document.getElementById('chart-top-price').getContext('2d');
+                ctx.font = '12px sans-serif'; ctx.fillStyle = '#999'; ctx.textAlign = 'center';
+                ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+                ctx.fillText('Belum ada data', ctx.canvas.width / 2, ctx.canvas.height / 2);
+            }
+
+            // ── Top 10 Supplier Berdasarkan Total Nilai Pembelian ───────────
+            if (topSuppliersPriceChart) topSuppliersPriceChart.destroy();
+            if (res.top_suppliers_price && res.top_suppliers_price.length > 0) {
+                const sLabels = res.top_suppliers_price.map(s => s.supplier).reverse();
+                const sValues = res.top_suppliers_price.map(s => s.nominal).reverse();
+                const sColors = sValues.map((v, i) => 'hsla(' + (200 - i * 10) + ', 60%, 45%, 0.8)').reverse();
+                topSuppliersPriceChart = new Chart(document.getElementById('chart-top-suppliers-price'), {
+                    type: 'bar',
+                    data: {
+                        labels: sLabels,
+                        datasets: [{ data: sValues, backgroundColor: sColors, borderWidth: 1 }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        layout: { padding: { right: 90 } },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { callbacks: { label: ctx => ' ' + formatCurrency(ctx.parsed.x) } },
+                            hBarValueLabels: { color: '#2c3e50', formatter: function(v) { return formatCurrency(v); } }
+                        },
+                        scales: {
+                            x: { beginAtZero: true, ticks: { font: { size: 10 }, callback: function(v) { return 'Rp ' + Number(v).toLocaleString('id-ID'); } }, grid: { color: 'rgba(0,0,0,0.05)' } },
+                            y: { grid: { display: false }, ticks: { font: { size: 10 } } }
+                        }
+                    },
+                    plugins: [hBarValueLabels]
+                });
+            } else {
+                const ctx2 = document.getElementById('chart-top-suppliers-price').getContext('2d');
+                ctx2.font = '12px sans-serif'; ctx2.fillStyle = '#999'; ctx2.textAlign = 'center';
+                ctx2.clearRect(0, 0, ctx2.canvas.width, ctx2.canvas.height);
+                ctx2.fillText('Belum ada data', ctx2.canvas.width / 2, ctx2.canvas.height / 2);
+            }
+
             // ── Top 10 Supplier ──────────────────────────────────────────────
             if (topSuppliersChart) topSuppliersChart.destroy();
             if (res.top_suppliers && res.top_suppliers.length > 0) {
@@ -648,37 +774,6 @@ $(document).ready(function() {
                 ctx.fillText('Belum ada data', ctx.canvas.width / 2, ctx.canvas.height / 2);
             }
 
-            // ── Top 10 BB ────────────────────────────────────────────────────
-            if (topBbChart) topBbChart.destroy();
-            if (res.top_bb && res.top_bb.length > 0) {
-                const labels = res.top_bb.map(i => i.name).reverse();
-                const values = res.top_bb.map(i => i.qty).reverse();
-                const colors = values.map((v, i) => 'hsla(' + (100 - i * 8) + ', 55%, 45%, 0.8)').reverse();
-                topBbChart = new Chart(document.getElementById('chart-top-bb'), {
-                    type: 'bar',
-                    data: {
-                        labels: labels,
-                        datasets: [{ data: values, backgroundColor: colors, borderWidth: 1 }]
-                    },
-                    options: {
-                        indexAxis: 'y',
-                        responsive: true,
-                        plugins: {
-                            legend: { display: false },
-                            tooltip: { callbacks: { label: ctx => ' Qty: ' + quantityLabel(ctx.parsed.x) } }
-                        },
-                        scales: {
-                            x: { beginAtZero: true, ticks: { font: { size: 10 } }, grid: { color: 'rgba(0,0,0,0.05)' } },
-                            y: { grid: { display: false }, ticks: { font: { size: 10 } } }
-                        }
-                    }
-                });
-            } else {
-                const ctx = document.getElementById('chart-top-bb').getContext('2d');
-                ctx.font = '12px sans-serif'; ctx.fillStyle = '#999'; ctx.textAlign = 'center';
-                ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-                ctx.fillText('Belum ada data', ctx.canvas.width / 2, ctx.canvas.height / 2);
-            }
         })
         .fail(function(xhr) {
             if (xhr.status === 422 && xhr.responseJSON?.error) {
@@ -724,11 +819,14 @@ $(document).ready(function() {
         if (!$('#view-chart').is(':visible')) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
         downloadPanel(this, 'top-10-supplier-po.png');
     });
-    $('#btn-download-top-bb').on('click', function() {
+    $('#btn-download-top-price').on('click', function() {
         if (!$('#view-chart').is(':visible')) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
-        downloadPanel(this, 'top-10-bahan-baku-dibeli.png');
+        downloadPanel(this, 'top-10-barang-nilai-pembelian.png');
     });
-
+    $('#btn-download-top-suppliers-price').on('click', function() {
+        if (!$('#view-chart').is(':visible')) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        downloadPanel(this, 'top-10-supplier-nilai-pembelian.png');
+    });
     // ── Toggle view ──────────────────────────────────────────────────────────
     $('#btn-view-list').on('click', function() {
         $(this).addClass('btn-primary active').removeClass('btn-default');

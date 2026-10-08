@@ -101,15 +101,13 @@
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>No Request</th>
-                            <th>No Formulasi</th>
-                            <th>Nama Produk</th>
+                            <th>Info Prototype</th>
                             <th>Netto</th>
                             <th>Quantity</th>
                             <th>Kemasan</th>
+                            <th>Keterangan</th>
                             <th>Status</th>
                             <th>Dibuat Oleh</th>
-                            <th>Tanggal</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -258,14 +256,12 @@ $(document).ready(function () {
         },
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'no_request' },
-            { data: 'no_formulasi' },
-            { data: 'nama_produk', defaultContent: '-' },
-            { data: 'netto_satuan', searchable: false },
-            { data: 'quantity_fmt', searchable: false },
+            { data: 'info_prototype' },
+            { data: 'netto_satuan' },
+            { data: 'quantity_fmt' },
             { data: 'kemasan', defaultContent: '-' },
-            { data: 'status_badge', orderable: false },
-            { data: 'creator_name' },
+            { data: 'keterangan', defaultContent: '-' },
+            { data: 'status_badge', orderable: false, searchable: false },
             { data: 'created_date' },
             { data: 'action', orderable: false, searchable: false },
         ]
@@ -293,6 +289,22 @@ $(document).ready(function () {
     }
 
     table.on('draw', function () { updateCounts(); });
+
+    // Read more / read less toggle untuk keterangan
+    $(document).on('click', '.ket-toggle', function () {
+        var $wrap = $(this).closest('.ket-wrap');
+        var $short = $wrap.find('.ket-short');
+        var $full = $wrap.find('.ket-full');
+        if ($full.is(':visible')) {
+            $full.hide();
+            $short.show();
+            $(this).text('read more');
+        } else {
+            $short.hide();
+            $full.show();
+            $(this).text('read less');
+        }
+    });
 
     // ── Konfirmasi RND ──────────────────────────────────────────────
     function loadRndHistory(prototypeId) {

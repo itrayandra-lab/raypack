@@ -138,7 +138,7 @@ class PurchaseOrderController extends Controller
                     $q->selectRaw('1')
                       ->from('t_invoices as inv')
                       ->whereColumn('inv.po_id', 't_purchase_orders.id')
-                      ->whereRaw('inv.id = (SELECT i2.id FROM t_invoices i2 WHERE i2.po_id = t_purchase_orders.id ORDER BY i2.created_at DESC, i2.id DESC LIMIT 1)')
+                      ->whereRaw('inv.id = (SELECT i2.id FROM t_invoices i2 WHERE i2.po_id = t_purchase_orders.id ORDER BY CASE WHEN i2.type = \'FINAL\' THEN 0 ELSE 1 END, i2.created_at DESC, i2.id DESC LIMIT 1)')
                       ->where(function ($q2) use ($request) {
                           switch ($request->invoice_status) {
                               case 'LUNAS':
@@ -703,6 +703,7 @@ class PurchaseOrderController extends Controller
             'activeRequest.statusAttribute',
             'invoices.items',
             'invoices.paymentLogs',
+            'invoices.finalInvoice',
         ])->findOrFail($id);
         
         $purchaseOrder->load(['category' => function($query) {
@@ -730,7 +731,13 @@ class PurchaseOrderController extends Controller
                     $item->packaging->append('full_name');
                 }
             });
-            return response()->json($purchaseOrder);
+            $json = $purchaseOrder->toArray();
+            $json['proformas'] = \App\Models\Invoice::where('po_id', $purchaseOrder->id)
+                ->where('type', 'PROFORMA')
+                ->get(['id', 'invoice_no', 'grand_total', 'total_paid', 'unpaid_balance']);
+            $json['total_dp_paid'] = \App\Models\PaymentLog::whereIn('invoice_id', \App\Models\Invoice::where('po_id', $purchaseOrder->id)->where('type', 'PROFORMA')->pluck('id'))
+                ->whereNotNull('verified_at')->sum('amount_paid');
+            return response()->json($json);
         }
         
         $page = 'Purchase Order';

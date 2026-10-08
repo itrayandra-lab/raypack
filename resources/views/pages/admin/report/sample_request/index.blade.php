@@ -36,8 +36,9 @@
                                 <label class="control-label" style="font-size:11px;">Sumber</label>
                                 <select id="filter-type" class="form-control input-sm">
                                     <option value="all">Semua</option>
-                                    <option value="sumber">Sumber</option>
-                                    <option value="rnd">RND (Produk Inovasi)</option>
+                                    <option value="sumber">Marketing</option>
+                                    <option value="rnd">RND (Request Marketing)</option>
+                                    <option value="inovasi">RND (Produk Inovasi)</option>
                                 </select>
                             </div>
                             <div class="col-md-2">
@@ -50,6 +51,15 @@
                                     <option value="reject">Ditolak</option>
                                     <option value="cancel">Dibatalkan</option>
                                     <option value="hold">Hold</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Pembuat Sample</label>
+                                <select id="filter-creator" class="form-control input-sm select2-filter" style="width:100%">
+                                    <option value="all">Semua Pembuat</option>
+                                    @foreach($creators as $creator)
+                                        <option value="{{ $creator->id }}">{{ $creator->name }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                             <div class="col-md-2">
@@ -102,6 +112,7 @@
                                 <th>Customer</th>
                                 <th>Brand</th>
                                 <th>Kategori</th>
+                                <th>Dibuat Oleh</th>
                                 <th>Status</th>
                                 <th>Tanggal</th>
                             </tr>
@@ -118,7 +129,7 @@
                     {{-- 2 Grafik --}}
                     <div class="row">
                         {{-- Grafik 1: Tren per Bulan --}}
-                        <div class="col-md-7">
+                        <div class="col-md-12">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
                                     <div style="display:flex; align-items:center; justify-content:space-between;">
@@ -142,7 +153,7 @@
                         </div>
 
                         {{-- Grafik 2: Distribusi Status --}}
-                        <div class="col-md-5">
+                        <div class="col-md-12">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
                                     <div style="display:flex; align-items:center; justify-content:space-between;">
@@ -158,7 +169,7 @@
                                 </div>
                                 <div class="panel-body">
                                     <div style="max-width:220px; margin:0 auto;">
-                                        <canvas id="chart-doughnut"></canvas>
+                                        <div style="max-width: 500px; margin: 0 auto;"><canvas id="chart-doughnut"></canvas></div>
                                     </div>
                                     <div id="status-legend" style="margin-top:12px;"></div>
                                     <p class="text-muted text-center" style="font-size:11px; margin-top:8px;">
@@ -208,10 +219,44 @@
 @endpush
 
 @push('scripts')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+<script src="{{ asset('js/driver-sample-request-report.js') }}"></script>
+<button id="btn-tour-filter" class="btn btn-info" style="position: fixed; bottom: 24px; right: 24px; z-index: 999; border-radius: 30px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+    <i class="fa fa-question-circle"></i> Panduan Report
+</button>
+<style>
+@keyframes tourBounce {
+    0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-14px); }
+    60% { transform: translateY(-7px); }
+}
+.tour-bounce { animation: tourBounce 1.2s ease-in-out 3; }
+</style>
+<script>
+    document.getElementById('btn-tour-filter').addEventListener('click', function () {
+        startSampleRequestTour();
+    });
+
+    (function () {
+        var KEY = 'sr_report_tour_seen';
+        var btn = document.getElementById('btn-tour-filter');
+        try {
+            if (!localStorage.getItem(KEY)) {
+                btn.classList.add('tour-bounce');
+                setTimeout(function () { btn.classList.remove('tour-bounce'); }, 4000);
+                setTimeout(function () { startSampleRequestTour(); }, 800);
+                localStorage.setItem(KEY, '1');
+            }
+        } catch (e) {}
+    })();
+</script>
 <script>
 $(document).ready(function() {
+
+    $('.select2-filter').select2({ placeholder: 'Cari Pembuat Sample', allowClear: true });
 
     const year = new Date().getFullYear();
     $('#filter-start').val(year + '-01-01');
@@ -227,6 +272,7 @@ $(document).ready(function() {
                 d.company_id  = $('#filter-company').val();
                 d.request_type = $('#filter-type').val();
                 d.status      = $('#filter-status').val();
+                d.creator_id  = $('#filter-creator').val();
                 d.start_date  = $('#filter-start').val();
                 d.end_date    = $('#filter-end').val();
             }
@@ -238,10 +284,11 @@ $(document).ready(function() {
             { data: 'customer_name', name: 'customer_name', orderable: false },
             { data: 'brand_name',    name: 'brand_name', orderable: false },
             { data: 'category_name', name: 'category_name', orderable: false },
+            { data: 'creator_name',  name: 'creator_name', orderable: false },
             { data: 'status_badge',  name: 'status', orderable: false },
             { data: 'created_date',  name: 'created_at' },
         ],
-        order: [[7, 'desc']],
+        order: [[8, 'desc']],
         pageLength: 25,
         language: { processing: "Memuat...", zeroRecords: "Tidak ada data", emptyTable: "Tidak ada data" }
     });
@@ -304,6 +351,31 @@ $(document).ready(function() {
         }
     };
 
+    // Label angka di atas titik (Chart.js inline plugin, tanpa CDN tambahan)
+    const lineValueLabels = {
+        id: 'lineValueLabels',
+        afterDatasetsDraw(chart, args, opts) {
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = '600 11px "Helvetica Neue", Arial, sans-serif';
+            ctx.fillStyle = opts.color || '#2c3e50';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+
+            chart.data.datasets.forEach((dataset, di) => {
+                const meta = chart.getDatasetMeta(di);
+                if (!meta || meta.hidden) return;
+                meta.data.forEach((point, i) => {
+                    const v = dataset.data[i];
+                    if (!v) return;
+                    ctx.fillText(v, point.x, point.y - 6);
+                });
+            });
+
+            ctx.restore();
+        }
+    };
+
     // Label jumlah di dalam slice doughnut (hanya slice >= minPercent)
     const doughnutValueLabels = {
         id: 'doughnutValueLabels',
@@ -343,6 +415,7 @@ $(document).ready(function() {
             company_id:   $('#filter-company').val(),
             request_type: $('#filter-type').val(),
             status:       $('#filter-status').val(),
+            creator_id:   $('#filter-creator').val(),
             start_date:   $('#filter-start').val(),
             end_date:     $('#filter-end').val(),
         };
@@ -381,35 +454,37 @@ $(document).ready(function() {
             });
             $('#summary-cards').html(cardHtml);
 
-            // ── Bar Chart: per bulan ─────────────────────────────────────────
+            // ── Bar Chart: per bulan berdasarkan sumber ──────────────────────
+            const bySource = res.by_source || [];
+            const marketingData = bySource.map(r => r.marketing);
+            const rndData       = bySource.map(r => r.rnd);
+            const inovasiData   = bySource.map(r => r.inovasi);
+
             if (barChart) barChart.destroy();
             barChart = new Chart(document.getElementById('chart-bar'), {
-                type: 'bar',
+                type: 'line',
                 data: {
                     labels: monthLabels,
-                    datasets: [{
-                        label: 'Total Request',
-                        data: totals,
-                        backgroundColor: totals.map(v => v > 0 ? 'rgba(52,152,219,0.75)' : 'rgba(52,152,219,0.2)'),
-                        borderColor: 'rgba(52,152,219,1)',
-                        borderWidth: 1,
-                        borderRadius: 4,
-                    }]
+                    datasets: [
+                        { label: 'Marketing', data: marketingData, borderColor: '#3498db', backgroundColor: 'rgba(52,152,219,0.15)', fill: true, tension: 0.3, pointRadius: 4, clip: false },
+                        { label: 'RND (Request Marketing)', data: rndData, borderColor: '#f39c12', backgroundColor: 'rgba(243,156,18,0.15)', fill: true, tension: 0.3, pointRadius: 4, clip: false },
+                        { label: 'RND (Produk Inovasi)', data: inovasiData, borderColor: '#27ae60', backgroundColor: 'rgba(39,174,96,0.15)', fill: true, tension: 0.3, pointRadius: 4, clip: false },
+                    ]
                 },
                 options: {
                     responsive: true,
-                    layout: { padding: { top: 16 } },
+                    layout: { padding: { top: 40 } },
                     plugins: {
-                        legend: { display: false },
-                        tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y + ' request' } },
-                        barValueLabels: { color: '#2c3e50' }
+                        legend: { display: true, position: 'top' },
+                        tooltip: { mode: 'index', intersect: false },
+                        lineValueLabels: { color: '#2c3e50' }
                     },
                     scales: {
-                        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } },
-                        x: { grid: { display: false } }
+                        x: { grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(0,0,0,0.05)' } }
                     }
                 },
-                plugins: [barValueLabels]
+                plugins: [lineValueLabels]
             });
 
             // ── Doughnut Chart: by status ────────────────────────────────────
@@ -527,6 +602,7 @@ $(document).ready(function() {
     $('#btn-reset').on('click', function() {
         const y = new Date().getFullYear();
         $('#filter-status').val('all');
+        $('#filter-creator').val('all').trigger('change');
         $('#filter-start').val(y + '-01-01');
         $('#filter-end').val(y + '-06-30');
         if ($('#view-chart').is(':visible')) loadCharts();
@@ -543,6 +619,7 @@ $(document).ready(function() {
         params.set('company_id', $('#filter-company').val());
         params.set('request_type', $('#filter-type').val());
         params.set('status', $('#filter-status').val());
+        params.set('creator_id', $('#filter-creator').val());
         if (s) params.set('start_date', s);
         if (e) params.set('end_date', e);
         window.location.href = "{{ route('report.sample-request.export-excel') }}?" + params.toString();

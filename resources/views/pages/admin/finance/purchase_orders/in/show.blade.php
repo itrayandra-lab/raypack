@@ -369,7 +369,17 @@
                                 </td>
                                 @endcan
                                 <td>
-                                    @if($actualUnpaid <= 0 && $inv->grand_total > 0)
+                                    @if($inv->type === 'PROFORMA' && $inv->closed_at && $actualPaid <= 0)
+                                        <span class="label label-info">SUDAH DITAGIHKAN DI FINAL</span>
+                                        <div style="font-size:11px;margin-top:4px;">
+                                            @if($inv->finalInvoice)
+                                                Sisa tagihan sudah digabung ke
+                                                <a href="{{ route('invoices.show', $inv->finalInvoice->id) }}">{{ $inv->finalInvoice->invoice_no }}</a>
+                                            @else
+                                                Sisa tagihan sudah digabung ke invoice FINAL
+                                            @endif
+                                        </div>
+                                    @elseif($actualUnpaid <= 0 && $inv->grand_total > 0)
                                         <span class="label label-success">LUNAS</span>
                                     @elseif($actualPaid > 0)
                                         <span class="label label-warning">SEBAGIAN</span>

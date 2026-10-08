@@ -220,6 +220,14 @@
             color: #888;
             text-align: left;
         }
+        .doc-photo-img {
+            max-width: 100%;
+            max-height: 320px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 4px;
+            background: #fff;
+        }
 
         .doc-invalid { text-align: center; padding: 30px 0; }
         .doc-invalid .invalid-icon { font-size: 56px; color: #dc3545; margin-bottom: 10px; }
@@ -531,6 +539,15 @@
                                         <tr><td class="label-cell">Tanggal &amp; Waktu</td><td class="colon-cell">:</td><td class="value-cell">{{ $sjSignoff->signed_at ? $sjSignoff->signed_at->format('d F Y, H:i:s') : '-' }} WIB</td></tr>
                                         <tr><td class="label-cell">Status</td><td class="colon-cell">:</td><td class="value-cell"><span class="label label-success badge-custom"><i class="fa fa-check"></i> Approved</span></td></tr>
                                         @if($sjSignoff->note)<tr><td class="label-cell">Catatan</td><td class="colon-cell">:</td><td class="value-cell">{{ $sjSignoff->note }}</td></tr>@endif
+                                        @if($sjSignoff->photo)
+                                        <tr>
+                                            <td class="label-cell">Foto {{ $sjRoleLabel }}</td>
+                                            <td class="colon-cell">:</td>
+                                            <td class="value-cell">
+                                                <img src="{{ asset('storage/' . $sjSignoff->photo) }}" alt="Foto {{ $sjRoleLabel }}" class="doc-photo-img">
+                                            </td>
+                                        </tr>
+                                        @endif
                                     </table>
 
                                     <div class="doc-footer-note">

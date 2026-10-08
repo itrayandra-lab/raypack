@@ -42,13 +42,15 @@ class SampleRequest extends Model
         'created_by',
         'updated_by',
         'app_mech_id',
-        'request_source'
+        'request_source',
+        'is_innovation'
     ];
 
     protected $casts = [
         'target_price' => 'decimal:2',
         'launching_schedule' => 'date',
-        'netto_value' => 'decimal:2'
+        'netto_value' => 'decimal:2',
+        'is_innovation' => 'boolean'
     ];
 
     public static function generateInternalRequestNumber()

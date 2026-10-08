@@ -184,11 +184,7 @@
                     $soQc = $delivery->signoffFor('qc');
                     $soDriver = $delivery->signoffFor('driver');
                     $soPenerima = $delivery->signoffFor('penerima');
-                    $qrFor = fn($so) => $so && $so->verification_code ? route('public.surat-jalan.qr', $so->verification_code) : null;
-                    $qrUrl = $qrFor($soPenerima);
-                    $driverQrUrl = $qrFor($soDriver);
-                    $gudangQrUrl = $qrFor($soGudang);
-                    $qcQrUrl = $qrFor($soQc);
+                    $pengirimUrl = $soPengirim && $soPengirim->verification_code ? route('verification.verify', $soPengirim->verification_code) : null;
                     $shareUrl = $soPenerima ? route('public.surat-jalan.receive', $soPenerima->verification_code) : null;
                     $driverUrl = $soDriver ? route('public.surat-jalan.driver', $soDriver->verification_code) : null;
                     $gudangUrl = $soGudang ? route('public.surat-jalan.role-sign', ['role' => 'gudang', 'code' => $soGudang->verification_code]) : null;
@@ -205,8 +201,8 @@
                             <div class="panel panel-default" style="margin-bottom:0;">
                                 <div class="panel-heading" style="padding:6px;"><strong>Pengirim</strong></div>
                                 <div class="panel-body" style="min-height:170px;">
-                                    @if($qrUrl)
-                                    <img src="{{ $qrUrl }}" alt="QR Pengirim" width="110" height="110">
+                                    @if($pengirimUrl)
+                                    <div class="sj-qr" data-url="{{ $pengirimUrl }}" style="display:inline-block;"></div>
                                     @endif
                                     <div style="margin-top:6px; font-size:12px;">
                                         <strong>{{ $soPengirim ? $soPengirim->displayName() : ($delivery->sender ? $delivery->sender->name : '-') }}</strong><br>
@@ -221,14 +217,13 @@
                                 <div class="panel-heading" style="padding:6px;"><strong>Gudang</strong></div>
                                 <div class="panel-body" style="min-height:170px;">
                                     @if($soGudang?->isApproved())
-                                        @if($gudangQrUrl)<img src="{{ $gudangQrUrl }}" alt="QR Gudang" width="110" height="110">@endif
+                                        @if($gudangUrl)<div class="sj-qr" data-url="{{ $gudangUrl }}" style="display:inline-block;"></div>@endif
                                         <div style="margin-top:6px; font-size:12px;">
                                             <strong>{{ $gudangName }}</strong><br>
                                             <span class="text-muted">{{ $fmtTs($soGudang->signed_at) }}</span>
-                                            @if($soGudang->employee_no)<br><span class="text-muted">NIK: {{ $soGudang->employee_no }}</span>@endif
                                         </div>
                                     @else
-                                        @if($gudangQrUrl)<img src="{{ $gudangQrUrl }}" alt="QR Gudang" width="110" height="110">@endif
+                                        @if($gudangUrl)<div class="sj-qr" data-url="{{ $gudangUrl }}" style="display:inline-block;"></div>@endif
                                         <div class="text-muted" style="font-size:12px;">Scan untuk tanda tangan<br>tanpa login</div>
                                         @can('edit surat jalan')
                                         <button type="button" class="btn btn-xs btn-success btn-open-sign" data-role="gudang" data-title="Gudang" style="margin-top:6px;">
@@ -237,12 +232,18 @@
                                         @endcan
                                     @endif
                                     @if($gudangUrl)
-                                    <div class="input-group input-group-sm" style="margin-top:6px;">
-                                        <input type="text" class="form-control share-link-input" value="{{ $gudangUrl }}" readonly>
-                                        <span class="input-group-btn">
-                                            <button type="button" class="btn btn-default btn-copy-sharelink" title="Salin link gudang"><i class="fa fa-copy"></i></button>
-                                        </span>
-                                    </div>
+                                        @if($soGudang?->isApproved())
+                                        <a href="{{ route('verification.verify', $soGudang->verification_code) }}" class="btn btn-success btn-sm" style="margin-top:6px;">
+                                            <i class="fa fa-check-circle"></i> Lihat Verifikasi TTD
+                                        </a>
+                                        @else
+                                        <div class="input-group input-group-sm" style="margin-top:6px;">
+                                            <input type="text" class="form-control share-link-input" value="{{ $gudangUrl }}" readonly>
+                                            <span class="input-group-btn">
+                                                <button type="button" class="btn btn-default btn-copy-sharelink" title="Salin link gudang"><i class="fa fa-copy"></i></button>
+                                            </span>
+                                        </div>
+                                        @endif
                                     @endif
                                 </div>
                             </div>
@@ -253,14 +254,13 @@
                                 <div class="panel-heading" style="padding:6px;"><strong>QC</strong></div>
                                 <div class="panel-body" style="min-height:170px;">
                                     @if($soQc?->isApproved())
-                                        @if($qcQrUrl)<img src="{{ $qcQrUrl }}" alt="QR QC" width="110" height="110">@endif
+                                        @if($qcUrl)<div class="sj-qr" data-url="{{ $qcUrl }}" style="display:inline-block;"></div>@endif
                                         <div style="margin-top:6px; font-size:12px;">
                                             <strong>{{ $qcName }}</strong><br>
                                             <span class="text-muted">{{ $fmtTs($soQc->signed_at) }}</span>
-                                            @if($soQc->employee_no)<br><span class="text-muted">NIK: {{ $soQc->employee_no }}</span>@endif
                                         </div>
                                     @else
-                                        @if($qcQrUrl)<img src="{{ $qcQrUrl }}" alt="QR QC" width="110" height="110">@endif
+                                        @if($qcUrl)<div class="sj-qr" data-url="{{ $qcUrl }}" style="display:inline-block;"></div>@endif
                                         <div class="text-muted" style="font-size:12px;">Scan untuk tanda tangan<br>tanpa login</div>
                                         @can('edit surat jalan')
                                         <button type="button" class="btn btn-xs btn-success btn-open-sign" data-role="qc" data-title="QC" style="margin-top:6px;">
@@ -269,12 +269,18 @@
                                         @endcan
                                     @endif
                                     @if($qcUrl)
-                                    <div class="input-group input-group-sm" style="margin-top:6px;">
-                                        <input type="text" class="form-control share-link-input" value="{{ $qcUrl }}" readonly>
-                                        <span class="input-group-btn">
-                                            <button type="button" class="btn btn-default btn-copy-sharelink" title="Salin link QC"><i class="fa fa-copy"></i></button>
-                                        </span>
-                                    </div>
+                                        @if($soQc?->isApproved())
+                                        <a href="{{ route('verification.verify', $soQc->verification_code) }}" class="btn btn-success btn-sm" style="margin-top:6px;">
+                                            <i class="fa fa-check-circle"></i> Lihat Verifikasi TTD
+                                        </a>
+                                        @else
+                                        <div class="input-group input-group-sm" style="margin-top:6px;">
+                                            <input type="text" class="form-control share-link-input" value="{{ $qcUrl }}" readonly>
+                                            <span class="input-group-btn">
+                                                <button type="button" class="btn btn-default btn-copy-sharelink" title="Salin link QC"><i class="fa fa-copy"></i></button>
+                                            </span>
+                                        </div>
+                                        @endif
                                     @endif
                                 </div>
                             </div>
@@ -285,26 +291,30 @@
                                 <div class="panel-heading" style="padding:6px;"><strong>Driver</strong></div>
                                 <div class="panel-body" style="min-height:170px;">
                                     @if($soDriver?->isApproved())
-                                        @if($soDriver->photo)
-                                        <img src="{{ asset('storage/' . $soDriver->photo) }}" alt="Foto driver" style="max-width:100%; max-height:90px; border:1px solid #eee;">
-                                        @elseif($driverQrUrl)
-                                        <img src="{{ $driverQrUrl }}" alt="QR Driver" width="110" height="110">
+                                        @if($driverUrl)
+                                        <div class="sj-qr" data-url="{{ $driverUrl }}" style="display:inline-block;"></div>
                                         @endif
                                         <div style="margin-top:6px; font-size:12px;">
                                             <strong>{{ $soDriver->displayName() }}</strong><br>
                                             <span class="text-muted">{{ $fmtTs($soDriver->signed_at) }}</span>
                                         </div>
                                     @else
-                                        @if($driverQrUrl)<img src="{{ $driverQrUrl }}" alt="QR Driver" width="110" height="110">@endif
+                                        @if($driverUrl)<div class="sj-qr" data-url="{{ $driverUrl }}" style="display:inline-block;"></div>@endif
                                         <div class="text-muted" style="font-size:12px;">Scan untuk konfirmasi<br>tanpa login</div>
                                     @endif
                                     @if($driverUrl)
-                                    <div class="input-group input-group-sm" style="margin-top:6px;">
-                                        <input type="text" class="form-control share-link-input" value="{{ $driverUrl }}" readonly>
-                                        <span class="input-group-btn">
-                                            <button type="button" class="btn btn-default btn-copy-sharelink" title="Salin link driver"><i class="fa fa-copy"></i></button>
-                                        </span>
-                                    </div>
+                                        @if($soDriver?->isApproved())
+                                        <a href="{{ route('verification.verify', $soDriver->verification_code) }}" class="btn btn-success btn-sm" style="margin-top:6px;">
+                                            <i class="fa fa-check-circle"></i> Lihat Verifikasi TTD
+                                        </a>
+                                        @else
+                                        <div class="input-group input-group-sm" style="margin-top:6px;">
+                                            <input type="text" class="form-control share-link-input" value="{{ $driverUrl }}" readonly>
+                                            <span class="input-group-btn">
+                                                <button type="button" class="btn btn-default btn-copy-sharelink" title="Salin link driver"><i class="fa fa-copy"></i></button>
+                                            </span>
+                                        </div>
+                                        @endif
                                     @endif
                                 </div>
                             </div>
@@ -317,24 +327,30 @@
                                     @if($soPenerima?->isApproved())
                                         @if($soPenerima->sign_method === 'wet' && $soPenerima->photo)
                                         <img src="{{ asset('storage/' . $soPenerima->photo) }}" alt="TTD Penerima" style="max-width:100%; max-height:90px; border:1px solid #eee;">
-                                        @elseif($qrUrl)
-                                        <img src="{{ $qrUrl }}" alt="QR Penerima" width="110" height="110">
+                                        @elseif($shareUrl)
+                                        <div class="sj-qr" data-url="{{ $shareUrl }}" style="display:inline-block;"></div>
                                         @endif
                                         <div style="margin-top:6px; font-size:12px;">
                                             <strong>{{ $soPenerima->displayName() }}</strong><br>
                                             <span class="text-muted">{{ $fmtTs($soPenerima->signed_at) }}</span>
                                         </div>
                                     @else
-                                        @if($qrUrl)<img src="{{ $qrUrl }}" alt="QR Penerima" width="110" height="110">@endif
+                                        @if($shareUrl)<div class="sj-qr" data-url="{{ $shareUrl }}" style="display:inline-block;"></div>@endif
                                         <div class="text-muted" style="font-size:12px;">Scan untuk tanda tangan<br>tanpa login</div>
                                     @endif
                                     @if($shareUrl)
-                                    <div class="input-group input-group-sm" style="margin-top:6px;">
-                                        <input type="text" class="form-control share-link-input" value="{{ $shareUrl }}" readonly>
-                                        <span class="input-group-btn">
-                                            <button type="button" class="btn btn-default btn-copy-sharelink" title="Salin link"><i class="fa fa-copy"></i></button>
-                                        </span>
-                                    </div>
+                                        @if($soPenerima?->isApproved())
+                                        <a href="{{ route('verification.verify', $soPenerima->verification_code) }}" class="btn btn-success btn-sm" style="margin-top:6px;">
+                                            <i class="fa fa-check-circle"></i> Lihat Verifikasi TTD
+                                        </a>
+                                        @else
+                                        <div class="input-group input-group-sm" style="margin-top:6px;">
+                                            <input type="text" class="form-control share-link-input" value="{{ $shareUrl }}" readonly>
+                                            <span class="input-group-btn">
+                                                <button type="button" class="btn btn-default btn-copy-sharelink" title="Salin link"><i class="fa fa-copy"></i></button>
+                                            </span>
+                                        </div>
+                                        @endif
                                     @endif
                                 </div>
                             </div>
@@ -390,14 +406,14 @@
                     @if($delivery->canManualStatus())
                     <span style="margin-left:10px;"></span>
                     @if($delivery->status !== 'pending')
-                    <form action="{{ route('surat-jalan.set-status', $delivery->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Tunda surat jalan ini?');">
+                    <form action="{{ route('surat-jalan.set-status', $delivery->id) }}" method="POST" class="js-status-form" style="display:inline;">
                         @csrf
                         <input type="hidden" name="status" value="pending">
                         <button type="submit" class="btn btn-default btn-sm"><i class="fa fa-pause"></i> Tunda</button>
                     </form>
                     @endif
                     @if($delivery->status !== 'cancelled')
-                    <form action="{{ route('surat-jalan.set-status', $delivery->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Batalkan surat jalan ini?');">
+                    <form action="{{ route('surat-jalan.set-status', $delivery->id) }}" method="POST" class="js-status-form" style="display:inline;">
                         @csrf
                         <input type="hidden" name="status" value="cancelled">
                         <button type="submit" class="btn btn-danger btn-sm"><i class="fa fa-times"></i> Batalkan</button>
@@ -433,8 +449,15 @@
 @endpush
 
 @push('scripts')
+<script src="{{ asset('assets/js/qr-helper.js') }}"></script>
 <script>
 $(function () {
+    $('.sj-qr').each(function () {
+        var url = $(this).data('url');
+        if (!url) return;
+        QrHelper.render(this, url, { width: 110, base64: true });
+    });
+
     // Salin sharelink (driver / penerima)
     $('.btn-copy-sharelink').on('click', function () {
         var $input = $(this).closest('.input-group').find('.share-link-input');
@@ -465,8 +488,14 @@ $(function () {
             url: @json(route('surat-jalan.search-users')),
             dataType: 'json',
             delay: 250,
-            data: function (params) { return { q: params.term }; },
-            processResults: function (data) { return { results: data.results }; },
+            data: function (params) { return { q: params.term || '', page: params.page || 1 }; },
+            processResults: function (data, params) {
+                params.page = params.page || 1;
+                return {
+                    results: data.results,
+                    pagination: { more: !!data.has_more }
+                };
+            },
             cache: true
         },
         minimumInputLength: 0
@@ -477,6 +506,33 @@ $(function () {
         $('#signRoleTitle').text(title);
         $('#signRoleForm').attr('action', signBaseUrl + '/' + role);
         $('#signRoleModal').modal('show');
+    });
+
+    $(document).on('submit', '.js-status-form', function (e) {
+        if ($(this).data('confirmed')) {
+            return true;
+        }
+        e.preventDefault();
+
+        var $form = $(this);
+        var isCancel = $form.find('input[name="status"]').val() === 'cancelled';
+
+        Swal.fire({
+            title: isCancel ? 'Batalkan surat jalan?' : 'Tunda surat jalan?',
+            text: isCancel
+                ? 'Surat jalan yang dibatalkan tidak dapat dilanjutkan (harus diaktifkan lagi secara manual).'
+                : 'Surat jalan akan ditunda sementara.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: isCancel ? '#d33' : '#3085d6',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: isCancel ? 'Ya, batalkan!' : 'Ya, tunda!',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (result.isConfirmed) {
+                $form.data('confirmed', true).trigger('submit');
+            }
+        });
     });
 });
 </script>
