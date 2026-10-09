@@ -120,6 +120,11 @@ class CompanyController extends Controller
         ]);
     }
 
+    public function show(Company $company)
+    {
+        return $this->success('Data perusahaan', $company->load('bankAccounts.bank'));
+    }
+
     private function getActionButtons($company)
     {
         $canEdit = auth()->user()->can('edit companies');
@@ -131,29 +136,13 @@ class CompanyController extends Controller
 
         $actions = '<div class="btn-group">';
         
-        if ($canEdit) {
+if ($canEdit) {
             $actions .= sprintf(
-                '<button class="btn btn-warning btn-xs edit-company" 
-                    data-id="%s" 
-                    data-nama="%s" 
-                    data-code="%s" 
-                    data-address="%s" 
-                    data-npwp="%s" 
-                    data-phone="%s" 
-                    data-email="%s" 
-                    data-color="%s"
-                    data-logo="%s">
+                '<button class="btn btn-warning btn-xs edit-company"
+                    data-id="%s">
                     <i class="fa fa-edit"></i>
                 </button>',
-                $company->id,
-                $company->nama,
-                $company->code,
-                $company->address,
-                $company->npwp,
-                $company->phone,
-                $company->email,
-                $company->color,
-                $company->logo_path
+                $company->id
             );
         }
         
@@ -177,9 +166,9 @@ class CompanyController extends Controller
         return $actions;
     }
 
-    private function validateCompany(Request $request, $companyId = null)
+private function validateCompany(Request $request, $companyId = null)
     {
-        $codeRule = $companyId 
+        $codeRule = $companyId
             ? 'required|string|max:10|unique:m_company,code,' . $companyId
             : 'required|string|max:10|unique:m_company,code';
 
@@ -191,13 +180,15 @@ class CompanyController extends Controller
             'npwp' => 'nullable|string|max:20',
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
+            'email_delivery_note' => 'nullable|email|max:255',
+            'email_purchase_order' => 'nullable|email|max:255',
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048'
         ]);
     }
 
     private function prepareCompanyData(Request $request, array $validated, ?Company $company = null)
     {
-        $data = $request->only(['nama', 'code', 'address', 'color', 'npwp', 'phone', 'email']);
+        $data = $request->only(['nama', 'code', 'address', 'color', 'npwp', 'phone', 'email', 'email_delivery_note', 'email_purchase_order']);
 
         if ($request->hasFile('logo')) {
             if ($company && $company->logo_path) {

@@ -126,7 +126,7 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label>Email</label>
+                                        <label>Email Official</label>
                                         <input type="email" name="email" class="form-control" placeholder="Masukkan email">
                                     </div>
                                 </div>
@@ -134,6 +134,22 @@
                                     <div class="form-group">
                                         <label>Warna Perusahaan</label>
                                         <input type="color" name="color" class="form-control" value="#3c8dbc" style="height:38px; padding:2px 4px;">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Email Surat Jalan</label>
+                                        <input type="email" name="email_delivery_note" class="form-control" placeholder="Masukkan email untuk delivery note">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Email Purchase Order</label>
+                                        <input type="email" name="email_purchase_order" class="form-control" placeholder="Masukkan email untuk purchase order">
                                     </div>
                                 </div>
                             </div>
@@ -221,7 +237,7 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label>Email</label>
+                                        <label>Email Official</label>
                                         <input type="email" name="email" id="edit_email" class="form-control" placeholder="Masukkan email">
                                     </div>
                                 </div>
@@ -229,6 +245,22 @@
                                     <div class="form-group">
                                         <label>Warna Perusahaan</label>
                                         <input type="color" name="color" id="edit_color" class="form-control" value="#3c8dbc" style="height:38px; padding:2px 4px;">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Email Surat Jalan</label>
+                                        <input type="email" name="email_delivery_note" id="edit_email_delivery_note" class="form-control" placeholder="Masukkan email untuk delivery note">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Email Purchase Order</label>
+                                        <input type="email" name="email_purchase_order" id="edit_email_purchase_order" class="form-control" placeholder="Masukkan email untuk purchase order">
                                     </div>
                                 </div>
                             </div>
@@ -459,32 +491,50 @@
 
     @can('edit companies')
     $(document).on('click', '.edit-company', function() {
-        const data = $(this).data();
-        $('#edit_nama').val(data.nama);
-        $('#edit_code').val(data.code);
-        $('#edit_address').val(data.address);
-        $('#edit_npwp').val(data.npwp);
-        $('#edit_phone').val(data.phone);
-        $('#edit_email').val(data.email);
-        $('#edit_color').val(data.color || '#3c8dbc');
+        const companyId = $(this).data('id');
+        const btn = $(this);
         
-        if (data.logo) {
-            $('#logo-preview').attr('src', "{{ asset('storage') }}/" + data.logo);
-            $('#current-logo').show();
-        } else {
-            $('#current-logo').hide();
-        }
-        
-        $('#edit-company-form').attr('action', "{{ url('portal/companies') }}/" + data.id);
-        // Reset bank tab state
-        currentCompanyId = data.id;
-        bankAccountsLoaded = false;
-        $('#bank-account-form-wrapper').hide();
-        $('#bank-accounts-list').html('<div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>');
-        // Kembali ke tab info
-        $('#editCompanyTabs a[href="#edit-info-tab"]').tab('show');
-        $('#editCompanyModal').modal('show');
-    });
+        $.ajax({
+            url: "{{ url('portal/companies') }}/" + companyId,
+            method: 'GET',
+            beforeSend: function() {
+                btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+            },
+            success: function(response) {
+                const data = response.data;
+                $('#edit_nama').val(data.nama);
+                $('#edit_code').val(data.code);
+                $('#edit_address').val(data.address);
+                $('#edit_npwp').val(data.npwp);
+                $('#edit_phone').val(data.phone);
+                $('#edit_email').val(data.email);
+                $('#edit_email_delivery_note').val(data.email_delivery_note);
+                $('#edit_email_purchase_order').val(data.email_purchase_order);
+                $('#edit_color').val(data.color || '#3c8dbc');
+                
+                if (data.logo_path) {
+                    $('#logo-preview').attr('src', "{{ asset('storage') }}/" + data.logo_path);
+                    $('#current-logo').show();
+                } else {
+                    $('#current-logo').hide();
+                }
+                
+                $('#edit-company-form').attr('action', "{{ url('portal/companies') }}/" + data.id);
+                currentCompanyId = data.id;
+                bankAccountsLoaded = false;
+                $('#bank-account-form-wrapper').hide();
+                $('#bank-accounts-list').html('<div class="text-center text-muted"><i class="fa fa-spinner fa-spin"></i> Memuat...</div>');
+                $('#editCompanyTabs a[href="#edit-info-tab"]').tab('show');
+                $('#editCompanyModal').modal('show');
+            },
+            error: function(xhr) {
+                Swal.fire('Error', xhr.responseJSON?.message || 'Gagal memuat data', 'error');
+            },
+            complete: function() {
+                btn.prop('disabled', false).html('<i class="fa fa-edit"></i>');
+            }
+        });
+});
 
     // ===================== BANK ACCOUNT LOGIC =====================
     let currentCompanyId = null;

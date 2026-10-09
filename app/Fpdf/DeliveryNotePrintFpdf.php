@@ -25,8 +25,6 @@ class DeliveryNotePrintFpdf extends Fpdf
     {
         $this->AddPage();
 
-        $this->drawWatermark();
-
         $startY = $this->GetY();
         $endYKiri = $this->drawCompanyHeader($startY);
         $endYKanan = $this->drawTitleBlock($startY);
@@ -98,10 +96,6 @@ class DeliveryNotePrintFpdf extends Fpdf
 
         $this->SetX(45);
         $this->Cell(100, 4, 'Telp. 0822-8959-4567 / (022) 86691991', 0, 1, 'L');
-
-        $this->SetX(45);
-        $appUrl = env('URL_PRINT', env('APP_URL', 'https://lunaray.com'));
-        $this->Cell(100, 4, $appUrl, 0, 1, 'L');
 
         return $this->GetY();
     }

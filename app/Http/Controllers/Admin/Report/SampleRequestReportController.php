@@ -162,6 +162,7 @@ class SampleRequestReportController extends Controller
                         foreach ($companyCodes as $code) {
                             $q->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
                         }
+                        $q->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
                     });
                 }
             }

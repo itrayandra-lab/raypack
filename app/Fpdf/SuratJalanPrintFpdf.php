@@ -8,6 +8,7 @@ use Codedge\Fpdf\Fpdf\Fpdf;
 class SuratJalanPrintFpdf extends Fpdf
 {
     protected $delivery;
+    protected $company;
     protected $printableWidth;
     protected $pageHeight = 297;
     protected $lm = 10;
@@ -21,6 +22,23 @@ class SuratJalanPrintFpdf extends Fpdf
     {
         parent::__construct('P', 'mm', 'A4');
         $this->delivery = $delivery;
+        $this->company = $delivery->company ?? null;
+
+        $companyColor = ($this->company && $this->company->color) ? ltrim($this->company->color, '#') : '005496';
+        if (strlen($companyColor) === 3) {
+            $companyColor = $companyColor[0] . $companyColor[0] . $companyColor[1] . $companyColor[1] . $companyColor[2] . $companyColor[2];
+        }
+        $hexR = hexdec(substr($companyColor, 0, 2));
+        $hexG = hexdec(substr($companyColor, 2, 2));
+        $hexB = hexdec(substr($companyColor, 4, 2));
+        $this->blue = [$hexR, $hexG, $hexB];
+        // Warna perusahaan yang dicerahkan untuk background kartu Penerima
+        $this->lblue = [
+            (int) ($hexR + (255 - $hexR) * 0.7),
+            (int) ($hexG + (255 - $hexG) * 0.7),
+            (int) ($hexB + (255 - $hexB) * 0.7),
+        ];
+
         $this->SetMargins(10, 10, 10);
         $this->SetAutoPageBreak(true, 10);
         $this->AliasNbPages();
@@ -31,8 +49,6 @@ class SuratJalanPrintFpdf extends Fpdf
     public function build()
     {
         $this->AddPage();
-
-        $this->drawWatermark();
 
         // Header ala invoice: logo + judul biru + garis
         $this->drawHeader();
@@ -79,14 +95,14 @@ class SuratJalanPrintFpdf extends Fpdf
 
     protected function drawHeader()
     {
-        $logoPath = public_path('assets/logo.png');
+        $logoPath = $this->getLogoPath();
 
         $this->SetDrawColor(0, 0, 0);
         $this->SetLineWidth(0.4);
         $this->Line($this->lm, 33, 210 - $this->rm, 33);
 
-        if (file_exists($logoPath)) {
-            $this->Image($logoPath, $this->lm + 2, 10, 48);
+        if ($logoPath && file_exists($logoPath)) {
+            $this->Image($logoPath, $this->lm + 2, 10, 36);
         }
 
         $this->SetTextColor(...$this->blue);
@@ -94,6 +110,19 @@ class SuratJalanPrintFpdf extends Fpdf
         $this->SetXY($this->lm + 55, 13);
         $this->Cell($this->printW - 55, 14, 'SURAT JALAN', 0, 1, 'R');
         $this->SetTextColor(0, 0, 0);
+    }
+
+    protected function getLogoPath(): ?string
+    {
+        if ($this->company && $this->company->logo_path) {
+            $companyLogo = storage_path('app/public/' . ltrim(str_replace('storage/', '', $this->company->logo_path), '/'));
+            if (file_exists($companyLogo)) {
+                return $companyLogo;
+            }
+        }
+
+        $fallback = public_path('assets/logo.png');
+        return file_exists($fallback) ? $fallback : null;
     }
 
     protected function drawInfoBox($sectionY)
@@ -141,22 +170,24 @@ class SuratJalanPrintFpdf extends Fpdf
 
     protected function drawContactDetails($sectionY)
     {
+        $company = $this->delivery->company;
+
         $this->SetTextColor(0, 0, 0);
         $this->SetDrawColor(0, 0, 0);
         $this->SetLineWidth(0.2);
         $this->SetFont('Arial', 'B', 7);
         $this->SetXY($this->lm, $sectionY);
-        $this->Cell(90, 5, 'PT. Lunaray Cahya Abadi', 0, 1, 'L');
+        $this->Cell(90, 5, $company?->nama ?: 'PT. Lunaray Cahya Abadi', 0, 1, 'L');
 
         $this->SetX($this->lm);
         $this->SetFont('Arial', 'B', 7);
         $this->Cell(18, 5, 'Telepon', 0, 0, 'L');
         $this->Cell(3, 5, ':', 0, 0, 'C');
         $this->SetFont('Arial', '', 7);
-        $this->Cell(60, 5, '0822-8959-4567 / (022) 8669199', 0, 1, 'L');
+        $this->Cell(60, 5, $company?->phone ?? '0822-8959-4567 / (022) 8669199', 0, 1, 'L');
 
         // Alamat (wrapping)
-        $alamat = 'Nanjung Industrial Park, Jl. Terusan Nanjung Sukabirus, Nanjung, Kec. Margaasih, Kab. Bandung - Jawa Barat, 40217';
+        $alamat = $company?->address ?? 'Nanjung Industrial Park, Jl. Terusan Nanjung Sukabirus, Nanjung, Kec. Margaasih, Kab. Bandung - Jawa Barat, 40217';
         $this->SetX($this->lm);
         $this->SetFont('Arial', 'B', 7);
         $this->Cell(18, 5, 'Alamat', 0, 0, 'L');
@@ -164,14 +195,12 @@ class SuratJalanPrintFpdf extends Fpdf
         $this->SetFont('Arial', '', 7);
         $this->MultiCell(70, 5, $alamat, 0, 'L');
 
-        foreach ([['Email', 'adm.lunaraycahyaabadi@gmail.com'], ['Website', 'lunaray.id']] as $r) {
-            $this->SetX($this->lm);
-            $this->SetFont('Arial', 'B', 7);
-            $this->Cell(18, 5, $r[0], 0, 0, 'L');
-            $this->Cell(3, 5, ':', 0, 0, 'C');
-            $this->SetFont('Arial', '', 7);
-            $this->Cell(70, 5, $r[1], 0, 1, 'L');
-        }
+        $this->SetX($this->lm);
+        $this->SetFont('Arial', 'B', 7);
+        $this->Cell(18, 5, 'Email', 0, 0, 'L');
+        $this->Cell(3, 5, ':', 0, 0, 'C');
+        $this->SetFont('Arial', '', 7);
+        $this->Cell(70, 5, $company?->email_delivery_note ?? $company?->email ?? 'adm.lunaraycahyaabadi@gmail.com', 0, 1, 'L');
     }
 
     protected function drawKepadaSection($kepY)
@@ -217,21 +246,18 @@ class SuratJalanPrintFpdf extends Fpdf
         $wBatch = 20;
         $wKet = 40;
 
-        $this->SetLineWidth(0.3);
-        $this->Line(10, $this->GetY(), 200, $this->GetY());
+        $this->SetLineWidth(0.2);
+        $this->SetDrawColor(200, 200, 200);
 
         $this->SetFont('Arial', 'B', 8);
         $this->SetFillColor(230, 230, 230);
 
-        $this->Cell($wNo, 7, 'No', 0, 0, 'C', true);
-        $this->Cell($wProduk, 7, 'Nama Barang', 0, 0, 'L', true);
-        $this->Cell($wNa, 7, 'No. NA', 0, 0, 'L', true);
-        $this->Cell($wQty, 7, 'Qty', 0, 0, 'C', true);
-        $this->Cell($wBatch, 7, 'No. Batch', 0, 0, 'L', true);
-        $this->Cell($wKet, 7, 'Keterangan', 0, 1, 'L', true);
-
-        $this->Line(10, $this->GetY(), 200, $this->GetY());
-        $this->Ln(1);
+        $this->Cell($wNo, 7, 'No', 1, 0, 'C', true);
+        $this->Cell($wProduk, 7, 'Nama Barang', 1, 0, 'L', true);
+        $this->Cell($wNa, 7, 'No. NA', 1, 0, 'L', true);
+        $this->Cell($wQty, 7, 'Qty', 1, 0, 'C', true);
+        $this->Cell($wBatch, 7, 'No. Batch', 1, 0, 'L', true);
+        $this->Cell($wKet, 7, 'Keterangan', 1, 1, 'L', true);
 
         $this->SetFont('Arial', '', 8);
 
@@ -263,18 +289,39 @@ class SuratJalanPrintFpdf extends Fpdf
             $cellHeight = max($prodTextHeight, $remTextHeight, $lineH);
 
             $this->SetXY($startX, $startY);
-            $this->Cell($wNo, $cellHeight, $no, 0, 0, 'C');
-            $this->Cell($wProduk, $cellHeight, $produk, 0, 0, 'L');
-            $this->Cell($wNa, $cellHeight, $na, 0, 0, 'L');
-            $this->Cell($wQty, $cellHeight, $qtyFmt, 0, 0, 'C');
-            $this->Cell($wBatch, $cellHeight, $batch, 0, 0, 'L');
+            $this->Cell($wNo, $cellHeight, $no, 1, 0, 'C');
+            
+            // Nama Barang - pakai MultiCell biar wrap (tanpa border, border digambar manual)
+            $xProduk = $startX + $wNo;
+            $this->SetXY($xProduk, $startY);
+            $this->MultiCell($wProduk, $lineH, $produk, 0, 'L');
+            $yAfterProduk = $this->GetY();
+            
+            // Keterangan - MultiCell (tanpa border)
+            $xKet = $startX + $wNo + $wProduk + $wNa + $wQty + $wBatch;
+            $this->SetXY($xKet, $startY);
             $this->MultiCell($wKet, $lineH, $ket, 0, 'L');
-
-            $endY = max($this->GetY(), $startY + $cellHeight);
+            $yAfterKet = $this->GetY();
+            
+            // Tinggi aktual = max dari semua kolom
+            $actualHeight = max($yAfterProduk - $startY, $yAfterKet - $startY, $cellHeight);
+            
+            // Gambar border manual untuk semua kolom
+            $this->Rect($xProduk, $startY, $wProduk, $actualHeight);
+            $this->Rect($xProduk + $wProduk, $startY, $wNa, $actualHeight);
+            $this->Rect($xProduk + $wProduk + $wNa, $startY, $wQty, $actualHeight);
+            $this->Rect($xProduk + $wProduk + $wNa + $wQty, $startY, $wBatch, $actualHeight);
+            $this->Rect($xKet, $startY, $wKet, $actualHeight);
+            
+            // Isi kolom lain (sudah di MultiCell di atas, sekarang tulis yang Cell saja)
+            $this->SetXY($xProduk + $wProduk, $startY);
+            $this->Cell($wNa, $actualHeight, $na, 0, 0, 'L');
+            $this->Cell($wQty, $actualHeight, $qtyFmt, 0, 0, 'C');
+            $this->Cell($wBatch, $actualHeight, $batch, 0, 0, 'L');
+            
+            $endY = $startY + $actualHeight;
             $this->SetY($endY);
         }
-
-        $this->Line(10, $this->GetY(), 200, $this->GetY());
     }
 
     protected function drawSignatureSection()
@@ -292,7 +339,7 @@ class SuratJalanPrintFpdf extends Fpdf
             if (!$signoff || !$signoff->verification_code || !$url) {
                 return null;
             }
-            return qr_temp_file($url, ['size' => 500, 'ecc' => 'M']);
+            return qr_generate_temp_file($url, ['size' => 500, 'ecc' => 'M']);
         };
 
         $pengirimQrFile = $qrFor($soPengirim, $soPengirim ? route('verification.verify', $soPengirim->verification_code) : null);

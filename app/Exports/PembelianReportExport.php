@@ -37,7 +37,7 @@ class PembelianReportExport
         // ── Sheet 1: Daftar PO ────────────────────────────────────────────────
         $hs = $spreadsheet->getActiveSheet();
         $hs->setTitle('Daftar PO');
-        $hdrCols = ['No', 'PO Number', 'Tanggal PO', 'Supplier', 'Status', 'PPN', 'Grand Total'];
+        $hdrCols = ['No', 'PO Number', 'Tanggal PO', 'Supplier', 'Status', 'PPN', 'Biaya Tambahan', 'Grand Total'];
         $this->writeHeader($hs, $hdrCols, $styles);
 
         $row = 2;
@@ -50,6 +50,7 @@ class PembelianReportExport
                 $p['supplier'],
                 $p['status'],
                 $p['ppn'] ?? 0,
+                $p['biaya_tambahan'] ?? 0,
                 $p['grand_total'],
             ], $row, $styles);
             $row++;
@@ -115,7 +116,7 @@ class PembelianReportExport
         // ── Sheet 4: Daftar Item ─────────────────────────────────────────────
         $sheet5 = $spreadsheet->createSheet();
         $sheet5->setTitle('Item');
-        $cols5 = ['No', 'PO Number', 'Tanggal PO', 'Item Nama', 'Tipe', 'Supplier', 'Qty', 'Harga Satuan', 'Total'];
+        $cols5 = ['No', 'PO Number', 'Tanggal PO', 'Item Nama', 'Tipe', 'Supplier', 'Qty', 'Harga Satuan', 'Total', 'PPN', 'Biaya Tambahan'];
         $this->writeHeader($sheet5, $cols5, $styles);
         $row = 2;
         $no  = 1;
@@ -130,9 +131,12 @@ class PembelianReportExport
                 $r['qty_unit'],
                 $r['price'],
                 $r['total'],
+                $r['ppn'] ?? 0,
+                $r['biaya_tambahan'] ?? 0,
             ], $row, $styles);
             $row++;
         }
+        $this->finishSheet($sheet5, 'Total', count($cols5), $row - 2, $items);
         $this->autosize($sheet5, count($cols5));
 
         // ── Sheet 5: Biaya Internal & Eksternal ─────────────────────────────

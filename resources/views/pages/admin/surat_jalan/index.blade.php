@@ -34,6 +34,83 @@
                 </h3>
             </div>
             <div class="panel-body">
+                <div class="status-nav-wrapper">
+                    <ul class="status-nav">
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
+                                <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Semua</span>
+                                    <span class="status-count" data-count="all">{{ $statusCounts['all'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="draft">
+                                <span class="status-icon bg-secondary"><i class="fa fa-file-o"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Draft</span>
+                                    <span class="status-count" data-count="draft">{{ $statusCounts['draft'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="warehouse">
+                                <span class="status-icon bg-info"><i class="fa fa-cubes"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Disiapkan Gudang</span>
+                                    <span class="status-count" data-count="warehouse">{{ $statusCounts['warehouse'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="qc">
+                                <span class="status-icon bg-primary"><i class="fa fa-check"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Siap Dikirim</span>
+                                    <span class="status-count" data-count="qc">{{ $statusCounts['qc'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="driver">
+                                <span class="status-icon bg-warning"><i class="fa fa-truck"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Dalam Pengiriman</span>
+                                    <span class="status-count" data-count="driver">{{ $statusCounts['driver'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="received">
+                                <span class="status-icon bg-success"><i class="fa fa-check-circle"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Diterima</span>
+                                    <span class="status-count" data-count="received">{{ $statusCounts['received'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="pending">
+                                <span class="status-icon bg-gray"><i class="fa fa-pause"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Ditunda</span>
+                                    <span class="status-count" data-count="pending">{{ $statusCounts['pending'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" class="status-link status-filter" data-status="cancelled">
+                                <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">Dibatalkan</span>
+                                    <span class="status-count" data-count="cancelled">{{ $statusCounts['cancelled'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
                 <div class="panel-action" style="margin-bottom:15px;">
                     @can('create surat jalan')
                     <a href="{{ route('surat-jalan.create') }}" class="btn btn-success">
@@ -45,6 +122,14 @@
                 <form id="sj-filter-form" class="form-inline" style="margin-bottom:15px;">
                     <div class="form-group">
                         <input type="text" id="filter-search" class="form-control" placeholder="Cari No. SJ / Customer / Penerima...">
+                    </div>
+                    <div class="form-group">
+                        <select id="filter-company" class="form-control" style="min-width:190px;">
+                            <option value="">-- Semua Company --</option>
+                            @foreach($companies as $company)
+                            <option value="{{ $company->id }}"{{ request('company_id') == $company->id ? ' selected' : '' }}>{{ $company->nama }}{{ $company->code ? ' (' . $company->code . ')' : '' }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="form-group">
                         <select id="filter-category" class="form-control">
@@ -70,6 +155,7 @@
                             <th>Informasi Surat Jalan</th>
                             <th>Informasi PO</th>
                             <th>Informasi Pengiriman</th>
+                            <th class="text-center" style="width:10%;">Status</th>
                             <th class="text-center" style="width:5%;">Item</th>
                             <th style="width:8%;">Aksi</th>
                         </tr>
@@ -81,6 +167,89 @@
 </div>
 @endcannot
 @endsection
+
+@push('styles')
+<style>
+.status-nav-wrapper {
+    overflow-x: auto;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+}
+.status-nav-wrapper::-webkit-scrollbar {
+    display: none;
+}
+.status-nav {
+    display: flex;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    gap: 12px;
+    min-width: max-content;
+}
+.status-item {
+    flex: 1;
+}
+.status-link {
+    display: flex;
+    align-items: center;
+    padding: 10px 15px;
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    text-decoration: none !important;
+    transition: all 0.2s ease-in-out;
+}
+.status-link:hover {
+    background: #fcfcfc;
+    border-color: #ccc;
+}
+.status-link.active {
+    border-color: #337ab7;
+    background: #f4f8fb;
+    border-width: 2px;
+}
+.status-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 12px;
+    color: #fff;
+    font-size: 14px;
+}
+.bg-gray { background-color: #808b96; }
+.bg-secondary { background-color: #6c757d; }
+.bg-info { background-color: #3498db; }
+.bg-primary { background-color: #337ab7; }
+.bg-warning { background-color: #f39c12; }
+.bg-success { background-color: #27ae60; }
+.bg-danger { background-color: #e74c3c; }
+.status-info {
+    display: flex;
+    flex-direction: column;
+}
+.status-label {
+    font-size: 11px;
+    color: #888;
+    font-weight: 600;
+    text-transform: uppercase;
+    line-height: 1;
+    margin-bottom: 4px;
+    white-space: nowrap;
+}
+.status-count {
+    font-size: 16px;
+    font-weight: 700;
+    color: #333;
+    line-height: 1;
+}
+.status-link.active .status-label {
+    color: #337ab7;
+}
+</style>
+@endpush
 
 @push('scripts')
 <script>
@@ -99,13 +268,17 @@ $(function () {
         }
     });
 
+    var currentStatusFilter = 'all';
+
     var table = $('#sj-table').DataTable({
         processing: true,
         serverSide: true,
         ajax: {
             url: "{{ route('surat-jalan.index') }}",
             data: function (d) {
+                d.status = currentStatusFilter;
                 d.category_code = $('#filter-category').val();
+                d.company_id = $('#filter-company').val();
                 d.date_from = $('#filter-date-from').val();
                 d.date_to = $('#filter-date-to').val();
             }
@@ -115,6 +288,7 @@ $(function () {
             { data: 'sj_info', name: 'sj_info', orderable: false },
             { data: 'po_info', name: 'po_info', orderable: false },
             { data: 'shipping_info', name: 'shipping_info', orderable: false },
+            { data: 'status_info', name: 'status_info', orderable: false, searchable: false, className: 'text-center' },
             { data: 'items_count', name: 'items_count', orderable: false, searchable: false, className: 'text-center' },
             { data: 'action', name: 'action', orderable: false, searchable: false, className: 'text-center' }
         ],
@@ -131,6 +305,15 @@ $(function () {
         }
     });
 
+    // Filter Company (searchable)
+    if ($.fn.select2) {
+        $('#filter-company').select2({
+            placeholder: '-- Semua Company --',
+            allowClear: true,
+            width: 'resolve'
+        });
+    }
+
     $('#sj-filter-form').on('submit', function (e) {
         e.preventDefault();
     });
@@ -144,18 +327,37 @@ $(function () {
         }, 400);
     });
 
-    $('#filter-category, #filter-date-from, #filter-date-to').on('change', function () {
+    $('#filter-category, #filter-company, #filter-date-from, #filter-date-to').on('change', function () {
         table.ajax.reload();
     });
 
     $('#filter-reset').on('click', function () {
         $('#filter-search').val('');
         $('#filter-category').val('');
+        $('#filter-company').val('').trigger('change.select2');
         $('#filter-date-from').val('');
         $('#filter-date-to').val('');
         table.search('');
         table.ajax.reload();
     });
+
+    $('.status-filter').on('click', function () {
+        var status = $(this).data('status');
+        $('.status-filter').removeClass('active');
+        $(this).addClass('active');
+        currentStatusFilter = status;
+        table.ajax.reload();
+    });
+
+    function refreshStatusCounts() {
+        $.get("{{ route('surat-jalan.index') }}", { get_counts: 1 })
+            .done(function (res) {
+                if (!res.statusCounts) return;
+                $.each(res.statusCounts, function (key, val) {
+                    $('.status-count[data-count="' + key + '"]').text(val);
+                });
+            });
+    }
 
     $(document).on('click', '.delete-sj', function (e) {
         e.preventDefault();
@@ -179,6 +381,7 @@ $(function () {
                 data: { _token: "{{ csrf_token() }}" },
                 success: function (response) {
                     table.ajax.reload(null, false);
+                    refreshStatusCounts();
                     Swal.fire(
                         response.success ? 'Terhapus!' : 'Gagal!',
                         response.message || (response.success ? 'Data berhasil dihapus.' : 'Terjadi kesalahan.'),

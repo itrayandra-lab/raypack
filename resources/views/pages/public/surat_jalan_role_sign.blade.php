@@ -144,6 +144,14 @@
             background: #218838;
             color: white;
         }
+        #role-photo-preview {
+            max-width: 100%;
+            max-height: 220px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            display: none;
+            margin-top: 10px;
+        }
         .footer {
             background: #f8f9fa;
             padding: 30px 0;
@@ -168,6 +176,18 @@
             }
             .page-title h1 {
                 font-size: 24px;
+            }
+            .approval-card,
+            .form-section {
+                padding: 25px 18px;
+            }
+            .btn-approve {
+                display: block;
+                width: 100%;
+                padding: 12px 15px;
+                font-size: 14px;
+                line-height: 1.4;
+                white-space: normal;
             }
         }
     </style>
@@ -250,8 +270,27 @@
                                 </small>
                             </div>
 
-                            <div class="text-center" style="margin-top: 30px;">
-                                <button type="submit" class="btn btn-approve" id="btn-submit">
+                            <div class="form-group">
+                                <label>Foto (Opsional)</label>
+                                <input type="file" class="form-control" id="role_photo" accept="image/*" style="font-size: 15px;">
+                                <small class="text-muted">
+                                    <i class="fa fa-info-circle"></i> Foto barang / diri sebagai bukti (maks 2MB)
+                                </small>
+                                <img id="role-photo-preview" alt="Pratinjau foto">
+                                <div id="role-photo-info" style="font-size:12px;margin-top:6px;"></div>
+                            </div>
+
+                            <div class="form-group">
+                                <div class="checkbox">
+                                    <label style="font-size:14px;">
+                                        <input type="checkbox" id="role_agree">
+                                        Saya menyatakan nama, NIK, dan data tanda tangan di atas sudah benar
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="text-center" style="margin-top: 20px;">
+                                <button type="submit" class="btn btn-approve" id="btn-submit" disabled>
                                     <i class="fa fa-check-circle"></i> Tanda Tangani Sebagai {{ strtoupper($role) }}
                                 </button>
                             </div>
@@ -283,6 +322,7 @@
         var token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
         var postUrl = @json(route('public.surat-jalan.role-sign-submit', ['role' => $role, 'code' => $signoff->verification_code]));
         var namesUrl = @json(route('public.surat-jalan.employee-names', ['role' => $role, 'code' => $signoff->verification_code]));
+        var compressUrl = @json(route('public.surat-jalan.role-compress-photo', ['role' => $role, 'code' => $signoff->verification_code]));
 
         $(function () {
             $('#emp_name').select2({
@@ -324,6 +364,97 @@
             });
         });
 
+        var btnSubmit = document.getElementById('btn-submit');
+        var btnDefaultHtml = btnSubmit.innerHTML;
+        var agreeCheckbox = document.getElementById('role_agree');
+        var compressedFile = null;
+        var compressing = false;
+
+        function syncSubmitState() {
+            var agreed = !!(agreeCheckbox && agreeCheckbox.checked);
+            btnSubmit.disabled = compressing || !agreed;
+        }
+
+        function fmtSize(bytes) {
+            if (!bytes) return '0 B';
+            var units = ['B', 'KB', 'MB'];
+            var i = Math.floor(Math.log(bytes) / Math.log(1024));
+            if (i > 2) i = 2;
+            return (bytes / Math.pow(1024, i)).toFixed(i ? 1 : 0) + ' ' + units[i];
+        }
+
+        function setCompressing(busy) {
+            compressing = busy;
+            btnSubmit.innerHTML = busy
+                ? '<i class="fa fa-spinner fa-spin"></i> Memproses foto...'
+                : btnDefaultHtml;
+            syncSubmitState();
+        }
+
+        if (agreeCheckbox) {
+            agreeCheckbox.addEventListener('change', syncSubmitState);
+        }
+        syncSubmitState();
+
+        var photoInput = document.getElementById('role_photo');
+        if (photoInput) {
+            photoInput.addEventListener('change', function () {
+                var f = this.files[0];
+                var prev = document.getElementById('role-photo-preview');
+                var info = document.getElementById('role-photo-info');
+
+                compressedFile = null;
+                info.innerHTML = '';
+
+                if (!f) {
+                    prev.style.display = 'none';
+                    return;
+                }
+
+                prev.src = URL.createObjectURL(f);
+                prev.style.display = 'block';
+
+                if (f.size > 10 * 1024 * 1024) {
+                    info.innerHTML = '<span class="text-danger"><i class="fa fa-exclamation-circle"></i> Ukuran foto terlalu besar.</span>';
+                    return;
+                }
+
+                setCompressing(true);
+                info.innerHTML = '<span class="text-muted"><i class="fa fa-spinner fa-spin"></i> Memproses foto...</span>';
+
+                var fd = new FormData();
+                fd.append('photo', f);
+
+                fetch(compressUrl, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+                    body: fd
+                }).then(function (r) {
+                    if (!r.ok) throw new Error('compress failed');
+                    return r.blob();
+                }).then(function (blob) {
+                    var type = blob.type || 'image/jpeg';
+                    var ext = type.indexOf('webp') >= 0 ? 'webp' : (type.indexOf('png') >= 0 ? 'png' : 'jpg');
+                    var file = new File([blob], 'signoff-photo.' + ext, { type: type });
+                    prev.src = URL.createObjectURL(file);
+
+                    if (file.size > 2 * 1024 * 1024) {
+                        compressedFile = null;
+                        info.innerHTML = '<span class="text-danger"><i class="fa fa-exclamation-circle"></i> Ukuran foto setelah kompresi melebihi 2MB.</span>';
+                        return;
+                    }
+
+                    compressedFile = file;
+                    info.innerHTML = '<span class="text-success"><i class="fa fa-check"></i> Foto dikompres: ' + fmtSize(f.size) + ' &rarr; ' + fmtSize(compressedFile.size) + '</span>';
+                }).catch(function () {
+                    compressedFile = null;
+                    info.innerHTML = '<span class="text-warning"><i class="fa fa-exclamation-triangle"></i> Gagal memproses foto, foto asli akan dipakai.</span>';
+                }).then(function () {
+                    setCompressing(false);
+                });
+            });
+        }
+
         var form = document.getElementById('role-form');
         if (form) {
             var submitting = false;
@@ -339,6 +470,16 @@
                     return;
                 }
 
+                if (!agreeCheckbox || !agreeCheckbox.checked) {
+                    result.innerHTML = '<div class="alert alert-warning"><i class="fa fa-exclamation-circle"></i> Centang pernyataan persetujuan terlebih dahulu.</div>';
+                    return;
+                }
+
+                if (compressing) {
+                    result.innerHTML = '<div class="alert alert-warning"><i class="fa fa-exclamation-circle"></i> Tunggu proses foto selesai.</div>';
+                    return;
+                }
+
                 if (submitting) return;
                 submitting = true;
 
@@ -349,13 +490,20 @@
                 btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Memproses...';
                 result.innerHTML = '';
 
+                var fd = new FormData();
+                fd.append('name', name);
+                fd.append('employee_no', document.getElementById('emp_no').value);
+                fd.append('agree', '1');
+                if (compressedFile) {
+                    fd.append('photo', compressedFile);
+                } else if (photoInput && photoInput.files[0]) {
+                    fd.append('photo', photoInput.files[0]);
+                }
+
                 fetch(postUrl, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
-                    body: JSON.stringify({
-                        name: name,
-                        employee_no: document.getElementById('emp_no').value
-                    })
+                    headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+                    body: fd
                 }).then(function (r) { return r.json(); })
                   .then(function (res) {
                       if (res.success && res.verify_url) {
@@ -365,14 +513,14 @@
                       }
                       result.innerHTML = '<div class="alert alert-' + (res.success ? 'success' : 'danger') + '">' + (res.message || 'Terjadi kesalahan.') + '</div>';
                       submitting = false;
-                      btn.disabled = false;
                       btn.innerHTML = btnHtml;
+                      syncSubmitState();
                   })
                   .catch(function () {
                       result.innerHTML = '<div class="alert alert-danger">Gagal mengirim. Coba lagi.</div>';
                       submitting = false;
-                      btn.disabled = false;
                       btn.innerHTML = btnHtml;
+                      syncSubmitState();
                   });
             });
         }

@@ -1,5 +1,19 @@
 @extends('layouts.admin.app')
 
+@php
+    // QR lokal (QRGenerateHelper) — tanpa API remote (api.qrserver.com)
+    $qrOpts = ['size' => 440, 'ecc' => 'M', 'logo_ratio' => 0.2];
+    $qrDataUri = function (string $code) use ($qrOpts): string {
+        return qr_generate_data_uri(route('verification.verify', $code), $qrOpts) ?: '';
+    };
+    $qrMap = [];
+    foreach ($approval->signoffs as $soQr) {
+        if ($soQr->verification_code) {
+            $qrMap[$soQr->verification_code] = $qrDataUri($soQr->verification_code);
+        }
+    }
+@endphp
+
 @push('styles')
 <style>
     .document-container {
@@ -287,16 +301,16 @@
                                     <td style="width: 25%; vertical-align: top; padding: 20px; text-align: center;">
                                         <div style="min-height: 150px;">
                                             @if($signoff && $signoff->sign_status === 'approved' && $signoff->verification_code)
-                                                <div style="text-align: center;">
-                                                    <div id="qr_{{ $roleKey }}" 
-                                                         class="qr-signature-box" 
-                                                         data-code="{{ $signoff->verification_code }}"
-                                                         data-role="{{ $roleLabel }}"
-                                                         data-signed-by="{{ $roleKey === 'customer' ? $signoff->signed_name : ($signoff->signedBy->name ?? '-') }}"
-                                                         data-signed-at="{{ $signoff->signed_at ? $signoff->signed_at->format('d/m/Y H:i') : '-' }}"
-                                                         style="display: inline-block; cursor: pointer; padding: 8px; border: 2px solid #ddd; background: white; border-radius: 4px; transition: all 0.3s;" 
-                                                         onmouseover="this.style.borderColor='#337ab7'; this.style.boxShadow='0 2px 8px rgba(0,0,0,0.15)';"
-                                                         onmouseout="this.style.borderColor='#ddd'; this.style.boxShadow='none';"></div>
+<div style="text-align: center;">
+                                                                    <div id="qr_{{ $roleKey }}" 
+                                                                         class="qr-signature-box" 
+                                                                         data-code="{{ $signoff->verification_code }}"
+                                                                         data-role="{{ $roleLabel }}"
+                                                                         data-signed-by="{{ $roleKey === 'customer' ? $signoff->signed_name : ($signoff->signedBy->name ?? '-') }}"
+                                                                         data-signed-at="{{ $signoff->signed_at ? $signoff->signed_at->format('d/m/Y H:i') : '-' }}"
+                                                                         style="display: inline-block; cursor: pointer; padding: 8px; border: 2px solid #ddd; background: white; border-radius: 4px; transition: all 0.3s;" 
+                                                                         onmouseover="this.style.borderColor='#337ab7'; this.style.boxShadow='0 2px 8px rgba(0,0,0,0.15)';"
+                                                                         onmouseout="this.style.borderColor='#ddd'; this.style.boxShadow='none';">{!! $qrMap[$signoff->verification_code] ? '<img src="' . $qrMap[$signoff->verification_code] . '" alt="QR" width="100" height="100">' : '' !!}</div>
                                                     <div style="margin-top: 12px;">
                                                         <strong>{{ $roleKey === 'customer' ? $signoff->signed_name : ($signoff->signedBy->name ?? '-') }}</strong><br>
                                                         <small class="text-muted">{{ $signoff->signed_at->format('d/m/Y H:i') }}</small>
@@ -560,17 +574,29 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('assets/js/qr-helper.js') }}"></script>
 <script>
+const QR_MAP = @json($qrMap);
+
+function renderQr(el, width, src) {
+    if (!el || !src) return;
+    const img = document.createElement('img');
+    img.src = src;
+    img.width = width;
+    img.height = width;
+    img.alt = 'QR';
+    img.style.display = 'block';
+    el.innerHTML = '';
+    el.appendChild(img);
+}
+
 function viewSignature(code, role, signedBy, signedAt) {
     $('#view_role').text(role);
     $('#view_signed_by').text(signedBy);
     $('#view_signed_at').text(signedAt);
     $('#view_verification_code').text(code);
-    
-    const verifyUrl = window.location.origin + '/verify/' + code;
-    QrHelper.render(document.getElementById('view_qr_code_container'), verifyUrl, { width: 200, base64: true });
-    
+
+    renderQr(document.getElementById('view_qr_code_container'), 200, QR_MAP[code] || null);
+
     $('#viewSignatureModal').modal('show');
 }
 
@@ -581,11 +607,7 @@ $(document).ready(function() {
         const role = $(this).data('role');
         const signedBy = $(this).data('signed-by');
         const signedAt = $(this).data('signed-at');
-        
-        const verifyUrl = window.location.origin + '/verify/' + code;
-        
-        QrHelper.render(element, verifyUrl, { width: 100, base64: true });
-        
+
         $(this).on('click', function() {
             viewSignature(code, role, signedBy, signedAt);
         });
@@ -647,8 +669,7 @@ $(document).ready(function() {
                     $('#signModal').modal('hide');
                     $('#verification_code_display').text(response.verification_code);
                     
-                    const verifyUrl = window.location.origin + '/verify/' + response.verification_code;
-                    QrHelper.render(document.getElementById('qr_code_container'), verifyUrl, { width: 200, base64: true });
+                    renderQr(document.getElementById('qr_code_container'), 200, response.qr_data_uri || null);
                     
                     $('#verificationModal').modal('show');
                 } else {

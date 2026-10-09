@@ -182,6 +182,11 @@
             .form-section {
                 padding: 25px 18px;
             }
+            .btn-approve {
+                padding: 9px 14px;
+                font-size: 13px;
+                width: 100%;
+            }
         }
     </style>
 </head>
@@ -287,8 +292,17 @@
                                 <div id="photo-info" style="font-size:12px;margin-top:6px;"></div>
                             </div>
 
+                            <div class="form-group">
+                                <div class="checkbox">
+                                    <label style="font-size:14px;">
+                                        <input type="checkbox" id="agree">
+                                        Saya menyatakan nama dan data konfirmasi di atas sudah benar
+                                    </label>
+                                </div>
+                            </div>
+
                             <div class="text-center" style="margin-top: 30px;">
-                                <button type="submit" class="btn btn-approve" id="btn-submit">
+                                <button type="submit" class="btn btn-approve" id="btn-submit" disabled>
                                     <i class="fa fa-check-circle"></i> Saya Sudah Menerima Barang Untuk Dikirim
                                 </button>
                             </div>
@@ -322,8 +336,19 @@
 
         var btnSubmit = document.getElementById('btn-submit');
         var btnDefaultHtml = btnSubmit.innerHTML;
+        var agreeCheckbox = document.getElementById('agree');
         var compressedFile = null;
         var compressing = false;
+
+        function syncSubmitState() {
+            var agreed = !!(agreeCheckbox && agreeCheckbox.checked);
+            btnSubmit.disabled = compressing || !agreed;
+        }
+
+        if (agreeCheckbox) {
+            agreeCheckbox.addEventListener('change', syncSubmitState);
+        }
+        syncSubmitState();
 
         function fmtSize(bytes) {
             if (!bytes) return '0 B';
@@ -335,10 +360,10 @@
 
         function setCompressing(busy) {
             compressing = busy;
-            btnSubmit.disabled = busy;
             btnSubmit.innerHTML = busy
                 ? '<i class="fa fa-spinner fa-spin"></i> Memproses foto...'
                 : btnDefaultHtml;
+            syncSubmitState();
         }
 
         var photoInput = document.getElementById('driver_photo');
@@ -414,6 +439,11 @@
                     return;
                 }
 
+                if (!agreeCheckbox || !agreeCheckbox.checked) {
+                    result.innerHTML = '<div class="alert alert-warning"><i class="fa fa-exclamation-circle"></i> Centang pernyataan terlebih dahulu sebelum mengirim.</div>';
+                    return;
+                }
+
                 if (submitting) return;
                 submitting = true;
 
@@ -426,6 +456,7 @@
 
                 var fd = new FormData();
                 fd.append('driver_name', document.getElementById('driver_name').value);
+                fd.append('agree', '1');
                 if (compressedFile) {
                     fd.append('photo', compressedFile);
                 } else if (photoInput && photoInput.files[0]) {

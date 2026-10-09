@@ -9,6 +9,8 @@
     $receiverVal   = $d ? $d->receiver_name : '';
     $addressVal    = $d ? $d->delivery_address : '';
     $noteVal       = $d ? $d->note : '';
+    $companyIdVal  = $d ? $d->company_id : ($defaultCompanyId ?? '');
+    $companyList   = $companies ?? collect();
 @endphp
 
 <div class="panel panel-primary">
@@ -17,6 +19,19 @@
     </div>
     <div class="panel-body">
         <div class="row">
+            <div class="col-md-4">
+                <div class="form-group">
+                    <label>Company <span class="text-danger">*</span></label>
+                    <select id="company_id" name="company_id" class="form-control" required>
+                        <option value="">-- Pilih Company --</option>
+                        @foreach($companyList as $company)
+                            <option value="{{ $company->id }}" {{ $companyIdVal == $company->id ? 'selected' : '' }}>
+                                {{ $company->nama }}{{ $company->code ? ' (' . $company->code . ')' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
             <div class="col-md-4">
                 <div class="form-group">
                     <label>No. Surat Jalan</label>
@@ -29,6 +44,9 @@
                     <input type="date" id="delivery_date" name="delivery_date" class="form-control" required value="{{ $dateVal }}">
                 </div>
             </div>
+        </div>
+
+        <div class="row">
             <div class="col-md-4">
                 <div class="form-group">
                     <label>Kategori <span class="text-danger">*</span></label>
@@ -43,9 +61,6 @@
                     </select>
                 </div>
             </div>
-        </div>
-
-        <div class="row">
             <div class="col-md-4">
                 <div class="form-group">
                     <label>No. PO (Opsional)</label>
@@ -58,6 +73,9 @@
                     <input type="text" id="po_date" class="form-control" value="{{ $poDateVal }}" readonly>
                 </div>
             </div>
+        </div>
+
+        <div class="row">
             <div class="col-md-4">
                 <div class="form-group">
                     <label>Customer (Opsional)</label>
@@ -72,9 +90,6 @@
                     </select>
                 </div>
             </div>
-        </div>
-
-        <div class="row">
             <div class="col-md-4">
                 <div class="form-group" id="address-select-wrap">
                     <label style="display:block;">Alamat Pengiriman
@@ -111,15 +126,15 @@
                     <input type="text" id="phone_number" name="phone_number" class="form-control" value="{{ $phoneVal }}" placeholder="Ketik no. telepon">
                 </div>
             </div>
+        </div>
+
+        <div class="row">
             <div class="col-md-4">
                 <div class="form-group">
                     <label>Nama Penerima <span class="text-danger">*</span></label>
                     <input type="text" id="receiver_name" name="receiver_name" class="form-control" required value="{{ $receiverVal }}" placeholder="Nama penerima di lokasi">
                 </div>
             </div>
-        </div>
-
-        <div class="row">
             <div class="col-md-8">
                 <div class="form-group">
                     <label>Catatan</label>

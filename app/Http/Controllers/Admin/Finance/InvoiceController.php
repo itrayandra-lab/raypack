@@ -1481,6 +1481,98 @@ class InvoiceController extends Controller
     }
 
     /**
+     * Cetak kuitansi PDF (FPDF) - ukuran thermal printer 80mm.
+     */
+    public function receiptPrintPdf($logId)
+    {
+        abort_unless(auth()->user()->can('view invoices'), 403);
+
+        $log = PaymentLog::with([
+            'invoice.items',
+            'invoice.po.supplier',
+            'invoice.po.customer',
+            'invoice.company',
+            'receipt',
+        ])->findOrFail($logId);
+
+        if (!$log->verified_at) {
+            abort(403, 'Kuitansi hanya bisa dicetak untuk pembayaran yang sudah diverifikasi.');
+        }
+
+        $receipt = $log->receipt;
+        if (!$receipt) {
+            $receipt = DB::transaction(function () use ($log) {
+                $invoice  = $log->invoice;
+                $supplier = $invoice->po->supplier ?? null;
+                $supplierId = $supplier?->id;
+                $year = (int) now()->format('Y');
+
+                $maxSeq = \App\Models\Receipt::where('supplier_id', $supplierId)
+                    ->where('year', $year)
+                    ->lockForUpdate()
+                    ->max('sequence');
+
+                $seq = ((int) $maxSeq) + 1;
+
+                $code = $supplier->supplier_code ?? 'UMUM';
+                $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code) ?: 'UMUM');
+                $yy = substr((string) $year, -2);
+                $receiptNo = $code . $yy . '-' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+
+                while (\App\Models\Receipt::where('receipt_no', $receiptNo)->exists()) {
+                    $seq++;
+                    $receiptNo = $code . $yy . '-' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+                }
+
+                $itemsText = $invoice->items
+                    ->map(fn($it) => $it->display_description ?? $it->description)
+                    ->filter()
+                    ->implode(', ');
+
+                $customer = $invoice->po->customer ?? null;
+                $receivedFrom = $customer?->full_name
+                    ?? trim(($customer?->greeting ? $customer->greeting . ' ' : '') . ($customer?->nama_customer ?? ''))
+                    ?: ($invoice->company->nama ?? '-');
+
+                do {
+                    $verifyCode = strtoupper(\Illuminate\Support\Str::random(8))
+                        . '-' . now()->format('ymd')
+                        . '-' . strtoupper(\Illuminate\Support\Str::random(6));
+                } while (\App\Models\Receipt::where('verify_code', $verifyCode)->exists());
+
+                return \App\Models\Receipt::create([
+                    'payment_log_id' => $log->id,
+                    'invoice_id'     => $invoice->id,
+                    'supplier_id'    => $supplierId,
+                    'receipt_no'     => $receiptNo,
+                    'sequence'       => $seq,
+                    'year'           => $year,
+                    'received_from'  => $receivedFrom,
+                    'for_payment'    => $itemsText,
+                    'amount'         => $log->amount_paid,
+                    'issued_date'    => now()->toDateString(),
+                    'verify_code'    => $verifyCode,
+                    'signed_by'      => auth()->user()->name,
+                    'signed_at'      => now(),
+                ]);
+            });
+
+            $log->load('receipt');
+            $receipt = $log->receipt;
+        }
+
+        $receipt->load(['invoice.items', 'invoice.po.supplier', 'invoice.po.customer', 'invoice.company', 'supplier', 'paymentLog']);
+
+        $pdf = new \App\Fpdf\ReceiptPrintFpdf($receipt);
+        $output = $pdf->build();
+        $filename = $pdf->getFilename();
+
+        return response($output)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+    }
+
+    /**
      * Edit data kuitansi. Nomor urut dihitung ulang jika tahun terbit berubah.
      */
     public function updateReceipt(Request $request, $receiptId)

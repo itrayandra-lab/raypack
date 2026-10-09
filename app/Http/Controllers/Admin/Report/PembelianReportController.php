@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Report;
 use App\Exports\PembelianReportExport;
 use App\Http\Controllers\Controller;
 use App\Models\ProcurementOrder;
+use App\Models\ProcurementOrderAdditionalCost;
 use App\Models\ProcurementOrderItem;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
@@ -41,7 +42,13 @@ class PembelianReportController extends Controller
 
         // ── DataTable daftar PO / List Header ──────────────────────────────
         if ($request->ajax() && !$request->has('monthly') && !$request->has('top_items') && !$request->has('top_suppliers') && !$request->has('top_bb')) {
-            $query = ProcurementOrder::with(['supplier', 'createdBy']);
+            $query = ProcurementOrder::with(['supplier', 'createdBy'])
+                ->select('t_procurement_order.*')
+                ->selectSub(function ($q) {
+                    $q->from('t_procurement_order_additional_costs')
+                        ->whereRaw('t_procurement_order_additional_costs.procurement_order_id = t_procurement_order.id')
+                        ->selectRaw('COALESCE(SUM(amount), 0)');
+                }, 'biaya_tambahan_total');
             $this->applyPoFilters($query, $request);
 
             return DataTables::of($query)
@@ -55,9 +62,11 @@ class PembelianReportController extends Controller
                 })
                 ->addColumn('grand_total_display', fn($r) => 'Rp' . number_format((float) $r->grand_total, 0, ',', '.'))
                 ->addColumn('ppn_display', fn($r) => $r->tax_amount > 0 ? 'Rp' . number_format((float) $r->tax_amount, 0, ',', '.') : '-')
+                ->addColumn('biaya_tambahan_display', fn($r) => $r->biaya_tambahan_total > 0 ? 'Rp' . number_format((float) $r->biaya_tambahan_total, 0, ',', '.') : '-')
                 ->rawColumns(['po_number_link', 'status_badge'])
                 ->orderColumn('grand_total_display', fn($q, $dir) => $q->orderBy('grand_total', $dir))
                 ->orderColumn('ppn_display', fn($q, $dir) => $q->orderBy('tax_amount', $dir))
+                ->orderColumn('biaya_tambahan_display', fn($q, $dir) => $q->orderBy('biaya_tambahan_total', $dir))
                 ->make(true);
         }
 
@@ -79,8 +88,14 @@ class PembelianReportController extends Controller
             't_procurement_order_item.*',
             'po_hdr.po_number',
             'po_hdr.po_date',
-            'po_hdr.supplier_id as po_supplier_id'
+            'po_hdr.supplier_id as po_supplier_id',
+            'po_hdr.tax_amount'
         )
+            ->selectSub(function ($q) {
+                $q->from('t_procurement_order_additional_costs')
+                    ->whereRaw('t_procurement_order_additional_costs.procurement_order_id = t_procurement_order_item.procurement_order_id')
+                    ->selectRaw('COALESCE(SUM(amount), 0)');
+            }, 'biaya_tambahan_total')
             ->with(['uom', 'procurementOrder.supplier', 'ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom'])
             ->join('t_procurement_order as po_hdr', 'po_hdr.id', '=', 't_procurement_order_item.procurement_order_id');
 
@@ -107,6 +122,8 @@ class PembelianReportController extends Controller
             })
             ->addColumn('price_disp', fn($r) => $r->idr_result != 0 ? 'Rp' . number_format((float) $r->idr_result, 0, ',', '.') : '-')
             ->addColumn('total_disp', fn($r) => 'Rp' . number_format((float) $r->total_price, 0, ',', '.'))
+            ->addColumn('ppn_display', fn($r) => $r->tax_amount > 0 ? 'Rp' . number_format((float) $r->tax_amount, 0, ',', '.') : '-')
+            ->addColumn('biaya_tambahan_display', fn($r) => $r->biaya_tambahan_total > 0 ? 'Rp' . number_format((float) $r->biaya_tambahan_total, 0, ',', '.') : '-')
             ->rawColumns(['po_number_link'])
             ->make(true);
     }
@@ -135,6 +152,9 @@ class PembelianReportController extends Controller
                 $q->where('t_procurement_order_item.item_name', 'like', '%' . $request->item_name . '%')
                   ->orWhereHas('ingredientTechnical', fn($iq) => $iq->where('ingredient_name', 'like', '%' . $request->item_name . '%'));
             });
+        }
+        if ($request->filled('po_number')) {
+            $query->where('po_number', 'like', '%' . $request->po_number . '%');
         }
         if ($request->filled('date_from')) {
             $query->whereDate('po_date', '>=', $request->date_from);
@@ -166,6 +186,9 @@ class PembelianReportController extends Controller
                   ->orWhereHas('ingredientTechnical', fn($iq) => $iq->where('ingredient_name', 'like', '%' . $request->item_name . '%'));
             });
         }
+        if ($request->filled('po_number')) {
+            $query->where('po_hdr.po_number', 'like', '%' . $request->po_number . '%');
+        }
         if ($request->filled('date_from')) {
             $query->whereDate('po_hdr.po_date', '>=', $request->date_from);
         }
@@ -174,7 +197,7 @@ class PembelianReportController extends Controller
         }
     }
 
-    // ── Chart / analisis ───────────────────────────────────────────────────
+// ── Chart / analisis ───────────────────────────────────────────────────
 
     private function chartData(Request $request)
     {
@@ -214,7 +237,7 @@ class PembelianReportController extends Controller
                 'po'       => $group->count(),
                 'nominal'  => round($group->sum(fn($p) => (float) $p->grand_total), 2),
             ];
-            })->sortByDesc('po')->take(10)->values()->all();
+        })->sortByDesc('po')->take(10)->values()->all();
 
         // ── Top 10 supplier (by total nilai/nominal pembelian) ──────────────
         $topSuppliersPrice = $supplierGroups->map(function ($group) {
@@ -344,7 +367,13 @@ class PembelianReportController extends Controller
         }
 
         // Daftar PO
-        $poQuery = ProcurementOrder::with('supplier');
+        $poQuery = ProcurementOrder::with('supplier')
+            ->select('t_procurement_order.*')
+            ->selectSub(function ($q) {
+                $q->from('t_procurement_order_additional_costs')
+                    ->whereRaw('t_procurement_order_additional_costs.procurement_order_id = t_procurement_order.id')
+                    ->selectRaw('COALESCE(SUM(amount), 0)');
+            }, 'biaya_tambahan_total');
         $this->applyPoFilters($poQuery, $request);
         $pos = $poQuery->orderByDesc('po_date')->get()->map(fn($r) => [
             'po_number' => $r->po_number,
@@ -352,6 +381,7 @@ class PembelianReportController extends Controller
             'supplier'  => $r->supplier?->full_name ?? '-',
             'status'    => ProcurementOrder::$statusMap[$r->status]['label'] ?? $r->status,
             'ppn'       => (float) $r->tax_amount,
+            'biaya_tambahan' => (float) $r->biaya_tambahan_total,
             'grand_total' => (float) $r->grand_total,
         ])->all();
 
@@ -400,8 +430,15 @@ class PembelianReportController extends Controller
             't_procurement_order_item.*',
             'po_hdr.po_number',
             'po_hdr.po_date',
-            'po_hdr.supplier_id as po_supplier_id'
+            'po_hdr.supplier_id as po_supplier_id',
+            'po_hdr.tax_amount',
+            'po_hdr.grand_total'
         )
+            ->selectSub(function ($q) {
+                $q->from('t_procurement_order_additional_costs')
+                    ->whereRaw('t_procurement_order_additional_costs.procurement_order_id = t_procurement_order_item.procurement_order_id')
+                    ->selectRaw('COALESCE(SUM(amount), 0)');
+            }, 'biaya_tambahan_total')
             ->with(['uom', 'procurementOrder.supplier', 'ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom'])
             ->join('t_procurement_order as po_hdr', 'po_hdr.id', '=', 't_procurement_order_item.procurement_order_id');
 
@@ -427,6 +464,8 @@ class PembelianReportController extends Controller
                 'qty_unit'  => $qty . ' ' . (optional($r->uom)->symbol ?: '-'),
                 'price'     => (float) $r->idr_result,
                 'total'     => (float) $r->total_price,
+                'ppn'       => (float) ($r->tax_amount ?? 0),
+                'biaya_tambahan' => (float) ($r->biaya_tambahan_total ?? 0),
             ];
         })->all();
     }

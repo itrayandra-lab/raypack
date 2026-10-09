@@ -191,51 +191,13 @@ class SekunderLabelFpdf extends Fpdf
 
     protected function generateQrTempFile(string $url, ?string $logoPath = null): ?string
     {
-        try {
-            $qrSize = 600;
-            $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=' . $qrSize . 'x' . $qrSize . '&ecc=H&data=' . urlencode($url);
-            $qrContent = @file_get_contents($qrApiUrl);
-            if (!$qrContent) return null;
-
-            $qrImage = imagecreatefromstring($qrContent);
-            if (!$logoPath || !file_exists($logoPath)) {
-                $logoPath = public_path('assets/logo.png');
-            }
-
-            if (file_exists($logoPath)) {
-                $logo = @imagecreatefromstring((string)file_get_contents($logoPath));
-                if ($logo) {
-                    imagealphablending($logo, true);
-                    imagesavealpha($logo, true);
-                    $qrW = imagesx($qrImage);
-                    $qrH = imagesy($qrImage);
-                    $logoW = imagesx($logo);
-                    $logoH = imagesy($logo);
-                    $logoQrW = (int)($qrW / 2.5);
-                    $scale = $logoQrW / $logoW;
-                    $logoQrH = (int)($logoH * $scale);
-                    if ($logoQrH > $qrH / 2.5) {
-                        $scale = ($qrH / 2.5) / $logoH;
-                        $logoQrW = (int)($logoW * $scale);
-                        $logoQrH = (int)($logoH * $scale);
-                    }
-                    $fromW = (int)(($qrW - $logoQrW) / 2);
-                    $fromH = (int)(($qrH - $logoQrH) / 2);
-                    $pad = 8;
-                    $white = imagecolorallocate($qrImage, 255, 255, 255);
-                    imagefilledrectangle($qrImage, $fromW - $pad, $fromH - $pad, $fromW + $logoQrW + $pad, $fromH + $logoQrH + $pad, $white);
-                    imagecopyresampled($qrImage, $logo, $fromW, $fromH, 0, 0, $logoQrW, $logoQrH, $logoW, $logoH);
-                    imagedestroy($logo);
-                }
-            }
-
-            $tmpFile = tempnam(sys_get_temp_dir(), 'qr_po_') . '.png';
-            imagepng($qrImage, $tmpFile);
-            imagedestroy($qrImage);
-
-            return $tmpFile;
-        } catch (\Exception $e) {
-            return null;
-        }
+        // QR lokal (QRGenerateHelper), tanpa API remote. Dicetak 18mm → ecc H + logo 25%.
+        // Logo custom dari company; kalau tidak ada/tidak valid → fallback ke assets/logo.png.
+        return qr_generate_temp_file($url, [
+            'size'       => 600,
+            'ecc'        => 'H',
+            'logo_ratio' => 0.25,
+            'logo'       => ($logoPath && file_exists($logoPath)) ? $logoPath : null,
+        ]);
     }
 }

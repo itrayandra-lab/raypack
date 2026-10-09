@@ -78,7 +78,8 @@ class PurchaseOrderPrintFpdf extends Fpdf
         $this->Cell($halfW, 4, $this->company->nama ?? '', 0, 1, 'L');
         $this->SetFont('Arial', '', 7);
         $this->SetTextColor(60, 60, 60);
-        foreach ([$this->company->phone ?? '', $this->company->email ?? ''] as $line) {
+        $companyEmail = $this->company->email_purchase_order ?? $this->company->email ?? '';
+        foreach ([$this->company->phone ?? '', $companyEmail] as $line) {
             if ($line === '') continue;
             $this->SetX($this->lm);
             $this->Cell($halfW, 3.5, $line, 0, 1, 'L');
@@ -464,38 +465,7 @@ class PurchaseOrderPrintFpdf extends Fpdf
 
     protected function generateQrTempFile(string $url): ?string
     {
-        try {
-            $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=' . urlencode($url);
-            $qrContent = @file_get_contents($qrApiUrl);
-            if (!$qrContent) return null;
-
-            $qrImage = imagecreatefromstring($qrContent);
-            $logoPath = public_path('assets/logo.png');
-
-            if (file_exists($logoPath)) {
-                $logo = imagecreatefrompng($logoPath);
-                $qrW = imagesx($qrImage);
-                $qrH = imagesy($qrImage);
-                $logoW = imagesx($logo);
-                $logoH = imagesy($logo);
-                $logoQrW = (int)($qrW / 5);
-                $scale = $logoQrW / $logoW;
-                $logoQrH = (int)($logoH * $scale);
-                $fromW = (int)(($qrW - $logoQrW) / 2);
-                $fromH = (int)(($qrH - $logoQrH) / 2);
-                $white = imagecolorallocate($qrImage, 255, 255, 255);
-                imagefilledrectangle($qrImage, $fromW - 5, $fromH - 5, $fromW + $logoQrW + 5, $fromH + $logoQrH + 5, $white);
-                imagecopyresampled($qrImage, $logo, $fromW, $fromH, 0, 0, $logoQrW, $logoQrH, $logoW, $logoH);
-                imagedestroy($logo);
-            }
-
-            $tmpFile = tempnam(sys_get_temp_dir(), 'qr_po_') . '.png';
-            imagepng($qrImage, $tmpFile);
-            imagedestroy($qrImage);
-
-            return $tmpFile;
-        } catch (\Exception $e) {
-            return null;
-        }
+        // QR lokal (QRGenerateHelper), tanpa API remote. Dicetak 20mm → ecc H + logo 25%.
+        return qr_generate_temp_file($url, ['size' => 400, 'ecc' => 'H', 'logo_ratio' => 0.25]);
     }
 }

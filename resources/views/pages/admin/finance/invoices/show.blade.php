@@ -380,16 +380,14 @@
 
                 @if($invoice->sign_token)
                 @php
-                    $verifyUrl = url('/verify/' . $invoice->sign_token);
-                    $qrApiUrl  = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' . urlencode($verifyUrl);
+                    // QR lokal (QRGenerateHelper) — tanpa API remote, logo sudah ikut ter-composite
+                    $qrDataUri = qr_generate_data_uri(url('/verify/' . $invoice->sign_token), ['size' => 360, 'ecc' => 'H', 'logo_ratio' => 0.25]);
                 @endphp
                 <div style="margin-top:8px;padding:10px;border:1px solid #e0e0e0;border-radius:6px;background:#fafafa;">
                     {{-- QR kiri + teks kanan --}}
                     <div style="display:flex;align-items:flex-start;gap:10px;">
-                        <div style="position:relative;flex-shrink:0;">
-                            <img src="{{ $qrApiUrl }}" alt="QR" style="width:72px;height:72px;display:block;">
-                            <img src="/assets/logo.png" alt="logo"
-                                style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:16px;height:16px;background:#fff;padding:1px;border-radius:2px;">
+                        <div style="flex-shrink:0;">
+                            @if($qrDataUri)<img src="{{ $qrDataUri }}" alt="QR" style="width:72px;height:72px;display:block;">@endif
                         </div>
                         <div style="font-size:11px;line-height:1.6;padding-top:2px;">
                             <div style="color:#888;font-style:italic;">Ditandatangani elektronik:</div>

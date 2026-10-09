@@ -8,6 +8,7 @@
         "php": "^8.2",
         "algolia/algoliasearch-client-php": "^3.4",
         "codedge/laravel-fpdf": "^1.12",
+        "endroid/qr-code": "^5.0",
         "fakerphp/faker": "^1.24",
         "laravel/framework": "^11.0",
         "laravel/reverb": "^1.0",
@@ -42,7 +43,7 @@
             "app/Helpers/CodeHelper.php",
             "app/Helpers/EnumHelper.php",
             "app/Helpers/EmailHelper.php",
-            "app/Helpers/QrHelper.php",
+            "app/Helpers/QRGenerateHelper.php",
             "app/Helpers/warehouse_helpers.php"
         ]
     },
@@ -83,6 +84,9 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "platform": {
+            "php": "8.3.29"
         }
     },
     "minimum-stability": "stable",
