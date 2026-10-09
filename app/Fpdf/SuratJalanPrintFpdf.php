@@ -290,16 +290,36 @@ class SuratJalanPrintFpdf extends Fpdf
 
             $this->SetXY($startX, $startY);
             $this->Cell($wNo, $cellHeight, $no, 1, 0, 'C');
-            $this->Cell($wProduk, $cellHeight, $produk, 1, 0, 'L');
-            $this->Cell($wNa, $cellHeight, $na, 1, 0, 'L');
-            $this->Cell($wQty, $cellHeight, $qtyFmt, 1, 0, 'C');
-            $this->Cell($wBatch, $cellHeight, $batch, 1, 0, 'L');
             
+            // Nama Barang - pakai MultiCell biar wrap (tanpa border, border digambar manual)
+            $xProduk = $startX + $wNo;
+            $this->SetXY($xProduk, $startY);
+            $this->MultiCell($wProduk, $lineH, $produk, 0, 'L');
+            $yAfterProduk = $this->GetY();
+            
+            // Keterangan - MultiCell (tanpa border)
             $xKet = $startX + $wNo + $wProduk + $wNa + $wQty + $wBatch;
             $this->SetXY($xKet, $startY);
-            $this->MultiCell($wKet, $lineH, $ket, 1, 'L');
+            $this->MultiCell($wKet, $lineH, $ket, 0, 'L');
+            $yAfterKet = $this->GetY();
             
-            $endY = max($this->GetY(), $startY + $cellHeight);
+            // Tinggi aktual = max dari semua kolom
+            $actualHeight = max($yAfterProduk - $startY, $yAfterKet - $startY, $cellHeight);
+            
+            // Gambar border manual untuk semua kolom
+            $this->Rect($xProduk, $startY, $wProduk, $actualHeight);
+            $this->Rect($xProduk + $wProduk, $startY, $wNa, $actualHeight);
+            $this->Rect($xProduk + $wProduk + $wNa, $startY, $wQty, $actualHeight);
+            $this->Rect($xProduk + $wProduk + $wNa + $wQty, $startY, $wBatch, $actualHeight);
+            $this->Rect($xKet, $startY, $wKet, $actualHeight);
+            
+            // Isi kolom lain (sudah di MultiCell di atas, sekarang tulis yang Cell saja)
+            $this->SetXY($xProduk + $wProduk, $startY);
+            $this->Cell($wNa, $actualHeight, $na, 0, 0, 'L');
+            $this->Cell($wQty, $actualHeight, $qtyFmt, 0, 0, 'C');
+            $this->Cell($wBatch, $actualHeight, $batch, 0, 0, 'L');
+            
+            $endY = $startY + $actualHeight;
             $this->SetY($endY);
         }
     }
