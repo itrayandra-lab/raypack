@@ -72,13 +72,15 @@ class PurchaseOrderController extends Controller
         $user = Auth::user();
         
         if ($request->ajax()) {
-            $data = PurchaseOrder::where('t_purchase_orders.type', $this->type)
-                ->with(['customer', 'statusOrder', 'activeRequest.typeAttribute', 'activeRequest.statusAttribute', 'invoices' => function ($q) {
-                    $q->orderBy('created_at', 'desc')->select('id', 'po_id', 'invoice_no', 'type', 'grand_total', 'total_paid', 'unpaid_balance', 'created_at');
-                }])
-                ->select('t_purchase_orders.*')
+            DB::statement('SET SESSION group_concat_max_len = 1000000');
+
+            // Raw query: 1 query untuk PO + customer + supplier + status + agregat invoice & surat jalan
+            $data = DB::table('t_purchase_orders')
+                ->selectRaw("t_purchase_orders.id, t_purchase_orders.po_number, t_purchase_orders.po_date, t_purchase_orders.customer_id, t_purchase_orders.supplier_id, t_purchase_orders.brand_id, t_purchase_orders.po_source, t_purchase_orders.status_order_id, t_purchase_orders.active_request_id, t_purchase_orders.grand_total, t_purchase_orders.created_at, m_customer.nama_customer, m_customer.greeting, CONCAT_WS(' ', NULLIF(m_supplier.prefix, ''), m_supplier.supplier_name) as supplier_name, status_attr.code as status_code, status_attr.name as status_name, EXISTS(SELECT 1 FROM t_po_change_requests cr WHERE cr.purchase_order_id = t_purchase_orders.id AND cr.status = 'pending') as has_pending_cr, (SELECT GROUP_CONCAT(CONCAT_WS('|||', inv.id, inv.invoice_no, inv.type, inv.grand_total, inv.total_paid, inv.unpaid_balance) ORDER BY inv.created_at DESC, inv.id DESC SEPARATOR ';;;') FROM t_invoices inv WHERE inv.po_id = t_purchase_orders.id) as invoices_agg, (SELECT GROUP_CONCAT(CONCAT_WS('|||', sj.id, sj.sj_no, sj.status) ORDER BY sj.id DESC SEPARATOR ';;;') FROM t_delivery_note sj WHERE sj.po_id = t_purchase_orders.id) as sj_agg")
                 ->leftJoin('m_attribute as status_attr', 'status_attr.id', '=', 't_purchase_orders.status_order_id')
                 ->leftJoin('m_customer', 'm_customer.id', '=', 't_purchase_orders.customer_id')
+                ->leftJoin('m_supplier', 'm_supplier.id', '=', 't_purchase_orders.supplier_id')
+                ->where('t_purchase_orders.type', $this->type)
                 ->orderBy('t_purchase_orders.id', 'desc');
 
             $activeCompanyId = session('active_company_id') ?: $user->getActiveCompanyId();
@@ -156,28 +158,28 @@ class PurchaseOrderController extends Controller
             if ($filter = $request->get('filter')) {
                 switch ($filter) {
                     case 'draft':
-                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'DRAFT_PO'))->whereNull('active_request_id');
+                        $data->where('status_attr.code', 'DRAFT_PO')->whereNull('t_purchase_orders.active_request_id');
                         break;
                     case 'request':
-                        $data->whereHas('poChangeRequests', fn($q) => $q->where('status', 'pending'));
+                        $data->whereRaw("EXISTS(SELECT 1 FROM t_po_change_requests cr WHERE cr.purchase_order_id = t_purchase_orders.id AND cr.status = 'pending')");
                         break;
                     case 'pending':
-                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'PENDING_PO'))->whereNull('active_request_id');
+                        $data->where('status_attr.code', 'PENDING_PO')->whereNull('t_purchase_orders.active_request_id');
                         break;
                     case 'confirmed':
-                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'CONFIRM_PO'))->whereNull('active_request_id');
+                        $data->where('status_attr.code', 'CONFIRM_PO')->whereNull('t_purchase_orders.active_request_id');
                         break;
                     case 'proses':
-                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'PROCESS_PO'))->whereNull('active_request_id');
+                        $data->where('status_attr.code', 'PROCESS_PO')->whereNull('t_purchase_orders.active_request_id');
                         break;
                     // case 'kirim':
-                    //     $data->whereHas('statusOrder', fn($q) => $q->where('code', 'SENT_PO'))->whereNull('active_request_id');
+                    //     $data->where('status_attr.code', 'SENT_PO')->whereNull('t_purchase_orders.active_request_id');
                     //     break;
                     case 'cancel':
-                        $data->whereHas('statusOrder', fn($q) => $q->whereIn('code', ['CANCELED_PO', 'CANCEL_PO']));
+                        $data->whereIn('status_attr.code', ['CANCELED_PO', 'CANCEL_PO']);
                         break;
                     case 'selesai':
-                        $data->whereHas('statusOrder', fn($q) => $q->where('code', 'DONE_PO'));
+                        $data->where('status_attr.code', 'DONE_PO');
                         break;
                 }
             }
@@ -191,15 +193,14 @@ class PurchaseOrderController extends Controller
                     $deletePerm = "delete purchase orders {$this->type}";
                     $requestPerm = "request purchase orders {$this->type}";
 
-                    $hasActiveRequest = $row->activeRequest !== null;
-                    $hasPendingCR = PoChangeRequest::where('purchase_order_id', $row->id)
-                        ->where('status', 'pending')->exists();
-                    $isDraft = $row->statusOrder?->code == 'DRAFT_PO';
-                    $isPending = $row->statusOrder?->code == 'PENDING_PO';
-                    $isConfirmed = $row->statusOrder?->code == 'CONFIRM_PO';
-                    $isProcess = $row->statusOrder?->code == 'PROCESS_PO';
-                    $isDone = $row->statusOrder?->code == 'DONE_PO';
-                    $isCanceled = in_array($row->statusOrder?->code, ['CANCELED_PO', 'CANCEL_PO']);
+                    $hasActiveRequest = !empty($row->active_request_id);
+                    $hasPendingCR = !empty($row->has_pending_cr);
+                    $isDraft = ($row->status_code ?? null) == 'DRAFT_PO';
+                    $isPending = ($row->status_code ?? null) == 'PENDING_PO';
+                    $isConfirmed = ($row->status_code ?? null) == 'CONFIRM_PO';
+                    $isProcess = ($row->status_code ?? null) == 'PROCESS_PO';
+                    $isDone = ($row->status_code ?? null) == 'DONE_PO';
+                    $isCanceled = in_array($row->status_code ?? null, ['CANCELED_PO', 'CANCEL_PO']);
                     $canModify = ($isDraft || $isPending || $isConfirmed || $isCanceled) && !$hasPendingCR;
                     $canEdit   = $user->can($editPerm);
 
@@ -248,7 +249,7 @@ class PurchaseOrderController extends Controller
                         }
 
                         if ($this->type == 'in' && $user->can('view purchase orders in') && $isConfirmed) {
-                            $actions .= '<li><a href="#" class="btn-generate-invoice" data-id="' . $row->id . '" data-number="' . ($row->po_number ?? $row->so_number) . '"><i class="fa fa-file-presentation"></i> Generate Invoice</a></li>';
+                            $actions .= '<li><a href="#" class="btn-generate-invoice" data-id="' . $row->id . '" data-number="' . e($row->po_number ?? '-') . '"><i class="fa fa-file-presentation"></i> Generate Invoice</a></li>';
                         }
 
                         if ($canModify && $user->can($deletePerm)) {
@@ -260,61 +261,121 @@ class PurchaseOrderController extends Controller
                     $actions .= '</ul></div>';
                     return $actions;
                 })
-                ->addColumn('po_number_link', function ($row) {
+                ->addColumn('info_po', function ($row) {
+                    $poNo = e($row->po_number ?? '-');
                     if (Auth::user()->can("view purchase orders {$this->type}")) {
-                        return '<a href="' . route($this->routePrefix . '.show', $row->id) . '">' . ($row->po_number ?? $row->so_number) . '</a>';
+                        $poNo = '<a href="' . route($this->routePrefix . '.show', $row->id) . '"><strong>' . $poNo . '</strong></a>';
+                    } else {
+                        $poNo = '<strong>' . $poNo . '</strong>';
                     }
-                    return $row->po_number ?? $row->so_number;
+                    $date = $row->po_date ? Carbon::parse($row->po_date)->format('d-m-Y') : '-';
+                    $greet = trim(($row->greeting ? $row->greeting . ' ' : '') . ($row->nama_customer ?? ''));
+                    $supplier = trim((string) ($row->supplier_name ?? ''));
+
+                    $html = $poNo;
+                    $html .= '<div class="text-muted small"><i class="fa fa-calendar"></i> ' . e($date) . '</div>';
+                    $html .= '<div class="text-muted small"><i class="fa fa-user"></i> ' . e($greet !== '' ? $greet : '-') . '</div>';
+                    $html .= '<div class="small"><i class="fa fa-hourglass"></i> ' . e($row->status_name ?? '-');
+                    if (!empty($row->has_pending_cr)) {
+                        $html .= '<br><span class="label label-warning"><i class="fa fa-clock-o"></i> Ada perubahan menunggu persetujuan</span>';
+                    }
+                    $html .= '</div>';
+                    $html .= '<div class="text-muted small"><i class="fa fa-industry"></i> ' . e($supplier !== '' ? $supplier : '-') . '</div>';
+
+                    return $html;
                 })
-                ->addColumn('date', fn($row) => $row->po_date ? Carbon::parse($row->po_date)->format('d-m-Y') : '')
-                ->addColumn('customer_name', fn($row) => $row->customer ? $row->customer->full_name : '-')
-                ->addColumn('status_label', function ($row) {
-                    $label = $row->statusOrder ? $row->statusOrder->name : '-';
-                    $hasPendingCR = PoChangeRequest::where('purchase_order_id', $row->id)
-                        ->where('status', 'pending')->exists();
-                    if ($hasPendingCR) {
-                        $label .= ' <br><span class="label label-warning"><i class="fa fa-clock-o"></i> Ada perubahan menunggu persetujuan</span>';
+                ->addColumn('info_invoice', function ($row) {
+                    if (empty($row->invoices_agg)) {
+                        return '<span class="text-muted">-</span>';
                     }
-
-                    $invoices = $row->invoices ?? collect();
-
-                    // Prioritaskan invoice FINAL terakhir; jika belum ada FINAL, tampilkan PROFORMA terakhir
-                    $latestFinal = $invoices->where('type', 'FINAL')->sortByDesc('created_at')->first();
-                    $displayInvoices = $latestFinal
-                        ? collect([$latestFinal])
-                        : collect([$invoices->sortByDesc('created_at')->first()])->filter();
-
-                    foreach ($displayInvoices as $inv) {
-                        if ($inv->unpaid_balance <= 0 && $inv->grand_total > 0) {
+                    $canView = Auth::user()->can('view invoices');
+                    $html = '';
+                    foreach (explode(';;;', (string) $row->invoices_agg) as $chunk) {
+                        $p = explode('|||', $chunk);
+                        if (count($p) < 6) {
+                            continue;
+                        }
+                        [$invId, $invNo, $invType, $grand, $paid, $unpaid] = $p;
+                        $grand = (float) $grand;
+                        $paid = (float) $paid;
+                        $unpaid = (float) $unpaid;
+                        if ($unpaid <= 0 && $grand > 0) {
                             $payClass = 'label-success';
                             $payText  = 'LUNAS';
-                        } elseif ($inv->total_paid > 0) {
+                        } elseif ($paid > 0) {
                             $payClass = 'label-info';
                             $payText  = 'SEBAGIAN';
                         } else {
                             $payClass = 'label-danger';
                             $payText  = 'BELUM BAYAR';
                         }
-                        $invNo = Auth::user()->can('view invoices')
-                            ? '<a href="' . route('invoices.show', $inv->id) . '" style="color:inherit;">' . $inv->invoice_no . '</a>'
-                            : $inv->invoice_no;
-                        $label .= ' <div class="mt-1"><span class="label ' . $payClass . '"><i class="fa fa-file-text-o"></i> ' . $invNo . ' &middot; ' . $payText . '</span></div>';
+                        $typeBadge = strtoupper(trim((string) $invType)) === 'PROFORMA'
+                            ? ' <span class="label label-warning">PI</span>'
+                            : ' <span class="label label-primary">INV</span>';
+                        $no = $canView
+                            ? '<a href="' . route('invoices.show', $invId) . '">' . e($invNo) . '</a>'
+                            : e($invNo);
+                        $html .= '<div class="small" style="margin-bottom:3px;">' . $no . $typeBadge . ' <span class="label ' . $payClass . '">' . $payText . '</span></div>';
                     }
 
-                    return $label;
+                    return $html !== '' ? $html : '<span class="text-muted">-</span>';
                 })
-                ->filterColumn('status_label', function($query, $keyword) {
-                    $query->where('status_attr.name', 'like', "%{$keyword}%");
+                ->addColumn('info_pengiriman', function ($row) {
+                    if (empty($row->sj_agg)) {
+                        return '<span class="text-muted">-</span>';
+                    }
+                    $canView = Auth::user()->can('view surat jalan');
+                    $labels = \App\Models\DeliveryNote::statusLabels();
+                    $badge = [
+                        'draft' => 'label-default', 'warehouse' => 'label-warning',
+                        'qc' => 'label-info', 'driver' => 'label-primary',
+                        'received' => 'label-success', 'pending' => 'label-warning',
+                        'cancelled' => 'label-danger',
+                    ];
+                    $html = '';
+                    foreach (explode(';;;', (string) $row->sj_agg) as $chunk) {
+                        $p = explode('|||', $chunk);
+                        if (count($p) < 3) {
+                            continue;
+                        }
+                        [$sjId, $sjNo, $sjStatus] = $p;
+                        $label = $labels[$sjStatus] ?? $sjStatus;
+                        $cls = $badge[$sjStatus] ?? 'label-default';
+                        $no = $canView
+                            ? '<a href="' . route('surat-jalan.show', $sjId) . '">' . e($sjNo) . '</a>'
+                            : e($sjNo);
+                        $html .= '<div class="small" style="margin-bottom:3px;">' . $no . ' - <span class="label ' . $cls . '">' . e($label) . '</span></div>';
+                    }
+
+                    return $html !== '' ? $html : '<span class="text-muted">-</span>';
                 })
-                ->filterColumn('customer_name', function($query, $keyword) {
-                    $query->where('m_customer.nama_customer', 'like', "%{$keyword}%");
+                ->filterColumn('info_po', function ($query, $keyword) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->where('t_purchase_orders.po_number', 'like', "%{$keyword}%")
+                            ->orWhere('m_customer.nama_customer', 'like', "%{$keyword}%")
+                            ->orWhere('m_supplier.supplier_name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('info_invoice', function ($query, $keyword) {
+                    $query->whereExists(function ($q) use ($keyword) {
+                        $q->selectRaw('1')
+                            ->from('t_invoices as inv')
+                            ->whereColumn('inv.po_id', 't_purchase_orders.id')
+                            ->where('inv.invoice_no', 'like', "%{$keyword}%");
+                    });
+                })
+                ->filterColumn('info_pengiriman', function ($query, $keyword) {
+                    $query->whereExists(function ($q) use ($keyword) {
+                        $q->selectRaw('1')
+                            ->from('t_delivery_note as sj')
+                            ->whereColumn('sj.po_id', 't_purchase_orders.id')
+                            ->where('sj.sj_no', 'like', "%{$keyword}%");
+                    });
                 })
                 ->setRowClass(function ($row) {
-                    $hasPendingCR = PoChangeRequest::where('purchase_order_id', $row->id)
-                        ->where('status', 'pending')->exists();
-                    return $hasPendingCR ? 'warning' : '';
+                    return !empty($row->has_pending_cr) ? 'warning' : '';
                 })
-                ->rawColumns(['action', 'status_label', 'po_number_link'])
+                ->rawColumns(['action', 'info_po', 'info_invoice', 'info_pengiriman'])
                 ->make(true);
         }
 

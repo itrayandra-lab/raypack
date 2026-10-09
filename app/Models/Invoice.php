@@ -88,8 +88,13 @@ class Invoice extends Model
         return $this->hasMany(PaymentLog::class, 'invoice_id');
     }
 
-    public function finalInvoice()
+public function finalInvoice()
     {
         return $this->belongsTo(Invoice::class, 'final_invoice_id');
+    }
+
+    public function receipts()
+    {
+        return $this->hasMany(Receipt::class, 'invoice_id');
     }
 }

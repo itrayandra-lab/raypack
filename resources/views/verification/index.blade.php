@@ -463,6 +463,48 @@
                                     </div>
                                 </div>
 
+                            @elseif($isValid && $type === 'receipt' && isset($receipt) && $receipt)
+                                <div class="document-wrap">
+                                    <div class="doc-header">
+                                        <div class="doc-logo">
+                                            <img src="/assets/logo.png" alt="Logo">
+                                        </div>
+                                        <div class="doc-left">
+                                            <p class="company-name">Lunaray Beauty Factory</p>
+                                            <p class="company-addr">Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih, Kabupaten Bandung, Jawa Barat 40217</p>
+                                            <p class="company-telp">Telp. 0822-8959-4567 / (022) 86691991</p>
+                                            <p class="company-url">www.lunaray.id</p>
+                                        </div>
+                                        <div class="doc-right">
+                                            <p class="doc-title-main">VERIFIKASI KWITANSI</p>
+                                        </div>
+                                    </div>
+                                    <hr class="doc-divider">
+
+                                    <div class="doc-ref-code">Kode: <strong>{{ $receipt->verify_code }}</strong></div>
+
+                                    <table class="doc-table">
+                                        <tr><td class="label-cell">No Kuitansi</td><td class="colon-cell">:</td><td class="value-cell"><strong>{{ $receipt->receipt_no }}</strong></td></tr>
+                                        <tr><td class="label-cell">No. Invoice</td><td class="colon-cell">:</td><td class="value-cell">{{ $receipt->invoice->invoice_no ?? '-' }}</td></tr>
+                                        <tr><td class="label-cell">No. PO</td><td class="colon-cell">:</td><td class="value-cell">{{ $receipt->invoice->po->po_number ?? '-' }}</td></tr>
+                                        <tr><td class="label-cell">Supplier</td><td class="colon-cell">:</td><td class="value-cell">{{ $receipt->supplier->full_name ?? $receipt->invoice->po->supplier->full_name ?? '-' }}</td></tr>
+                                        <tr><td class="label-cell">Diterima Dari</td><td class="colon-cell">:</td><td class="value-cell">{{ $receipt->received_from }}</td></tr>
+                                        <tr><td class="label-cell">Jumlah</td><td class="colon-cell">:</td><td class="value-cell"><strong>Rp {{ number_format($receipt->amount, 0, ',', '.') }}</strong></td></tr>
+                                        <tr><td class="label-cell">Tanggal Terbit</td><td class="colon-cell">:</td><td class="value-cell">{{ $receipt->issued_date->format('d F Y') }}</td></tr>
+                                        <tr><td class="label-cell">Ditandatangani Oleh</td><td class="colon-cell">:</td><td class="value-cell"><strong>{{ $receipt->signed_by ?? '-' }}</strong></td></tr>
+                                        <tr><td class="label-cell">Status</td><td class="colon-cell">:</td><td class="value-cell"><span class="label label-success badge-custom"><i class="fa fa-check"></i> Valid</span></td></tr>
+                                    </table>
+
+                                    <div class="doc-footer-note">
+                                        Kuitansi ini tercatat dalam sistem pada {{ $receipt->created_at->format('d F Y, H:i:s') }} WIB
+                                    </div>
+                                    <div style="text-align:right;margin-top:10px;">
+                                        <a href="{{ route('verification.print', $receipt->verify_code) }}" target="_blank" class="btn btn-default btn-sm">
+                                            <i class="fa fa-print"></i> Print PDF
+                                        </a>
+                                    </div>
+                                </div>
+
                             @elseif($isValid && $type === 'surat_jalan' && $sjSignoff)
                                 @php
                                     $sjRoleLabel = ['pengirim' => 'Pengirim', 'gudang' => 'Gudang', 'qc' => 'QC', 'driver' => 'Driver', 'penerima' => 'Penerima'][$sjSignoff->role] ?? $sjSignoff->role;

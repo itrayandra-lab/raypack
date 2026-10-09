@@ -886,7 +886,7 @@ class InvoiceController extends Controller
             'po.customer',
             'po.category',
             'bankAccount.bank',
-            'paymentLogs',
+            'paymentLogs.receipt',
             'taxAttribute',
             'company',
             'finalInvoice',
@@ -1306,5 +1306,234 @@ class InvoiceController extends Controller
         ]);
 
         return response()->json(['results' => $results]);
+    }
+
+    /**
+     * Cetak kuitansi dari payment log yang sudah diverifikasi.
+     * Auto-create receipt jika belum ada (nomor per supplier per tahun).
+     */
+    public function receiptPrint($logId)
+    {
+        abort_unless(auth()->user()->can('view invoices'), 403);
+
+        $log = PaymentLog::with([
+            'invoice.items',
+            'invoice.po.supplier',
+            'invoice.po.customer',
+            'invoice.company',
+            'receipt',
+        ])->findOrFail($logId);
+
+        if (!$log->verified_at) {
+            abort(403, 'Kuitansi hanya bisa dicetak untuk pembayaran yang sudah diverifikasi.');
+        }
+
+        $receipt = $log->receipt;
+        if (!$receipt) {
+            $receipt = DB::transaction(function () use ($log) {
+                // Lock untuk cegah nomor ganda
+                $invoice  = $log->invoice;
+                $supplier = $invoice->po->supplier ?? null;
+                $supplierId = $supplier?->id;
+                $year = (int) now()->format('Y');
+
+                $maxSeq = \App\Models\Receipt::where('supplier_id', $supplierId)
+                    ->where('year', $year)
+                    ->lockForUpdate()
+                    ->max('sequence');
+
+                $seq = ((int) $maxSeq) + 1;
+
+                $code = $supplier->supplier_code ?? 'UMUM';
+                $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code) ?: 'UMUM');
+                $yy = substr((string) $year, -2);
+                $receiptNo = $code . $yy . '-' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+
+                // Pastikan unik (jaga race condition)
+                while (\App\Models\Receipt::where('receipt_no', $receiptNo)->exists()) {
+                    $seq++;
+                    $receiptNo = $code . $yy . '-' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+                }
+
+                $itemsText = $invoice->items
+                    ->map(fn($it) => $it->display_description ?? $it->description)
+                    ->filter()
+                    ->implode(', ');
+
+                // Telah diterima dari = customer (yang membayar ke supplier)
+                $customer = $invoice->po->customer ?? null;
+                $receivedFrom = $customer?->full_name
+                    ?? trim(($customer?->greeting ? $customer->greeting . ' ' : '') . ($customer?->nama_customer ?? ''))
+                    ?: ($invoice->company->nama ?? '-');
+
+                do {
+                    $verifyCode = strtoupper(\Illuminate\Support\Str::random(8))
+                        . '-' . now()->format('ymd')
+                        . '-' . strtoupper(\Illuminate\Support\Str::random(6));
+                } while (\App\Models\Receipt::where('verify_code', $verifyCode)->exists());
+
+                return \App\Models\Receipt::create([
+                    'payment_log_id' => $log->id,
+                    'invoice_id'     => $invoice->id,
+                    'supplier_id'    => $supplierId,
+                    'receipt_no'     => $receiptNo,
+                    'sequence'       => $seq,
+                    'year'           => $year,
+                    'received_from'  => $receivedFrom,
+                    'for_payment'    => $itemsText,
+                    'amount'         => $log->amount_paid,
+                    'issued_date'    => now()->toDateString(),
+                    'verify_code'    => $verifyCode,
+                    'signed_by'      => auth()->user()->name,
+                    'signed_at'      => now(),
+                ]);
+            });
+
+            $log->load('receipt');
+            $receipt = $log->receipt;
+        }
+
+        $receipt->load(['invoice.items', 'invoice.po.supplier', 'invoice.po.customer', 'invoice.company', 'supplier', 'paymentLog']);
+        $invoice  = $receipt->invoice;
+        $supplier = $receipt->supplier ?? $invoice->po->supplier ?? null;
+
+        // Logo & background per supplier, fallback ke default jika file tema belum ada
+        // File tema (simpan di public/assets):
+        //   DIA (Dian Indah Abadi)    -> logo-dia.png + bg-kuitansi-dia.png (hijau)
+        //   LCA (Lunaray Cahya Abadi) -> logo-lca.png + bg-kuitansi.png (biru, sudah ada)
+        $supplierLogoUrl = null;
+        if ($supplier) {
+            foreach (['logo_path', 'logo', 'logo_url'] as $col) {
+                if (isset($supplier->getAttributes()[$col]) && $supplier->getAttributes()[$col]) {
+                    $candidate = $supplier->getAttributes()[$col];
+                    if (\Storage::disk('public')->exists($candidate)) {
+                        $supplierLogoUrl = \Storage::url($candidate);
+                    } elseif (file_exists(public_path($candidate))) {
+                        $supplierLogoUrl = asset($candidate);
+                    } else {
+                        $supplierLogoUrl = $candidate;
+                    }
+                    break;
+                }
+            }
+        }
+        if (!$supplierLogoUrl) {
+            $supCode = strtoupper(trim($supplier->supplier_code ?? ''));
+            $supName = strtolower(trim(($supplier->prefix ? $supplier->prefix . ' ' : '') . ($supplier->supplier_name ?? '')));
+            if ($supCode === 'DIA' || str_contains($supName, 'dian indah')) {
+                $themeLogos = ['assets/logo-qr-dia.png', 'assets/logo-dia.png'];
+            } elseif ($supCode === 'LCA' || str_contains($supName, 'lunaray')) {
+                $themeLogos = ['assets/logo-qr-lca.png', 'assets/logo-lca.png'];
+            } else {
+                $themeLogos = [];
+            }
+            $supplierLogoUrl = asset('assets/logo.png');
+            foreach ($themeLogos as $themeLogo) {
+                if (file_exists(public_path($themeLogo))) {
+                    $supplierLogoUrl = asset($themeLogo);
+                    break;
+                }
+            }
+        }
+
+        // Background mengikuti supplier (DIA = hijau, lainnya = biru default)
+        $supCode = strtoupper(trim($supplier->supplier_code ?? ''));
+        $supName = strtolower(trim(($supplier->prefix ? $supplier->prefix . ' ' : '') . ($supplier->supplier_name ?? '')));
+        if ($supCode === 'DIA' || str_contains($supName, 'dian indah')) {
+            $bgCandidates = ['assets/bg-kwitansi-dia.png', 'assets/bg-kuitansi-dia.png'];
+        } elseif ($supCode === 'LCA' || str_contains($supName, 'lunaray')) {
+            $bgCandidates = ['assets/bg-kuitansi-lca.png', 'assets/bg-kwitansi-lca.png', 'assets/bg-kuwitansi.png'];
+        } else {
+            $bgCandidates = ['assets/bg-kuwitansi.png'];
+        }
+        $bgFile = 'assets/bg-kuwitansi.png';
+        foreach ($bgCandidates as $candidate) {
+            if (file_exists(public_path($candidate))) {
+                $bgFile = $candidate;
+                break;
+            }
+        }
+        $bgUrl = asset($bgFile);
+        $qrLogoUrl = $supplierLogoUrl;
+
+        // Logo header boleh beda file dengan logo QR (mis. DIA pakai varian kecil)
+        if ($supCode === 'DIA' || str_contains($supName, 'dian indah')) {
+            $headerCandidates = ['assets/logo-dia-header.png', 'assets/logo-dia.png'];
+        } elseif ($supCode === 'LCA' || str_contains($supName, 'lunaray')) {
+            $headerCandidates = ['assets/logo-lca-header.png', 'assets/logo-lca.png'];
+        } else {
+            $headerCandidates = [];
+        }
+        $headerLogoUrl = $supplierLogoUrl;
+        foreach ($headerCandidates as $candidate) {
+            if (file_exists(public_path($candidate))) {
+                $headerLogoUrl = asset($candidate);
+                break;
+            }
+        }
+
+        $verifyUrl = url('/verify/' . $receipt->verify_code);
+        $qrApiUrl  = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' . urlencode($verifyUrl);
+
+        return view('pages.admin.finance.invoices.receipt', compact(
+            'receipt', 'invoice', 'supplier', 'supplierLogoUrl', 'headerLogoUrl', 'qrLogoUrl', 'bgUrl', 'verifyUrl', 'qrApiUrl'
+        ));
+    }
+
+    /**
+     * Edit data kuitansi. Nomor urut dihitung ulang jika tahun terbit berubah.
+     */
+    public function updateReceipt(Request $request, $receiptId)
+    {
+        abort_unless(auth()->user()->can('view invoices'), 403);
+
+        $receipt = \App\Models\Receipt::with(['invoice.po.supplier'])->findOrFail($receiptId);
+
+        $request->validate([
+            'received_from' => 'required|string|max:255',
+            'for_payment'   => 'nullable|string',
+            'amount'        => 'required|numeric|min:1',
+            'issued_date'   => 'required|date',
+        ]);
+
+        DB::transaction(function () use ($request, $receipt) {
+            $newYear = (int) \Carbon\Carbon::parse($request->issued_date)->format('Y');
+
+            $data = [
+                'received_from' => $request->received_from,
+                'for_payment'   => $request->for_payment,
+                'amount'        => $request->amount,
+                'issued_date'   => $request->issued_date,
+            ];
+
+            // Jika ganti tahun -> reset & hitung ulang nomor per supplier
+            if ($newYear !== (int) $receipt->year) {
+                $supplier = $receipt->supplier ?? $receipt->invoice->po->supplier ?? null;
+                $supplierId = $supplier?->id;
+
+                $maxSeq = \App\Models\Receipt::where('supplier_id', $supplierId)
+                    ->where('year', $newYear)
+                    ->where('id', '!=', $receipt->id)
+                    ->lockForUpdate()
+                    ->max('sequence');
+
+                $seq = ((int) $maxSeq) + 1;
+                $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', ($supplier->supplier_code ?? 'UMUM')) ?: 'UMUM');
+                $yy = substr((string) $newYear, -2);
+                $receiptNo = $code . $yy . '-' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+                while (\App\Models\Receipt::where('receipt_no', $receiptNo)->where('id', '!=', $receipt->id)->exists()) {
+                    $seq++;
+                    $receiptNo = $code . $yy . '-' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+                }
+
+                $data['year'] = $newYear;
+                $data['sequence'] = $seq;
+                $data['receipt_no'] = $receiptNo;
+            }
+
+            $receipt->update($data);
+        });
+
+        return response()->json(['success' => true, 'message' => 'Kuitansi berhasil diperbarui.', 'receipt_no' => $receipt->fresh()->receipt_no]);
     }
 }

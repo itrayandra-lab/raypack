@@ -324,6 +324,9 @@
                         <small class="text-muted">{{ $log->created_at->format('d/m/Y H:i') }}</small>
                         @if($log->verified_at)
                             <br><small class="text-success"><i class="fa fa-check-circle"></i> Diverifikasi: {{ $log->verified_at->format('d/m/Y H:i') }}</small>
+                            @if($log->receipt)
+                                <br><small class="text-primary"><i class="fa fa-ticket"></i> {{ $log->receipt->receipt_no }}</small>
+                            @endif
                         @endif
                         @if($log->notes)
                             <br><small class="text-muted"><i class="fa fa-comment-o"></i> {{ $log->notes }}</small>
@@ -333,6 +336,23 @@
                             <a href="{{ Storage::url($log->evidence_file) }}" target="_blank" class="text-info">
                                 <i class="fa fa-file-image-o"></i> Lihat Bukti
                             </a>
+                        @endif
+                        @if($log->verified_at)
+                            <br>
+                            <a href="{{ route('invoices.receipt-print', $log->id) }}" target="_blank" class="btn btn-xs btn-success" style="margin-top:6px;">
+                                <i class="fa fa-print"></i> Cetak Kuitansi
+                            </a>
+                            @if($log->receipt)
+                            <button class="btn btn-xs btn-default btn-edit-receipt" style="margin-top:6px;"
+                                data-id="{{ $log->receipt->id }}"
+                                data-no="{{ $log->receipt->receipt_no }}"
+                                data-received="{{ e($log->receipt->received_from) }}"
+                                data-for="{{ e($log->receipt->for_payment) }}"
+                                data-amount="{{ $log->receipt->amount }}"
+                                data-date="{{ $log->receipt->issued_date->format('Y-m-d') }}">
+                                <i class="fa fa-pencil"></i> Edit Kuitansi
+                            </button>
+                            @endif
                         @endif
                     </li>
                     @empty
@@ -545,6 +565,56 @@
         </div>
     </div>
 </div>
+<!-- Modal Edit Kuitansi -->
+<div id="modal-edit-receipt" class="modal fade" role="dialog">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-ticket"></i> Edit Kuitansi <small id="edit-receipt-no" class="text-primary"></small></h4>
+            </div>
+            <form id="form-edit-receipt">
+                @csrf
+                <input type="hidden" id="edit-receipt-id" value="">
+                <div class="modal-body">
+                    <div class="alert alert-info" style="font-size:12px;">
+                        <i class="fa fa-info-circle"></i>
+                        Nomor kuitansi per supplier per tahun (<strong id="edit-receipt-no-info"></strong>).
+                        Jika tanggal terbit pindah tahun, nomor urut dihitung ulang otomatis.
+                    </div>
+                    <div class="form-group">
+                        <label>Telah Diterima Dari <span class="text-danger">*</span></label>
+                        <input type="text" name="received_from" id="edit-receipt-received" class="form-control" required maxlength="255">
+                    </div>
+                    <div class="form-group">
+                        <label>Untuk Pembayaran</label>
+                        <textarea name="for_payment" id="edit-receipt-for" class="form-control" rows="2" placeholder="Item invoice..."></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <div class="form-group">
+                                <label>Jumlah (Rp) <span class="text-danger">*</span></label>
+                                <input type="number" name="amount" id="edit-receipt-amount" class="form-control" required min="1">
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="form-group">
+                                <label>Tanggal Terbit <span class="text-danger">*</span></label>
+                                <input type="date" name="issued_date" id="edit-receipt-date" class="form-control" required>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="btn-submit-edit-receipt">
+                        <i class="fa fa-save"></i> Simpan Kuitansi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
 
 
@@ -733,6 +803,50 @@
             navigator.clipboard.writeText(url).then(function() {
                 $('#btn-copy-link').html('<i class="fa fa-check"></i> Tersalin!');
                 setTimeout(function() { $('#btn-copy-link').html('<i class="fa fa-copy"></i> Salin Link'); }, 2000);
+            });
+        });
+
+        // Edit kwitansi
+        $(document).on('click', '.btn-edit-receipt', function() {
+            $('#edit-receipt-id').val($(this).data('id'));
+            $('#edit-receipt-no').text($(this).data('no'));
+            $('#edit-receipt-no-info').text($(this).data('no'));
+            $('#edit-receipt-received').val($(this).data('received'));
+            $('#edit-receipt-for').val($(this).data('for'));
+            $('#edit-receipt-amount').val(parseFloat($(this).data('amount')).toFixed(0));
+            $('#edit-receipt-date').val($(this).data('date'));
+            $('#modal-edit-receipt').modal('show');
+        });
+
+        $('#form-edit-receipt').submit(function(e) {
+            e.preventDefault();
+            var id  = $('#edit-receipt-id').val();
+            var btn = $('#btn-submit-edit-receipt');
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+            $.ajax({
+                url: "{{ url('portal/invoices/receipts') }}/" + id,
+                type: 'POST',
+                data: {
+                    _token: "{{ csrf_token() }}",
+                    _method: 'PUT',
+                    received_from: $('#edit-receipt-received').val(),
+                    for_payment: $('#edit-receipt-for').val(),
+                    amount: $('#edit-receipt-amount').val(),
+                    issued_date: $('#edit-receipt-date').val(),
+                },
+                success: function(res) {
+                    $('#modal-edit-receipt').modal('hide');
+                    Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, timer: 1500, showConfirmButton: false })
+                        .then(function() { location.reload(); });
+                },
+                error: function(xhr) {
+                    btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Kuitansi');
+                    var msg = xhr.responseJSON?.message || 'Gagal menyimpan kuitansi.';
+                    if (xhr.responseJSON?.errors) {
+                        msg = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                    }
+                    Swal.fire({ icon: 'error', title: 'Gagal!', text: msg });
+                }
             });
         });
     });
