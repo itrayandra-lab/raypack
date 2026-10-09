@@ -181,13 +181,14 @@ private function validateCompany(Request $request, $companyId = null)
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
             'email_delivery_note' => 'nullable|email|max:255',
+            'email_purchase_order' => 'nullable|email|max:255',
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048'
         ]);
     }
 
     private function prepareCompanyData(Request $request, array $validated, ?Company $company = null)
     {
-        $data = $request->only(['nama', 'code', 'address', 'color', 'npwp', 'phone', 'email', 'email_delivery_note']);
+        $data = $request->only(['nama', 'code', 'address', 'color', 'npwp', 'phone', 'email', 'email_delivery_note', 'email_purchase_order']);
 
         if ($request->hasFile('logo')) {
             if ($company && $company->logo_path) {

@@ -141,6 +141,7 @@ class InvoicePrintFpdf extends Fpdf
     protected function drawContactDetails($sectionY)
     {
         $company = $this->company;
+        $companyEmail = $company->email_purchase_order ?? $company->email ?? '-';
 
         $this->SetTextColor(0, 0, 0);
         $this->SetDrawColor(0, 0, 0);
@@ -148,7 +149,7 @@ class InvoicePrintFpdf extends Fpdf
         $this->SetFont('Arial', 'B', 7);
         $this->SetXY($this->lm, $sectionY);
         $this->Cell(80, 5, 'CONTACT DETAILS', 0, 1, 'L');
-        foreach ([['Telepon', $company->phone ?? '-'], ['Email', $company->email ?? '-']] as $r) {
+        foreach ([['Telepon', $company->phone ?? '-'], ['Email', $companyEmail]] as $r) {
             $this->SetX($this->lm);
             $this->SetFont('Arial', 'B', 7);
             $this->Cell(18, 5, $r[0], 0, 0, 'L');
@@ -334,6 +335,8 @@ class InvoicePrintFpdf extends Fpdf
             $paymentEmail = 'po.dianindahabadi@gmail.com';
         } elseif ($company && $company->code === 'LCA') {
             $paymentEmail = 'po.lunaraycahyaabadi@gmail.com';
+        } elseif ($company && !empty($company->email_purchase_order)) {
+            $paymentEmail = $company->email_purchase_order;
         } elseif ($company && !empty($company->email)) {
             $paymentEmail = $company->email;
         }

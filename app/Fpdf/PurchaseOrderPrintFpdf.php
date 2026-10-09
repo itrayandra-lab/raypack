@@ -78,7 +78,8 @@ class PurchaseOrderPrintFpdf extends Fpdf
         $this->Cell($halfW, 4, $this->company->nama ?? '', 0, 1, 'L');
         $this->SetFont('Arial', '', 7);
         $this->SetTextColor(60, 60, 60);
-        foreach ([$this->company->phone ?? '', $this->company->email ?? ''] as $line) {
+        $companyEmail = $this->company->email_purchase_order ?? $this->company->email ?? '';
+        foreach ([$this->company->phone ?? '', $companyEmail] as $line) {
             if ($line === '') continue;
             $this->SetX($this->lm);
             $this->Cell($halfW, 3.5, $line, 0, 1, 'L');

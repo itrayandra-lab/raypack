@@ -126,7 +126,7 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label>Email</label>
+                                        <label>Email Official</label>
                                         <input type="email" name="email" class="form-control" placeholder="Masukkan email">
                                     </div>
                                 </div>
@@ -140,8 +140,16 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label>Email Delivery Note</label>
+                                        <label>Email Surat Jalan</label>
                                         <input type="email" name="email_delivery_note" class="form-control" placeholder="Masukkan email untuk delivery note">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Email Purchase Order</label>
+                                        <input type="email" name="email_purchase_order" class="form-control" placeholder="Masukkan email untuk purchase order">
                                     </div>
                                 </div>
                             </div>
@@ -229,7 +237,7 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label>Email</label>
+                                        <label>Email Official</label>
                                         <input type="email" name="email" id="edit_email" class="form-control" placeholder="Masukkan email">
                                     </div>
                                 </div>
@@ -243,8 +251,16 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <div class="form-group">
-                                        <label>Email Delivery Note</label>
+                                        <label>Email Surat Jalan</label>
                                         <input type="email" name="email_delivery_note" id="edit_email_delivery_note" class="form-control" placeholder="Masukkan email untuk delivery note">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Email Purchase Order</label>
+                                        <input type="email" name="email_purchase_order" id="edit_email_purchase_order" class="form-control" placeholder="Masukkan email untuk purchase order">
                                     </div>
                                 </div>
                             </div>
@@ -493,6 +509,7 @@
                 $('#edit_phone').val(data.phone);
                 $('#edit_email').val(data.email);
                 $('#edit_email_delivery_note').val(data.email_delivery_note);
+                $('#edit_email_purchase_order').val(data.email_purchase_order);
                 $('#edit_color').val(data.color || '#3c8dbc');
                 
                 if (data.logo_path) {
