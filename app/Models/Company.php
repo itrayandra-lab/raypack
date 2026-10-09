@@ -18,6 +18,7 @@ class Company extends Model
         'npwp',
         'phone',
         'email',
+        'email_delivery_note',
         'logo_path'
     ];
 

@@ -50,8 +50,6 @@ class SuratJalanPrintFpdf extends Fpdf
     {
         $this->AddPage();
 
-        $this->drawWatermark();
-
         // Header ala invoice: logo + judul biru + garis
         $this->drawHeader();
         $sectionY = 37;
@@ -172,22 +170,24 @@ class SuratJalanPrintFpdf extends Fpdf
 
     protected function drawContactDetails($sectionY)
     {
+        $company = $this->delivery->company;
+
         $this->SetTextColor(0, 0, 0);
         $this->SetDrawColor(0, 0, 0);
         $this->SetLineWidth(0.2);
         $this->SetFont('Arial', 'B', 7);
         $this->SetXY($this->lm, $sectionY);
-        $this->Cell(90, 5, 'PT. Lunaray Cahya Abadi', 0, 1, 'L');
+        $this->Cell(90, 5, $company?->nama ?: 'PT. Lunaray Cahya Abadi', 0, 1, 'L');
 
         $this->SetX($this->lm);
         $this->SetFont('Arial', 'B', 7);
         $this->Cell(18, 5, 'Telepon', 0, 0, 'L');
         $this->Cell(3, 5, ':', 0, 0, 'C');
         $this->SetFont('Arial', '', 7);
-        $this->Cell(60, 5, '0822-8959-4567 / (022) 8669199', 0, 1, 'L');
+        $this->Cell(60, 5, $company?->phone ?? '0822-8959-4567 / (022) 8669199', 0, 1, 'L');
 
         // Alamat (wrapping)
-        $alamat = 'Nanjung Industrial Park, Jl. Terusan Nanjung Sukabirus, Nanjung, Kec. Margaasih, Kab. Bandung - Jawa Barat, 40217';
+        $alamat = $company?->address ?? 'Nanjung Industrial Park, Jl. Terusan Nanjung Sukabirus, Nanjung, Kec. Margaasih, Kab. Bandung - Jawa Barat, 40217';
         $this->SetX($this->lm);
         $this->SetFont('Arial', 'B', 7);
         $this->Cell(18, 5, 'Alamat', 0, 0, 'L');
@@ -195,14 +195,12 @@ class SuratJalanPrintFpdf extends Fpdf
         $this->SetFont('Arial', '', 7);
         $this->MultiCell(70, 5, $alamat, 0, 'L');
 
-        foreach ([['Email', 'adm.lunaraycahyaabadi@gmail.com'], ['Website', 'lunaray.id']] as $r) {
-            $this->SetX($this->lm);
-            $this->SetFont('Arial', 'B', 7);
-            $this->Cell(18, 5, $r[0], 0, 0, 'L');
-            $this->Cell(3, 5, ':', 0, 0, 'C');
-            $this->SetFont('Arial', '', 7);
-            $this->Cell(70, 5, $r[1], 0, 1, 'L');
-        }
+        $this->SetX($this->lm);
+        $this->SetFont('Arial', 'B', 7);
+        $this->Cell(18, 5, 'Email', 0, 0, 'L');
+        $this->Cell(3, 5, ':', 0, 0, 'C');
+        $this->SetFont('Arial', '', 7);
+        $this->Cell(70, 5, $company?->email_delivery_note ?? $company?->email ?? 'adm.lunaraycahyaabadi@gmail.com', 0, 1, 'L');
     }
 
     protected function drawKepadaSection($kepY)
@@ -248,21 +246,18 @@ class SuratJalanPrintFpdf extends Fpdf
         $wBatch = 20;
         $wKet = 40;
 
-        $this->SetLineWidth(0.3);
-        $this->Line(10, $this->GetY(), 200, $this->GetY());
+        $this->SetLineWidth(0.2);
+        $this->SetDrawColor(200, 200, 200);
 
         $this->SetFont('Arial', 'B', 8);
         $this->SetFillColor(230, 230, 230);
 
-        $this->Cell($wNo, 7, 'No', 0, 0, 'C', true);
-        $this->Cell($wProduk, 7, 'Nama Barang', 0, 0, 'L', true);
-        $this->Cell($wNa, 7, 'No. NA', 0, 0, 'L', true);
-        $this->Cell($wQty, 7, 'Qty', 0, 0, 'C', true);
-        $this->Cell($wBatch, 7, 'No. Batch', 0, 0, 'L', true);
-        $this->Cell($wKet, 7, 'Keterangan', 0, 1, 'L', true);
-
-        $this->Line(10, $this->GetY(), 200, $this->GetY());
-        $this->Ln(1);
+        $this->Cell($wNo, 7, 'No', 1, 0, 'C', true);
+        $this->Cell($wProduk, 7, 'Nama Barang', 1, 0, 'L', true);
+        $this->Cell($wNa, 7, 'No. NA', 1, 0, 'L', true);
+        $this->Cell($wQty, 7, 'Qty', 1, 0, 'C', true);
+        $this->Cell($wBatch, 7, 'No. Batch', 1, 0, 'L', true);
+        $this->Cell($wKet, 7, 'Keterangan', 1, 1, 'L', true);
 
         $this->SetFont('Arial', '', 8);
 
@@ -294,18 +289,19 @@ class SuratJalanPrintFpdf extends Fpdf
             $cellHeight = max($prodTextHeight, $remTextHeight, $lineH);
 
             $this->SetXY($startX, $startY);
-            $this->Cell($wNo, $cellHeight, $no, 0, 0, 'C');
-            $this->Cell($wProduk, $cellHeight, $produk, 0, 0, 'L');
-            $this->Cell($wNa, $cellHeight, $na, 0, 0, 'L');
-            $this->Cell($wQty, $cellHeight, $qtyFmt, 0, 0, 'C');
-            $this->Cell($wBatch, $cellHeight, $batch, 0, 0, 'L');
-            $this->MultiCell($wKet, $lineH, $ket, 0, 'L');
-
+            $this->Cell($wNo, $cellHeight, $no, 1, 0, 'C');
+            $this->Cell($wProduk, $cellHeight, $produk, 1, 0, 'L');
+            $this->Cell($wNa, $cellHeight, $na, 1, 0, 'L');
+            $this->Cell($wQty, $cellHeight, $qtyFmt, 1, 0, 'C');
+            $this->Cell($wBatch, $cellHeight, $batch, 1, 0, 'L');
+            
+            $xKet = $startX + $wNo + $wProduk + $wNa + $wQty + $wBatch;
+            $this->SetXY($xKet, $startY);
+            $this->MultiCell($wKet, $lineH, $ket, 1, 'L');
+            
             $endY = max($this->GetY(), $startY + $cellHeight);
             $this->SetY($endY);
         }
-
-        $this->Line(10, $this->GetY(), 200, $this->GetY());
     }
 
     protected function drawSignatureSection()
