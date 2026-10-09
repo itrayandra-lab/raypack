@@ -36,6 +36,10 @@
                         </div>
                         <div class="row" style="margin-top:8px;">
                             <div class="col-md-3">
+                                <label class="control-label" style="font-size:11px;">No PO</label>
+                                <input type="text" id="filter-po-number" class="form-control input-sm" placeholder="Cari nomor PO...">
+                            </div>
+                            <div class="col-md-3">
                                 <label class="control-label" style="font-size:11px;">Item Nama</label>
                                 <input type="text" id="filter-item-name" class="form-control input-sm" placeholder="Cari nama item / BB...">
                             </div>
@@ -108,6 +112,7 @@
                                     <th>Supplier</th>
                                     <th>Status</th>
                                     <th>PPN</th>
+                                    <th>Biaya Tambahan</th>
                                     <th>Grand Total</th>
                                 </tr>
                             </thead>
@@ -127,6 +132,8 @@
                                     <th>Qty</th>
                                     <th>Harga Satuan</th>
                                     <th>Total</th>
+                                    <th>PPN</th>
+                                    <th>Biaya Tambahan</th>
                                 </tr>
                             </thead>
                         </table>
@@ -376,6 +383,7 @@ $(document).ready(function() {
         return {
             supplier_id: $('#filter-supplier').val() || 'all',
             item_name:   $('#filter-item-name').val(),
+            po_number:   $('#filter-po-number').val(),
             status:      $('#filter-status').val(),
             item_type:   $('#filter-item-type').val(),
             date_from:   $('#filter-start').val(),
@@ -398,6 +406,7 @@ $(document).ready(function() {
             { data: 'supplier_name',       name: 'supplier_id', orderable: false, searchable: false },
             { data: 'status_badge',        name: 'status', orderable: true },
             { data: 'ppn_display',         name: 'tax_amount', orderable: true },
+            { data: 'biaya_tambahan_display', name: 'biaya_tambahan', orderable: true },
             { data: 'grand_total_display', name: 'grand_total', orderable: true },
         ],
         order: [[2, 'desc']],
@@ -431,6 +440,8 @@ $(document).ready(function() {
             { data: 'qty_unit',         name: 't_procurement_order_item.quantity', orderable: true },
             { data: 'price_disp',       name: 't_procurement_order_item.idr_result', orderable: true },
             { data: 'total_disp',       name: 't_procurement_order_item.total_price', orderable: true },
+            { data: 'ppn_display',      name: 'po_hdr.tax_amount', orderable: true },
+            { data: 'biaya_tambahan_display', name: 'po_hdr.biaya_tambahan', orderable: true },
         ],
         order: [[2, 'desc']],
         pageLength: 25,
@@ -858,6 +869,7 @@ $(document).ready(function() {
         $('#filter-start').val(currentYear + '-01-01');
         $('#filter-end').val(currentYear + '-12-31');
         $('#filter-supplier').val('all').trigger('change');
+        $('#filter-po-number').val('');
         $('#filter-item-name').val('');
         $('#filter-status').val('all');
         $('#filter-item-type').val('all');
@@ -874,6 +886,7 @@ $(document).ready(function() {
         const params = new URLSearchParams();
         params.set('supplier_id', $('#filter-supplier').val() || 'all');
         params.set('item_name',   $('#filter-item-name').val());
+        params.set('po_number',   $('#filter-po-number').val());
         params.set('status',      $('#filter-status').val());
         params.set('item_type',   $('#filter-item-type').val());
         if (s) params.set('date_from', s);
