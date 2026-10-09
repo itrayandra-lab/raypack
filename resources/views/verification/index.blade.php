@@ -489,7 +489,6 @@
                                         <tr><td class="label-cell">No. PO</td><td class="colon-cell">:</td><td class="value-cell">{{ $receipt->invoice->po->po_number ?? '-' }}</td></tr>
                                         <tr><td class="label-cell">Supplier</td><td class="colon-cell">:</td><td class="value-cell">{{ $receipt->supplier->full_name ?? $receipt->invoice->po->supplier->full_name ?? '-' }}</td></tr>
                                         <tr><td class="label-cell">Diterima Dari</td><td class="colon-cell">:</td><td class="value-cell">{{ $receipt->received_from }}</td></tr>
-                                        <tr><td class="label-cell">Jumlah</td><td class="colon-cell">:</td><td class="value-cell"><strong>Rp {{ number_format($receipt->amount, 0, ',', '.') }}</strong></td></tr>
                                         <tr><td class="label-cell">Tanggal Terbit</td><td class="colon-cell">:</td><td class="value-cell">{{ $receipt->issued_date->format('d F Y') }}</td></tr>
                                         <tr><td class="label-cell">Ditandatangani Oleh</td><td class="colon-cell">:</td><td class="value-cell"><strong>{{ $receipt->signed_by ?? '-' }}</strong></td></tr>
                                         <tr><td class="label-cell">Status</td><td class="colon-cell">:</td><td class="value-cell"><span class="label label-success badge-custom"><i class="fa fa-check"></i> Valid</span></td></tr>
