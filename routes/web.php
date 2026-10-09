@@ -724,6 +724,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
         Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
         Route::get('payment-logs/{id}/receipt',         [InvoiceController::class, 'receiptPrint'])->name('receipt-print');
+        Route::get('payment-logs/{id}/receipt/pdf',     [InvoiceController::class, 'receiptPrintPdf'])->name('receipt-print-pdf');
         Route::put('receipts/{receipt}',                 [InvoiceController::class, 'updateReceipt'])->name('receipt-update');
 
         Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view invoices');
