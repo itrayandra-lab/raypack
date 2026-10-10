@@ -476,8 +476,8 @@ $(document).ready(function () {
             success: function(res) {
                 if (res.success) {
                     $btn.toggleClass('btn-warning btn-default');
-                    // SVG uses currentColor, button class change handles color
                     $btn.attr('title', !isPinned ? 'Pinned (klik untuk unpin)' : 'Klik untuk PIN');
+                    table.ajax.reload(null, false); // reload tabel biar urutan update (pin ke atas, unpin kembali posisi)
                 } else {
                     Swal.fire('Gagal', res.message || 'Gagal toggle PIN', 'error');
                 }
