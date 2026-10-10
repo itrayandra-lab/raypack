@@ -78,12 +78,6 @@ class StabilityHeaderController extends Controller
                                     <i class="fa fa-play"></i> Proses Stabtest
                                 </a>';
 
-                    if (auth()->user()->can('edit stability headers')) {
-                        $actions .= '<a href="' . route('stability-headers.edit', $row->id) . '" class="btn btn-warning btn-xs" title="Edit">
-                                        <i class="fa fa-edit"></i>
-                                    </a>';
-                    }
-
                     if (auth()->user()->can('delete stability headers')) {
                         $actions .= '<button type="button" class="btn btn-danger btn-xs delete-stability-header" data-id="'.$row->id.'" title="Hapus">
                                         <i class="fa fa-trash"></i>
@@ -216,74 +210,6 @@ class StabilityHeaderController extends Controller
 
         $page = 'Detail Stability Test - ' . ($header->formula ? $header->formula->formula_no : '#'.$header->id);
         return view('pages.admin.rnd.stability_header.show', compact('page', 'header', 'lastDetailDate', 'lastDetailTipePoint'));
-    }
-
-    public function edit($id)
-    {
-        abort_unless(auth()->user()->can('edit stability headers'), 403);
-
-        $header = StabilityHeader::with(['formula', 'request'])->findOrFail($id);
-
-        $page = 'Edit Stability Test - ' . ($header->formula ? $header->formula->formula_no : '#'.$header->id);
-        return view('pages.admin.rnd.stability_header.edit', compact('page', 'header'));
-    }
-
-    public function update(Request $request, $id)
-    {
-        abort_unless(auth()->user()->can('edit stability headers'), 403);
-
-        $request->validate([
-            'formula_id' => 'required|exists:t_formula,id',
-            'request_id' => 'nullable|exists:t_sample_request,id',
-            'data_no' => 'nullable|string|max:255',
-            'dev_date' => 'nullable|date',
-            'day' => 'nullable|in:' . implode(',', self::DAYS),
-            'overall_status' => 'required|in:' . implode(',', array_keys(self::OVERALL_STATUSES)),
-            'final_conclusion' => 'nullable|string',
-            'packaging_note' => 'nullable|string',
-            'completion_date' => 'nullable|date',
-        ]);
-
-        DB::beginTransaction();
-        try {
-            $header = StabilityHeader::findOrFail($id);
-
-            $header->update([
-                'formula_id' => $request->formula_id,
-                'request_id' => $request->request_id,
-                'data_no' => $request->data_no,
-                'dev_date' => $request->dev_date,
-                'day' => $request->day,
-                'overall_status' => $request->overall_status,
-                'final_conclusion' => $request->final_conclusion,
-                'packaging_note' => $request->packaging_note,
-                'completion_date' => $request->completion_date,
-            ]);
-
-            DB::commit();
-
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Stability test berhasil diperbarui',
-                    'redirect' => route('stability-headers.show', $header->id),
-                ]);
-            }
-
-            return redirect()->route('stability-headers.show', $header->id)->with('success', 'Stability test berhasil diperbarui');
-
-        } catch (\Exception $e) {
-            DB::rollback();
-
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan: ' . $e->getMessage(),
-                ], 500);
-            }
-
-            return back()->withInput()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
-        }
     }
 
     public function destroy($id)

@@ -13,11 +13,6 @@
             <div class="panel-body">
                 <div class="panel-action mb-4">
                     <div style="display:flex;gap:6px;">
-                        @can('edit stability headers')
-                        <a href="{{ route('stability-headers.edit', $header->id) }}" class="btn btn-warning btn-sm">
-                            <i class="fa fa-edit"></i> Edit Stability Test
-                        </a>
-                        @endcan
                         <a href="{{ route('stability-headers.index') }}" class="btn btn-default btn-sm">
                             <i class="fa fa-arrow-left"></i> Kembali ke Daftar
                         </a>
@@ -25,6 +20,16 @@
                 </div>
 
                 <div class="table-responsive">
+                    @php
+                        $badges = [
+                            'Stabil' => 'badge-success',
+                            'Stabil dg Catatan' => 'badge-info',
+                            'Tidak Stabil' => 'badge-danger',
+                            'Proses' => 'badge-warning',
+                            'Masih Doc Aja' => 'badge-secondary',
+                            'Tidak Lanjut' => 'badge-dark',
+                        ];
+                    @endphp
                     <table class="table table-striped table-bordered">
                         <tbody>
                             <tr>
@@ -53,16 +58,6 @@
                                 <td>{{ $header->day ?: '-' }}</td>
                                 <th>Status Keseluruhan</th>
                                 <td>
-                                    @php
-                                        $badges = [
-                                            'Stabil' => 'badge-success',
-                                            'Stabil dg Catatan' => 'badge-info',
-                                            'Tidak Stabil' => 'badge-danger',
-                                            'Proses' => 'badge-warning',
-                                            'Masih Doc Aja' => 'badge-secondary',
-                                            'Tidak Lanjut' => 'badge-dark',
-                                        ];
-                                    @endphp
                                     <span class="badge {{ $badges[$header->overall_status] ?? 'badge-secondary' }}">{{ $header->overall_status }}</span>
                                 </td>
                             </tr>
@@ -113,7 +108,7 @@
                             </thead>
                             <tbody>
                                 @forelse($header->details as $d)
-                                <tr>
+                                <tr data-id="{{ $d->id }}">
                                     <td><span class="badge badge-primary">{{ $d->tipe_point ?: '-' }}</span></td>
                                     <td>{{ $d->actual_date ? $d->actual_date->format('d/m/Y') : '-' }}</td>
                                     <td>{{ $d->color ?: '-' }}</td>
@@ -164,7 +159,7 @@
             </div>
             <form id="editDetailForm" method="POST">
                 @csrf
-                @method('PUT')
+                <input type="hidden" name="tipe_point" id="edit_tipe_point_hidden">
                 <div class="modal-body">
                     <div class="row">
                         <div class="col-md-4">
@@ -300,12 +295,6 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label for="add_actual_date">Tanggal Observasi</label>
-                                <input type="date" id="add_actual_date" name="actual_date" class="form-control" readonly style="background:#eee;">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
                                 <label for="add_tipe_point">Titik Stabtest <span class="text-danger">*</span></label>
                                 <select id="add_tipe_point" name="tipe_point" class="form-control" required>
                                     <option value="">-- Pilih Titik Stabtest --</option>
@@ -313,6 +302,13 @@
                                     <option value="{{ $tp }}">{{ $tp }}</option>
                                     @endforeach
                                 </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="add_actual_date">Tanggal Observasi</label>
+                                <input type="date" id="add_actual_date" name="actual_date" class="form-control">
+                                <small class="text-muted">Otomatis terisi berdasarkan Titik Stabtest, bisa diubah manual</small>
                             </div>
                         </div>
                         <div class="col-md-4" style="display:none;">
@@ -407,11 +403,11 @@
                     <button type="submit" id="btnAddDetail" class="btn btn-success">
                         <i class="fa fa-save"></i> Simpan
                     </button>
-                </div>
-            </form>
+</div>
         </div>
     </div>
 </div>
+
 @endsection
 
 @push('styles')
@@ -440,16 +436,38 @@
 <script>
 $(document).ready(function() {
     const csrfToken = '{{ csrf_token() }}';
+    
+    // Route URLs - generated server-side
+    const routes = {
+        stabilityDetailsIndex: '{{ route("stability-details.store") }}',
+        stabilityDetailsShow: (id) => '{{ route("stability-details.show", ["stabilityDetail" => ":id"]) }}'.replace(':id', id),
+        stabilityDetailsUpdate: (id) => '{{ route("stability-details.update-ajax", ["stabilityDetail" => ":id"]) }}'.replace(':id', id),
+        stabilityDetailsDestroy: (id) => '{{ route("stability-details.destroy-ajax", ["stabilityDetail" => ":id"]) }}'.replace(':id', id),
+    };
 
     // Edit detail → fetch data dari server, lalu isi modal static
     $(document).on('click', '.btn-edit-detail', function() {
-        const id = $(this).data('id');
+        const $btn = $(this);
+        const id = $btn.data('id');
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
 
-        $.get("{{ route('stability-details.show', ':id') }}".replace(':id', id))
+        const showUrl = routes.stabilityDetailsShow(id);
+        const updateUrl = routes.stabilityDetailsUpdate(id);
+
+        $.get(showUrl)
+            .always(function() {
+                $btn.prop('disabled', false).html(originalHtml);
+            })
             .done(function(d) {
+                console.log('API Response:', d);
                 $('#editDetailMinggu').text(d.minggu);
                 $('#edit_actual_date').val(d.actual_date || '');
                 $('#edit_tipe_point').val(d.tipe_point || '');
+                $('#edit_tipe_point_hidden').val(d.tipe_point || '');
+                console.log('Setting tipe_point to:', d.tipe_point);
+                console.log('After set, select value:', $('#edit_tipe_point').val());
+                console.log('After set, hidden value:', $('#edit_tipe_point_hidden').val());
                 $('#edit_minggu').val('Minggu ' + d.minggu);
                 $('#edit_color').val(d.color || '');
                 $('#edit_odor').val(d.odor || '');
@@ -462,7 +480,9 @@ $(document).ready(function() {
                 $('#edit_remarks_status').val(d.remarks_status || '');
                 $('#edit_remarks').val(d.remarks || '');
 
-                $('#editDetailForm').attr('action', "{{ route('stability-details.update', ':id') }}".replace(':id', d.id));
+                // Set form action directly
+                $('#editDetailForm').attr('action', updateUrl);
+                console.log('Set form action to:', updateUrl);
 
                 $('#editDetailModal').modal('show');
             })
@@ -475,27 +495,58 @@ $(document).ready(function() {
     $('#editDetailForm').on('submit', function(e) {
         e.preventDefault();
 
+        const actionUrl = $(this).attr('action');
         const $btn = $('#btnUpdateDetail');
         const originalHtml = $btn.html();
         $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
 
+        // Build form data manually to ensure all fields are included
+        const tipePointVal = $('#edit_tipe_point').val() || $('#edit_tipe_point_hidden').val();
+        console.log('tipe_point from select:', $('#edit_tipe_point').val());
+        console.log('tipe_point from hidden:', $('#edit_tipe_point_hidden').val());
+        console.log('Using tipe_point:', tipePointVal);
+
+        const formData = {
+            _token: $('meta[name="csrf-token"]').attr('content') || '{{ csrf_token() }}',
+            actual_date: $('#edit_actual_date').val(),
+            tipe_point: tipePointVal,
+            color: $('#edit_color').val(),
+            odor: $('#edit_odor').val(),
+            texture: $('#edit_texture').val(),
+            suhu: $('#edit_suhu').val(),
+            ph_result: $('#edit_ph_result').val(),
+            physical_test_result: $('#edit_physical_test_result').val(),
+            visual_observation_status: $('#edit_visual_observation_status').val(),
+            homogeneity: $('#edit_homogeneity').val(),
+            remarks_status: $('#edit_remarks_status').val(),
+            remarks: $('#edit_remarks').val(),
+        };
+
+        console.log('Sending data:', formData);
+
         $.ajax({
-            url: $(this).attr('action'),
+            url: actionUrl,
             method: 'POST',
-            data: $(this).serialize() + '&_method=PUT',
+            data: formData,
             dataType: 'json',
             success: function(response) {
                 if (response.success) {
                     $('#editDetailModal').modal('hide');
+
+                    // Update row with returned data
+                    if (response.data) {
+                        upsertDetailRow(response.data);
+                    }
+
                     Swal.fire({
                         title: 'Berhasil',
                         text: response.message,
                         icon: 'success',
                         timer: 1500,
                         showConfirmButton: false,
-                    }).then(function() {
-                        window.location.reload();
                     });
+
+                    $btn.prop('disabled', false).html(originalHtml);
                 } else {
                     Swal.fire('Error', response.message, 'error');
                     $btn.prop('disabled', false).html(originalHtml);
@@ -517,7 +568,9 @@ $(document).ready(function() {
 
     // Hapus detail via AJAX
     $(document).on('click', '.btn-delete-detail', function() {
-        const id = $(this).data('id');
+        const $btn = $(this);
+        const id = $btn.data('id');
+        const $row = $btn.closest('tr');
 
         Swal.fire({
             title: 'Hapus Observasi?',
@@ -531,18 +584,24 @@ $(document).ready(function() {
         }).then((result) => {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: "{{ route('stability-details.destroy', ':id') }}".replace(':id', id),
-                    method: 'DELETE',
+                    url: routes.stabilityDetailsDestroy(id),
+                    method: 'POST',
                     data: { _token: csrfToken },
                     success: function(response) {
+                        $row.remove();
+
+                        // Kalau tidak ada row lagi, tampilkan pesan kosong
+                        const $tbody = $('.detail-table tbody');
+                        if ($tbody.find('tr').length === 0) {
+                            $tbody.append('<tr><td colspan="13" class="text-center">Belum ada data observasi.</td></tr>');
+                        }
+
                         Swal.fire({
                             title: 'Terhapus!',
                             text: response.message,
                             icon: 'success',
                             timer: 1500,
                             showConfirmButton: false,
-                        }).then(function() {
-                            window.location.reload();
                         });
                     },
                     error: function(xhr) {
@@ -596,7 +655,7 @@ $(document).ready(function() {
         $('#add_minggu').val('');
     });
 
-    // Simpan data baru via AJAX
+// Simpan data baru via AJAX
     $('#addDetailForm').on('submit', function(e) {
         e.preventDefault();
 
@@ -605,22 +664,27 @@ $(document).ready(function() {
         $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
 
         $.ajax({
-            url: "{{ route('stability-details.store') }}",
+            url: routes.stabilityDetailsIndex,
             method: 'POST',
             data: $(this).serialize(),
             dataType: 'json',
             success: function(response) {
                 if (response.success) {
                     $('#addDetailModal').modal('hide');
+                    $('#addDetailForm')[0].reset();
+                    $('#add_minggu').val('');
+
+                    upsertDetailRow(response.data);
+
                     Swal.fire({
                         title: 'Berhasil',
                         text: response.message,
                         icon: 'success',
                         timer: 1500,
                         showConfirmButton: false,
-                    }).then(function() {
-                        window.location.reload();
                     });
+
+                    $btn.prop('disabled', false).html(originalHtml);
                 } else {
                     Swal.fire('Error', response.message, 'error');
                     $btn.prop('disabled', false).html(originalHtml);
@@ -639,6 +703,75 @@ $(document).ready(function() {
             }
         });
     });
+
+    // Helper: format date Y-m-d -> d/m/Y
+    function formatDate(dateStr) {
+        if (!dateStr || dateStr === '-') return '-';
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+        return dateStr;
+    }
+
+    // Helper: render row HTML dari data detail
+    function renderDetailRow(d) {
+        const badgeClass = {
+            '1 minggu': 'badge-primary', '2 minggu': 'badge-primary', '4 minggu': 'badge-primary',
+            '6 minggu': 'badge-primary', '8 minggu': 'badge-primary',
+            '3 bulan': 'badge-info', '6 bulan': 'badge-info', '9 bulan': 'badge-info',
+            '12 bulan': 'badge-warning', '18 bulan': 'badge-warning',
+            '24 bulan': 'badge-danger', '36 bulan': 'badge-danger'
+        }[d.tipe_point] || 'badge-primary';
+
+        const obsStatus = d.visual_observation_status || '-';
+        const obsBadge = obsStatus === 'Stabil' ? 'badge-success' : (obsStatus === 'Tidak Stabil' ? 'badge-danger' : 'badge-secondary');
+
+        return `
+            <tr data-id="${d.id}">
+                <td><span class="badge ${badgeClass}">${d.tipe_point || '-'}</span></td>
+                <td>${formatDate(d.actual_date)}</td>
+                <td>${d.color || '-'}</td>
+                <td>${d.odor || '-'}</td>
+                <td>${d.texture || '-'}</td>
+                <td>${d.suhu || '-'}</td>
+                <td>${d.ph_result || '-'}</td>
+                <td>${d.physical_test_result || '-'}</td>
+                <td><span class="badge ${obsBadge}">${obsStatus}</span></td>
+                <td>${d.homogeneity || '-'}</td>
+                <td>${d.remarks_status || '-'}</td>
+                <td>${d.remarks || '-'}</td>
+                <td>
+                    <div style="display:flex;gap:4px;">
+                        <button type="button" class="btn btn-warning btn-xs btn-edit-detail" title="Edit"
+                            data-id="${d.id}">
+                            <i class="fa fa-pencil"></i>
+                        </button>
+                        <button type="button" class="btn btn-danger btn-xs btn-delete-detail" title="Hapus"
+                            data-id="${d.id}">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }
+
+    // Update tabel: hapus row "Belum ada data observasi" kalau ada, lalu tambah/update row
+    function upsertDetailRow(d) {
+        const $tbody = $('.detail-table tbody');
+        const $emptyRow = $tbody.find('td[colspan="13"]').closest('tr');
+        if ($emptyRow.length) $emptyRow.remove();
+
+        const $existing = $tbody.find(`tr[data-id="${d.id}"]`);
+        const rowHtml = renderDetailRow(d);
+
+        if ($existing.length) {
+            $existing.replaceWith(rowHtml);
+        } else {
+            $tbody.append(rowHtml);
+        }
+    }
 });
 </script>
 @endpush

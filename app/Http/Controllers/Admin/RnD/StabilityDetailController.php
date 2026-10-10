@@ -77,7 +77,7 @@ class StabilityDetailController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function updateAjax(Request $request, $id)
     {
         $detail = StabilityDetail::with('stability')->findOrFail($id);
 
@@ -119,10 +119,11 @@ class StabilityDetailController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Observasi berhasil diperbarui',
+            'data' => $detail->fresh(),
         ]);
     }
 
-    public function destroy($id)
+    public function destroyAjax($id)
     {
         try {
             $detail = StabilityDetail::findOrFail($id);

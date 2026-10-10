@@ -522,15 +522,15 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'show'])->name('stability-headers.show')->middleware('permission:view stability headers');
     Route::get('stability-headers-formula-info/{id}', [StabilityHeaderController::class , 'getFormulaInfo'])->name('stability-headers.formula-info');
     Route::post('stability-headers', [StabilityHeaderController::class , 'store'])->name('stability-headers.store');
-    Route::get('stability-headers/{stabilityHeader}/edit', [StabilityHeaderController::class , 'edit'])->name('stability-headers.edit');
-    Route::put('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'update'])->name('stability-headers.update');
     Route::delete('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'destroy'])->name('stability-headers.destroy');
 
     # Stability Detail management (RnD)
     Route::post('stability-details', [StabilityDetailController::class , 'store'])->name('stability-details.store');
     Route::get('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'show'])->name('stability-details.show');
-    Route::put('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'update'])->name('stability-details.update');
-    Route::delete('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'destroy'])->name('stability-details.destroy');
+
+    # Stability Detail AJAX endpoints (POST only to avoid method override issues)
+    Route::post('stability-details/{stabilityDetail}/update-ajax', [StabilityDetailController::class , 'updateAjax'])->name('stability-details.update-ajax');
+    Route::post('stability-details/{stabilityDetail}/delete-ajax', [StabilityDetailController::class , 'destroyAjax'])->name('stability-details.destroy-ajax');
 
     # Product Approval System
     Route::prefix('product-approvals')->name('product-approvals.')->group(function () {
