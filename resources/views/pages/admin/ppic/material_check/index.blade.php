@@ -468,7 +468,6 @@ $(document).ready(function () {
         var isPinned = $btn.hasClass('btn-warning');
 
         $btn.prop('disabled', true);
-        var originalHtml = $btn.html();
 
         $.ajax({
             url: '{{ route("ppic.material-check.toggle-pin", "__ID__") }}'.replace('__ID__', poItemId),
@@ -477,7 +476,7 @@ $(document).ready(function () {
             success: function(res) {
                 if (res.success) {
                     $btn.toggleClass('btn-warning btn-default');
-                    $btn.find('i').css('color', !isPinned ? '#f39c12' : '#8bc34a');
+                    // SVG uses currentColor, button class change handles color
                     $btn.attr('title', !isPinned ? 'Pinned (klik untuk unpin)' : 'Klik untuk PIN');
                 } else {
                     Swal.fire('Gagal', res.message || 'Gagal toggle PIN', 'error');
