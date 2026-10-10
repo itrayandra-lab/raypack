@@ -348,6 +348,13 @@ $this->SetFont('Helvetica', '', 11);
 
     protected function resolveHeaderLogoPath()
     {
+        // Logo mengikuti perusahaan (tabel company) yang code-nya cocok
+        // dengan code supplier pada kuitansi.
+        $companyLogo = $this->resolveCompanyLogoBySupplier();
+        if ($companyLogo) {
+            return $companyLogo;
+        }
+
         $supCode = strtoupper(trim($this->supplier->supplier_code ?? ''));
         $supName = strtolower(trim(($this->supplier->prefix ? $this->supplier->prefix . ' ' : '') . ($this->supplier->supplier_name ?? '')));
 
@@ -377,6 +384,22 @@ $this->SetFont('Helvetica', '', 11);
             }
         }
         return public_path('assets/logo.png');
+    }
+
+    protected function resolveCompanyLogoBySupplier(): ?string
+    {
+        $supCode = strtoupper(trim($this->supplier->supplier_code ?? ''));
+        if ($supCode === '') {
+            return null;
+        }
+
+        $company = \App\Models\Company::where('code', $supCode)->first();
+        if (!$company || !$company->logo_path) {
+            return null;
+        }
+
+        $path = storage_path('app/public/' . ltrim(str_replace('storage/', '', $company->logo_path), '/'));
+        return file_exists($path) ? $path : null;
     }
 
     protected function resolveQrLogoPath()
