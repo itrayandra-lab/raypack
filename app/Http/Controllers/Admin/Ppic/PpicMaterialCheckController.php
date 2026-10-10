@@ -170,8 +170,13 @@ class PpicMaterialCheckController extends Controller
                     $nettoFormatted = $netto == floor($netto) ? number_format($netto, 0, ',', '.') : rtrim(number_format($netto, 3, ',', '.'), '0');
                     $satuan = $item->uom ? $item->uom->symbol : '';
 
+                    $pinClass = $item->ppic_material_pin ? 'btn-warning' : 'btn-default';
+                    $pinIcon = $item->ppic_material_pin ? 'fa-map-pin' : 'fa-map-pin';
+                    $pinStyle = $item->ppic_material_pin ? 'color:#f39c12;' : 'color:#8bc34a;';
+
                     $produkHtml = '<i class="fa fa-cube" style="color:#999;"></i> <strong>' . e($display) . '</strong>'
-                        . ' <button type="button" class="btn btn-default btn-xs btn-repeat-history" data-po-item="' . $item->id . '" title="Lihat Repeat Order" style="padding:1px 5px;font-size:11px;"><i class="fa fa-history" style="color:#8bc34a;"></i></button>';
+                        . ' <button type="button" class="btn btn-default btn-xs btn-repeat-history" data-po-item="' . $item->id . '" title="Lihat Repeat Order" style="padding:1px 5px;font-size:11px;"><i class="fa fa-history" style="color:#8bc34a;"></i></button>'
+                        . ' <button type="button" class="btn ' . $pinClass . ' btn-xs btn-toggle-pin" data-po-item="' . $item->id . '" title="Toggle PIN" style="padding:1px 5px;font-size:11px;"><i class="fa ' . $pinIcon . '" style="' . $pinStyle . ';"></i></button>';
 
                     $statusIcon = match ($item->status_po_ingredient) {
                         'pending' => '<i class="fa fa-clock-o" style="color:#6c757d;"></i> Pending',
@@ -2560,6 +2565,21 @@ class PpicMaterialCheckController extends Controller
         $item->save();
 
         return response()->json(['success' => true, 'message' => 'Status berhasil diperbarui.']);
+    }
+
+    public function togglePin(Request $request, $item)
+    {
+        $item = PurchaseOrderItem::findOrFail($item);
+        $pinned = $request->boolean('pinned');
+
+        $item->ppic_material_pin = $pinned;
+        $item->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => $pinned ? 'Ditandai PIN' : 'PIN dihapus',
+            'pinned' => $pinned
+        ]);
     }
 
     /**

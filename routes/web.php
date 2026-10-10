@@ -1249,6 +1249,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::delete('/{check}', [PpicMaterialCheckController::class, 'destroy'])->name('destroy')->middleware('permission:ppic.material-check.manage');
             Route::post('/remind-rnd', [PpicMaterialCheckController::class, 'remindRnd'])->name('remind-rnd');
             Route::post('/update-status-po', [PpicMaterialCheckController::class, 'updateStatusPo'])->name('update-status-po')->middleware('permission:ppic.material-check.update-status-po');
+            Route::post('/{item}/toggle-pin', [PpicMaterialCheckController::class, 'togglePin'])->name('toggle-pin')->middleware('permission:ppic.material-check.manage');
         });
 
         # PPIC Packaging Check
