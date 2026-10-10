@@ -151,7 +151,7 @@ class SuratJalanController extends Controller
                         </div>
                         <div class="text-muted sj-addr" style="max-width:280px;">
                             <i class="fa fa-map-marker"></i>
-                            <div class="sj-addr-text" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '</div>
+                            <div class="sj-addr-text" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" data-full-address="' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '">' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '</div>
                             <a href="javascript:void(0)" class="sj-addr-toggle" style="font-size:11px;">Baca selengkapnya</a>
                         </div>
                     ';

@@ -30,12 +30,6 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
-    'google' => [
-        'client_id'     => env('GOOGLE_CLIENT_ID'),
-        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect'      => env('APP_URL') . '/auth/google/callback',
-    ],
-
     'image_compression' => [
         'url'     => env('IMAGE_COMPRESSION_URL', 'https://compression.raycorp.cloud/api/compress/image'),
         'key'     => env('IMAGE_COMPRESSION_KEY'),
