@@ -92,7 +92,8 @@
         $.getJSON(SJRoute.generateNumber, {
             delivery_date: $('#delivery_date').val(),
             category_code: currentCategoryCode(),
-            customer_code: currentCustomerCode()
+            customer_code: currentCustomerCode(),
+            company_id: $('#company_id').val() || null
         }).done(function (res) {
             $('#sj_no').val(res.sj_no || '');
         });
@@ -332,7 +333,7 @@
                 .attr('title', 'Fitur Tambah Produk belum release');
         }
 
-        $('#delivery_date, #category_id, #customer_id').on('change', function () {
+        $('#delivery_date, #category_id, #customer_id, #company_id').on('change', function () {
             refreshNumber();
         });
 
