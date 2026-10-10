@@ -243,7 +243,7 @@ class ExpiredProductController extends Controller
         $rows = $sheet->toArray();
 
         if (count($rows) < 2) {
-            return back()->with('error', 'File kosong atau tidak ada data.');
+            return response()->json(['success' => false, 'message' => 'File kosong atau tidak ada data.'], 422);
         }
 
         $updated = 0;
@@ -256,12 +256,11 @@ class ExpiredProductController extends Controller
             }
 
             $rowNo = $idx + 1;
-            // Kolom: A=No, B=Nama Produk, C=No Batch, D=Expired Date
             $batchNo = trim((string) ($row[2] ?? ''));
             $expiredRaw = trim((string) ($row[3] ?? ''));
 
             if ($batchNo === '' && $expiredRaw === '') {
-                continue; // baris kosong
+                continue;
             }
 
             if ($batchNo === '') {
@@ -292,7 +291,6 @@ class ExpiredProductController extends Controller
 
             $item->update(['expired_date' => $date]);
 
-            // Sync expired_date ke t_stock yang sudah terkirim ke Gudang Ruahan (sama seperti update manual)
             \App\Models\Stock::where('batch_number', $item->batch_no)
                 ->where('warehouses_category', 'Gudang Ruahan')
                 ->update(['expiry_date' => $date]);
@@ -302,15 +300,18 @@ class ExpiredProductController extends Controller
 
         $message = "Import selesai: {$updated} data diperbarui" . ($skipped > 0 ? ", {$skipped} dilewati." : ".");
         if (!empty($errors)) {
-            // Batasi agar session tidak terlalu besar
             $message .= ' ' . implode(' ', array_slice($errors, 0, 10));
             if (count($errors) > 10) {
                 $message .= ' ... dan ' . (count($errors) - 10) . ' baris lainnya.';
             }
         }
 
-        return redirect()->route('expired-products.index')
-            ->with($updated > 0 ? 'success' : 'error', $message);
+        return response()->json([
+            'success' => $updated > 0,
+            'message' => $message,
+            'updated' => $updated,
+            'skipped' => $skipped
+        ]);
     }
 
     /**

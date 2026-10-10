@@ -31,7 +31,12 @@
                             <tr>
                                 <td><strong>Tanggal PO</strong></td>
                                 <td>:</td>
-                                <td>{{ $item->purchaseOrder && $item->purchaseOrder->po_date ? \Carbon\Carbon::parse($item->purchaseOrder->po_date)->format('d/m/Y') : '-' }}</td>
+                                <td>{{ $item->purchaseOrder && $item->purchaseOrder->po_date ? \Carbon\Carbon::parse($item->purchaseOrder->po_date)->translatedFormat('d M Y') : '-' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Dibuat Oleh</strong></td>
+                                <td>:</td>
+                                <td>{{ $item->purchaseOrder && $item->purchaseOrder->creator ? $item->purchaseOrder->creator->name : '-' }}</td>
                             </tr>
                             <tr>
                                 <td><strong>Customer</strong></td>
