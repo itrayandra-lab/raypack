@@ -71,7 +71,6 @@
                             <i class="fa fa-upload"></i> Import Excel
                         </button>
                         @endcan
-                        <span class="help-block" style="margin:6px 0 0 4px;">Export mengikuti filter aktif (Semua / Belum / Sudah). Kolom: Nama Produk, No Batch, Expired Date.</span>
                     </div>
                     <table id="expired-table" class="table table-bordered table-striped table-hover">
                         <thead>
