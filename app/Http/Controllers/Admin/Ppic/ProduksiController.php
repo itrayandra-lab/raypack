@@ -132,6 +132,9 @@ class ProduksiController extends Controller
                 return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
             };
 
+            // Cache daftar PO per production (untuk merge multi-PO) agar tidak N+1 berulang.
+            $mergedPoCache = [];
+
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->filter(function($query) use ($request) {
@@ -155,21 +158,52 @@ class ProduksiController extends Controller
                         });
                     }
                 })
-                ->addColumn('info_po', function($pi) use ($fmtQty) {
-                    $poNumber = $pi->po_number ?? $pi->multi_po_number ?? '-';
-                    $qtyPo = $pi->production_qty_po ?? $pi->po_item_qty ?? 0;
-                    $overhead = '';
-                    if ($pi->overhead_type && $pi->overhead_type !== 'None') {
-                        $ohVal = $fmtQty($pi->overhead_value);
-                        $suffix = $pi->overhead_type === 'Persentase' ? '%' : ($pi->uom_symbol ?? '');
-                        $overhead = '<br><small class="text-muted">OH: ' . $ohVal . ' ' . $suffix . '</small>';
+                ->addColumn('info_po', function($pi) use ($fmtQty, &$mergedPoCache) {
+                    if (!array_key_exists($pi->production_id, $mergedPoCache)) {
+                        $mergedPoCache[$pi->production_id] = DB::table('t_production_po_items as ppi')
+                            ->join('t_purchase_orders as po2', 'ppi.po_id', '=', 'po2.id')
+                            ->leftJoin('t_ppic_material_check as c2', 'ppi.check_id', '=', 'c2.id')
+                            ->where('ppi.production_id', $pi->production_id)
+                            ->orderBy('ppi.id')
+                            ->get(['po2.po_number as po_number', 'c2.overhead_type as overhead_type', 'c2.overhead_value as overhead_value']);
                     }
-                    return '<div style="line-height:1.6">'
-                        . ($pi->category === 'sample' ? '<span style="background:#f39c12;color:#fff;padding:2px 8px;border-radius:3px;font-size:10px;font-weight:bold;margin-bottom:2px;display:inline-block;">SAMPLE</span><br>' : '')
-                        . '<strong>' . $poNumber . '</strong>'
-                        . '<br><small class="text-muted">Qty PO: ' . $fmtQty($qtyPo) . ' pcs</small>'
-                        . $overhead
-                        . '</div>';
+                    $poRows = $mergedPoCache[$pi->production_id];
+                    $isMerged = $poRows->count() > 1;
+
+                    $ohText = function($row) use ($fmtQty, $pi) {
+                        if ($row->overhead_type && $row->overhead_type !== 'None') {
+                            $suffix = $row->overhead_type === 'Persentase' ? '%' : ($pi->uom_symbol ?? '');
+                            return $fmtQty($row->overhead_value) . ' ' . $suffix;
+                        }
+                        return null;
+                    };
+
+                    $html = '<div style="line-height:1.6">';
+                    if ($pi->category === 'sample') {
+                        $html .= '<span style="background:#f39c12;color:#fff;padding:2px 8px;border-radius:3px;font-size:10px;font-weight:bold;margin-bottom:2px;display:inline-block;">SAMPLE</span><br>';
+                    }
+
+                    if ($poRows->isEmpty()) {
+                        $html .= '<strong>' . ($pi->po_number ?? $pi->multi_po_number ?? '-') . '</strong>';
+                    } elseif ($isMerged) {
+                        foreach ($poRows as $row) {
+                            $oh = $ohText($row);
+                            $html .= '<div><strong>' . e($row->po_number) . '</strong>'
+                                . ($oh ? ' <small class="text-muted">(OH: ' . $oh . ')</small>' : '')
+                                . '</div>';
+                        }
+                        $html .= '<small class="text-muted"><i class="fa fa-link"></i> Merge ' . $poRows->count() . ' PO</small>';
+                    } else {
+                        $row = $poRows->first();
+                        $oh = $ohText($row);
+                        $html .= '<strong>' . e($row->po_number) . '</strong>'
+                            . ($oh ? '<br><small class="text-muted">OH: ' . $oh . '</small>' : '');
+                    }
+
+                    $qtyPo = $pi->production_qty_po ?? $pi->po_item_qty ?? 0;
+                    $html .= '<br><small class="text-muted">Qty PO: ' . $fmtQty($qtyPo) . ' pcs</small>';
+                    $html .= '</div>';
+                    return $html;
                 })
                 ->addColumn('product_info', function($pi) use ($fmtQty) {
                     $productName = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
@@ -1269,6 +1303,7 @@ class ProduksiController extends Controller
             'formula.details',
             'uom',
             'reserves.stock.ingredientTechnical.ingredientMaster',
+            'productions',
         ]);
 
         if ($search) {
@@ -1288,11 +1323,13 @@ class ProduksiController extends Controller
             });
         }
 
-        $checks = $query->orderByDesc('created_at')
-            ->paginate(20);
+        $perPage = 20;
+        $page    = max(1, (int) $request->input('page', 1));
 
-        // Pre-load unlimited ingredient master IDs (setelah paginasi)
-        $allFormulaDetailIds = $checks->getCollection()->flatMap(fn($c) => $c->formula?->details?->pluck('ingredient_master_id') ?? collect())->unique();
+        $allChecks = $query->orderByDesc('created_at')->get();
+
+        // Pre-load unlimited ingredient master IDs (sebelum filter & paginasi)
+        $allFormulaDetailIds = $allChecks->flatMap(fn($c) => $c->formula?->details?->pluck('ingredient_master_id') ?? collect())->unique();
         $unlimitedMasterIds = [];
         if ($allFormulaDetailIds->isNotEmpty()) {
             $unlimitedMasterIds = IngredientsTechnical::whereIn('ingredient_master_id', $allFormulaDetailIds)
@@ -1302,10 +1339,16 @@ class ProduksiController extends Controller
                 ->toArray();
         }
 
-        $mapped = $checks->getCollection()->filter(function ($c) use ($unlimitedMasterIds) {
-            $oldProduced = $c->productions()->sum('qty_production');
-            $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');
-            $remaining = (float) $c->qty_produksi - (float) $oldProduced - (float) $pivotProduced;
+        // Pre-compute total pivot qty per check (hindari N+1)
+        $pivotSums = ProductionPoItem::query()
+            ->selectRaw('check_id, SUM(qty) as total_qty')
+            ->groupBy('check_id')
+            ->pluck('total_qty', 'check_id');
+
+        $mapped = $allChecks->filter(function ($c) use ($unlimitedMasterIds, $pivotSums) {
+            $oldProduced = (float) $c->productions->sum('qty_production');
+            $pivotProduced = (float) ($pivotSums[$c->id] ?? 0);
+            $remaining = (float) $c->qty_produksi - $oldProduced - $pivotProduced;
 
             $formulaDetails = $c->formula->details ?? collect();
             $totalIngredients = $formulaDetails->count();
@@ -1320,12 +1363,12 @@ class ProduksiController extends Controller
             $cukupCount = $bookedIngredientIds->merge($checkUnlimited)->unique()->count();
             $pct = $cukupCount / $totalIngredients;
 
-            // Tampilkan check yang sudah habis (sisa 0) juga, ditandai di front-end.
-            // Check yang masih punya sisa hanya muncul jika booking bahan >= 60%.
-            return ($remaining <= 0) || $pct >= 0.6;
-        })->map(function ($c) use ($unlimitedMasterIds) {
-            $oldProduced = $c->productions()->sum('qty_production');
-            $pivotProduced = ProductionPoItem::where('check_id', $c->id)->sum('qty');
+            // Sembunyikan check yang sudah habis/selesai diproduksi (sisa 0).
+            // Hanya tampilkan check yang belum diproduksi dengan booking bahan >= 20%.
+            return $remaining > 0 && $pct >= 0.2;
+        })->map(function ($c) use ($unlimitedMasterIds, $pivotSums) {
+            $oldProduced = (float) $c->productions->sum('qty_production');
+            $pivotProduced = (float) ($pivotSums[$c->id] ?? 0);
             $remaining = $c->qty_produksi - $oldProduced - $pivotProduced;
             $po = $c->purchaseOrder->po_number ?? 'PO#' . $c->po_id;
             $qty = rtrim(rtrim(number_format($remaining, 3, '.', ''), '0'), '.');
@@ -1377,10 +1420,18 @@ class ProduksiController extends Controller
             ];
         })->values();
 
+        $total    = $mapped->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page     = min($page, $lastPage);
+        $results  = $mapped->forPage($page, $perPage)->values();
+
         return response()->json([
-            'results' => $mapped,
+            'results' => $results,
             'pagination' => [
-                'more' => $checks->currentPage() < $checks->lastPage(),
+                'current_page' => $page,
+                'last_page'    => $lastPage,
+                'total'        => $total,
+                'per_page'     => $perPage,
             ],
         ]);
     }
@@ -2218,10 +2269,17 @@ class ProduksiController extends Controller
 
             $nettoProduk = (float) ($prod->netto ?? $first->production_netto ?? 0);
             $qtyProduksi = (float) ($prod->qty_production ?? $first->production_qty_production ?? 0);
-            $overheadType = $check?->overhead_type ?? 'None';
-            $overheadValue = (float) ($check?->overhead_value ?? 0);
 
-            $totalProduksi = $this->service->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
+            // Gunakan total produksi tersimpan agar overhead per-PO (merge) tetap terjumlah.
+            // Fallback ke perhitungan single-overhead hanya bila belum tersimpan.
+            $storedTotal = (float) ($prod->total_production ?? 0);
+            if ($storedTotal > 0) {
+                $totalProduksi = $storedTotal;
+            } else {
+                $overheadType = $check?->overhead_type ?? 'None';
+                $overheadValue = (float) ($check?->overhead_value ?? 0);
+                $totalProduksi = $this->service->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
+            }
             $materialNeeds = $this->service->checkStockAvailability($this->service->calculateMaterialNeeds($formula->details, $totalProduksi));
 
             $stockBatches = Stock::where('status_qc', 'Release')
@@ -2345,6 +2403,7 @@ class ProduksiController extends Controller
             'uom' => 'nullable|string',
             'overhead_type' => 'nullable|string',
             'overhead_value' => 'nullable|numeric',
+            'total_production' => 'nullable|numeric|min:0',
             'total_lot' => 'nullable|integer|min:1',
         ]);
 
@@ -2354,11 +2413,19 @@ class ProduksiController extends Controller
         $kgFactor = in_array($validated['uom'], ['kg', 'L']) ? 1 : 0.001;
 
         $totalBase = $validated['total_qty'] * $validated['netto'];
-        $totalProd = $totalBase;
-        if ($validated['overhead_type'] === 'Nominal') {
-            $totalProd = $totalBase + (float) ($validated['overhead_value'] ?? 0);
-        } elseif ($validated['overhead_type'] === 'Persentase') {
-            $totalProd = $totalBase * (1 + (float) ($validated['overhead_value'] ?? 0) / 100);
+
+        // Bila total produksi dikirim dari form (hasil kalkulasi per-PO saat merge),
+        // pakai nilai itu agar qty batch konsisten dengan production.total_production.
+        $providedTotal = (float) ($validated['total_production'] ?? 0);
+        if ($providedTotal > 0) {
+            $totalProd = $providedTotal;
+        } else {
+            $totalProd = $totalBase;
+            if ($validated['overhead_type'] === 'Nominal') {
+                $totalProd = $totalBase + (float) ($validated['overhead_value'] ?? 0);
+            } elseif ($validated['overhead_type'] === 'Persentase') {
+                $totalProd = $totalBase * (1 + (float) ($validated['overhead_value'] ?? 0) / 100);
+            }
         }
         $totalKg = $totalProd * $kgFactor;
 

@@ -282,6 +282,8 @@ $(document).ready(function () {
     var uomSymbol = '{{ $uomSymbol }}';
     var uomSatuan = 'gr';
     var currentPage = 1;
+    var lastPage = 1;
+    var totalItems = 0;
     var searchTerm = '';
 
     $('.po-qty-input').each(function () {
@@ -326,6 +328,9 @@ $(document).ready(function () {
                 $('#modal-loading').hide();
                 var tbody = $('#modal-body');
                 tbody.empty();
+                currentPage = (res.pagination && res.pagination.current_page) ? res.pagination.current_page : page;
+                lastPage = (res.pagination && res.pagination.last_page) ? res.pagination.last_page : 1;
+                totalItems = (res.pagination && res.pagination.total) ? res.pagination.total : 0;
 
                 if (!res.results || res.results.length === 0) {
                     tbody.html('<tr><td colspan="9" class="text-center">Tidak ada data pengecekan tersedia.</td></tr>');
@@ -394,14 +399,40 @@ $(document).ready(function () {
         });
     }
 
+    function pageNumbers(current, last) {
+        var delta = 2, range = [], result = [], prev;
+        for (var i = 1; i <= last; i++) {
+            if (i === 1 || i === last || (i >= current - delta && i <= current + delta)) range.push(i);
+        }
+        range.forEach(function (i) {
+            if (prev) {
+                if (i - prev === 2) result.push(prev + 1);
+                else if (i - prev > 2) result.push('...');
+            }
+            result.push(i);
+            prev = i;
+        });
+        return result;
+    }
+
     function renderPagination() {
         var $p = $('#modal-pagination');
         $p.empty();
-        if (currentPage > 1) {
-            $p.append('<button type="button" class="btn btn-sm btn-default page-btn" data-page="' + (currentPage - 1) + '">&laquo; Sebelumnya</button> ');
-        }
-        $p.append('<span style="padding:0 10px;">Halaman ' + currentPage + '</span> ');
-        $p.append('<button type="button" class="btn btn-sm btn-default page-btn" data-page="' + (currentPage + 1) + '">Selanjutnya &raquo;</button> ');
+        if (totalItems === 0) return;
+
+        var html = '<div style="font-size:12px;color:#666;margin-bottom:6px;">Halaman ' + currentPage + ' dari ' + lastPage + ' &middot; Total ' + totalItems.toLocaleString('id-ID') + ' data</div>';
+        html += '<ul class="pagination pagination-sm" style="margin:0;">';
+        html += '<li class="' + (currentPage <= 1 ? 'disabled' : '') + '"><a href="javascript:void(0);"' + (currentPage <= 1 ? '' : ' class="page-btn" data-page="' + (currentPage - 1) + '"') + '>&laquo;</a></li>';
+        pageNumbers(currentPage, lastPage).forEach(function (pg) {
+            if (pg === '...') {
+                html += '<li class="disabled"><span>&hellip;</span></li>';
+            } else {
+                html += '<li class="' + (pg === currentPage ? 'active' : '') + '"><a href="javascript:void(0);" class="page-btn" data-page="' + pg + '">' + pg + '</a></li>';
+            }
+        });
+        html += '<li class="' + (currentPage >= lastPage ? 'disabled' : '') + '"><a href="javascript:void(0);"' + (currentPage >= lastPage ? '' : ' class="page-btn" data-page="' + (currentPage + 1) + '"') + '">&raquo;</a></li>';
+        html += '</ul>';
+        $p.html(html);
     }
 
     $(document).on('click', '.page-btn', function () {
@@ -682,6 +713,7 @@ $(document).ready(function () {
                 machine_id: machineId, uom: uomSymbol,
                 overhead_type: $('#overhead_type_hidden').val(),
                 overhead_value: parseFloat($('#overhead_value_display').val()) || 0,
+                total_production: totalWithOH,
                 _token: '{{ csrf_token() }}'
             };
             if (manualLot && manualLot > 0) {
