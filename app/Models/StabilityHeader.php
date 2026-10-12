@@ -65,4 +65,9 @@ class StabilityHeader extends Model
     {
         return $this->hasMany(StabilityDetail::class, 'stability_id');
     }
+
+    public function files()
+    {
+        return $this->hasMany(StabilityDetailFile::class, 'stability_header_id')->whereNotNull('file_path');
+    }
 }

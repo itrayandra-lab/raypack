@@ -15,15 +15,15 @@ class StabilityDetail extends Model
     protected $fillable = [
         'stability_id',
         'actual_date',
-        'tipe_point',
-        'tipe_point_weeks',
-        'minggu',
+        'point_type',
+        'point_type_weeks',
+        'week',
         'color',
         'odor',
         'texture',
         'ph_result',
         'physical_test_result',
-        'suhu',
+        'temperature',
         'visual_observation_status',
         'homogeneity',
         'remarks_status',
@@ -32,13 +32,18 @@ class StabilityDetail extends Model
 
     protected $casts = [
         'actual_date' => 'date',
-        'tipe_point_weeks' => 'integer',
-        'minggu' => 'integer',
+        'point_type_weeks' => 'integer',
+        'week' => 'integer',
     ];
 
     public function stability()
     {
         return $this->belongsTo(StabilityHeader::class, 'stability_id');
+    }
+
+    public function files()
+    {
+        return $this->hasMany(StabilityDetailFile::class, 'stability_detail_id')->whereNotNull('file_path');
     }
 
     public static function calculateWeek($actualDate, $devDate): int
@@ -49,7 +54,7 @@ class StabilityDetail extends Model
         return max(1, (int) floor($actual->diffInDays($dev) / 7) + 1);
     }
 
-    public static function tipePointWeeks(string $label): int
+    public static function pointTypeWeeks(string $label): int
     {
         $map = [
             '1 minggu' => 1,

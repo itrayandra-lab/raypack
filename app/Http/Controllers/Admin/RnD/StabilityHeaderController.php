@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\RnD;
 
+use App\Fpdf\StabilityPrintFpdf;
 use App\Http\Controllers\Controller;
 use App\Models\Formula;
 use App\Models\StabilityDetail;
@@ -36,17 +37,23 @@ class StabilityHeaderController extends Controller
         abort_unless(auth()->user()->can('view stability headers'), 403);
 
         if ($request->ajax()) {
-            $headers = StabilityHeader::with(['formula', 'request', 'details'])->get();
+            $headers = StabilityHeader::with(['formula.product.brand', 'request', 'details'])->orderByDesc('id')->get();
 
             return DataTables::of($headers)
                 ->addIndexColumn()
                 ->addColumn('formula_info', function($row) {
+                    $brandName = ($row->formula && $row->formula->product && $row->formula->product->brand)
+                        ? $row->formula->product->brand->brand_name
+                        : null;
+                    $productName = $row->formula ? $row->formula->product_name : '-';
+                    $productDisplay = $brandName ? $brandName . ' ' . $productName : $productName;
+
                     return '
                         <div>
                             <a href="' . route('stability-headers.show', $row->id) . '" class="text-primary" style="text-decoration: none;">
                                 <strong>' . ($row->formula ? $row->formula->formula_no : '-') . '</strong>
                             </a><br>
-                            <span class="text-muted">' . ($row->formula ? $row->formula->product_name : '-') . '</span>
+                            <span class="text-muted">' . $productDisplay . '</span>
                         </div>
                     ';
                 })
@@ -60,7 +67,7 @@ class StabilityHeaderController extends Controller
                     if (!$row->dev_date) return '<span class="badge badge-secondary">-</span>';
 
                     $current = StabilityDetail::calculateWeek(now()->toDateString(), $row->dev_date);
-                    $maxWeek = $row->details->max('minggu');
+                    $maxWeek = $row->details->max('week');
                     if ($maxWeek && $current > $maxWeek) {
                         $current = $maxWeek;
                     }
@@ -125,13 +132,13 @@ class StabilityHeaderController extends Controller
             'packaging_note' => 'nullable|string',
             'completion_date' => 'nullable|date',
             'detail_actual_date' => 'nullable|date',
-            'detail_tipe_point' => 'nullable|string',
+            'detail_point_type' => 'nullable|string',
             'detail_color' => 'nullable|string|max:255',
             'detail_odor' => 'nullable|string|max:255',
             'detail_texture' => 'nullable|string|max:255',
             'detail_ph_result' => 'nullable|string|max:255',
             'detail_physical_test_result' => 'nullable|string|max:255',
-            'detail_suhu' => 'nullable|string|max:255',
+            'detail_temperature' => 'nullable|string|max:255',
             'detail_visual_observation_status' => 'nullable|string|max:255',
             'detail_homogeneity' => 'nullable|string|max:255',
             'detail_remarks_status' => 'nullable|string|max:255',
@@ -153,19 +160,19 @@ class StabilityHeaderController extends Controller
             ]);
 
             $actualDate = $request->detail_actual_date ?: ($request->dev_date ?: now()->toDateString());
-            $tipePoint = $request->detail_tipe_point ?: '1 minggu';
-            $weeks = StabilityDetail::tipePointWeeks($tipePoint);
+            $pointType = $request->detail_point_type ?: '1 minggu';
+            $weeks = StabilityDetail::pointTypeWeeks($pointType);
             $header->details()->create([
                 'actual_date' => $actualDate,
-                'tipe_point' => $tipePoint,
-                'tipe_point_weeks' => $weeks,
-                'minggu' => $weeks,
+                'point_type' => $pointType,
+                'point_type_weeks' => $weeks,
+                'week' => $weeks,
                 'color' => $request->detail_color,
                 'odor' => $request->detail_odor,
                 'texture' => $request->detail_texture,
                 'ph_result' => $request->detail_ph_result,
                 'physical_test_result' => $request->detail_physical_test_result,
-                'suhu' => $request->detail_suhu,
+                'temperature' => $request->detail_temperature,
                 'visual_observation_status' => $request->detail_visual_observation_status,
                 'homogeneity' => $request->detail_homogeneity,
                 'remarks_status' => $request->detail_remarks_status,
@@ -202,14 +209,94 @@ class StabilityHeaderController extends Controller
     {
         abort_unless(auth()->user()->can('view stability headers'), 403);
 
-        $header = StabilityHeader::with(['formula', 'request', 'details' => fn($q) => $q->orderBy('minggu')])->findOrFail($id);
+        $header = StabilityHeader::with(['formula.product.brand', 'request', 'details' => fn($q) => $q->orderBy('week')->with('files')])->findOrFail($id);
 
         $lastDetail = $header->details->last();
         $lastDetailDate = $lastDetail && $lastDetail->actual_date ? $lastDetail->actual_date->format('Y-m-d') : ($header->dev_date ? $header->dev_date->format('Y-m-d') : '');
-        $lastDetailTipePoint = $lastDetail ? $lastDetail->tipe_point : '';
+        $lastDetailTipePoint = $lastDetail ? $lastDetail->point_type : '';
 
         $page = 'Detail Stability Test - ' . ($header->formula ? $header->formula->formula_no : '#'.$header->id);
         return view('pages.admin.rnd.stability_header.show', compact('page', 'header', 'lastDetailDate', 'lastDetailTipePoint'));
+    }
+
+    public function printPdf(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('view stability headers'), 403);
+
+        $header = StabilityHeader::with([
+            'formula.customer', 'formula.product.brand', 'formula.sampleRequest',
+            'formula.specification', 'request', 'details',
+        ])->findOrFail($id);
+
+        $kop = strtolower((string) $request->query('kop', 'lca'));
+        if (!in_array($kop, ['lca', 'dia'], true)) {
+            $kop = 'lca';
+        }
+
+        $pdf = new StabilityPrintFpdf($header, $kop);
+        $output = $pdf->build();
+        $filename = $pdf->getFilename();
+
+        return response($output)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+    }
+
+    public function edit($id)
+    {
+        abort_unless(auth()->user()->can('edit stability headers'), 403);
+
+        $header = StabilityHeader::with(['formula.customer', 'formula.sampleRequest', 'formula.product.brand', 'request'])->findOrFail($id);
+
+        $page = 'Edit Stability Test - ' . ($header->formula ? $header->formula->formula_no : '#'.$header->id);
+        return view('pages.admin.rnd.stability_header.edit', compact('page', 'header'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        abort_unless(auth()->user()->can('edit stability headers'), 403);
+
+        $request->validate([
+            'formula_id' => 'required|exists:t_formula,id',
+            'request_id' => 'nullable|exists:t_sample_request,id',
+            'dev_date' => 'nullable|date',
+            'day' => 'nullable|in:' . implode(',', self::DAYS),
+            'overall_status' => 'required|in:' . implode(',', array_keys(self::OVERALL_STATUSES)),
+            'final_conclusion' => 'nullable|string',
+            'packaging_note' => 'nullable|string',
+            'completion_date' => 'nullable|date',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $header = StabilityHeader::findOrFail($id);
+            $header->update([
+                'formula_id' => $request->formula_id,
+                'request_id' => $request->request_id,
+                'dev_date' => $request->dev_date,
+                'day' => $request->day,
+                'overall_status' => $request->overall_status,
+                'final_conclusion' => $request->final_conclusion,
+                'packaging_note' => $request->packaging_note,
+                'completion_date' => $request->completion_date,
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Stability test berhasil diperbarui',
+                'redirect' => route('stability-headers.show', $header->id),
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollback();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 
     public function destroy($id)
@@ -233,12 +320,13 @@ class StabilityHeaderController extends Controller
 
     public function getFormulaInfo($id)
     {
-        $formula = Formula::with(['customer', 'sampleRequest', 'specification.packagingType'])
+        $formula = Formula::with(['customer', 'sampleRequest', 'specification.packagingType', 'product.brand'])
             ->findOrFail($id);
 
         return response()->json([
             'formula_no' => $formula->formula_no,
             'product_name' => $formula->product_name,
+            'brand_name' => $formula->product && $formula->product->brand ? $formula->product->brand->brand_name : '-',
             'customer_name' => $formula->customer ? $formula->customer->full_name : '-',
             'trial_no' => $formula->trial_no,
             'status' => $formula->status_label,

@@ -82,11 +82,10 @@
             @if (auth()->user()->can('view stability headers'))
                 const table = $('#stability-headers-table').DataTable({
                     processing: true,
-                    serverSide: true,
+                    serverSide: false,
                     ajax: {
                         url: "{{ route('stability-headers.index') }}",
                         error: function(xhr, error, code) {
-                            console.log('Ajax error:', xhr.responseText);
                             Swal.fire({
                                 icon: 'error',
                                 title: 'Error',
@@ -140,9 +139,7 @@
                             }
                         @endif
                     ],
-                    order: [
-                        [2, 'desc']
-                    ],
+                    order: [],
                     pageLength: 25
                 });
 
