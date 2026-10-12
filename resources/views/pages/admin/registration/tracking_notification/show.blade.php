@@ -282,12 +282,13 @@
                                                value="{{ $item->na_number }}" 
                                                placeholder="Contoh: NA18241702055">
                                         <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor Notifikasi BPOM</small>
+                                        @php $hasBpomValidity = $item->product && ($item->product->bpom_start_date || $item->product->bpom_end_date || $item->product->bpom_attachment); @endphp
                                         <div class="text-right">
                                             <a href="javascript:void(0);" class="btn-advance small text-primary" data-target="#advance-na_number">
-                                                <i class="fa fa-plus-circle"></i> Tambah Masa Berlaku &amp; Bukti File
+                                                <i class="fa {{ $hasBpomValidity ? 'fa-minus-circle' : 'fa-plus-circle' }}"></i> Tambah Masa Berlaku &amp; Bukti File
                                             </a>
                                         </div>
-                                        <div id="advance-na_number" class="panel panel-info advance-box" style="display:none;">
+                                        <div id="advance-na_number" class="panel panel-info advance-box" style="{{ $hasBpomValidity ? '' : 'display:none;' }}">
                                             <div class="panel-heading" style="padding:6px 10px;">
                                                 <strong><i class="fa fa-calendar"></i> Masa Berlaku No. BPOM</strong>
                                             </div>
@@ -310,7 +311,10 @@
                                                     <label>Attachment/Bukti File</label>
                                                     <input type="file" name="na_number_attachment" id="na_number_attachment" class="form-control">
                                                     @if($item->product && $item->product->bpom_attachment)
-                                                        <small class="text-muted"><i class="fa fa-paperclip"></i> File terakhir: <a href="{{ asset('storage/' . $item->product->bpom_attachment) }}" target="_blank">Lihat file</a></small>
+                                                        <div style="margin-top:6px;">
+                                                            <small class="text-muted"><i class="fa fa-paperclip"></i> File terakhir:</small><br>
+                                                            @include('pages.admin.registration.tracking_notification.partials.attachment_badge', ['path' => $item->product->bpom_attachment])
+                                                        </div>
                                                     @endif
                                                 </div>
                                             </div>
@@ -323,12 +327,13 @@
                                                value="{{ $item->no_halal }}" 
                                                placeholder="Contoh: 00150123456789">
                                         <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor Sertifikat Halal</small>
+                                        @php $hasHalalValidity = $item->product && ($item->product->halal_start_date || $item->product->halal_end_date || $item->product->halal_attachment); @endphp
                                         <div class="text-right">
                                             <a href="javascript:void(0);" class="btn-advance small text-primary" data-target="#advance-no_halal">
-                                                <i class="fa fa-plus-circle"></i> Tambah Masa Berlaku &amp; Bukti File
+                                                <i class="fa {{ $hasHalalValidity ? 'fa-minus-circle' : 'fa-plus-circle' }}"></i> Tambah Masa Berlaku &amp; Bukti File
                                             </a>
                                         </div>
-                                        <div id="advance-no_halal" class="panel panel-info advance-box" style="display:none;">
+                                        <div id="advance-no_halal" class="panel panel-info advance-box" style="{{ $hasHalalValidity ? '' : 'display:none;' }}">
                                             <div class="panel-heading" style="padding:6px 10px;">
                                                 <strong><i class="fa fa-calendar"></i> Masa Berlaku No. Halal</strong>
                                             </div>
@@ -351,7 +356,10 @@
                                                     <label>Attachment/Bukti File</label>
                                                     <input type="file" name="no_halal_attachment" id="no_halal_attachment" class="form-control">
                                                     @if($item->product && $item->product->halal_attachment)
-                                                        <small class="text-muted"><i class="fa fa-paperclip"></i> File terakhir: <a href="{{ asset('storage/' . $item->product->halal_attachment) }}" target="_blank">Lihat file</a></small>
+                                                        <div style="margin-top:6px;">
+                                                            <small class="text-muted"><i class="fa fa-paperclip"></i> File terakhir:</small><br>
+                                                            @include('pages.admin.registration.tracking_notification.partials.attachment_badge', ['path' => $item->product->halal_attachment])
+                                                        </div>
                                                     @endif
                                                 </div>
                                             </div>
@@ -364,12 +372,13 @@
                                                value="{{ $item->no_kemenkes }}" 
                                                placeholder="Contoh: PKD12345678901234">
                                         <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor Izin Edar Kemenkes</small>
+                                        @php $hasKemenkesValidity = $item->product && ($item->product->kemenkes_start_date || $item->product->kemenkes_end_date || $item->product->kemenkes_attachment); @endphp
                                         <div class="text-right">
                                             <a href="javascript:void(0);" class="btn-advance small text-primary" data-target="#advance-no_kemenkes">
-                                                <i class="fa fa-plus-circle"></i> Tambah Masa Berlaku &amp; Bukti File
+                                                <i class="fa {{ $hasKemenkesValidity ? 'fa-minus-circle' : 'fa-plus-circle' }}"></i> Tambah Masa Berlaku &amp; Bukti File
                                             </a>
                                         </div>
-                                        <div id="advance-no_kemenkes" class="panel panel-info advance-box" style="display:none;">
+                                        <div id="advance-no_kemenkes" class="panel panel-info advance-box" style="{{ $hasKemenkesValidity ? '' : 'display:none;' }}">
                                             <div class="panel-heading" style="padding:6px 10px;">
                                                 <strong><i class="fa fa-calendar"></i> Masa Berlaku No. Kemenkes</strong>
                                             </div>
@@ -392,7 +401,10 @@
                                                     <label>Attachment/Bukti File</label>
                                                     <input type="file" name="no_kemenkes_attachment" id="no_kemenkes_attachment" class="form-control">
                                                     @if($item->product && $item->product->kemenkes_attachment)
-                                                        <small class="text-muted"><i class="fa fa-paperclip"></i> File terakhir: <a href="{{ asset('storage/' . $item->product->kemenkes_attachment) }}" target="_blank">Lihat file</a></small>
+                                                        <div style="margin-top:6px;">
+                                                            <small class="text-muted"><i class="fa fa-paperclip"></i> File terakhir:</small><br>
+                                                            @include('pages.admin.registration.tracking_notification.partials.attachment_badge', ['path' => $item->product->kemenkes_attachment])
+                                                        </div>
                                                     @endif
                                                 </div>
                                             </div>

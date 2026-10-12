@@ -317,6 +317,16 @@ class TrackingNotificationController extends Controller
         'statusNotifAttribute'
     ])->findOrFail($id);
 
+        // Resolusi produk: utama lewat product_id, fallback ke formulation_id.
+        // updateDetail() menyimpan masa berlaku pada produk dengan formulation_id yang sama,
+        // sedangkan product_id pada item PO bisa kosong.
+        if (!$item->product && $item->formula_id) {
+            $productByFormula = Product::where('formulation_id', $item->formula_id)->first();
+            if ($productByFormula) {
+                $item->setRelation('product', $productByFormula);
+            }
+        }
+
         if (!$item->purchaseOrder->category || !in_array($item->purchaseOrder->category->code, ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG'])) {
             abort(404, 'Item not found in registration category');
         }
