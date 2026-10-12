@@ -20,6 +20,7 @@ class VerificationController extends Controller
         $poSignoff   = null;
         $invoice     = null;
         $sjSignoff   = null;
+        $receipt     = null;
         $isValid     = false;
         $type        = null;
 
@@ -83,6 +84,7 @@ class VerificationController extends Controller
         $poSignoff = null;
         $invoice   = null;
         $sjSignoff = null;
+        $receipt   = null;
         $isValid   = false;
         $type      = null;
 
