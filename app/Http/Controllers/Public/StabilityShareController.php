@@ -79,6 +79,8 @@ class StabilityShareController extends Controller
                 'url'        => $record->url,
                 'size'       => $record->size,
                 'size_human' => $this->humanSize($record->size),
+                'uploaded_name' => $record->uploaded_name,
+                'uploaded_at'   => $record->created_at ? $record->created_at->format('d/m/Y H:i') : null,
             ];
         }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\RnD;
 use App\Http\Controllers\Controller;
 use App\Models\StabilityDetail;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class StabilityDetailController extends Controller
 {
@@ -46,12 +47,16 @@ class StabilityDetailController extends Controller
             'homogeneity' => $request->homogeneity,
             'remarks_status' => $request->remarks_status,
             'remarks' => $request->remarks,
+            'created_by' => Auth::id(),
         ]);
+
+        $header->syncFinalConclusionFromLatestDetail();
 
         return response()->json([
             'success' => true,
             'message' => 'Proses observasi berhasil ditambahkan',
-            'data' => $detail,
+            'data' => $this->detailPayload($detail),
+            'final_conclusion' => $header->final_conclusion,
         ]);
     }
 
@@ -59,22 +64,7 @@ class StabilityDetailController extends Controller
     {
         $detail = StabilityDetail::findOrFail($id);
 
-        return response()->json([
-            'id' => $detail->id,
-            'week' => $detail->week,
-            'actual_date' => $detail->actual_date ? $detail->actual_date->format('Y-m-d') : null,
-            'point_type' => $detail->point_type,
-            'color' => $detail->color,
-            'odor' => $detail->odor,
-            'texture' => $detail->texture,
-            'ph_result' => $detail->ph_result,
-            'physical_test_result' => $detail->physical_test_result,
-            'temperature' => $detail->temperature,
-            'visual_observation_status' => $detail->visual_observation_status,
-            'homogeneity' => $detail->homogeneity,
-            'remarks_status' => $detail->remarks_status,
-            'remarks' => $detail->remarks,
-        ]);
+        return response()->json($this->detailPayload($detail));
     }
 
     public function updateAjax(Request $request, $id)
@@ -114,12 +104,16 @@ class StabilityDetailController extends Controller
             'homogeneity' => $request->homogeneity,
             'remarks_status' => $request->remarks_status,
             'remarks' => $request->remarks,
+            'updated_by' => Auth::id(),
         ]);
+
+        $detail->stability->syncFinalConclusionFromLatestDetail();
 
         return response()->json([
             'success' => true,
             'message' => 'Observasi berhasil diperbarui',
-            'data' => $detail->fresh(),
+            'data' => $this->detailPayload($detail->fresh()),
+            'final_conclusion' => $detail->stability->final_conclusion,
         ]);
     }
 
@@ -127,11 +121,17 @@ class StabilityDetailController extends Controller
     {
         try {
             $detail = StabilityDetail::findOrFail($id);
+            $header = $detail->stability;
             $detail->delete();
+
+            if ($header) {
+                $header->syncFinalConclusionFromLatestDetail();
+            }
 
             return response()->json([
                 'success' => true,
                 'message' => 'Observasi berhasil dihapus',
+                'final_conclusion' => $header?->final_conclusion,
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -139,5 +139,25 @@ class StabilityDetailController extends Controller
                 'message' => 'Terjadi kesalahan: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    private function detailPayload(StabilityDetail $detail): array
+    {
+        return [
+            'id' => $detail->id,
+            'week' => $detail->week,
+            'actual_date' => $detail->actual_date ? $detail->actual_date->format('Y-m-d') : null,
+            'point_type' => $detail->point_type,
+            'color' => $detail->color,
+            'odor' => $detail->odor,
+            'texture' => $detail->texture,
+            'ph_result' => $detail->ph_result,
+            'physical_test_result' => $detail->physical_test_result,
+            'temperature' => $detail->temperature,
+            'visual_observation_status' => $detail->visual_observation_status,
+            'homogeneity' => $detail->homogeneity,
+            'remarks_status' => $detail->remarks_status,
+            'remarks' => $detail->remarks,
+        ];
     }
 }

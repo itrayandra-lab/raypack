@@ -78,8 +78,29 @@
             justify-content: center;
             color: #8a9aa8;
             overflow: hidden;
+            position: relative;
         }
-        .file-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .file-thumb img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s ease; }
+        .file-thumb.is-loaded img { opacity: 1; }
+        .file-thumb.is-loaded .file-thumb-skeleton { display: none; }
+        .file-thumb.is-error img { display: none; }
+        .file-thumb-icon { flex-direction: column; gap: 2px; }
+        .file-type-badge { font-size: 8px; font-weight: 700; letter-spacing: .3px; color: #7b8a97; }
+        .file-thumb-skeleton {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #9fb0bf;
+            background: linear-gradient(90deg, #eef1f5 25%, #e2e7ee 37%, #eef1f5 63%);
+            background-size: 400% 100%;
+            animation: file-shimmer 1.4s ease infinite;
+        }
+        @keyframes file-shimmer {
+            0% { background-position: 100% 50%; }
+            100% { background-position: 0 50%; }
+        }
         .file-meta { min-width: 0; flex: 1; }
         .file-name {
             display: block;
@@ -213,20 +234,28 @@
                         <h3 class="section-title"><i class="fa fa-folder-open-o"></i> File Terlampir</h3>
                         <ul class="file-list" id="fileList">
                             @forelse($files as $f)
-                                @php $isImage = $f->mime_type && str_starts_with($f->mime_type, 'image/'); @endphp
+                                @php
+                                    $isImage = $f->mime_type && str_starts_with($f->mime_type, 'image/');
+                                    $ext = strtoupper(pathinfo($f->file_name, PATHINFO_EXTENSION) ?: 'FILE');
+                                @endphp
                                 <li>
-                                    <div class="file-thumb">
+                                    <div class="file-thumb{{ $isImage ? '' : ' file-thumb-icon' }}">
                                         @if($isImage)
-                                            <img src="{{ $f->url }}" alt="">
+                                            <div class="file-thumb-skeleton"><i class="fa fa-spinner fa-spin"></i></div>
+                                            <img loading="lazy" src="{{ $f->url }}" alt="">
                                         @else
                                             <i class="fa fa-file-o" style="font-size:18px;"></i>
+                                            <span class="file-type-badge">{{ $ext }}</span>
                                         @endif
                                     </div>
                                     <div class="file-meta">
                                         <a class="file-name" href="{{ $f->url }}" target="_blank" rel="noopener">
                                             {{ $f->file_name }}
                                         </a>
-                                        <span class="file-size">{{ $f->size_human ?? round(($f->size ?: 0) / 1024, 1) . ' KB' }}</span>
+                                        <span class="file-size">{{ $ext }} &middot; {{ $f->size_human ?? round(($f->size ?: 0) / 1024, 1) . ' KB' }}</span>
+                                        @if($f->uploaded_name)
+                                            <span class="file-size">Diunggah oleh <strong>{{ $f->uploaded_name }}</strong>{{ $f->created_at ? ' · ' . $f->created_at->format('d/m/Y H:i') : '' }}</span>
+                                        @endif
                                     </div>
                                 </li>
                             @empty
@@ -653,24 +682,47 @@
             $('#alertBox').show().html('<div class="alert alert-' + type + '" style="margin:0;">' + msg + '</div>');
         }
 
+        function initThumb(img) {
+            const $thumb = $(img).closest('.file-thumb');
+            const done = function() { $thumb.addClass('is-loaded'); };
+            if (img.complete && img.naturalWidth > 0) {
+                done();
+            } else {
+                img.addEventListener('load', done);
+                img.addEventListener('error', function() { $thumb.addClass('is-error'); });
+            }
+        }
+
         function appendFile(f) {
             $('#emptyFiles').remove();
             const e = ext(f.file_name);
+            const typeLabel = (e || 'file').toUpperCase();
             const isImage = IMAGE_EXT.indexOf(e) !== -1;
+
             const thumb = isImage
-                ? '<img src="' + f.url + '" alt="">'
-                : '<i class="fa fa-file-o" style="font-size:18px;"></i>';
+                ? '<div class="file-thumb"><div class="file-thumb-skeleton"><i class="fa fa-spinner fa-spin"></i></div><img loading="lazy" alt="" src="' + f.url + '"></div>'
+                : '<div class="file-thumb file-thumb-icon"><i class="fa fa-file-o" style="font-size:18px;"></i><span class="file-type-badge">' + escapeHtml(typeLabel) + '</span></div>';
+
+            const meta = f.uploaded_name
+                ? '<span class="file-size">Diunggah oleh <strong>' + escapeHtml(f.uploaded_name) + '</strong>' + (f.uploaded_at ? ' · ' + escapeHtml(f.uploaded_at) : '') + '</span>'
+                : '';
+
             $('#fileList').append(
                 '<li>' +
-                    '<div class="file-thumb">' + thumb + '</div>' +
+                    thumb +
                     '<div class="file-meta">' +
                         '<a class="file-name" href="' + f.url + '" target="_blank" rel="noopener">' + escapeHtml(f.file_name) + '</a>' +
-                        '<span class="file-size">' + escapeHtml(f.size_human || fmtSize(f.size)) + '</span>' +
+                        '<span class="file-size">' + escapeHtml(typeLabel) + ' &middot; ' + escapeHtml(f.size_human || fmtSize(f.size)) + '</span>' +
+                        meta +
                     '</div>' +
                 '</li>'
             );
+
+            const img = $('#fileList li:last .file-thumb img')[0];
+            if (img) initThumb(img);
         }
 
+        $('#fileList img').each(function() { initThumb(this); });
         render();
     })();
     </script>

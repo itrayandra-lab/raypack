@@ -154,8 +154,8 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label for="packaging_note">Catatan Kemasan</label>
-                                <textarea id="packaging_note" name="packaging_note" class="form-control" rows="4" placeholder="Catatan kemasan...">{{ old('packaging_note', $header->packaging_note) }}</textarea>
+                                <label for="rnd_note">Catatan RND</label>
+                                <textarea id="rnd_note" name="rnd_note" class="form-control" rows="4" placeholder="Catatan RND...">{{ old('rnd_note', $header->rnd_note) }}</textarea>
                             </div>
                         </div>
                     </div>

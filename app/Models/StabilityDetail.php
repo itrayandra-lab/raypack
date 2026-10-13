@@ -28,6 +28,8 @@ class StabilityDetail extends Model
         'homogeneity',
         'remarks_status',
         'remarks',
+        'created_by',
+        'updated_by',
     ];
 
     protected $casts = [
@@ -44,6 +46,16 @@ class StabilityDetail extends Model
     public function files()
     {
         return $this->hasMany(StabilityDetailFile::class, 'stability_detail_id')->whereNotNull('file_path');
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function updater()
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 
     public static function calculateWeek($actualDate, $devDate): int

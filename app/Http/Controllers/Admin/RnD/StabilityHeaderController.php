@@ -8,6 +8,7 @@ use App\Models\Formula;
 use App\Models\StabilityDetail;
 use App\Models\StabilityHeader;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -129,7 +130,7 @@ class StabilityHeaderController extends Controller
             'day' => 'nullable|in:' . implode(',', self::DAYS),
             'overall_status' => 'required|in:' . implode(',', array_keys(self::OVERALL_STATUSES)),
             'final_conclusion' => 'nullable|string',
-            'packaging_note' => 'nullable|string',
+            'rnd_note' => 'nullable|string',
             'completion_date' => 'nullable|date',
             'detail_actual_date' => 'nullable|date',
             'detail_point_type' => 'nullable|string',
@@ -155,8 +156,9 @@ class StabilityHeaderController extends Controller
                 'day' => $request->day,
                 'overall_status' => $request->overall_status,
                 'final_conclusion' => $request->final_conclusion,
-                'packaging_note' => $request->packaging_note,
+                'rnd_note' => $request->rnd_note,
                 'completion_date' => $request->completion_date,
+                'created_by' => Auth::id(),
             ]);
 
             $actualDate = $request->detail_actual_date ?: ($request->dev_date ?: now()->toDateString());
@@ -178,6 +180,8 @@ class StabilityHeaderController extends Controller
                 'remarks_status' => $request->detail_remarks_status,
                 'remarks' => $request->detail_remarks,
             ]);
+
+            $header->syncFinalConclusionFromLatestDetail();
 
             DB::commit();
 
@@ -209,7 +213,7 @@ class StabilityHeaderController extends Controller
     {
         abort_unless(auth()->user()->can('view stability headers'), 403);
 
-        $header = StabilityHeader::with(['formula.product.brand', 'request', 'details' => fn($q) => $q->orderBy('week')->with('files')])->findOrFail($id);
+        $header = StabilityHeader::with(['formula.product.brand', 'request', 'details' => fn($q) => $q->orderBy('week')->with('files.uploadedBy')])->findOrFail($id);
 
         $lastDetail = $header->details->last();
         $lastDetailDate = $lastDetail && $lastDetail->actual_date ? $lastDetail->actual_date->format('Y-m-d') : ($header->dev_date ? $header->dev_date->format('Y-m-d') : '');
@@ -263,7 +267,7 @@ class StabilityHeaderController extends Controller
             'day' => 'nullable|in:' . implode(',', self::DAYS),
             'overall_status' => 'required|in:' . implode(',', array_keys(self::OVERALL_STATUSES)),
             'final_conclusion' => 'nullable|string',
-            'packaging_note' => 'nullable|string',
+            'rnd_note' => 'nullable|string',
             'completion_date' => 'nullable|date',
         ]);
 
@@ -277,8 +281,9 @@ class StabilityHeaderController extends Controller
                 'day' => $request->day,
                 'overall_status' => $request->overall_status,
                 'final_conclusion' => $request->final_conclusion,
-                'packaging_note' => $request->packaging_note,
+                'rnd_note' => $request->rnd_note,
                 'completion_date' => $request->completion_date,
+                'updated_by' => Auth::id(),
             ]);
 
             DB::commit();

@@ -82,9 +82,9 @@
                             </tr>
                             <tr>
                                 <th>Kesimpulan Akhir</th>
-                                <td>{{ $header->final_conclusion ?: '-' }}</td>
-                                <th>Catatan Kemasan</th>
-                                <td>{{ $header->packaging_note ?: '-' }}</td>
+                                <td id="cellFinalConclusion">{{ $header->final_conclusion ?: '-' }}</td>
+                                <th>Catatan RND</th>
+                                <td>{{ $header->rnd_note ?: '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Tanggal Selesai</th>
@@ -169,6 +169,19 @@
                             </tbody>
                         </table>
                     </div>
+                    </div>
+
+                    <div class="text-muted" style="margin-top:25px;padding-top:12px;border-top:1px solid #e7eaef;font-size:12px;display:flex;justify-content:flex-end;gap:24px;flex-wrap:wrap;">
+                        <div>
+                            <i class="fa fa-user-plus"></i> Dibuat oleh
+                            <strong>{{ $header->creator ? $header->creator->name : '-' }}</strong>
+                            <span>&middot; {{ $header->created_at ? $header->created_at->format('d/m/Y H:i') : '-' }}</span>
+                        </div>
+                        <div>
+                            <i class="fa fa-user-edit"></i> Diubah oleh
+                            <strong>{{ $header->updater ? $header->updater->name : '-' }}</strong>
+                            <span>&middot; {{ $header->updated_at ? $header->updated_at->format('d/m/Y H:i') : '-' }}</span>
+                        </div>
                     </div>
                    
                 </div>
@@ -647,6 +660,81 @@
     .stab-preview-trigger:hover {
         opacity: .85;
     }
+    .stab-file-card {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px;
+        border: 1px solid #e5e9ee;
+        border-radius: 8px;
+        margin-bottom: 8px;
+        background: #fff;
+    }
+    .stab-file-thumb {
+        position: relative;
+        width: 56px;
+        height: 56px;
+        flex: 0 0 auto;
+        border-radius: 8px;
+        border: 1px solid #e5e9ee;
+        background: #f5f7f9;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #8a9aa8;
+    }
+    .stab-file-thumb img.stab-file-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0;
+        transition: opacity .25s ease;
+    }
+    .stab-file-thumb.is-loaded img.stab-file-img { opacity: 1; }
+    .stab-file-thumb.is-loaded .stab-thumb-skeleton { display: none; }
+    .stab-file-thumb.is-error img.stab-file-img { display: none; }
+    .stab-file-thumb-icon {
+        flex-direction: column;
+        gap: 2px;
+        font-size: 16px;
+    }
+    .stab-type-badge {
+        font-size: 8px;
+        font-weight: 700;
+        letter-spacing: .3px;
+        color: #7b8a97;
+    }
+    .stab-thumb-skeleton {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #9fb0bf;
+        background: linear-gradient(90deg, #eef1f5 25%, #e2e7ee 37%, #eef1f5 63%);
+        background-size: 400% 100%;
+        animation: stab-shimmer 1.4s ease infinite;
+    }
+    @keyframes stab-shimmer {
+        0% { background-position: 100% 50%; }
+        100% { background-position: 0 50%; }
+    }
+    .stab-file-body {
+        flex: 1;
+        min-width: 0;
+    }
+    .stab-file-body .stab-item-name {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #2c3e50;
+    }
+    .stab-file-body .stab-item-name:hover {
+        text-decoration: none;
+        color: #3c8dbc;
+    }
     .btn-upload-file {
         position: relative;
     }
@@ -683,6 +771,9 @@
                 'file_name' => $f->file_name,
                 'url'       => $f->url,
                 'size'      => $f->size,
+                'uploaded_name' => $f->uploaded_name
+                    ?: ($f->uploadedBy ? $f->uploadedBy->name : null),
+                'uploaded_at' => $f->created_at ? $f->created_at->format('d/m/Y H:i') : null,
             ];
         })->values()];
     })->all();
@@ -717,7 +808,7 @@ $(document).ready(function() {
             })
             .done(function(d) {
                 $('#editDetailMinggu').text(d.week);
-                $('#edit_actual_date').val(d.actual_date || '');
+                $('#edit_actual_date').val((d.actual_date || '').slice(0, 10));
                 $('#edit_point_type').val(d.point_type || '');
                 $('#edit_point_type_hidden').val(d.point_type || '');
                 $('#edit_week').val('Minggu ' + d.week);
@@ -781,8 +872,13 @@ $(document).ready(function() {
 
                     // Update row with returned data
                     if (response.data) {
-                        upsertDetailRow(response.data);
+                    upsertDetailRow(response.data);
+
+                    updateFinalConclusion(response.final_conclusion);
+
                     }
+
+                    updateFinalConclusion(response.final_conclusion);
 
                     Swal.fire({
                         title: 'Berhasil',
@@ -836,6 +932,8 @@ $(document).ready(function() {
                     success: function(response) {
                         $row.remove();
 
+                        updateFinalConclusion(response.final_conclusion);
+
                         // Kalau tidak ada row lagi, tampilkan pesan kosong
                         const $tbody = $('.detail-table tbody');
                         if ($tbody.find('tr').length === 0) {
@@ -864,6 +962,10 @@ $(document).ready(function() {
         '1 minggu': 0, '2 minggu': 7, '4 minggu': 21, '6 minggu': 35, '8 minggu': 49,
         '3 bulan': 77, '6 bulan': 161, '9 bulan': 245, '12 bulan': 329, '18 bulan': 497, '24 bulan': 665, '36 bulan': 993
     };
+
+    function updateFinalConclusion(val) {
+        $('#cellFinalConclusion').text(val || '-');
+    }
 
     function addDays(dateStr, days) {
         var d = new Date(dateStr);
@@ -953,7 +1055,8 @@ $(document).ready(function() {
     // Helper: format date Y-m-d -> d/m/Y
     function formatDate(dateStr) {
         if (!dateStr || dateStr === '-') return '-';
-        const parts = dateStr.split('-');
+        const raw = String(dateStr).slice(0, 10);
+        const parts = raw.split('-');
         if (parts.length === 3) {
             return `${parts[2]}/${parts[1]}/${parts[0]}`;
         }
@@ -1076,20 +1179,53 @@ $(document).ready(function() {
         }
         list.forEach(function(f) {
             const size = f.size_human || fmtSize(f.size);
+            const ext = fileExt(f.file_name);
+            const isImg = IMAGE_EXT.indexOf(ext) !== -1;
+            const typeLabel = (ext || 'FILE').toUpperCase();
+
+            const thumb = isImg
+                ? '<div class="stab-file-thumb">' +
+                      '<div class="stab-thumb-skeleton"><i class="fa fa-spinner fa-spin"></i></div>' +
+                      '<img class="stab-file-img" loading="lazy" alt="" src="' + f.url + '">' +
+                  '</div>'
+                : '<div class="stab-file-thumb stab-file-thumb-icon">' +
+                      '<i class="fa fa-file-o"></i>' +
+                      '<span class="stab-type-badge">' + escapeHtml(typeLabel) + '</span>' +
+                  '</div>';
+
+            const meta = (f.uploaded_name || f.uploaded_at)
+                ? '<div class="stab-item-size">Diunggah oleh <strong>' + escapeHtml(f.uploaded_name || '-') + '</strong>' +
+                    (f.uploaded_at ? ' &middot; ' + escapeHtml(f.uploaded_at) : '') + '</div>'
+                : '';
+
             $ul.append(
-                '<li style="margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-                    '<a href="#" class="file-preview-link" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" ' +
-                        'data-name="' + escapeHtml(f.file_name) + '" data-url="' + f.url + '">' +
-                        '<i class="fa fa-file-o"></i> ' + escapeHtml(f.file_name) +
-                    '</a>' +
-                    '<span style="white-space:nowrap;">' +
-                        '<small class="text-muted">(' + size + ')</small> ' +
-                        '<button type="button" class="btn btn-xs btn-danger btn-delete-file" data-id="' + f.id + '" title="Hapus file">' +
-                            '<i class="fa fa-times"></i>' +
-                        '</button>' +
-                    '</span>' +
+                '<li class="stab-file-card">' +
+                    thumb +
+                    '<div class="stab-file-body">' +
+                        '<a href="#" class="file-preview-link stab-item-name" ' +
+                            'data-name="' + escapeHtml(f.file_name) + '" data-url="' + f.url + '">' +
+                            escapeHtml(f.file_name) +
+                        '</a>' +
+                        '<div class="stab-item-size">' + escapeHtml(typeLabel) + ' &middot; ' + size + '</div>' +
+                        meta +
+                    '</div>' +
+                    '<button type="button" class="btn btn-xs btn-danger btn-delete-file" data-id="' + f.id + '" title="Hapus file">' +
+                        '<i class="fa fa-times"></i>' +
+                    '</button>' +
                 '</li>'
             );
+        });
+
+        $ul.find('img.stab-file-img').each(function() {
+            const img = this;
+            const $thumb = $(img).closest('.stab-file-thumb');
+            const done = function() { $thumb.addClass('is-loaded'); };
+            if (img.complete && img.naturalWidth > 0) {
+                done();
+            } else {
+                img.addEventListener('load', done);
+                img.addEventListener('error', function() { $thumb.addClass('is-error'); });
+            }
         });
     }
 

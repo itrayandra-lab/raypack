@@ -67,6 +67,8 @@ class StabilityFileController extends Controller
                 'url'        => $record->url,
                 'size'       => $record->size,
                 'size_human' => $this->humanSize($record->size),
+                'uploaded_name' => auth()->user()->name,
+                'uploaded_at'   => $record->created_at ? $record->created_at->format('d/m/Y H:i') : null,
             ];
         }
 
