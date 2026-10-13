@@ -149,10 +149,12 @@ class SuratJalanController extends Controller
                             <i class="fa fa-phone text-muted"></i> ' . e($row->receiver_name ?: '-') . '
                             ' . ($row->phone_number ? '<span class="text-muted">(' . e($row->phone_number) . ')</span>' : '') . '
                         </div>
-                        <div class="text-muted sj-addr" style="max-width:280px;">
-                            <i class="fa fa-map-marker"></i>
-                            <div class="sj-addr-text" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" data-full-address="' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '">' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '</div>
-                            <a href="javascript:void(0)" class="sj-addr-toggle" style="font-size:11px;">Baca selengkapnya</a>
+                        <div class="text-muted sj-addr" style="max-width:280px;display:flex;align-items:flex-start;gap:6px;">
+                            <i class="fa fa-map-marker" style="margin-top:3px;flex-shrink:0;"></i>
+                            <div style="flex:1;min-width:0;">
+                                <div class="sj-addr-text" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" data-full-address="' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '">' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '</div>
+                                <a href="javascript:void(0)" class="sj-addr-toggle" style="font-size:11px;">Baca selengkapnya</a>
+                            </div>
                         </div>
                     ';
                 })
