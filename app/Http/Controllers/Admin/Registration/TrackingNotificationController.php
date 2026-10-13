@@ -29,7 +29,10 @@ class TrackingNotificationController extends Controller
             ->select('t_purchase_orders_items.*')
             ->with([
                 'purchaseOrder' => function($q) {
-                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id', 'brand_id');
+                    $q->select('id', 'po_number', 'po_date', 'customer_id', 'po_category', 'status_order_id', 'brand_id', 'created_by');
+                },
+                'purchaseOrder.creator' => function($q) {
+                    $q->select('id', 'name');
                 },
                 'purchaseOrder.customer' => function($q) {
                     $q->select('id', 'nama_customer', 'greeting');
@@ -168,6 +171,7 @@ class TrackingNotificationController extends Controller
                 })
                 ->addColumn('category_info', function($row) {
                     $cat = $row->purchaseOrder?->category;
+                    $po = $row->purchaseOrder;
                     if (!$cat) return '-';
                     $colors = [
                         'LEGAL' => 'info',
@@ -178,7 +182,13 @@ class TrackingNotificationController extends Controller
                         'REG'   => 'default',
                     ];
                     $color = $colors[$cat->code] ?? 'default';
-                    return '<span class="label label-' . $color . '">' . $cat->code . '</span>';
+                    $badge = '<span class="label label-' . $color . '">' . $cat->code . '</span>';
+                    
+                    // Tambah tanggal PO dan nama pembuat
+                    $poDate = $po?->po_date ? \Carbon\Carbon::parse($po->po_date)->translatedFormat('d M Y') : '-';
+                    $creatorName = $po?->creator?->name ?? '-';
+                    
+                    return $badge . '<br><small class="text-muted">PO Tanggal : ' . $poDate . '</small><br><small class="text-muted">Dibuat Oleh : ' . $creatorName . '</small>';
                 })
                 ->addColumn('status_info', function($row) {
                     $html = '';
@@ -299,12 +309,23 @@ class TrackingNotificationController extends Controller
         'purchaseOrder.brand',
         'purchaseOrder.category',
         'purchaseOrder.statusOrder',
+        'purchaseOrder.creator',
         'formula',
         'formula.specification',
         'product.brand',
         'product.formulation',
         'statusNotifAttribute'
     ])->findOrFail($id);
+
+        // Resolusi produk: utama lewat product_id, fallback ke formulation_id.
+        // updateDetail() menyimpan masa berlaku pada produk dengan formulation_id yang sama,
+        // sedangkan product_id pada item PO bisa kosong.
+        if (!$item->product && $item->formula_id) {
+            $productByFormula = Product::where('formulation_id', $item->formula_id)->first();
+            if ($productByFormula) {
+                $item->setRelation('product', $productByFormula);
+            }
+        }
 
         if (!$item->purchaseOrder->category || !in_array($item->purchaseOrder->category->code, ['LEGAL', 'HKI', 'ADMIN', 'UJI', 'HALAL', 'REG'])) {
             abort(404, 'Item not found in registration category');

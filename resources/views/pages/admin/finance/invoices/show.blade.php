@@ -339,20 +339,9 @@
                         @endif
                         @if($log->verified_at)
                             <br>
-                            <a href="{{ route('invoices.receipt-print', $log->id) }}" target="_blank" class="btn btn-xs btn-success" style="margin-top:6px;">
+                            <button type="button" class="btn btn-xs btn-success btn-print-receipt" style="margin-top:6px;" data-id="{{ $log->id }}">
                                 <i class="fa fa-print"></i> Cetak Kuitansi
-                            </a>
-                            @if($log->receipt)
-                            <button class="btn btn-xs btn-default btn-edit-receipt" style="margin-top:6px;"
-                                data-id="{{ $log->receipt->id }}"
-                                data-no="{{ $log->receipt->receipt_no }}"
-                                data-received="{{ e($log->receipt->received_from) }}"
-                                data-for="{{ e($log->receipt->for_payment) }}"
-                                data-amount="{{ $log->receipt->amount }}"
-                                data-date="{{ $log->receipt->issued_date->format('Y-m-d') }}">
-                                <i class="fa fa-pencil"></i> Edit Kuitansi
                             </button>
-                            @endif
                         @endif
                     </li>
                     @empty
@@ -561,54 +550,68 @@
                 <button type="button" class="btn btn-warning" id="btn-confirm-sign">
                     <i class="fa fa-check"></i> Setuju & Tanda Tangan
                 </button>
-            </div>
-        </div>
-    </div>
 </div>
-<!-- Modal Edit Kuitansi -->
-<div id="modal-edit-receipt" class="modal fade" role="dialog">
+</div>
+</div>
+</div>
+<!-- Modal Print Kuitansi (Create/Edit then Print) -->
+<div id="modal-print-receipt" class="modal fade" role="dialog">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="fa fa-ticket"></i> Edit Kuitansi <small id="edit-receipt-no" class="text-primary"></small></h4>
+                <h4 class="modal-title"><i class="fa fa-ticket"></i> Kuitansi <small id="print-receipt-no" class="text-primary"></small></h4>
             </div>
-            <form id="form-edit-receipt">
+            <form id="form-print-receipt">
                 @csrf
-                <input type="hidden" id="edit-receipt-id" value="">
+                <input type="hidden" id="print-receipt-id" value="">
+                <input type="hidden" id="print-receipt-log-id" value="">
                 <div class="modal-body">
                     <div class="alert alert-info" style="font-size:12px;">
                         <i class="fa fa-info-circle"></i>
-                        Nomor kuitansi per supplier per tahun (<strong id="edit-receipt-no-info"></strong>).
+                        Nomor kuitansi per supplier per tahun (<strong id="print-receipt-no-info"></strong>).
                         Jika tanggal terbit pindah tahun, nomor urut dihitung ulang otomatis.
                     </div>
                     <div class="form-group">
                         <label>Telah Diterima Dari <span class="text-danger">*</span></label>
-                        <input type="text" name="received_from" id="edit-receipt-received" class="form-control" required maxlength="255">
+                        <input type="text" name="received_from" id="print-receipt-received" class="form-control" required maxlength="255">
                     </div>
                     <div class="form-group">
                         <label>Untuk Pembayaran</label>
-                        <textarea name="for_payment" id="edit-receipt-for" class="form-control" rows="2" placeholder="Item invoice..."></textarea>
+                        <textarea name="for_payment" id="print-receipt-for" class="form-control" rows="2" placeholder="Item invoice..."></textarea>
                     </div>
                     <div class="row">
                         <div class="col-sm-6">
                             <div class="form-group">
                                 <label>Jumlah (Rp) <span class="text-danger">*</span></label>
-                                <input type="number" name="amount" id="edit-receipt-amount" class="form-control" required min="1">
+                                <input type="number" name="amount" id="print-receipt-amount" class="form-control" required min="1">
                             </div>
                         </div>
                         <div class="col-sm-6">
                             <div class="form-group">
                                 <label>Tanggal Terbit <span class="text-danger">*</span></label>
-                                <input type="date" name="issued_date" id="edit-receipt-date" class="form-control" required>
+                                <input type="date" name="issued_date" id="print-receipt-date" class="form-control" required>
                             </div>
                         </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Signed By</label>
+                        <input type="text" name="signed_by" id="print-receipt-signed-by" class="form-control" maxlength="255" placeholder="Nama yang menandatangani">
+                    </div>
+                    <div class="form-group">
+                        <label class="checkbox-inline">
+                            <input type="checkbox" id="print-receipt-ttd" value="1" checked> Tanda Tangan Digital
+                        </label>
+                    </div>
+                    <div class="form-group" style="background:#f8f9fa; padding:10px; border-radius:4px; font-size:12px; color:#666;">
+                        <strong>Diperbarui oleh:</strong> <span id="print-receipt-updated-by" style="color:#333;">-</span>
+                        <br><small class="text-muted">Field ini akan terisi otomatis saat menyimpan.</small>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary" id="btn-submit-edit-receipt">
-                        <i class="fa fa-save"></i> Simpan Kuitansi
+                    <button type="submit" class="btn btn-success" id="btn-submit-print-receipt">
+                        <i class="fa fa-save"></i> <i class="fa fa-print"></i> Simpan & Cetak PDF
                     </button>
                 </div>
             </form>
@@ -806,22 +809,49 @@
             });
         });
 
-        // Edit kwitansi
-        $(document).on('click', '.btn-edit-receipt', function() {
-            $('#edit-receipt-id').val($(this).data('id'));
-            $('#edit-receipt-no').text($(this).data('no'));
-            $('#edit-receipt-no-info').text($(this).data('no'));
-            $('#edit-receipt-received').val($(this).data('received'));
-            $('#edit-receipt-for').val($(this).data('for'));
-            $('#edit-receipt-amount').val(parseFloat($(this).data('amount')).toFixed(0));
-            $('#edit-receipt-date').val($(this).data('date'));
-            $('#modal-edit-receipt').modal('show');
+// Print kwitansi - create/get receipt via AJAX then show modal for edit before print
+        $(document).on('click', '.btn-print-receipt', function() {
+            var logId = $(this).data('id');
+            var btn = $(this);
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+            
+            $.ajax({
+                url: "{{ url('portal/invoices/payment-logs') }}/" + logId + "/receipt/create",
+                type: 'POST',
+                data: { _token: "{{ csrf_token() }}" },
+                success: function(res) {
+                    btn.prop('disabled', false).html('<i class="fa fa-print"></i> Cetak Kuitansi');
+                    if (res.success && res.receipt) {
+                        var r = res.receipt;
+                        $('#print-receipt-id').val(r.id);
+                        $('#print-receipt-log-id').val(logId);
+                        $('#print-receipt-no').text(r.receipt_no);
+                        $('#print-receipt-no-info').text(r.receipt_no);
+                        $('#print-receipt-received').val(r.received_from || '');
+                        $('#print-receipt-for').val(r.for_payment || '');
+                        $('#print-receipt-amount').val(parseFloat(r.amount).toFixed(0));
+                        $('#print-receipt-date').val(r.issued_date ? r.issued_date.split('T')[0] : '');
+                        $('#print-receipt-signed-by').val(r.signed_by || '');
+                        $('#print-receipt-updated-by').text(r.updatedBy ? r.updatedBy.name : '-');
+                        $('#btn-print-receipt-pdf').prop('disabled', true); // Enable after save
+                        $('#modal-print-receipt').modal('show');
+                    } else {
+                        Swal.fire('Gagal', res.message || 'Gagal membuat kuitansi', 'error');
+                    }
+                },
+                error: function(xhr) {
+                    btn.prop('disabled', false).html('<i class="fa fa-print"></i> Cetak Kuitansi');
+                    var msg = xhr.responseJSON?.message || 'Gagal memproses kuitansi';
+                    Swal.fire('Gagal', msg, 'error');
+                }
+            });
         });
 
-        $('#form-edit-receipt').submit(function(e) {
+        // Save print receipt (edit mode)
+        $('#form-print-receipt').submit(function(e) {
             e.preventDefault();
-            var id  = $('#edit-receipt-id').val();
-            var btn = $('#btn-submit-edit-receipt');
+            var id  = $('#print-receipt-id').val();
+            var btn = $('#btn-submit-print-receipt');
             btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
             $.ajax({
                 url: "{{ url('portal/invoices/receipts') }}/" + id,
@@ -829,18 +859,27 @@
                 data: {
                     _token: "{{ csrf_token() }}",
                     _method: 'PUT',
-                    received_from: $('#edit-receipt-received').val(),
-                    for_payment: $('#edit-receipt-for').val(),
-                    amount: $('#edit-receipt-amount').val(),
-                    issued_date: $('#edit-receipt-date').val(),
+                    received_from: $('#print-receipt-received').val(),
+                    for_payment: $('#print-receipt-for').val(),
+                    amount: $('#print-receipt-amount').val(),
+                    issued_date: $('#print-receipt-date').val(),
+                    signed_by: $('#print-receipt-signed-by').val(),
                 },
                 success: function(res) {
-                    $('#modal-edit-receipt').modal('hide');
-                    Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, timer: 1500, showConfirmButton: false })
-                        .then(function() { location.reload(); });
+                    btn.prop('disabled', false).html('<i class="fa fa-save"></i> <i class="fa fa-print"></i> Simpan & Cetak PDF');
+                    Swal.fire({ icon: 'success', title: 'Berhasil!', text: res.message, timer: 1000, showConfirmButton: false });
+                    // Auto open PDF after save
+                    var logId = $('#print-receipt-log-id').val();
+                    var useTtd = $('#print-receipt-ttd').is(':checked');
+                    if (logId) {
+                        var pdfUrl = "{{ url('portal/invoices/payment-logs') }}/" + logId + "/receipt/pdf";
+                        if (useTtd) pdfUrl += '?ttd=true';
+                        window.open(pdfUrl, '_blank');
+                    }
+                    $('#modal-print-receipt').modal('hide');
                 },
                 error: function(xhr) {
-                    btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan Kuitansi');
+                    btn.prop('disabled', false).html('<i class="fa fa-save"></i> <i class="fa fa-print"></i> Simpan & Cetak PDF');
                     var msg = xhr.responseJSON?.message || 'Gagal menyimpan kuitansi.';
                     if (xhr.responseJSON?.errors) {
                         msg = Object.values(xhr.responseJSON.errors).flat().join('\n');

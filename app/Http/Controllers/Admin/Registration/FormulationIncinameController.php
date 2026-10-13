@@ -16,7 +16,9 @@ class FormulationIncinameController extends Controller
         if ($request->ajax()) {
             $query = Formula::query()
                 ->select('t_formula.*')
-                ->with(['customer', 'purchaseOrderItems.product.brand', 'purchaseOrderItems' => function($q) {
+                ->with(['customer', 'purchaseOrderItems.product.brand', 'purchaseOrderItems.purchaseOrder.creator' => function($q) {
+                    $q->select('id', 'name');
+                }, 'purchaseOrderItems' => function($q) {
                     $q->orderBy('id')->limit(1);
                 }])
                 ->leftJoin('m_customer', 'm_customer.id', '=', 't_formula.customer_id')
@@ -95,7 +97,16 @@ class FormulationIncinameController extends Controller
                     }
                     if (!$prodDisplay) $prodDisplay = '-';
 
-                    return '<small>' . $prodDisplay . '</small>';
+                    // Tambah PO Tanggal dan Dibuat Oleh
+                    $extra = '';
+                    $po = $item->purchaseOrder;
+                    if ($po) {
+                        $poDate = $po->po_date ? \Carbon\Carbon::parse($po->po_date)->translatedFormat('d M Y') : '-';
+                        $creatorName = $po->creator?->name ?? '-';
+                        $extra = '<br><small class="text-muted">PO Tanggal : ' . $poDate . '</small><br><small class="text-muted">Dibuat Oleh : ' . $creatorName . '</small>';
+                    }
+
+                    return '<small>' . $prodDisplay . $extra . '</small>';
                 })
                 ->addColumn('penamaan_bpom', function($row) {
                     $bpomProduct = DB::table('t_bpom_product')
@@ -206,7 +217,7 @@ class FormulationIncinameController extends Controller
         $formula = Formula::with([
             'customer', 
             'purchaseOrderItems.product.brand',
-            'purchaseOrderItems.purchaseOrder',
+            'purchaseOrderItems.purchaseOrder.creator',
             'details.ingredientMaster.inciMaps.ingredientFunction', 
             'details.supplier',
             'details.function'

@@ -460,6 +460,37 @@ $(document).ready(function () {
         }
     });
 
+    // Toggle PIN for material check
+    $(document).on('click', '.btn-toggle-pin', function(e) {
+        e.stopPropagation();
+        var $btn = $(this);
+        var poItemId = $btn.data('po-item');
+        var isPinned = $btn.hasClass('btn-warning');
+
+        $btn.prop('disabled', true);
+
+        $.ajax({
+            url: '{{ route("ppic.material-check.toggle-pin", "__ID__") }}'.replace('__ID__', poItemId),
+            method: 'POST',
+            data: { _token: '{{ csrf_token() }}', pinned: !isPinned },
+            success: function(res) {
+                if (res.success) {
+                    $btn.toggleClass('btn-warning btn-default');
+                    $btn.attr('title', !isPinned ? 'Pinned (klik untuk unpin)' : 'Klik untuk PIN');
+                    table.ajax.reload(null, false); // reload tabel biar urutan update (pin ke atas, unpin kembali posisi)
+                } else {
+                    Swal.fire('Gagal', res.message || 'Gagal toggle PIN', 'error');
+                }
+            },
+            error: function() {
+                Swal.fire('Error', 'Terjadi kesalahan server', 'error');
+            },
+            complete: function() {
+                $btn.prop('disabled', false);
+            }
+        });
+    });
+
     function escRepeat(s) {
         return $('<div>').text(s == null ? '' : String(s)).html();
     }

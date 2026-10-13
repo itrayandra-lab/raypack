@@ -52,6 +52,10 @@
                                             <td id="info-product-name">-</td>
                                         </tr>
                                         <tr>
+                                            <th>Nama Brand:</th>
+                                            <td id="info-brand-name">-</td>
+                                        </tr>
+                                        <tr>
                                             <th>Customer:</th>
                                             <td id="info-customer">-</td>
                                         </tr>
@@ -137,7 +141,7 @@
                                 <div class="form-group">
                                     <label>Titik Stabtest</label>
                                     <input type="text" class="form-control" value="1 minggu" disabled>
-                                    <input type="hidden" name="detail_tipe_point" value="1 minggu">
+                                    <input type="hidden" name="detail_point_type" value="1 minggu">
                                 </div>
                             </div>
                             <div class="col-md-4">
@@ -178,10 +182,10 @@
                                 <div class="col-md-3">
                                     <div class="form-group">
 <label for="detail_suhu">Suhu</label>
-                                    <select id="detail_suhu" name="detail_suhu" class="form-control">
+                                    <select id="detail_temperature" name="detail_temperature" class="form-control">
                                         <option value="">-- Pilih Suhu --</option>
-                                        @foreach(['Suhu Ruangan','Climatic Chamber','Suhu Matahari','Suhu Kulkas'] as $suhu)
-                                        <option value="{{ $suhu }}" {{ old('detail_suhu') == $suhu ? 'selected' : '' }}>{{ $suhu }}</option>
+                                        @foreach(['Suhu Ruangan','Climatic Chamber','Suhu Matahari','Suhu Kulkas'] as $temp)
+                                        <option value="{{ $temp }}" {{ old('detail_temperature') == $temp ? 'selected' : '' }}>{{ $temp }}</option>
                                         @endforeach
                                     </select>
                                     </div>
@@ -294,7 +298,7 @@ $(document).ready(function() {
         const val = $(this).val();
         if (val) {
             $('#formula-info').show();
-            $('#info-formula-no, #info-product-name, #info-customer, #info-trial-no, #info-netto, #info-total-percentage').text('...');
+            $('#info-formula-no, #info-product-name, #info-brand-name, #info-customer, #info-trial-no, #info-netto, #info-total-percentage').text('...');
             $('#info-request-no, #info-request-product').text('-');
             $('#request_id').val('');
 
@@ -302,6 +306,7 @@ $(document).ready(function() {
                 .done(function(data) {
                     $('#info-formula-no').text(data.formula_no);
                     $('#info-product-name').text(data.product_name);
+                    $('#info-brand-name').text(data.brand_name);
                     $('#info-customer').text(data.customer_name);
                     $('#info-trial-no').text(data.trial_no);
                     $('#info-netto').text(data.netto);

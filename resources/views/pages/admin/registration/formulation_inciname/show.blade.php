@@ -75,6 +75,16 @@
                                                         <td>{{ $formula->customer ? $formula->customer->full_name : '-' }}</td>
                                                     </tr>
                                                     <tr>
+                                                        <td><strong>PO Tanggal</strong></td>
+                                                        <td>:</td>
+                                                        <td>{{ $poItem && $poItem->purchaseOrder && $poItem->purchaseOrder->po_date ? \Carbon\Carbon::parse($poItem->purchaseOrder->po_date)->translatedFormat('d M Y') : '-' }}</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td><strong>Dibuat Oleh</strong></td>
+                                                        <td>:</td>
+                                                        <td>{{ $poItem && $poItem->purchaseOrder && $poItem->purchaseOrder->creator ? $poItem->purchaseOrder->creator->name : '-' }}</td>
+                                                    </tr>
+                                                    <tr>
                                                         <td><strong>Brand Produk</strong></td>
                                                         <td>:</td>
                                                         <td>

@@ -71,7 +71,6 @@
                             <i class="fa fa-upload"></i> Import Excel
                         </button>
                         @endcan
-                        <span class="help-block" style="margin:6px 0 0 4px;">Export mengikuti filter aktif (Semua / Belum / Sudah). Kolom: Nama Produk, No Batch, Expired Date.</span>
                     </div>
                     <table id="expired-table" class="table table-bordered table-striped table-hover">
                         <thead>
@@ -131,7 +130,7 @@
 @can('edit rnd expired products')
 <div class="modal fade" id="modalImport" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
-        <form method="POST" action="{{ route('expired-products.import') }}" enctype="multipart/form-data">
+        <form id="formImport" enctype="multipart/form-data">
             @csrf
             <div class="modal-content">
                 <div class="modal-header">
@@ -141,16 +140,17 @@
                 <div class="modal-body">
                     <div class="form-group">
                         <label>File Excel <span style="color:red;">*</span></label>
-                        <input type="file" name="file" class="form-control" accept=".xlsx,.xls,.csv" required>
+                        <input type="file" name="file" id="importFile" class="form-control" accept=".xlsx,.xls,.csv" required>
                         <p class="help-block">
-                            Gunakan file hasil <strong>Export Excel</strong>. Kolom yang dibaca: <strong>No Batch</strong> (kolom C) &amp; <strong>Expired Date</strong> (kolom D, format MM/YYYY contoh: 07/2026).<br>
+                            Gunakan file hasil <strong>Export Excel</strong>. Kolom yang dibaca: <strong>No Batch</strong> (kolom C) & <strong>Expired Date</strong> (kolom D, format MM/YYYY contoh: 07/2026).<br>
                             Kolom <strong>Nama Produk</strong> hanya info dan diabaikan saat import. Data dicocokkan berdasarkan <strong>No Batch</strong>.
                         </p>
                     </div>
+                    <div id="importResult" style="display:none; margin-top:10px;"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-warning"><i class="fa fa-upload"></i> Upload &amp; Update</button>
+                    <button type="submit" id="btnImportSubmit" class="btn btn-warning"><i class="fa fa-upload"></i> Upload & Update</button>
                 </div>
             </div>
         </form>
@@ -278,6 +278,60 @@ $(document).ready(function () {
         $('#expiredDateInput').val(expired);
         $('#formExpired').attr('action', url);
         $('#modalExpired').modal('show');
+    });
+
+    // Import Excel via AJAX
+    $('#formImport').on('submit', function (e) {
+        e.preventDefault();
+        var $btn = $('#btnImportSubmit');
+        var $result = $('#importResult');
+        var file = $('#importFile')[0].files[0];
+
+        if (!file) {
+            $result.removeClass().addClass('alert alert-warning').html('<i class="fa fa-exclamation-circle"></i> Pilih file Excel terlebih dahulu.').show();
+            return;
+        }
+
+        var formData = new FormData(this);
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+        $result.hide().removeClass();
+
+        $.ajax({
+            url: '{{ route("expired-products.import") }}',
+            method: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
+            success: function (res) {
+                $btn.prop('disabled', false).html('<i class="fa fa-upload"></i> Upload & Update');
+                if (res.success) {
+                    $result.removeClass().addClass('alert alert-success').html('<i class="fa fa-check-circle"></i> ' + res.message).show();
+                    table.ajax.reload(null, false);
+                    // Auto close modal after 2s
+                    setTimeout(function () {
+                        $('#modalImport').modal('hide');
+                        $('#importFile').val('');
+                        $result.hide();
+                    }, 2000);
+                } else {
+                    $result.removeClass().addClass('alert alert-danger').html('<i class="fa fa-times-circle"></i> ' + (res.message || 'Import gagal')).show();
+                }
+            },
+            error: function (xhr) {
+                $btn.prop('disabled', false).html('<i class="fa fa-upload"></i> Upload & Update');
+                var msg = 'Terjadi kesalahan.';
+                if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                else if (xhr.responseJSON && xhr.responseJSON.errors) msg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                $result.removeClass().addClass('alert alert-danger').html('<i class="fa fa-times-circle"></i> ' + msg).show();
+            }
+        });
+    });
+
+    // Reset modal when closed
+    $('#modalImport').on('hidden.bs.modal', function () {
+        $('#formImport')[0].reset();
+        $('#importResult').hide().removeClass();
     });
 });
 </script>

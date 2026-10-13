@@ -25,6 +25,7 @@ class Receipt extends Model
         'verify_code',
         'signed_by',
         'signed_at',
+        'updated_by',
     ];
 
     protected $casts = [
@@ -46,6 +47,11 @@ class Receipt extends Model
     public function supplier()
     {
         return $this->belongsTo(Supplier::class, 'supplier_id');
+    }
+
+    public function updatedBy()
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 
     public function getTerbilangAttribute(): string

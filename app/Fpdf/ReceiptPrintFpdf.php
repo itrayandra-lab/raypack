@@ -8,68 +8,101 @@ use Codedge\Fpdf\Fpdf\Fpdf;
 class ReceiptPrintFpdf extends Fpdf
 {
     protected $receipt;
-    protected $pageWidth = 80; // mm (thermal printer 80mm)
-    protected $pageHeight = 297; // mm (continuous, akan dipotong)
-    protected $lm = 5;
-    protected $rm = 5;
+    protected $ttd;
+    protected $pageWidth = 210; // A4 portrait width (mm)
+    protected $pageHeight = 297; // A4 portrait height (mm)
+    protected $lm = 15;
+    protected $rm = 15;
+    protected $tm = 8;
+    protected $bm = 8;
     protected $printW;
+    protected $supplier;
+    protected $invoice;
+    protected $company;
+    protected $bgPath;
+    protected $headerLogoPath;
+    protected $qrLogoPath;
 
-    public function __construct(Receipt $receipt)
+    public function __construct(Receipt $receipt, $ttd = true)
     {
         parent::__construct('P', 'mm', [$this->pageWidth, $this->pageHeight]);
-        $this->receipt = $receipt->loadMissing(['invoice.po.supplier', 'invoice.po.customer', 'invoice.company', 'supplier', 'paymentLog']);
-        $this->SetMargins($this->lm, 5, $this->rm);
-        $this->SetAutoPageBreak(false);
+        $this->receipt = $receipt->loadMissing([
+            'invoice.po.supplier', 
+            'invoice.po.customer', 
+            'invoice.company', 
+            'supplier', 
+            'paymentLog'
+        ]);
+        $this->ttd = $ttd;
+        $this->supplier = $this->receipt->supplier ?? $this->receipt->invoice->po->supplier ?? null;
+        $this->invoice = $this->receipt->invoice;
+        $this->company = $this->receipt->invoice->company ?? null;
+
+        $this->SetMargins($this->lm, $this->tm, $this->rm);
+        $this->SetAutoPageBreak(true, $this->bm);
         $this->AliasNbPages();
         $this->printW = $this->pageWidth - $this->lm - $this->rm;
+
+        // Add Parisienne font for terbilang
+        $this->AddFont('Parisienne', '', 'Parisienne-Regular.php');
+
+        // Resolve paths
+        $this->bgPath = $this->resolveBgPath();
+        $this->headerLogoPath = $this->resolveHeaderLogoPath();
+        $this->qrLogoPath = $this->resolveQrLogoPath();
+
+        // Company colors for highlights
+        $this->companyColor = $this->parseCompanyColor();
+        $this->companyColorLight = $this->lightenColor($this->companyColor, 0.75); // 75% lighter
+        $this->companyColorLighter = $this->lightenColor($this->companyColor, 0.85); // 85% lighter
+    }
+
+    protected function parseCompanyColor(): array
+    {
+        $hex = $this->company?->color ?? '#005496';
+        $hex = ltrim($hex, '#');
+        if (strlen($hex) === 3) {
+            $hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];
+        }
+        return [
+            hexdec(substr($hex, 0, 2)),
+            hexdec(substr($hex, 2, 2)),
+            hexdec(substr($hex, 4, 2)),
+        ];
+    }
+
+    protected function lightenColor(array $rgb, float $factor): array
+    {
+        return [
+            (int) ($rgb[0] + (255 - $rgb[0]) * $factor),
+            (int) ($rgb[1] + (255 - $rgb[1]) * $factor),
+            (int) ($rgb[2] + (255 - $rgb[2]) * $factor),
+        ];
     }
 
     public function build()
     {
         $this->AddPage();
-        $y = 5;
 
-        // Header - Supplier Logo
-        $y = $this->drawLogo($y);
+        // Background image
+        if ($this->bgPath && file_exists($this->bgPath)) {
+            $this->Image($this->bgPath, 0, 0, $this->pageWidth, $this->pageHeight);
+        }
 
-        // Company info
-        $y = $this->drawCompanyInfo($y);
+        $y = $this->tm;
 
-        $this->Ln(2);
-        $this->drawLine($y);
-        $y = $this->GetY() + 1;
+        // Header row: logo left, receipt no/date right
+        $y = $this->drawHeader($y);
 
-        // Receipt title
-        $this->SetFont('Arial', 'B', 11);
-        $this->Cell($this->printW, 6, 'KUITANSI', 0, 1, 'C');
+        // Title "Kuitansi" - larger
+        $this->SetFont('Helvetica', 'B', 20);
+        $this->SetTextColor(34, 34, 34);
+        $this->SetXY($this->lm, $y + 3);
+        $this->Cell($this->printW * 0.75, 11, 'Kuitansi', 0, 1, 'L');
         $y = $this->GetY();
 
-        $this->drawLine($y);
-        $y = $this->GetY() + 1;
-
-        // Receipt details
-        $y = $this->drawDetails($y);
-
-        $this->drawLine($y);
-        $y = $this->GetY() + 1;
-
-        // Items / Payment for
-        $y = $this->drawPaymentFor($y);
-
-        $this->drawLine($y);
-        $y = $this->GetY() + 1;
-
-        // Amount in words
-        $y = $this->drawAmountInWords($y);
-
-        $this->drawLine($y);
-        $y = $this->GetY() + 1;
-
-        // Signature
-        $y = $this->drawSignature($y);
-
-        // QR Code at bottom
-        $this->drawQrCode($y + 5);
+        // Body: left details, right signature
+        $y = $this->drawBody($y);
 
         return $this->Output('S', $this->getFilename());
     }
@@ -80,174 +113,359 @@ class ReceiptPrintFpdf extends Fpdf
         return 'Kuitansi_' . $no . '.pdf';
     }
 
-    protected function drawLogo($y)
+    protected function drawHeader($y)
     {
-        $receipt = $this->receipt;
-        $supplier = $receipt->supplier ?? $receipt->invoice->po->supplier ?? null;
-        
-        $logoPath = $this->getLogoPath($supplier);
-        if ($logoPath && file_exists($logoPath)) {
-            $this->Image($logoPath, ($this->pageWidth - 25) / 2, $y, 25);
-            $y += 18;
+        $rightW = 56;
+
+        // Left: supplier logo - smaller
+        if ($this->headerLogoPath && file_exists($this->headerLogoPath)) {
+            $this->Image($this->headerLogoPath, $this->lm, $y, 0, 14);
         }
+
+        // Right: receipt no & date (aligned to right margin so it stays inside the page)
+        $xRight = $this->lm + $this->printW - $rightW;
+        $this->SetFont('Helvetica', '', 9);
+        $this->SetTextColor(51, 51, 51);
         
-        $this->SetY($y);
-        return $y;
+        $this->SetXY($xRight, $y);
+        $this->Cell(24, 5, 'No Kuitansi', 0, 0, 'L');
+        $this->Cell(3, 5, ':', 0, 0, 'C');
+        $this->SetFont('Helvetica', 'B', 9);
+        $this->Cell($rightW - 27, 5, $this->receipt->receipt_no, 0, 1, 'L');
+
+        $this->SetXY($xRight, $this->GetY());
+        $this->SetFont('Helvetica', '', 9);
+        $this->Cell(24, 5, 'Tanggal', 0, 0, 'L');
+        $this->Cell(3, 5, ':', 0, 0, 'C');
+        $this->SetFont('Helvetica', 'B', 9);
+        $this->Cell($rightW - 27, 5, \Carbon\Carbon::parse($this->receipt->issued_date)->format('d-m-Y'), 0, 1, 'L');
+
+        return max($y + 20, $this->GetY());
     }
 
-    protected function getLogoPath($supplier)
+    protected function drawBody($y)
     {
-        if ($supplier) {
+        $leftW = $this->printW;
+        $rightW = $this->printW * 0.22;
+        $xLeft = $this->lm;
+
+        // LEFT SIDE
+        $this->SetXY($xLeft, $y);
+
+        // Details rows - more compact
+        $rows = [
+            ['Telah diterima dari', $this->receipt->received_from, true],
+            ['No. Invoice / PO', ($this->invoice->invoice_no ?? '-') . '  /  ' . ($this->invoice->po->po_number ?? $this->invoice->po->so_number ?? '-'), false],
+            ['Untuk Pembayaran', $this->receipt->for_payment ?: '-', false],
+        ];
+
+$this->SetFont('Helvetica', '', 9);
+        $this->SetTextColor(51, 51, 51);
+
+        foreach ($rows as $i => $row) {
+            [$label, $value, $boldValue] = $row;
+            
+            $this->SetXY($xLeft, $this->GetY());
+            $yBefore = $this->GetY();
+            $this->SetFont('Helvetica', '', 9);
+            $this->Cell(42, 6.5, $label, 0, 0, 'L');
+            $this->Cell(4, 6.5, ':', 0, 0, 'C');
+            $xVal = $this->GetX();
+            $this->SetFont($boldValue ? 'Helvetica' : 'Helvetica', $boldValue ? 'B' : '', $boldValue ? 9.5 : 9);
+            $this->MultiCell($leftW - 46, 6.5, $value, 0, 'L');
+            $yAfter = $this->GetY();
+            $this->drawDottedLine($xVal, $yAfter - 1, $leftW - 46);
+            
+            // Add extra spacing between rows
+            if ($i < count($rows) - 1) {
+                $this->SetY($this->GetY() + 3);
+            }
+        }
+
+        // Jumlah
+        $this->SetXY($xLeft, $this->GetY() + 4);
+        $this->SetFont('Helvetica', '', 9);
+        $this->Cell(42, 8, 'Jumlah', 0, 0, 'L');
+        $this->Cell(4, 8, ':', 0, 0, 'C');
+        $xVal = $this->GetX();
+        $yVal = $this->GetY();
+        $this->SetFont('Helvetica', 'B', 10.5);
+        $this->SetTextColor(17, 17, 17);
+        $amountStr = 'Rp ' . number_format((float)$this->receipt->amount, 0, ',', '.');
+        
+        // Simple highlight: light background only (no border)
+        $strW = $this->GetStringWidth($amountStr);
+        $padX = 6;
+        $boxW = $strW + $padX * 2;
+        $boxH = 8;
+        $boxX = $xVal;
+        $boxY = $yVal;
+        
+        // Company color background (lightened)
+        $this->SetFillColor(...$this->companyColorLighter);
+        $this->Rect($boxX, $boxY, $boxW, $boxH, 'F');
+        
+        // Text inside
+        $this->SetXY($boxX + $padX, $boxY + 1.5);
+        $this->Cell($strW, 5, $amountStr, 0, 1, 'L');
+        
+        $this->SetY($boxY + $boxH + 2.5);
+
+        // Terbilang
+        $this->SetXY($xLeft, $this->GetY() + 3);
+        $this->SetFont('Helvetica', '', 9);
+        $this->SetTextColor(51, 51, 51);
+        $this->Cell(42, 6.5, 'Terbilang', 0, 0, 'L');
+        $this->Cell(4, 6.5, ':', 0, 0, 'C');
+        $xVal = $this->GetX();
+        $yVal = $this->GetY();
+        $terbilangStr = $this->receipt->terbilang;
+        
+        // Full width highlight for terbilang
+        $boxW = $leftW - 46;
+        $boxH = 11;
+        $boxX = $xVal;
+        $boxY = $yVal - 1;
+        
+        $this->SetFillColor(...$this->companyColorLighter);
+        $this->Rect($boxX, $boxY, $boxW, $boxH, 'F');
+        
+        // Company color left accent line (full height of highlight box)
+        $this->SetDrawColor(...$this->companyColor);
+        $this->SetLineWidth(0.6);
+        $this->Line($boxX, $boxY, $boxX, $boxY + $boxH);
+        
+        // Terbilang - auto-fit to one line
+        $maxFontSize = 13;
+        $minFontSize = 7.5;
+        $textWidth = $boxW - 8;
+        $fontSize = $maxFontSize;
+        
+        while ($fontSize >= $minFontSize) {
+            $this->SetFont('Parisienne', '', $fontSize);
+            $strW = $this->GetStringWidth($terbilangStr);
+            if ($strW <= $textWidth) {
+                break;
+            }
+            $fontSize--;
+        }
+        
+        $this->SetFont('Parisienne', '', $fontSize);
+        $this->SetTextColor(51, 51, 51);
+        $this->SetXY($boxX + 4, $boxY + 2.5);
+        $this->Cell($textWidth, 6, $terbilangStr, 0, 1, 'L');
+        
+        $this->SetY($boxY + $boxH + 2);
+
+        // Note
+        $this->SetXY($xLeft, $this->GetY() + 3);
+        $this->SetFont('Helvetica', '', 9);
+        $this->SetTextColor(85, 85, 85);
+        $this->MultiCell($leftW, 5, "Terima kasih atas pembayaran Anda.\nMohon simpan kuitansi ini sebagai bukti pembayaran.", 0, 'L');
+
+        $yLeftEnd = $this->GetY();
+
+        // Signature & QR placed right below the note, following content length.
+        $xSig = $xLeft;
+        $sigW = $rightW;
+        $yRight = $yLeftEnd + 8;
+        $this->SetXY($xSig, $yRight);
+        $this->SetFont('Helvetica', '', 9);
+        $this->SetTextColor(51, 51, 51);
+        $this->Cell($sigW, 5, 'Hormat Kami,', 0, 1, 'L');
+
+        $supplierName = $this->supplier?->full_name ?? $this->supplier?->supplier_name ?? 'Supplier';
+        $this->SetXY($xSig, $this->GetY() + 1);
+        $this->SetFont('Helvetica', 'B', 10);
+        $this->SetTextColor(17, 17, 17);
+        $this->Cell($sigW, 5, $supplierName, 0, 1, 'L');
+
+        // QR Code only if TTD enabled, else reserve same space
+        if ($this->ttd) {
+            // QR Code - smaller (local helper)
+            $verifyUrl = url('/verify/' . $this->receipt->verify_code);
+            $qrPath = qr_generate_temp_file($verifyUrl, ['size' => 200, 'ecc' => 'M', 'margin' => 5]);
+            
+            if ($qrPath && file_exists($qrPath)) {
+                $this->Image($qrPath, $xSig, $this->GetY() + 4, 28, 28);
+                $this->SetY($this->GetY() + 36);
+                @unlink($qrPath);
+            } else {
+                $this->SetY($this->GetY() + 36); // Reserve space
+            }
+        } else {
+            $this->SetY($this->GetY() + 36); // Reserve same space when TTD disabled
+        }
+
+        // Verify code (always show)
+        $this->SetXY($xSig, $this->GetY() + 1);
+        $this->SetFont('Helvetica', '', 6.5);
+        $this->SetTextColor(107, 125, 143);
+        $this->MultiCell($sigW, 3.5, $this->receipt->verify_code, 0, 'L');
+
+        // Signed by
+        $this->SetXY($xSig, $this->GetY() + 1);
+        $this->SetFont('Helvetica', 'U', 9.5);
+        $this->SetTextColor(51, 51, 51);
+        $this->Cell($sigW, 5, $this->receipt->signed_by ?? '-', 0, 1, 'L');
+
+        $yRightEnd = $this->GetY();
+
+        // Vertical separator is no longer needed (right side is empty)
+        $yEnd = max($yLeftEnd, $yRightEnd);
+
+        return $yEnd;
+    }
+
+    protected function resolveBgPath()
+    {
+        $supCode = strtoupper(trim($this->supplier->supplier_code ?? ''));
+        $supName = strtolower(trim(($this->supplier->prefix ? $this->supplier->prefix . ' ' : '') . ($this->supplier->supplier_name ?? '')));
+        
+        if ($supCode === 'DIA' || str_contains($supName, 'dian indah')) {
+            $candidates = ['assets/bg-kwitansi-dia.png', 'assets/bg-kuitansi-dia.png'];
+        } elseif ($supCode === 'LCA' || str_contains($supName, 'lunaray')) {
+            $candidates = ['assets/bg-kuitansi-lca.png', 'assets/bg-kwitansi-lca.png', 'assets/bg-kuwitansi.png'];
+        } else {
+            $candidates = ['assets/bg-kuwitansi.png'];
+        }
+
+        foreach ($candidates as $c) {
+            $path = public_path($c);
+            if (file_exists($path)) return $path;
+        }
+        return public_path('assets/bg-kuwitansi.png');
+    }
+
+    protected function resolveHeaderLogoPath()
+    {
+        // Logo mengikuti perusahaan (tabel company) yang code-nya cocok
+        // dengan code supplier pada kuitansi.
+        $companyLogo = $this->resolveCompanyLogoBySupplier();
+        if ($companyLogo) {
+            return $companyLogo;
+        }
+
+        $supCode = strtoupper(trim($this->supplier->supplier_code ?? ''));
+        $supName = strtolower(trim(($this->supplier->prefix ? $this->supplier->prefix . ' ' : '') . ($this->supplier->supplier_name ?? '')));
+
+        if ($supCode === 'DIA' || str_contains($supName, 'dian indah')) {
+            $candidates = ['assets/logo-dia-header.png', 'assets/logo-dia.png'];
+        } elseif ($supCode === 'LCA' || str_contains($supName, 'lunaray')) {
+            $candidates = ['assets/logo-lca-header.png', 'assets/logo-lca.png'];
+        } else {
+            $candidates = [];
+        }
+
+        foreach ($candidates as $c) {
+            $path = public_path($c);
+            if (file_exists($path)) return $path;
+        }
+
+        // Fallback to supplier logo or company logo
+        if ($this->supplier) {
             foreach (['logo_path', 'logo', 'logo_url'] as $col) {
-                if (isset($supplier->getAttributes()[$col]) && $supplier->getAttributes()[$col]) {
-                    $candidate = $supplier->getAttributes()[$col];
-                    if (\Storage::disk('public')->exists($candidate)) {
-                        return storage_path('app/public/' . $candidate);
-                    } elseif (file_exists(public_path($candidate))) {
-                        return public_path($candidate);
-                    }
+                if (isset($this->supplier->getAttributes()[$col]) && $this->supplier->getAttributes()[$col]) {
+                    $candidate = $this->supplier->getAttributes()[$col];
+                    $path = \Storage::disk('public')->exists($candidate) 
+                        ? storage_path('app/public/' . $candidate) 
+                        : public_path($candidate);
+                    if (file_exists($path)) return $path;
                 }
             }
         }
         return public_path('assets/logo.png');
     }
 
-    protected function drawCompanyInfo($y)
+    protected function resolveCompanyLogoBySupplier(): ?string
     {
-        $receipt = $this->receipt;
-        $supplier = $receipt->supplier ?? $receipt->invoice->po->supplier ?? null;
-        $company = $receipt->invoice->company ?? null;
-
-        $this->SetFont('Arial', 'B', 9);
-        $this->Cell($this->printW, 5, $supplier?->supplier_name ?? $company?->nama ?? 'PT. Lunaray Cahya Abadi', 0, 1, 'C');
-
-        $this->SetFont('Arial', '', 7);
-        $address = $supplier?->address ?? $company?->address ?? 'Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih, Kab. Bandung 40217';
-        $this->MultiCell($this->printW, 3.5, $address, 0, 'C');
-
-        $phone = $supplier?->phone ?? $company?->phone ?? '0822-8959-4567';
-        $this->Cell($this->printW, 3.5, 'Telp: ' . $phone, 0, 1, 'C');
-
-        $email = $company?->email_delivery_note ?? $company?->email ?? 'adm.lunaraycahyaabadi@gmail.com';
-        $this->Cell($this->printW, 3.5, $email, 0, 1, 'C');
-
-        return $this->GetY();
-    }
-
-    protected function drawDetails($y)
-    {
-        $receipt = $this->receipt;
-        $invoice = $receipt->invoice;
-        $po = $invoice->po ?? null;
-        $customer = $po?->customer ?? null;
-
-        $details = [
-            ['No. Kuitansi', $receipt->receipt_no],
-            ['Tanggal', \Carbon\Carbon::parse($receipt->issued_date)->format('d/m/Y')],
-            ['No. Invoice', $invoice->invoice_no],
-            ['No. PO', $po?->po_number ?? $po?->so_number ?? '-'],
-            ['Diterima Dari', $receipt->received_from],
-        ];
-
-        $this->SetFont('Arial', '', 7);
-        foreach ($details as $d) {
-            $this->SetX($this->lm);
-            $this->Cell(25, 4.5, $d[0], 0, 0, 'L');
-            $this->Cell(3, 4.5, ':', 0, 0, 'C');
-            $this->MultiCell($this->printW - 28, 4.5, $d[1], 0, 'L');
+        $supCode = strtoupper(trim($this->supplier->supplier_code ?? ''));
+        if ($supCode === '') {
+            return null;
         }
 
-        return $this->GetY();
-    }
-
-    protected function drawPaymentFor($y)
-    {
-        $receipt = $this->receipt;
-
-        $this->SetX($this->lm);
-        $this->SetFont('Arial', 'B', 7);
-        $this->Cell($this->printW, 4.5, 'Untuk Pembayaran:', 0, 1, 'L');
-
-        $this->SetFont('Arial', '', 7);
-        $this->SetX($this->lm);
-        $this->MultiCell($this->printW, 4.5, $receipt->for_payment ?: '-', 0, 'L');
-
-        return $this->GetY();
-    }
-
-    protected function drawAmountInWords($y)
-    {
-        $receipt = $this->receipt;
-        $amount = (float) $receipt->amount;
-
-        $this->SetX($this->lm);
-        $this->SetFont('Arial', 'B', 8);
-        $this->Cell($this->printW, 5, 'Jumlah: Rp ' . number_format($amount, 0, ',', '.'), 0, 1, 'R');
-
-        $this->SetX($this->lm);
-        $this->SetFont('Arial', 'I', 7);
-        $this->MultiCell($this->printW, 4, 'Terbilang: ' . $receipt->terbilang, 0, 'L');
-
-        return $this->GetY();
-    }
-
-    protected function drawSignature($y)
-    {
-        $receipt = $this->receipt;
-        $supplier = $receipt->supplier ?? $receipt->invoice->po->supplier ?? null;
-
-        $this->SetX($this->lm);
-        $this->SetFont('Arial', '', 8);
-        $this->Cell($this->printW / 2, 5, 'Yang Menerima,', 0, 0, 'C');
-        $this->Cell($this->printW / 2, 5, 'Yang Menyerahkan,', 0, 1, 'C');
-
-        $this->Ln(10);
-
-        $this->SetFont('Arial', 'B', 8);
-        $this->Cell($this->printW / 2, 5, '( ' . ($receipt->signed_by ?? '-') . ' )', 0, 0, 'C');
-        $this->Cell($this->printW / 2, 5, '( ' . ($supplier?->contact_person ?? '-') . ' )', 0, 1, 'C');
-
-        $this->SetFont('Arial', '', 7);
-        $this->Cell($this->printW / 2, 5, \Carbon\Carbon::parse($receipt->signed_at)->format('d/m/Y H:i'), 0, 0, 'C');
-        $this->Cell($this->printW / 2, 5, '', 0, 1, 'C');
-
-        return $this->GetY();
-    }
-
-    protected function drawQrCode($y)
-    {
-        $receipt = $this->receipt;
-        $verifyUrl = url('/verify/' . $receipt->verify_code);
-        
-        // Use QR code library if available, otherwise text
-        $this->SetY($y);
-        $this->SetFont('Arial', 'I', 6);
-        $this->Cell($this->printW, 3, 'Verifikasi: ' . $verifyUrl, 0, 1, 'C');
-        
-        // Generate QR code using Google Charts API (temporary file)
-        $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=30x30&data=' . urlencode($verifyUrl);
-        $qrPath = sys_get_temp_dir() . '/receipt_qr_' . $receipt->id . '.png';
-        
-        if (function_exists('file_get_contents')) {
-            $qrData = @file_get_contents($qrUrl);
-            if ($qrData) {
-                file_put_contents($qrPath, $qrData);
-                if (file_exists($qrPath)) {
-                    $this->Image($qrPath, ($this->pageWidth - 15) / 2, $this->GetY(), 15);
-                    $this->SetY($this->GetY() + 15);
-                    @unlink($qrPath);
-                }
-            }
+        $company = \App\Models\Company::where('code', $supCode)->first();
+        if (!$company || !$company->logo_path) {
+            return null;
         }
 
-        $this->SetFont('Arial', '', 5);
-        $this->Cell($this->printW, 3, 'Scan untuk verifikasi', 0, 1, 'C');
+        $path = storage_path('app/public/' . ltrim(str_replace('storage/', '', $company->logo_path), '/'));
+        return file_exists($path) ? $path : null;
     }
 
-    protected function drawLine($y)
+    protected function resolveQrLogoPath()
     {
-        $this->SetY($y);
+        $supCode = strtoupper(trim($this->supplier->supplier_code ?? ''));
+        $supName = strtolower(trim(($this->supplier->prefix ? $this->supplier->prefix . ' ' : '') . ($this->supplier->supplier_name ?? '')));
+
+        if ($supCode === 'DIA' || str_contains($supName, 'dian indah')) {
+            $candidates = ['assets/logo-qr-dia.png', 'assets/logo-dia.png'];
+        } elseif ($supCode === 'LCA' || str_contains($supName, 'lunaray')) {
+            $candidates = ['assets/logo-qr-lca.png', 'assets/logo-lca.png'];
+        } else {
+            return null;
+        }
+
+        foreach ($candidates as $c) {
+            $path = public_path($c);
+            if (file_exists($path)) return $path;
+        }
+        return null;
+    }
+
+    protected function RoundedRect($x, $y, $w, $h, $r, $style = '')
+    {
+        $k = $this->k;
+        $hp = $this->h;
+        if ($style == 'F') {
+            $op = 'f';
+        } elseif ($style == 'FD' || $style == 'DF') {
+            $op = 'B';
+        } else {
+            $op = 'S';
+        }
+        $MyArc = 4 / 3 * (sqrt(2) - 1);
+        $this->_out(sprintf('%.2F %.2F m', ($x + $r) * $k, ($hp - $y) * $k));
+        $xc = $x + $w - $r;
+        $yc = $y + $r;
+        $this->_out(sprintf('%.2F %.2F l', $xc * $k, ($hp - $y) * $k));
+        $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c', 
+            ($xc + $r * $MyArc) * $k, ($hp - $yc) * $k,
+            ($xc + $r) * $k, ($hp - ($yc - $r * $MyArc)) * $k,
+            ($xc + $r) * $k, ($hp - ($yc - $r)) * $k));
+        $xc = $x + $w - $r;
+        $yc = $y + $h - $r;
+        $this->_out(sprintf('%.2F %.2F l', ($x + $w) * $k, ($hp - $yc) * $k));
+        $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c', 
+            ($xc + $r) * $k, ($hp - ($yc - $r * $MyArc)) * $k,
+            ($xc + $r * $MyArc) * $k, ($hp - ($yc - $r)) * $k,
+            $xc * $k, ($hp - ($yc - $r)) * $k));
+        $xc = $x + $r;
+        $yc = $y + $h - $r;
+        $this->_out(sprintf('%.2F %.2F l', $xc * $k, ($hp - ($y + $h)) * $k));
+        $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c', 
+            ($xc - $r * $MyArc) * $k, ($hp - ($yc - $r)) * $k,
+            ($xc - $r) * $k, ($hp - ($yc - $r * $MyArc)) * $k,
+            ($xc - $r) * $k, ($hp - $yc) * $k));
+        $xc = $x + $r;
+        $yc = $y + $r;
+        $this->_out(sprintf('%.2F %.2F l', $x * $k, ($hp - $yc) * $k));
+        $this->_out(sprintf('%.2F %.2F %.2F %.2F %.2F %.2F c', 
+            ($xc - $r) * $k, ($hp - ($yc + $r * $MyArc)) * $k,
+            ($xc - $r * $MyArc) * $k, ($hp - ($yc + $r)) * $k,
+            $xc * $k, ($hp - ($yc + $r)) * $k));
+        $this->_out($op);
+    }
+
+    protected function drawDottedLine($x, $y, $width)
+    {
+        $this->SetDrawColor(180, 180, 180); // lighter gray #b4b4b4
         $this->SetLineWidth(0.2);
-        $this->Line($this->lm, $this->GetY(), $this->pageWidth - $this->rm, $this->GetY());
+        $dash = 0.8;
+        $gap = 2.5;
+        $xEnd = $x + $width;
+        for ($i = $x; $i < $xEnd; $i += $dash + $gap) {
+            $this->Line($i, $y, min($i + $dash, $xEnd), $y);
+        }
     }
 }

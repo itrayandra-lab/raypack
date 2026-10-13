@@ -72,6 +72,7 @@ use App\Http\Controllers\Admin\RnD\FormulationVerificationController;
 use App\Http\Controllers\Admin\RnD\MonitoringRnDController;
 use App\Http\Controllers\Admin\RnD\ProcedureController;
 use App\Http\Controllers\Admin\RnD\StabilityDetailController;
+use App\Http\Controllers\Admin\RnD\StabilityFileController;
 use App\Http\Controllers\Admin\RnD\StabilityHeaderController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalController;
 use App\Http\Controllers\Admin\RnD\ProductApprovalPrintController;
@@ -102,6 +103,7 @@ use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Public\GuidancePublicController;
 use App\Http\Controllers\Public\InvoiceUploadController;
+use App\Http\Controllers\Public\StabilityShareController;
 use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
 
@@ -120,8 +122,8 @@ Route::get('/approval/{approval}/customer-sign/{token}', [ProductApprovalControl
 Route::post('/approval/{approval}/customer-sign/{token}', [ProductApprovalController::class , 'customerSignSubmit'])->name('public.product-approval.customer-sign.submit');
 
 # Public Customer Sign for Purchase Order
-    Route::get('/po/{po}/customer-sign/{token}',            [PoSignoffController::class, 'customerSignPage'])->name('public.po.customer-sign');
-    Route::post('/po/{po}/customer-sign/{token}',           [PoSignoffController::class, 'customerSignSubmit'])->name('public.po.customer-sign.submit');
+Route::post('/po/{po}/customer-sign/{token}',           [PoSignoffController::class, 'customerSignSubmit'])->name('public.po.customer-sign.submit');
+Route::get('/po/{po}/customer-sign/{token}',            [PoSignoffController::class, 'customerSignPage'])->name('public.po.customer-sign');
 
 # Public Surat Jalan: terima + tanda tangan penerima via kode verifikasi (tanpa login)
 Route::get('/s/sj/{code}',        [SuratJalanController::class, 'publicPage'])->name('public.surat-jalan.receive');
@@ -152,6 +154,11 @@ Route::get('/s/sj-{role}/{code}/employees', [SuratJalanController::class, 'emplo
 # Public Invoice Upload Bukti Pembayaran
 Route::get('/invoice/{invoiceId}/upload-payment/{token}',   [InvoiceUploadController::class, 'show'])->name('public.invoice.upload');
 Route::post('/invoice/{invoiceId}/upload-payment/{token}',  [InvoiceUploadController::class, 'submit'])->name('public.invoice.upload.submit');
+
+# Public Stability Test: lihat + upload file via token share (tanpa login, tanpa hapus)
+Route::get('/s/stab/{token}',         [StabilityShareController::class, 'show'])->name('public.stability.share');
+Route::post('/s/stab/{token}/upload', [StabilityShareController::class, 'upload'])->name('public.stability.share.upload')->middleware('throttle:20,1');
+Route::post('/s/stab/{token}/compress', [StabilityShareController::class, 'compress'])->name('public.stability.share.compress')->middleware('throttle:40,1');
 
 # Language Switcher
 Route::get('/language/{locale}', [LanguageController::class , 'switch'])->name('language.switch');
@@ -519,18 +526,30 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # Stability Header management (RnD)
     Route::get('stability-headers', [StabilityHeaderController::class , 'index'])->name('stability-headers.index')->middleware('permission:view stability headers');
     Route::get('stability-headers/create', [StabilityHeaderController::class , 'create'])->name('stability-headers.create');
+    Route::get('stability-headers/{stabilityHeader}/print', [StabilityHeaderController::class , 'printPdf'])->name('stability-headers.print')->middleware('permission:view stability headers');
     Route::get('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'show'])->name('stability-headers.show')->middleware('permission:view stability headers');
+    Route::get('stability-headers/{stabilityHeader}/edit', [StabilityHeaderController::class , 'edit'])->name('stability-headers.edit')->middleware('permission:edit stability headers');
+    Route::put('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'update'])->name('stability-headers.update')->middleware('permission:edit stability headers');
     Route::get('stability-headers-formula-info/{id}', [StabilityHeaderController::class , 'getFormulaInfo'])->name('stability-headers.formula-info');
     Route::post('stability-headers', [StabilityHeaderController::class , 'store'])->name('stability-headers.store');
-    Route::get('stability-headers/{stabilityHeader}/edit', [StabilityHeaderController::class , 'edit'])->name('stability-headers.edit');
-    Route::put('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'update'])->name('stability-headers.update');
     Route::delete('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'destroy'])->name('stability-headers.destroy');
 
     # Stability Detail management (RnD)
     Route::post('stability-details', [StabilityDetailController::class , 'store'])->name('stability-details.store');
     Route::get('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'show'])->name('stability-details.show');
-    Route::put('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'update'])->name('stability-details.update');
-    Route::delete('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'destroy'])->name('stability-details.destroy');
+
+    # Stability Detail AJAX endpoints (POST only to avoid method override issues)
+    Route::post('stability-details/{stabilityDetail}/update-ajax', [StabilityDetailController::class , 'updateAjax'])->name('stability-details.update-ajax');
+    Route::post('stability-details/{stabilityDetail}/delete-ajax', [StabilityDetailController::class , 'destroyAjax'])->name('stability-details.destroy-ajax');
+
+    # Stability Detail files (RnD)
+    Route::post('stability-files/upload', [StabilityFileController::class , 'upload'])->name('stability-files.upload')->middleware('permission:view stability headers');
+    Route::post('stability-files/compress-image', [StabilityFileController::class , 'compressImage'])->name('stability-files.compress-image')->middleware('permission:view stability headers');
+    Route::delete('stability-files/{stabilityFile}', [StabilityFileController::class , 'destroy'])->name('stability-files.destroy')->middleware('permission:view stability headers');
+
+    # Stability Share Link (generate / revoke)
+    Route::post('stability-files/share', [StabilityFileController::class , 'share'])->name('stability-files.share')->middleware('permission:view stability headers');
+    Route::post('stability-files/share-revoke', [StabilityFileController::class , 'revokeShare'])->name('stability-files.share-revoke')->middleware('permission:view stability headers');
 
     # Product Approval System
     Route::prefix('product-approvals')->name('product-approvals.')->group(function () {
@@ -723,8 +742,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('search/customers',                [InvoiceController::class, 'searchCustomers'])->name('search-customers');
         Route::post('{invoice}/generate-upload-link',   [InvoiceController::class, 'generateUploadLink'])->name('generate-upload-link');
         Route::post('{invoice}/sign',                   [InvoiceController::class, 'signInvoice'])->name('sign');
-        Route::get('payment-logs/{id}/receipt',         [InvoiceController::class, 'receiptPrint'])->name('receipt-print');
         Route::get('payment-logs/{id}/receipt/pdf',     [InvoiceController::class, 'receiptPrintPdf'])->name('receipt-print-pdf');
+        Route::post('payment-logs/{id}/receipt/create',   [InvoiceController::class, 'receiptCreateOrGet'])->name('receipt-create-or-get');
         Route::put('receipts/{receipt}',                 [InvoiceController::class, 'updateReceipt'])->name('receipt-update');
 
         Route::resource('/', InvoiceController::class)->parameters(['' => 'invoice'])->except(['create'])->middleware('permission:view invoices');
@@ -1249,6 +1268,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::delete('/{check}', [PpicMaterialCheckController::class, 'destroy'])->name('destroy')->middleware('permission:ppic.material-check.manage');
             Route::post('/remind-rnd', [PpicMaterialCheckController::class, 'remindRnd'])->name('remind-rnd');
             Route::post('/update-status-po', [PpicMaterialCheckController::class, 'updateStatusPo'])->name('update-status-po')->middleware('permission:ppic.material-check.update-status-po');
+            Route::post('/{item}/toggle-pin', [PpicMaterialCheckController::class, 'togglePin'])->name('toggle-pin')->middleware('permission:ppic.material-check.manage');
         });
 
         # PPIC Packaging Check

@@ -256,13 +256,19 @@
 $(function () {
     $(document).on('click', '.sj-addr-toggle', function () {
         var $text = $(this).siblings('.sj-addr-text');
-        var clamped = $text.css('-webkit-line-clamp') !== 'none' && $text.css('-webkit-line-clamp') !== '';
+        var $container = $text.closest('.sj-addr');
         if ($text.attr('data-expanded') === '1') {
             $text.css({'display': '-webkit-box', '-webkit-line-clamp': '2', '-webkit-box-orient': 'vertical', 'overflow': 'hidden'});
+            $container.css('max-width', '280px');
             $text.attr('data-expanded', '0');
             $(this).text('Baca selengkapnya');
         } else {
-            $text.css({'display': 'block', '-webkit-line-clamp': 'unset', 'overflow': 'visible'});
+            var fullAddress = $text.attr('data-full-address');
+            if (fullAddress) {
+                $text.text(fullAddress);
+            }
+            $text.css({'display': 'block', '-webkit-line-clamp': 'unset', 'overflow': 'visible', 'white-space': 'normal', 'word-break': 'break-word'});
+            $container.css('max-width', 'none');
             $text.attr('data-expanded', '1');
             $(this).text('Lebih sedikit');
         }

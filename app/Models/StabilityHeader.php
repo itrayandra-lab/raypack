@@ -19,8 +19,10 @@ class StabilityHeader extends Model
         'day',
         'overall_status',
         'final_conclusion',
-        'packaging_note',
+        'rnd_note',
         'completion_date',
+        'created_by',
+        'updated_by',
     ];
 
     protected $casts = [
@@ -64,5 +66,37 @@ class StabilityHeader extends Model
     public function details()
     {
         return $this->hasMany(StabilityDetail::class, 'stability_id');
+    }
+
+    public function latestDetail()
+    {
+        return $this->hasOne(StabilityDetail::class, 'stability_id')
+            ->orderByDesc('point_type_weeks')
+            ->orderByDesc('actual_date')
+            ->orderByDesc('id');
+    }
+
+    public function syncFinalConclusionFromLatestDetail(): void
+    {
+        $latest = $this->latestDetail;
+
+        if ($latest && filled($latest->remarks_status)) {
+            $this->update(['final_conclusion' => $latest->remarks_status]);
+        }
+    }
+
+    public function files()
+    {
+        return $this->hasMany(StabilityDetailFile::class, 'stability_header_id')->whereNotNull('file_path');
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function updater()
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 }

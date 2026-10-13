@@ -3,13 +3,18 @@
 @section('content')
 <div class="row">
     <div class="col-md-12">
-        <div class="panel panel-success">
+        <div class="panel panel-warning">
             <div class="panel-heading">
                 <h3 class="panel-title">
-                    <i class="fa fa-edit"></i> {{ $page }}
+                    <i class="fa fa-pencil"></i> {{ $page }}
                 </h3>
             </div>
             <div class="panel-body">
+                <div class="alert alert-info">
+                    <i class="fa fa-info-circle"></i>
+                    <strong>Petunjuk:</strong> Ubah informasi header stability test di bawah ini.
+                </div>
+
                 <form id="stabilityHeaderForm" action="{{ route('stability-headers.update', $header->id) }}" method="POST">
                     @csrf
                     @method('PUT')
@@ -19,42 +24,54 @@
                             <div class="form-group">
                                 <label for="formula_id">Formulasi <span class="text-danger">*</span></label>
                                 <select class="form-control" id="formula_id" name="formula_id" required style="width:100%;">
-                                    <option value="{{ $header->formula_id }}" selected>{{ $header->formula ? $header->formula->formula_no . ' - ' . $header->formula->product_name : '-- Pilih Formulasi --' }}</option>
+                                    <option value="">-- Pilih Formulasi --</option>
+                                    @if($header->formula)
+                                    <option value="{{ $header->formula->id }}" selected>{{ $header->formula->formula_no }} - {{ $header->formula->product_name }}</option>
+                                    @endif
                                 </select>
-                                <input type="hidden" name="request_id" id="request_id" value="{{ $header->request_id }}">
+                                <input type="hidden" name="request_id" id="request_id" value="{{ old('request_id', $header->request_id) }}">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label for="data_no">Data No <span class="text-danger">*</span></label>
-                                <input type="text" id="data_no" name="data_no" class="form-control" value="{{ old('data_no', $header->data_no) }}" disabled>
-                                <input type="hidden" name="data_no" value="{{ old('data_no', $header->data_no) }}">
+                                <label for="data_no">Data No</label>
+                                <input type="text" id="data_no" name="data_no" class="form-control" value="{{ $header->data_no }}" disabled>
                                 <small class="text-muted">Otomatis dibuat berdasarkan kode perusahaan & tahun</small>
                             </div>
                         </div>
                     </div>
 
                     <!-- Formula Info Display -->
-                    <div id="formula-info" style="display: none;">
+                    <div id="formula-info">
                         <div class="well well-sm">
                             <div class="row">
                                 <div class="col-md-6">
                                     <table class="table table-borderless">
                                         <tr>
                                             <th width="40%">No. Formulasi:</th>
-                                            <td id="info-formula-no">-</td>
+                                            <td id="info-formula-no">{{ $header->formula ? $header->formula->formula_no : '-' }}</td>
                                         </tr>
                                         <tr>
                                             <th>Nama Produk:</th>
-                                            <td id="info-product-name">-</td>
+                                            <td id="info-product-name">{{ $header->formula ? $header->formula->product_name : '-' }}</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Nama Brand:</th>
+                                            <td id="info-brand-name">
+                                                @if($header->formula && $header->formula->product && $header->formula->product->brand)
+                                                    {{ $header->formula->product->brand->brand_name }}
+                                                @else
+                                                    -
+                                                @endif
+                                            </td>
                                         </tr>
                                         <tr>
                                             <th>Customer:</th>
-                                            <td id="info-customer">-</td>
+                                            <td id="info-customer">{{ $header->formula && $header->formula->customer ? $header->formula->customer->full_name : '-' }}</td>
                                         </tr>
                                         <tr>
                                             <th>No. Request:</th>
-                                            <td id="info-request-no">-</td>
+                                            <td id="info-request-no">{{ $header->request ? $header->request->no_request : '-' }}</td>
                                         </tr>
                                     </table>
                                 </div>
@@ -62,19 +79,31 @@
                                     <table class="table table-borderless">
                                         <tr>
                                             <th width="40%">No Percobaan:</th>
-                                            <td id="info-trial-no">-</td>
+                                            <td id="info-trial-no">{{ $header->formula ? $header->formula->trial_no : '-' }}</td>
                                         </tr>
                                         <tr>
                                             <th>Netto:</th>
-                                            <td id="info-netto">-</td>
+                                            <td id="info-netto">
+                                                @if($header->formula)
+                                                    {{ rtrim(rtrim(number_format($header->formula->netto, 3), '0'), '.') . ' ' . $header->formula->unit }}
+                                                @else
+                                                    -
+                                                @endif
+                                            </td>
                                         </tr>
                                         <tr>
                                             <th>Total %:</th>
-                                            <td id="info-total-percentage">-</td>
+                                            <td id="info-total-percentage">
+                                                @if($header->formula)
+                                                    {{ rtrim(rtrim(number_format($header->formula->total_percentage, 4), '0'), '.') }}%
+                                                @else
+                                                    -
+                                                @endif
+                                            </td>
                                         </tr>
                                         <tr>
                                             <th>Nama Produk Request:</th>
-                                            <td id="info-request-product">-</td>
+                                            <td id="info-request-product">{{ $header->request ? $header->request->product_name : '-' }}</td>
                                         </tr>
                                     </table>
                                 </div>
@@ -92,9 +121,12 @@
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label for="day">Hari</label>
+                                @php
+                                    $days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+                                @endphp
                                 <select id="day" name="day" class="form-control">
                                     <option value="">-- Pilih Hari --</option>
-                                    @foreach(['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'] as $d)
+                                    @foreach($days as $d)
                                     <option value="{{ $d }}" {{ old('day', $header->day) == $d ? 'selected' : '' }}>{{ $d }}</option>
                                     @endforeach
                                 </select>
@@ -113,14 +145,35 @@
                         </div>
                     </div>
 
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="final_conclusion">Kesimpulan Akhir</label>
+                                <textarea id="final_conclusion" name="final_conclusion" class="form-control" rows="4" placeholder="Kesimpulan akhir...">{{ old('final_conclusion', $header->final_conclusion) }}</textarea>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="rnd_note">Catatan RND</label>
+                                <textarea id="rnd_note" name="rnd_note" class="form-control" rows="4" placeholder="Catatan RND...">{{ old('rnd_note', $header->rnd_note) }}</textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="completion_date">Tanggal Selesai</label>
+                                <input type="date" id="completion_date" name="completion_date" class="form-control" value="{{ old('completion_date', $header->completion_date ? $header->completion_date->format('Y-m-d') : '') }}">
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="form-group mt-3">
                         <button type="submit" id="btnSubmit" class="btn btn-primary">
-                            <i class="fa fa-save"></i> Simpan Perubahan
+                            <i class="fa fa-save"></i> Simpan
                         </button>
-                        <a href="{{ route('stability-headers.show', $header->id) }}" class="btn btn-info">
-                            <i class="fa fa-eye"></i> Lihat Detail
-                        </a>
-                        <a href="{{ route('stability-headers.index') }}" class="btn btn-default">
+                        <a href="{{ route('stability-headers.show', $header->id) }}" class="btn btn-default">
                             <i class="fa fa-arrow-left"></i> Kembali
                         </a>
                     </div>
@@ -169,44 +222,33 @@ $(document).ready(function() {
         width: '100%',
     });
 
-    function loadFormulaInfo(id, showLoading) {
-        if (showLoading) {
-            $('#info-formula-no, #info-product-name, #info-customer, #info-trial-no, #info-netto, #info-total-percentage').text('...');
-            $('#info-request-no, #info-request-product').text('-');
-        }
-
-        $.get("{{ route('stability-headers.formula-info', ':id') }}".replace(':id', id))
-            .done(function(data) {
-                $('#info-formula-no').text(data.formula_no);
-                $('#info-product-name').text(data.product_name);
-                $('#info-customer').text(data.customer_name);
-                $('#info-trial-no').text(data.trial_no);
-                $('#info-netto').text(data.netto);
-                $('#info-total-percentage').text(data.total_percentage + '%');
-
-                if (data.request) {
-                    $('#info-request-no').text(data.request.no_request);
-                    $('#info-request-product').text(data.request.product_name);
-                    $('#request_id').val(data.request.id);
-                }
-
-                $('#formula-info').show();
-            })
-            .fail(function() {
-                Swal.fire('Error', 'Gagal mengambil data formulasi', 'error');
-            });
-    }
-
-    const currentFormulaId = $('#formula_id').val();
-    if (currentFormulaId) {
-        loadFormulaInfo(currentFormulaId, false);
-    }
-
     $('#formula_id').on('change', function() {
         const val = $(this).val();
         if (val) {
+            $('#formula-info').show();
+            $('#info-formula-no, #info-product-name, #info-brand-name, #info-customer, #info-trial-no, #info-netto, #info-total-percentage').text('...');
+            $('#info-request-no, #info-request-product').text('-');
             $('#request_id').val('');
-            loadFormulaInfo(val, true);
+
+            $.get("{{ route('stability-headers.formula-info', ':id') }}".replace(':id', val))
+                .done(function(data) {
+                    $('#info-formula-no').text(data.formula_no);
+                    $('#info-product-name').text(data.product_name);
+                    $('#info-brand-name').text(data.brand_name);
+                    $('#info-customer').text(data.customer_name);
+                    $('#info-trial-no').text(data.trial_no);
+                    $('#info-netto').text(data.netto);
+                    $('#info-total-percentage').text(data.total_percentage + '%');
+
+                    if (data.request) {
+                        $('#info-request-no').text(data.request.no_request);
+                        $('#info-request-product').text(data.request.product_name);
+                        $('#request_id').val(data.request.id);
+                    }
+                })
+                .fail(function() {
+                    Swal.fire('Error', 'Gagal mengambil data formulasi', 'error');
+                });
         } else {
             $('#formula-info').hide();
             $('#request_id').val('');
@@ -223,7 +265,7 @@ $(document).ready(function() {
         $.ajax({
             url: $(this).attr('action'),
             method: 'POST',
-            data: $(this).serialize() + '&_method=PUT',
+            data: $(this).serialize(),
             dataType: 'json',
             success: function(response) {
                 if (response.success) {

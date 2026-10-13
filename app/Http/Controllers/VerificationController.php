@@ -6,6 +6,7 @@ use App\Models\DeliveryNoteSignoff;
 use App\Models\Invoice;
 use App\Models\PoSignoff;
 use App\Models\ProductApprovalSignoff;
+use App\Models\Receipt;
 use Codedge\Fpdf\Facades\Fpdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,7 @@ class VerificationController extends Controller
         $poSignoff   = null;
         $invoice     = null;
         $sjSignoff   = null;
+        $receipt     = null;
         $isValid     = false;
         $type        = null;
 
@@ -57,13 +59,22 @@ class VerificationController extends Controller
                         if ($sjSignoff) {
                             $isValid = true;
                             $type    = 'surat_jalan';
+                        } else {
+                            $receipt = Receipt::where('verify_code', $verificationCode)
+                                ->with(['invoice.po.supplier', 'invoice.company', 'paymentLog'])
+                                ->first();
+
+                            if ($receipt && $receipt->signed_at) {
+                                $isValid = true;
+                                $type    = 'receipt';
+                            }
                         }
                     }
                 }
             }
         }
 
-        return view('verification.index', compact('verificationCode', 'signoff', 'poSignoff', 'invoice', 'sjSignoff', 'isValid', 'type'));
+        return view('verification.index', compact('verificationCode', 'signoff', 'poSignoff', 'invoice', 'sjSignoff', 'receipt', 'isValid', 'type'));
     }
 
     public function printPdf(Request $request, $code = null)
@@ -73,6 +84,7 @@ class VerificationController extends Controller
         $poSignoff = null;
         $invoice   = null;
         $sjSignoff = null;
+        $receipt   = null;
         $isValid   = false;
         $type      = null;
 
@@ -111,6 +123,15 @@ class VerificationController extends Controller
                         if ($sjSignoff) {
                             $isValid = true;
                             $type    = 'surat_jalan';
+                        } else {
+                            $receipt = Receipt::where('verify_code', $verificationCode)
+                                ->with(['invoice.po.supplier', 'invoice.company', 'paymentLog'])
+                                ->first();
+
+                            if ($receipt && $receipt->signed_at) {
+                                $isValid = true;
+                                $type    = 'receipt';
+                            }
                         }
                     }
                 }
@@ -160,6 +181,7 @@ class VerificationController extends Controller
             'purchase_order'   => 'VERIFIKASI PURCHASE ORDER',
             'invoice'          => 'VERIFIKASI INVOICE',
             'surat_jalan'      => 'VERIFIKASI SURAT JALAN',
+            'receipt'          => 'VERIFIKASI KWITANSI',
             default            => 'VERIFIKASI'
         };
 
@@ -177,7 +199,7 @@ class VerificationController extends Controller
         Fpdf::Ln(4);
 
         // Kode
-        $code = $type === 'invoice' ? $invoice->sign_token : ($signoff?->verification_code ?? $poSignoff?->verification_code ?? $sjSignoff?->verification_code);
+        $code = $type === 'invoice' ? $invoice->sign_token : ($signoff?->verification_code ?? $poSignoff?->verification_code ?? $sjSignoff?->verification_code ?? $receipt?->verify_code);
         Fpdf::SetFont('Arial', '', 8);
         Fpdf::Cell(0, 4, 'Kode: ' . $code, 0, 1, 'R');
         Fpdf::Ln(10);
@@ -228,6 +250,16 @@ class VerificationController extends Controller
             $rows[] = ['Tanggal & Waktu', ($sjSignoff->signed_at?->format('d F Y, H:i:s') ?? '-') . ' WIB'];
             $rows[] = ['Status', 'Approved'];
             if ($sjSignoff->note) $rows[] = ['Catatan', $sjSignoff->note];
+        } elseif ($type === 'receipt' && $receipt) {
+            $rows[] = ['No. Kwitansi', $receipt->receipt_no];
+            $rows[] = ['Tanggal Terbit', $receipt->issued_date?->format('d F Y') ?? '-'];
+            $rows[] = ['Diterima Dari', $receipt->received_from];
+            $rows[] = ['Untuk Pembayaran', $receipt->for_payment ?? '-'];
+            $rows[] = ['Jumlah', 'Rp ' . number_format($receipt->amount, 0, ',', '.')];
+            $rows[] = ['Terbilang', $receipt->terbilang];
+            $rows[] = ['Ditandatangani Oleh', $receipt->signed_by ?? '-'];
+            $rows[] = ['Tanggal & Waktu', $receipt->signed_at?->format('d F Y, H:i:s') . ' WIB' ?? '-'];
+            $rows[] = ['Status', 'Ditandatangani'];
         }
 
         // Draw table without borders, colons aligned

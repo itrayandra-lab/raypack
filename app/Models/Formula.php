@@ -82,6 +82,16 @@ class Formula extends Model
         return $this->hasMany(FormulaDetail::class);
     }
 
+    public function products()
+    {
+        return $this->hasMany(Product::class, 'formulation_id');
+    }
+
+    public function product()
+    {
+        return $this->hasOne(Product::class, 'formulation_id');
+    }
+
     public function procedures()
     {
         return $this->hasMany(FormulaProcedure::class)->orderBy('step_no');

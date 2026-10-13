@@ -17,6 +17,7 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+server.example.config
 
 /storage/app/public/**
 !/storage/app/public/.gitignore

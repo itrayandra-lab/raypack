@@ -49,23 +49,27 @@ class SuratJalanController extends Controller
      * Format: {urut:003}/SJ-{kategori}/LCA/{bulan romawi}/{tahun} (mis. 001/SJ-FG/LCA/X/2026)
      * Urutan di-reset per bulan dan per kategori.
      */
-    private function resolveSjNumber(?string $deliveryDate, ?string $categoryCode, ?string $customerCode): string
+    private function resolveSjNumber(?string $deliveryDate, ?string $categoryCode, ?string $customerCode, ?string $companyId = null): string
     {
         $date = $deliveryDate ? Carbon::parse($deliveryDate) : Carbon::today();
 
-        $last = DeliveryNote::whereYear('delivery_date', $date->year)
+        $query = DeliveryNote::whereYear('delivery_date', $date->year)
             ->whereMonth('delivery_date', $date->month)
             ->when($categoryCode, fn($q) => $q->where('category_code', $categoryCode))
-            ->orderBy('order_number', 'desc')
-            ->first();
+            ->when($companyId, fn($q) => $q->where('company_id', $companyId))
+            ->orderBy('order_number', 'desc');
+
+        $last = $query->first();
 
         $seq = '001';
         if ($last && $last->order_number) {
             $seq = str_pad((int) $last->order_number + 1, 3, '0', STR_PAD_LEFT);
         }
 
+        $company = $companyId ? Company::find($companyId) : null;
+        $companyCode = $company?->code ?: 'LCA';
         $roman = $this->getRomanMonth($date->month);
-        return sprintf('%s/SJ-%s/LCA/%s/%s', $seq, $categoryCode ?: 'XXX', $roman, $date->year);
+        return sprintf('%s/SJ-%s/%s/%s/%s', $seq, $categoryCode ?: 'XXX', $companyCode, $roman, $date->year);
     }
 
     public function index(Request $request)
@@ -147,7 +151,7 @@ class SuratJalanController extends Controller
                         </div>
                         <div class="text-muted sj-addr" style="max-width:280px;">
                             <i class="fa fa-map-marker"></i>
-                            <div class="sj-addr-text" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '</div>
+                            <div class="sj-addr-text" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" data-full-address="' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '">' . e($row->delivery_address ?: ($row->customer ? $row->customer->address : '-')) . '</div>
                             <a href="javascript:void(0)" class="sj-addr-toggle" style="font-size:11px;">Baca selengkapnya</a>
                         </div>
                     ';
@@ -230,7 +234,8 @@ class SuratJalanController extends Controller
         $companies    = Company::orderBy('nama')->get();
         $companyCode  = Auth::user()->company_code ?: 'LBF';
         $currentCategory = $categories[0] ?? null;
-        $previewNumber = $this->resolveSjNumber(null, $currentCategory?->value, null);
+        $userCompany = Auth::user()->companies()->first();
+        $previewNumber = $this->resolveSjNumber(null, $currentCategory?->value, null, $userCompany?->id);
 
         $page = 'Surat Jalan Pengiriman - Buat';
 
@@ -525,7 +530,7 @@ class SuratJalanController extends Controller
 
     public function generateNumber(Request $request)
     {
-        $number = $this->resolveSjNumber($request->delivery_date, $request->category_code, $request->customer_code);
+        $number = $this->resolveSjNumber($request->delivery_date, $request->category_code, $request->customer_code, $request->company_id);
 
         return response()->json(['sj_no' => $number]);
     }
