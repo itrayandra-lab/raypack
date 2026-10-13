@@ -9,8 +9,8 @@ class ReceiptPrintFpdf extends Fpdf
 {
     protected $receipt;
     protected $ttd;
-    protected $pageWidth = 297; // A4 landscape width (mm)
-    protected $pageHeight = 200; // custom height 200mm (receipt style)
+    protected $pageWidth = 210; // A4 portrait width (mm)
+    protected $pageHeight = 297; // A4 portrait height (mm)
     protected $lm = 15;
     protected $rm = 15;
     protected $tm = 8;
@@ -25,7 +25,7 @@ class ReceiptPrintFpdf extends Fpdf
 
     public function __construct(Receipt $receipt, $ttd = true)
     {
-        parent::__construct('L', 'mm', [$this->pageWidth, $this->pageHeight]);
+        parent::__construct('P', 'mm', [$this->pageWidth, $this->pageHeight]);
         $this->receipt = $receipt->loadMissing([
             'invoice.po.supplier', 
             'invoice.po.customer', 
@@ -115,33 +115,32 @@ class ReceiptPrintFpdf extends Fpdf
 
     protected function drawHeader($y)
     {
-        $leftW = $this->printW * 0.75;
-        $rightW = $this->printW * 0.22;
+        $rightW = 56;
 
         // Left: supplier logo - smaller
         if ($this->headerLogoPath && file_exists($this->headerLogoPath)) {
-            $this->Image($this->headerLogoPath, $this->lm, $y, 0, 20);
+            $this->Image($this->headerLogoPath, $this->lm, $y, 0, 14);
         }
 
-        // Right: receipt no & date
-        $xRight = $this->lm + $leftW + 16;
+        // Right: receipt no & date (aligned to right margin so it stays inside the page)
+        $xRight = $this->lm + $this->printW - $rightW;
         $this->SetFont('Helvetica', '', 9);
         $this->SetTextColor(51, 51, 51);
         
         $this->SetXY($xRight, $y);
-        $this->Cell(30, 5, 'No Kuitansi', 0, 0, 'L');
-        $this->Cell(4, 5, ':', 0, 0, 'C');
+        $this->Cell(24, 5, 'No Kuitansi', 0, 0, 'L');
+        $this->Cell(3, 5, ':', 0, 0, 'C');
         $this->SetFont('Helvetica', 'B', 9);
-        $this->Cell($rightW - 34, 5, $this->receipt->receipt_no, 0, 1, 'L');
+        $this->Cell($rightW - 27, 5, $this->receipt->receipt_no, 0, 1, 'L');
 
         $this->SetXY($xRight, $this->GetY());
         $this->SetFont('Helvetica', '', 9);
-        $this->Cell(30, 5, 'Tanggal', 0, 0, 'L');
-        $this->Cell(4, 5, ':', 0, 0, 'C');
+        $this->Cell(24, 5, 'Tanggal', 0, 0, 'L');
+        $this->Cell(3, 5, ':', 0, 0, 'C');
         $this->SetFont('Helvetica', 'B', 9);
-        $this->Cell($rightW - 34, 5, \Carbon\Carbon::parse($this->receipt->issued_date)->format('d-m-Y'), 0, 1, 'L');
+        $this->Cell($rightW - 27, 5, \Carbon\Carbon::parse($this->receipt->issued_date)->format('d-m-Y'), 0, 1, 'L');
 
-        return max($y + 25, $this->GetY());
+        return max($y + 20, $this->GetY());
     }
 
     protected function drawBody($y)
@@ -160,7 +159,7 @@ class ReceiptPrintFpdf extends Fpdf
             ['Untuk Pembayaran', $this->receipt->for_payment ?: '-', false],
         ];
 
-$this->SetFont('Helvetica', '', 11);
+$this->SetFont('Helvetica', '', 9);
         $this->SetTextColor(51, 51, 51);
 
         foreach ($rows as $i => $row) {
@@ -168,29 +167,29 @@ $this->SetFont('Helvetica', '', 11);
             
             $this->SetXY($xLeft, $this->GetY());
             $yBefore = $this->GetY();
-            $this->SetFont('Helvetica', '', 11);
-            $this->Cell(42, 7.5, $label, 0, 0, 'L');
-            $this->Cell(4, 7.5, ':', 0, 0, 'C');
+            $this->SetFont('Helvetica', '', 9);
+            $this->Cell(42, 6.5, $label, 0, 0, 'L');
+            $this->Cell(4, 6.5, ':', 0, 0, 'C');
             $xVal = $this->GetX();
-            $this->SetFont($boldValue ? 'Helvetica' : 'Helvetica', $boldValue ? 'B' : '', $boldValue ? 12 : 11);
-            $this->MultiCell($leftW - 46, 7.5, $value, 0, 'L');
+            $this->SetFont($boldValue ? 'Helvetica' : 'Helvetica', $boldValue ? 'B' : '', $boldValue ? 9.5 : 9);
+            $this->MultiCell($leftW - 46, 6.5, $value, 0, 'L');
             $yAfter = $this->GetY();
             $this->drawDottedLine($xVal, $yAfter - 1, $leftW - 46);
             
             // Add extra spacing between rows
             if ($i < count($rows) - 1) {
-                $this->SetY($this->GetY() + 4);
+                $this->SetY($this->GetY() + 3);
             }
         }
 
         // Jumlah
-        $this->SetXY($xLeft, $this->GetY() + 5);
-        $this->SetFont('Helvetica', '', 11);
-        $this->Cell(42, 9, 'Jumlah', 0, 0, 'L');
-        $this->Cell(4, 9, ':', 0, 0, 'C');
+        $this->SetXY($xLeft, $this->GetY() + 4);
+        $this->SetFont('Helvetica', '', 9);
+        $this->Cell(42, 8, 'Jumlah', 0, 0, 'L');
+        $this->Cell(4, 8, ':', 0, 0, 'C');
         $xVal = $this->GetX();
         $yVal = $this->GetY();
-        $this->SetFont('Helvetica', 'B', 15);
+        $this->SetFont('Helvetica', 'B', 10.5);
         $this->SetTextColor(17, 17, 17);
         $amountStr = 'Rp ' . number_format((float)$this->receipt->amount, 0, ',', '.');
         
@@ -198,7 +197,7 @@ $this->SetFont('Helvetica', '', 11);
         $strW = $this->GetStringWidth($amountStr);
         $padX = 6;
         $boxW = $strW + $padX * 2;
-        $boxH = 9;
+        $boxH = 8;
         $boxX = $xVal;
         $boxY = $yVal;
         
@@ -207,24 +206,24 @@ $this->SetFont('Helvetica', '', 11);
         $this->Rect($boxX, $boxY, $boxW, $boxH, 'F');
         
         // Text inside
-        $this->SetXY($boxX + $padX, $boxY + 2);
+        $this->SetXY($boxX + $padX, $boxY + 1.5);
         $this->Cell($strW, 5, $amountStr, 0, 1, 'L');
         
-        $this->SetY($boxY + $boxH + 3);
+        $this->SetY($boxY + $boxH + 2.5);
 
         // Terbilang
-        $this->SetXY($xLeft, $this->GetY() + 4);
-        $this->SetFont('Helvetica', '', 9.5);
+        $this->SetXY($xLeft, $this->GetY() + 3);
+        $this->SetFont('Helvetica', '', 9);
         $this->SetTextColor(51, 51, 51);
-        $this->Cell(42, 7, 'Terbilang', 0, 0, 'L');
-        $this->Cell(4, 7, ':', 0, 0, 'C');
+        $this->Cell(42, 6.5, 'Terbilang', 0, 0, 'L');
+        $this->Cell(4, 6.5, ':', 0, 0, 'C');
         $xVal = $this->GetX();
         $yVal = $this->GetY();
         $terbilangStr = $this->receipt->terbilang;
         
         // Full width highlight for terbilang
         $boxW = $leftW - 46;
-        $boxH = 14;
+        $boxH = 11;
         $boxX = $xVal;
         $boxY = $yVal - 1;
         
@@ -237,8 +236,8 @@ $this->SetFont('Helvetica', '', 11);
         $this->Line($boxX, $boxY, $boxX, $boxY + $boxH);
         
         // Terbilang - auto-fit to one line
-        $maxFontSize = 18;
-        $minFontSize = 9;
+        $maxFontSize = 13;
+        $minFontSize = 7.5;
         $textWidth = $boxW - 8;
         $fontSize = $maxFontSize;
         
@@ -253,8 +252,8 @@ $this->SetFont('Helvetica', '', 11);
         
         $this->SetFont('Parisienne', '', $fontSize);
         $this->SetTextColor(51, 51, 51);
-        $this->SetXY($boxX + 4, $boxY + 3);
-        $this->Cell($textWidth, 7, $terbilangStr, 0, 1, 'L');
+        $this->SetXY($boxX + 4, $boxY + 2.5);
+        $this->Cell($textWidth, 6, $terbilangStr, 0, 1, 'L');
         
         $this->SetY($boxY + $boxH + 2);
 
@@ -266,7 +265,7 @@ $this->SetFont('Helvetica', '', 11);
 
         $yLeftEnd = $this->GetY();
 
-        // Signature & QR (left aligned, below the note). Right side left empty.
+        // Signature & QR placed right below the note, following content length.
         $xSig = $xLeft;
         $sigW = $rightW;
         $yRight = $yLeftEnd + 8;
@@ -288,14 +287,14 @@ $this->SetFont('Helvetica', '', 11);
             $qrPath = qr_generate_temp_file($verifyUrl, ['size' => 200, 'ecc' => 'M', 'margin' => 5]);
             
             if ($qrPath && file_exists($qrPath)) {
-                $this->Image($qrPath, $xSig, $this->GetY() + 4, 24, 24);
-                $this->SetY($this->GetY() + 32);
+                $this->Image($qrPath, $xSig, $this->GetY() + 4, 28, 28);
+                $this->SetY($this->GetY() + 36);
                 @unlink($qrPath);
             } else {
-                $this->SetY($this->GetY() + 32); // Reserve space
+                $this->SetY($this->GetY() + 36); // Reserve space
             }
         } else {
-            $this->SetY($this->GetY() + 32); // Reserve same space when TTD disabled
+            $this->SetY($this->GetY() + 36); // Reserve same space when TTD disabled
         }
 
         // Verify code (always show)
