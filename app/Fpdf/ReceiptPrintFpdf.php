@@ -10,7 +10,7 @@ class ReceiptPrintFpdf extends Fpdf
     protected $receipt;
     protected $ttd;
     protected $pageWidth = 297; // A4 landscape width (mm)
-    protected $pageHeight = 150; // custom height 150mm (receipt style)
+    protected $pageHeight = 200; // custom height 200mm (receipt style)
     protected $lm = 15;
     protected $rm = 15;
     protected $tm = 8;
@@ -146,15 +146,9 @@ class ReceiptPrintFpdf extends Fpdf
 
     protected function drawBody($y)
     {
-        $leftW = $this->printW * 0.75;
+        $leftW = $this->printW;
         $rightW = $this->printW * 0.22;
-        $gap = 12;
         $xLeft = $this->lm;
-        $xRight = $this->lm + $leftW + $gap;
-
-        // Vertical separator line from "Telah diterima dari" to bottom
-        $sepYStart = $y;
-        $sepX = $xRight - $gap / 2;
 
         // LEFT SIDE
         $this->SetXY($xLeft, $y);
@@ -272,18 +266,20 @@ $this->SetFont('Helvetica', '', 11);
 
         $yLeftEnd = $this->GetY();
 
-        // RIGHT SIDE - Signature & QR
-        $yRight = $sepYStart;
-        $this->SetXY($xRight, $yRight);
+        // Signature & QR (left aligned, below the note). Right side left empty.
+        $xSig = $xLeft;
+        $sigW = $rightW;
+        $yRight = $yLeftEnd + 8;
+        $this->SetXY($xSig, $yRight);
         $this->SetFont('Helvetica', '', 9);
         $this->SetTextColor(51, 51, 51);
-        $this->Cell($rightW, 5, 'Hormat Kami,', 0, 1, 'C');
+        $this->Cell($sigW, 5, 'Hormat Kami,', 0, 1, 'L');
 
         $supplierName = $this->supplier?->full_name ?? $this->supplier?->supplier_name ?? 'Supplier';
-        $this->SetXY($xRight, $this->GetY() + 1);
+        $this->SetXY($xSig, $this->GetY() + 1);
         $this->SetFont('Helvetica', 'B', 10);
         $this->SetTextColor(17, 17, 17);
-        $this->Cell($rightW, 5, $supplierName, 0, 1, 'C');
+        $this->Cell($sigW, 5, $supplierName, 0, 1, 'L');
 
         // QR Code only if TTD enabled, else reserve same space
         if ($this->ttd) {
@@ -292,36 +288,32 @@ $this->SetFont('Helvetica', '', 11);
             $qrPath = qr_generate_temp_file($verifyUrl, ['size' => 200, 'ecc' => 'M', 'margin' => 5]);
             
             if ($qrPath && file_exists($qrPath)) {
-                $qrX = $xRight + ($rightW - 32) / 2;
-                $this->Image($qrPath, $qrX, $this->GetY() + 4, 32, 32);
-                $this->SetY($this->GetY() + 40);
+                $this->Image($qrPath, $xSig, $this->GetY() + 4, 24, 24);
+                $this->SetY($this->GetY() + 32);
                 @unlink($qrPath);
             } else {
-                $this->SetY($this->GetY() + 40); // Reserve space
+                $this->SetY($this->GetY() + 32); // Reserve space
             }
         } else {
-            $this->SetY($this->GetY() + 40); // Reserve same space when TTD disabled
+            $this->SetY($this->GetY() + 32); // Reserve same space when TTD disabled
         }
 
         // Verify code (always show)
-        $this->SetXY($xRight, $this->GetY() + 1);
+        $this->SetXY($xSig, $this->GetY() + 1);
         $this->SetFont('Helvetica', '', 6.5);
         $this->SetTextColor(107, 125, 143);
-        $this->MultiCell($rightW, 3.5, $this->receipt->verify_code, 0, 'C');
+        $this->MultiCell($sigW, 3.5, $this->receipt->verify_code, 0, 'L');
 
         // Signed by
-        $this->SetXY($xRight, $this->GetY() + 1);
+        $this->SetXY($xSig, $this->GetY() + 1);
         $this->SetFont('Helvetica', 'U', 9.5);
         $this->SetTextColor(51, 51, 51);
-        $this->Cell($rightW, 5, $this->receipt->signed_by ?? '-', 0, 1, 'C');
+        $this->Cell($sigW, 5, $this->receipt->signed_by ?? '-', 0, 1, 'L');
 
         $yRightEnd = $this->GetY();
 
-        // Draw vertical separator line
+        // Vertical separator is no longer needed (right side is empty)
         $yEnd = max($yLeftEnd, $yRightEnd);
-        $this->SetDrawColor(187, 187, 187);
-        $this->SetLineWidth(0.5);
-        $this->Line($sepX, $sepYStart, $sepX, $yEnd + 5);
 
         return $yEnd;
     }
