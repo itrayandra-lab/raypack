@@ -241,6 +241,41 @@
                         </div>
                     </div>
 
+                    <hr>
+                    <h5 class="mb-3"><i class="fa fa-pencil-square-o"></i> <strong>Penandatangan</strong></h5>
+
+                    @php
+                        $roles = [
+                            'prepared'     => 'Disusun Oleh',
+                            'reviewed'     => 'Diperiksa Oleh',
+                            'acknowledged' => 'Diketahui Oleh',
+                        ];
+                    @endphp
+
+                    <div class="row">
+                        @foreach($roles as $role => $label)
+                            @php
+                                $sid = old("signoffs.$role.employee_id", $defaultSigners[$role] ?? null);
+                                $sname = $sid ? optional(\App\Models\Employee::find($sid))->name : null;
+                                $stitle = old("signoffs.$role.title", \App\Models\StabilitySignoff::TITLES[$role]);
+                            @endphp
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="{{ $role }}_employee_id">{{ $label }}</label>
+                                    <select id="{{ $role }}_employee_id" name="signoffs[{{ $role }}][employee_id]" class="form-control signer-select" style="width:100%;">
+                                        @if($sid)
+                                            <option value="{{ $sid }}" selected>{{ $sname }}</option>
+                                        @endif
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="{{ $role }}_title">Jabatan</label>
+                                    <input type="text" id="{{ $role }}_title" name="signoffs[{{ $role }}][title]" class="form-control" value="{{ $stitle }}">
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
                     <div class="form-group mt-3">
                         <button type="submit" id="btnSubmit" class="btn btn-primary">
                             <i class="fa fa-save"></i> Simpan Stability Test
@@ -291,6 +326,29 @@ $(document).ready(function() {
         placeholder: '-- Pilih Formulasi --',
         minimumInputLength: 1,
         allowClear: true,
+        width: '100%',
+    });
+
+    $('.signer-select').select2({
+        ajax: {
+            url: '{{ route("stability-headers.search-employees") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return { q: params.term, page: params.page || 1 };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results,
+                    pagination: { more: data.pagination.more },
+                };
+            },
+            cache: true
+        },
+        placeholder: '-- Cari Karyawan --',
+        minimumInputLength: 0,
+        allowClear: true,
+        tags: true,
         width: '100%',
     });
 

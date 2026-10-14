@@ -559,6 +559,52 @@
                                     </div>
                                 </div>
 
+                            @elseif($isValid && $type === 'stability' && $stabilitySignoff)
+                                @php
+                                    $stRoleLabel = ['prepared' => 'Disusun Oleh', 'reviewed' => 'Diperiksa Oleh', 'acknowledged' => 'Diketahui Oleh'][$stabilitySignoff->role] ?? $stabilitySignoff->role;
+                                    $stHeader = $stabilitySignoff->header;
+                                @endphp
+                                <div class="document-wrap">
+                                    <div class="doc-header">
+                                        <div class="doc-logo">
+                                            <img src="/assets/logo.png" alt="Logo">
+                                        </div>
+                                        <div class="doc-left">
+                                            <p class="company-name">Lunaray Beauty Factory</p>
+                                            <p class="company-addr">Nanjung Industrial Park, Jl. Terusan Nanjung Kav.9, Sukabirus, Kec. Margaasih, Kabupaten Bandung, Jawa Barat 40217</p>
+                                            <p class="company-telp">Telp. 0822-8959-4567 / (022) 86691991</p>
+                                            <p class="company-url">www.lunaray.id</p>
+                                        </div>
+                                        <div class="doc-right">
+                                            <p class="doc-title-main">VERIFIKASI DATA UJI STABILITAS</p>
+                                        </div>
+                                    </div>
+                                    <hr class="doc-divider">
+
+                                    <div class="doc-ref-code">Kode: <strong>{{ $stabilitySignoff->verification_code }}</strong></div>
+
+                                    <table class="doc-table">
+                                        <tr><td class="label-cell">No. Data</td><td class="colon-cell">:</td><td class="value-cell"><strong>{{ $stHeader->data_no ?? '-' }}</strong></td></tr>
+                                        <tr><td class="label-cell">No. Formulasi</td><td class="colon-cell">:</td><td class="value-cell">{{ $stHeader->formula->formula_no ?? '-' }}</td></tr>
+                                        <tr><td class="label-cell">Nama Produk</td><td class="colon-cell">:</td><td class="value-cell">{{ $stHeader->formula->product_name ?? '-' }}</td></tr>
+                                        <tr><td class="label-cell">Role</td><td class="colon-cell">:</td><td class="value-cell"><span class="label label-info badge-custom">{{ $stRoleLabel }}</span></td></tr>
+                                        <tr><td class="label-cell">Ditandatangani Oleh</td><td class="colon-cell">:</td><td class="value-cell"><strong>{{ $stabilitySignoff->displayName() }}</strong></td></tr>
+                                        @if($stabilitySignoff->title)<tr><td class="label-cell">Jabatan</td><td class="colon-cell">:</td><td class="value-cell">{{ $stabilitySignoff->title }}</td></tr>@endif
+                                        <tr><td class="label-cell">Tanggal &amp; Waktu</td><td class="colon-cell">:</td><td class="value-cell">{{ $stabilitySignoff->signed_at ? $stabilitySignoff->signed_at->format('d F Y, H:i:s') : '-' }} WIB</td></tr>
+                                        <tr><td class="label-cell">Status</td><td class="colon-cell">:</td><td class="value-cell"><span class="label label-success badge-custom"><i class="fa fa-check"></i> Approved</span></td></tr>
+                                        @if($stabilitySignoff->note)<tr><td class="label-cell">Catatan</td><td class="colon-cell">:</td><td class="value-cell">{{ $stabilitySignoff->note }}</td></tr>@endif
+                                    </table>
+
+                                    <div class="doc-footer-note">
+                                        Tanda tangan digital ini tercatat dalam sistem pada {{ $stabilitySignoff->updated_at->format('d F Y, H:i:s') }} WIB
+                                    </div>
+                                    <div style="text-align:right;margin-top:10px;">
+                                        <a href="{{ route('verification.print', $stabilitySignoff->verification_code) }}" target="_blank" class="btn btn-default btn-sm">
+                                            <i class="fa fa-print"></i> Print PDF
+                                        </a>
+                                    </div>
+                                </div>
+
                             @else
                                 <div class="document-wrap">
                                     <div class="doc-invalid">

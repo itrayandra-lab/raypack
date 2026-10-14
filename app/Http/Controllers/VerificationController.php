@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\PoSignoff;
 use App\Models\ProductApprovalSignoff;
 use App\Models\Receipt;
+use App\Models\StabilitySignoff;
 use Codedge\Fpdf\Facades\Fpdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -21,6 +22,7 @@ class VerificationController extends Controller
         $invoice     = null;
         $sjSignoff   = null;
         $receipt     = null;
+        $stabilitySignoff = null;
         $isValid     = false;
         $type        = null;
 
@@ -67,6 +69,16 @@ class VerificationController extends Controller
                             if ($receipt && $receipt->signed_at) {
                                 $isValid = true;
                                 $type    = 'receipt';
+                            } else {
+                                $stabilitySignoff = StabilitySignoff::where('verification_code', $verificationCode)
+                                    ->where('sign_status', 'approved')
+                                    ->with(['header.formula', 'employee'])
+                                    ->first();
+
+                                if ($stabilitySignoff) {
+                                    $isValid = true;
+                                    $type    = 'stability';
+                                }
                             }
                         }
                     }
@@ -74,7 +86,7 @@ class VerificationController extends Controller
             }
         }
 
-        return view('verification.index', compact('verificationCode', 'signoff', 'poSignoff', 'invoice', 'sjSignoff', 'receipt', 'isValid', 'type'));
+        return view('verification.index', compact('verificationCode', 'signoff', 'poSignoff', 'invoice', 'sjSignoff', 'receipt', 'stabilitySignoff', 'isValid', 'type'));
     }
 
     public function printPdf(Request $request, $code = null)
@@ -85,6 +97,7 @@ class VerificationController extends Controller
         $invoice   = null;
         $sjSignoff = null;
         $receipt   = null;
+        $stabilitySignoff = null;
         $isValid   = false;
         $type      = null;
 
@@ -131,6 +144,16 @@ class VerificationController extends Controller
                             if ($receipt && $receipt->signed_at) {
                                 $isValid = true;
                                 $type    = 'receipt';
+                            } else {
+                                $stabilitySignoff = StabilitySignoff::where('verification_code', $verificationCode)
+                                    ->where('sign_status', 'approved')
+                                    ->with(['header.formula', 'employee'])
+                                    ->first();
+
+                                if ($stabilitySignoff) {
+                                    $isValid = true;
+                                    $type    = 'stability';
+                                }
                             }
                         }
                     }
@@ -182,6 +205,7 @@ class VerificationController extends Controller
             'invoice'          => 'VERIFIKASI INVOICE',
             'surat_jalan'      => 'VERIFIKASI SURAT JALAN',
             'receipt'          => 'VERIFIKASI KWITANSI',
+            'stability'        => 'VERIFIKASI DATA UJI STABILITAS',
             default            => 'VERIFIKASI'
         };
 
@@ -199,7 +223,7 @@ class VerificationController extends Controller
         Fpdf::Ln(4);
 
         // Kode
-        $code = $type === 'invoice' ? $invoice->sign_token : ($signoff?->verification_code ?? $poSignoff?->verification_code ?? $sjSignoff?->verification_code ?? $receipt?->verify_code);
+        $code = $type === 'invoice' ? $invoice->sign_token : ($signoff?->verification_code ?? $poSignoff?->verification_code ?? $sjSignoff?->verification_code ?? $receipt?->verify_code ?? $stabilitySignoff?->verification_code);
         Fpdf::SetFont('Arial', '', 8);
         Fpdf::Cell(0, 4, 'Kode: ' . $code, 0, 1, 'R');
         Fpdf::Ln(10);
@@ -260,6 +284,21 @@ class VerificationController extends Controller
             $rows[] = ['Ditandatangani Oleh', $receipt->signed_by ?? '-'];
             $rows[] = ['Tanggal & Waktu', $receipt->signed_at?->format('d F Y, H:i:s') . ' WIB' ?? '-'];
             $rows[] = ['Status', 'Ditandatangani'];
+        } elseif ($type === 'stability' && $stabilitySignoff) {
+            $stHeader = $stabilitySignoff->header;
+            $roleLabel = match($stabilitySignoff->role) {
+                'prepared' => 'Disusun Oleh', 'reviewed' => 'Diperiksa Oleh',
+                'acknowledged' => 'Diketahui Oleh', default => $stabilitySignoff->role,
+            };
+            $rows[] = ['No. Data', $stHeader->data_no ?? '-'];
+            $rows[] = ['No. Formulasi', $stHeader->formula->formula_no ?? '-'];
+            $rows[] = ['Nama Produk', $stHeader->formula->product_name ?? '-'];
+            $rows[] = ['Role', $roleLabel];
+            $rows[] = ['Ditandatangani Oleh', $stabilitySignoff->displayName()];
+            if ($stabilitySignoff->title) $rows[] = ['Jabatan', $stabilitySignoff->title];
+            $rows[] = ['Tanggal & Waktu', ($stabilitySignoff->signed_at?->format('d F Y, H:i:s') ?? '-') . ' WIB'];
+            $rows[] = ['Status', 'Approved'];
+            if ($stabilitySignoff->note) $rows[] = ['Catatan', $stabilitySignoff->note];
         }
 
         // Draw table without borders, colons aligned
@@ -344,6 +383,11 @@ class VerificationController extends Controller
             $signerName = $poSignoff->signedBy->name;
             $signerRole = ucfirst($poSignoff->role);
             $signatureDate = $poSignoff->signed_at;
+        } elseif ($type === 'stability' && $stabilitySignoff && $stabilitySignoff->employee && $stabilitySignoff->employee->signature) {
+            $signatureUrl = Storage::disk('public')->path(str_replace('storage/', '', $stabilitySignoff->employee->signature));
+            $signerName = $stabilitySignoff->employee->name;
+            $signerRole = $stabilitySignoff->title;
+            $signatureDate = $stabilitySignoff->signed_at;
         }
 
         if ($signatureUrl && file_exists($signatureUrl)) {

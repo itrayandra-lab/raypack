@@ -1295,6 +1295,7 @@ class ProduksiController extends Controller
     {
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
         $search = $request->input('search');
+        $bookingPct = (int) $request->input('booking_pct', 20); // default 20%
 
         $query = PpicMaterialCheck::with([
             'purchaseOrder',
@@ -1345,7 +1346,7 @@ class ProduksiController extends Controller
             ->groupBy('check_id')
             ->pluck('total_qty', 'check_id');
 
-        $mapped = $allChecks->filter(function ($c) use ($unlimitedMasterIds, $pivotSums) {
+        $mapped = $allChecks->filter(function ($c) use ($unlimitedMasterIds, $pivotSums, $bookingPct) {
             $oldProduced = (float) $c->productions->sum('qty_production');
             $pivotProduced = (float) ($pivotSums[$c->id] ?? 0);
             $remaining = (float) $c->qty_produksi - $oldProduced - $pivotProduced;
@@ -1364,8 +1365,8 @@ class ProduksiController extends Controller
             $pct = $cukupCount / $totalIngredients;
 
             // Sembunyikan check yang sudah habis/selesai diproduksi (sisa 0).
-            // Hanya tampilkan check yang belum diproduksi dengan booking bahan >= 20%.
-            return $remaining > 0 && $pct >= 0.2;
+            // Hanya tampilkan check yang belum diproduksi dengan booking bahan >= threshold.
+            return $remaining > 0 && $pct >= ($bookingPct / 100);
         })->map(function ($c) use ($unlimitedMasterIds, $pivotSums) {
             $oldProduced = (float) $c->productions->sum('qty_production');
             $pivotProduced = (float) ($pivotSums[$c->id] ?? 0);
