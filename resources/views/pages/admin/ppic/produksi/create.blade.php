@@ -150,16 +150,17 @@
             </div>
             <div class="modal-body">
                 <div class="row" style="margin-bottom:10px;">
-                    <div class="col-md-8">
-                        <div class="form-group" style="position:relative;">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label style="font-weight:600;font-size:12px;">Cari PO / Produk / Formula</label>
                             <input type="text" id="modal-search" class="form-control" placeholder="Cari PO, produk, atau formula...">
                             <span id="modal-search-spinner" style="display:none;position:absolute;right:10px;top:8px;color:#999;"><i class="fa fa-spinner fa-pulse"></i></span>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <div class="form-group">
-                            <label style="font-weight:600;font-size:12px;">Filter Booking Bahan</label>
-                            <select id="filter-booking-pct" class="form-control input-sm">
+                            <label style="font-weight:600;font-size:12px;">Filter Kesiapan Produksi</label>
+                            <select id="filter-booking-pct" class="form-control">
                                 <option value="0">0% (Semua)</option>
                                 <option value="10">10%</option>
                                 <option value="20" selected>20% (Default)</option>

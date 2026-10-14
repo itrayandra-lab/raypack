@@ -1346,7 +1346,7 @@ class ProduksiController extends Controller
             ->groupBy('check_id')
             ->pluck('total_qty', 'check_id');
 
-        $mapped = $allChecks->filter(function ($c) use ($unlimitedMasterIds, $pivotSums) {
+        $mapped = $allChecks->filter(function ($c) use ($unlimitedMasterIds, $pivotSums, $bookingPct) {
             $oldProduced = (float) $c->productions->sum('qty_production');
             $pivotProduced = (float) ($pivotSums[$c->id] ?? 0);
             $remaining = (float) $c->qty_produksi - $oldProduced - $pivotProduced;
