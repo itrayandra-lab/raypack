@@ -467,6 +467,37 @@ class SekunderLabelController extends Controller
         return response()->json(['success' => true, 'message' => count($boxes) . ' label dus berhasil dikirim ke Gudang Produk Jadi.']);
     }
 
+    /**
+     * Hapus seluruh label dus satu batch. Hanya boleh jika semua dus
+     * masih Draft (yang sudah dikirim/diterima/dikeluarkan dikunci).
+     */
+    public function destroy($itemId)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $item = ProductionItem::with('sekunderJob')->findOrFail($itemId);
+        $sekunder = $item->sekunderJob;
+        abort_if(!$sekunder, 404, 'Belum ada label untuk batch ini.');
+
+        try {
+            $deleted = DB::transaction(function () use ($sekunder) {
+                $sent = SekunderBox::where('sekunder_job_id', $sekunder->id)
+                    ->where('status_gudang', '!=', 'draft')
+                    ->count();
+                if ($sent > 0) {
+                    throw new \Exception("Tidak bisa dihapus: {$sent} dus sudah dikirim ke gudang. Penghapusan hanya untuk label yang masih Draft.");
+                }
+
+                return SekunderBox::where('sekunder_job_id', $sekunder->id)->delete();
+            });
+
+            return redirect()->route('ppic.sekunder-label.index')
+                ->with('success', "Label batch {$item->batch_no} berhasil dihapus ({$deleted} dus).");
+        } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
     public function print(Request $request, $itemId)
     {
         $boxIds = $request->input('box_ids', []);

@@ -31,7 +31,12 @@ class ScanController extends Controller
             'productionItem.production.uom',
             'sekunderJob',
             'creator',
-        ])->where('uuid', $uuid)->firstOrFail();
+        ])->where('uuid', $uuid)->first();
+
+        // QR tidak valid / dus tidak ditemukan → halaman publik yang jelas (bukan 404 polos).
+        if (!$box) {
+            return response()->view('pages.admin.ppic.scan.public_invalid', compact('uuid'), 404);
+        }
 
         $user = auth()->user();
 

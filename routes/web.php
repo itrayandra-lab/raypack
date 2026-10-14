@@ -160,6 +160,10 @@ Route::get('/s/stab/{token}',         [StabilityShareController::class, 'show'])
 Route::post('/s/stab/{token}/upload', [StabilityShareController::class, 'upload'])->name('public.stability.share.upload')->middleware('throttle:20,1');
 Route::post('/s/stab/{token}/compress', [StabilityShareController::class, 'compress'])->name('public.stability.share.compress')->middleware('throttle:40,1');
 
+# Public Dus Sekunder: scan QR label dus tanpa login (1 URL untuk internal & eksternal).
+# Login → detail + aksi role; tanpa login → halaman verifikasi publik (live dari ERP).
+Route::get('/s/dus/{uuid}', [\App\Http\Controllers\Admin\Ppic\ScanController::class, 'showByUuid'])->name('public.dus.show');
+
 # Language Switcher
 Route::get('/language/{locale}', [LanguageController::class , 'switch'])->name('language.switch');
 
@@ -1469,6 +1473,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/kirim', 'kirim')->name('kirim')->middleware('permission:ppic.produksi.update');
             Route::get('/{item}/edit', 'edit')->name('edit');
             Route::put('/{item}', 'update')->name('update')->middleware('permission:ppic.produksi.update');
+            Route::delete('/{item}', 'destroy')->name('destroy')->middleware('permission:ppic.produksi.update');
             Route::get('/{item}', 'show')->name('show');
             Route::get('/{item}/print-label', 'print')->name('print-label');
         });

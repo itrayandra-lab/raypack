@@ -136,18 +136,18 @@
 <body>
 @php
     $statusQcMap = [
-        'check_qc'  => ['label' => 'Check QC',     'class' => 'badge-qc-check',    'icon' => 'fa-clock'],
-        'qc_pass'   => ['label' => 'QC Release',    'class' => 'badge-qc-pass',     'icon' => 'fa-check-circle'],
-        'qc_fail'   => ['label' => 'Ditolak',       'class' => 'badge-qc-fail',     'icon' => 'fa-times-circle'],
-        'karantina' => ['label' => 'Karantina',     'class' => 'badge-karantina',   'icon' => 'fa-triangle-exclamation'],
+        'check_qc'  => ['label' => 'Menunggu Verifikasi', 'class' => 'badge-qc-check', 'icon' => 'fa-clock'],
+        'qc_pass'   => ['label' => 'Terverifikasi QC',    'class' => 'badge-qc-pass',  'icon' => 'fa-check-circle'],
+        'qc_fail'   => ['label' => 'Ditolak',             'class' => 'badge-qc-fail',  'icon' => 'fa-times-circle'],
+        'karantina' => ['label' => 'Ditahan / Karantina', 'class' => 'badge-karantina','icon' => 'fa-triangle-exclamation'],
     ];
     $statusGudangMap = [
-        'draft'       => ['label' => 'Draft',        'class' => 'badge-draft',       'icon' => 'fa-file-circle'],
-        'dikirim'     => ['label' => 'Dikirim',      'class' => 'badge-dikirim',     'icon' => 'fa-truck'],
-        'diterima'    => ['label' => 'Diterima',     'class' => 'badge-diterima',    'icon' => 'fa-box-check'],
-        'dikeluarkan' => ['label' => 'Dikeluarkan',  'class' => 'badge-dikeluarkan', 'icon' => 'fa-sign-out'],
+        'draft'       => ['label' => 'Menunggu Pengiriman', 'class' => 'badge-draft',       'icon' => 'fa-file-circle'],
+        'dikirim'     => ['label' => 'Dikirim',             'class' => 'badge-dikirim',     'icon' => 'fa-truck'],
+        'diterima'    => ['label' => 'Diterima Gudang',     'class' => 'badge-diterima',    'icon' => 'fa-box-check'],
+        'dikeluarkan' => ['label' => 'Dikeluarkan',         'class' => 'badge-dikeluarkan', 'icon' => 'fa-sign-out'],
     ];
-    $sql = $statusQcMap[$box->status_qc] ?? ['label' => '-', 'class' => 'badge-draft', 'icon' => 'fa-question'];
+    $sql = $statusQcMap[$box->status_qc] ?? ['label' => 'Menunggu Verifikasi', 'class' => 'badge-qc-check', 'icon' => 'fa-clock'];
     $sgl = $statusGudangMap[$box->status_gudang] ?? ['label' => '-', 'class' => 'badge-draft', 'icon' => 'fa-question'];
 @endphp
 <div class="card">
@@ -190,6 +190,9 @@
 
             <span class="info-label">Expired</span>
             <span class="info-value">{{ $expStr }}</span>
+
+            <span class="info-label">ID Verifikasi</span>
+            <span class="info-value" style="font-family:monospace;font-size:12px;">{{ $box->uuid }}</span>
         </div>
 
         <div class="divider"></div>
@@ -199,13 +202,19 @@
             <span class="badge {{ $sgl['class'] }}"><i class="fa-solid {{ $sgl['icon'] }}"></i> {{ $sgl['label'] }}</span>
         </div>
 
-        @if($box->keterangan)
         <div class="divider"></div>
-        <div class="keterangan">
-            <i class="fa-solid fa-note-sticky" style="margin-right:6px;color:#2c3e50;"></i>
-            {{ $box->keterangan }}
+
+        {{-- Status live dari ERP (bukan salinan label). --}}
+        <div style="font-size:12px;color:#6b7280;">
+            <i class="fa-solid fa-rotate" style="margin-right:6px;"></i>
+            Pembaruan terakhir: {{ $box->updated_at ? $box->updated_at->format('d/m/Y H:i') : '-' }}
         </div>
-        @endif
+
+        {{-- Catatan internal (QC/gudang/petugas) sengaja tidak ditampilkan ke publik. --}}
+
+        <div class="login-prompt">
+            <a href="{{ route('login') }}" style="font-size:13px;color:#2c3e50;">Login ERP untuk tindakan gudang / QC</a>
+        </div>
 
         <div class="footer-note">
             ERP Lunaray &copy; {{ date('Y') }}

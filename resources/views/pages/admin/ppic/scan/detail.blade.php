@@ -137,7 +137,7 @@ $(document).ready(function () {
         }).then(function (result) {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: '{{ url("scan") }}/' + uuid + '/qc',
+                    url: '{{ route('ppic.scan.qc', $box->uuid) }}',
                     method: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',
@@ -171,7 +171,7 @@ $(document).ready(function () {
         }).then(function (result) {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: '{{ url("scan") }}/' + uuid + '/gudang/terima',
+                    url: '{{ route('ppic.scan.gudang.terima', $box->uuid) }}',
                     method: 'POST',
                     data: { _token: '{{ csrf_token() }}' },
                     dataType: 'json',
@@ -209,7 +209,7 @@ $(document).ready(function () {
         }).then(function (result) {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: '{{ url("scan") }}/' + uuid + '/gudang/keluarkan',
+                    url: '{{ route('ppic.scan.gudang.keluarkan', $box->uuid) }}',
                     method: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',
