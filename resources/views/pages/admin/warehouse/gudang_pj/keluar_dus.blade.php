@@ -86,6 +86,12 @@
                     <div id="dus-result-empty" class="text-muted" style="font-size:13px;padding:8px 0;">
                         Masukkan no dus untuk menampilkan daftar dus yang tersedia.
                     </div>
+                    <div class="alert alert-info" id="dus-repack-hint" style="margin-bottom:10px;display:none;">
+                        <i class="fa fa-info-circle"></i>
+                        Qty keluar boleh <b>sebagian</b> dari isi dus. Jika qty keluar lebih kecil dari sisa dus,
+                        sistem otomatis membuat <b>Dus Baru (repacking)</b> sebesar qty yang keluar,
+                        sedangkan sisa qty tetap tersimpan di dus lama.
+                    </div>
                     <div id="dus-result-table" style="display:none;">
                         <table class="table table-bordered table-striped">
                             <thead>
@@ -94,6 +100,7 @@
                                     <th>ID Dus</th>
                                     <th style="width:150px;">Qty Tersedia (pcs)</th>
                                     <th style="width:180px;">Qty Keluar</th>
+                                    <th style="width:220px;">Keterangan</th>
                                 </tr>
                             </thead>
                             <tbody id="dus-result-tbody"></tbody>
@@ -151,6 +158,7 @@ $(document).ready(function () {
     function resetDusResult() {
         $('#dus-result-empty').show();
         $('#dus-result-empty').text('Masukkan no dus untuk menampilkan daftar dus yang tersedia.');
+        $('#dus-repack-hint').hide();
         $('#dus-result-table').hide();
         $('#dus-result-tbody').empty();
         $('#dus-total-qty').text('0');
@@ -209,13 +217,32 @@ $(document).ready(function () {
             tr += '<td>';
             tr += '<input type="number" class="form-control input-sm dus-qty-input" data-box-id="' + box.id + '" data-max="' + box.qty_sisa + '" value="' + box.qty_sisa + '" min="0" max="' + box.qty_sisa + '" step="0.001">';
             tr += '</td>';
+            tr += '<td><span class="dus-repack-info label"></span></td>';
             tr += '</tr>';
             $tbody.append(tr);
         });
 
         $('#dus-result-empty').hide();
+        $('#dus-repack-hint').show();
         $('#dus-result-table').show();
+        refreshRepackInfo();
         updateDusTotal();
+    }
+
+    function refreshRepackInfo() {
+        $('.dus-qty-input').each(function () {
+            var $this = $(this);
+            var max = parseFloat($this.data('max'));
+            var v = parseFloat($this.val());
+            var $info = $this.closest('tr').find('.dus-repack-info');
+            if (isNaN(v) || v <= 0) {
+                $info.removeClass('label-success label-warning').addClass('label-default').text('Tidak keluar');
+            } else if (v < max - 0.005) {
+                $info.removeClass('label-default label-success').addClass('label-warning').text('Dus baru (repacking), sisa ' + fmtNum(max - v) + ' di dus lama');
+            } else {
+                $info.removeClass('label-default label-warning').addClass('label-success').text('Dus habis');
+            }
+        });
     }
 
     function updateDusTotal() {
@@ -271,6 +298,7 @@ $(document).ready(function () {
         if (!isNaN(v) && v > max) {
             $this.val(max);
         }
+        refreshRepackInfo();
         updateDusTotal();
     });
 

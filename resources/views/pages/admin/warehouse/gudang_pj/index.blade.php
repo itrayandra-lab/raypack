@@ -143,15 +143,23 @@
                                         <ul class="dropdown-menu dropdown-menu-right">
                                             <li><a href="{{ route('warehouse.gudang-pj.show', $stock) }}"><i class="fa fa-eye"></i> Detail</a></li>
                                             <li><a href="{{ route('warehouse.gudang-pj.edit', $stock) }}"><i class="fa fa-edit"></i> Edit</a></li>
-                                            @if($canRelease && $stock->qty_available > 0 && !$isExpired)
                                             <li class="divider"></li>
+                                            <li>
+                                                <a href="#" onclick="event.preventDefault(); if(confirm('Yakin hapus batch {{ $stock->batch_number }}? Data dihapus sementara (soft delete) dan riwayat tetap tersimpan.')){ document.getElementById('delete-pj-{{ $stock->id }}').submit(); }">
+                                                    <i class="fa fa-trash text-danger"></i> <span class="text-danger">Hapus</span>
+                                                </a>
+                                                <form id="delete-pj-{{ $stock->id }}" action="{{ route('warehouse.gudang-pj.destroy', $stock) }}" method="POST" style="display:none;">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                </form>
+                                            </li>
                                             @if($stock->item_type === 'FinishGoodItem')
+                                            <li class="divider"></li>
                                             <li>
                                                 <a href="{{ route('warehouse.gudang-pj.keluar-dus.page', $stock) }}">
-                                                    <i class="fa fa-cube"></i> Pengeluaran Manual
+                                                    <i class="fa fa-sign-out"></i> Pengeluaran
                                                 </a>
                                             </li>
-                                            @endif
                                             @endif
                                         </ul>
                                     </div>

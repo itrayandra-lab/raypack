@@ -107,12 +107,18 @@ class Stock extends Model
 
     /**
      * Status QC yang ditampilkan.
-     * Untuk produk jadi (ProductionItem), diambil dari hasil QC sekunder:
+     * - FinishGoodItem (Gudang Produk Jadi): langsung dari sekunder ke gudang
+     *   tanpa pengecekan QC gudang, sehingga selalu Release.
+     * - ProductionItem (Gudang Ruahan): diambil dari hasil QC sekunder:
      *   diluluskan => Release, dikarantina => Karantina, ditolak => Tolak, tanpa QC => Check QC.
-     * Untuk jenis lain, pakai kolom status_qc.
+     * - Untuk jenis lain, pakai kolom status_qc.
      */
     public function getQcStatusDisplayAttribute(): string
     {
+        if ($this->item_type === 'FinishGoodItem') {
+            return 'Release';
+        }
+
         if (!$this->isProdukJadi()) {
             return $this->status_qc ?? 'Check QC';
         }

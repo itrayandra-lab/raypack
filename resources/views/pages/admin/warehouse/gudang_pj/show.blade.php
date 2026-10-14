@@ -4,6 +4,13 @@
 <div class="row">
     <div class="col-md-12">
 
+        @if(session('success'))
+            <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="alert alert-danger">{{ session('error') }}</div>
+        @endif
+
         {{-- Info Stok --}}
         <div class="panel panel-primary">
             <div class="panel-heading">
@@ -253,6 +260,22 @@
             <a href="{{ route('warehouse.gudang-pj.index') }}" class="btn btn-default">
                 <i class="fa fa-arrow-left"></i> Kembali
             </a>
+            <a href="{{ route('warehouse.gudang-pj.edit', $stock) }}" class="btn btn-warning">
+                <i class="fa fa-edit"></i> Edit
+            </a>
+            @if($stock->item_type === 'FinishGoodItem')
+            <a href="{{ route('warehouse.gudang-pj.keluar-dus.page', $stock) }}" class="btn btn-primary">
+                <i class="fa fa-sign-out"></i> Pengeluaran
+            </a>
+            @endif
+            <form action="{{ route('warehouse.gudang-pj.destroy', $stock) }}" method="POST" style="display:inline;"
+                  onsubmit="return confirm('Yakin hapus batch {{ $stock->batch_number }}? Data hanya dihapus sementara (soft delete).')">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-danger">
+                    <i class="fa fa-trash"></i> Hapus
+                </button>
+            </form>
         </div>
 
     </div>
