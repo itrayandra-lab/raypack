@@ -57,11 +57,10 @@
                                 <tr>
                                     <th width="5%">No</th>
                                     <th width="18%">Formulasi</th>
-                                    <th width="13%">Request</th>
-                                    <th width="10%">Data No</th>
+                                    <th width="15%">Request / Data No</th>
                                     <th width="10%">Tanggal Develop</th>
-                                    <th width="10%">Hari</th>
-                                    <th width="10%">Minggu Saat Ini</th>
+                                    <th width="10%">Minggu Terakhir</th>
+                                    <th width="14%">Jadwal Selanjutnya</th>
                                     <th width="13%">Overall Status</th>
                                     @if (auth()->user()->can('edit stability headers') || auth()->user()->can('delete stability headers'))
                                         <th width="12%">Action</th>
@@ -82,7 +81,8 @@
             @if (auth()->user()->can('view stability headers'))
                 const table = $('#stability-headers-table').DataTable({
                     processing: true,
-                    serverSide: false,
+                    serverSide: true,
+                    searchDelay: 400,
                     ajax: {
                         url: "{{ route('stability-headers.index') }}",
                         error: function(xhr, error, code) {
@@ -102,33 +102,39 @@
                         },
                         {
                             data: 'formula_info',
-                            name: 'formula.formula_no'
+                            name: 'formula_info',
+                            orderable: false,
+                            searchable: false
                         },
                         {
                             data: 'request_info',
-                            name: 'request.no_request'
-                        },
-                        {
-                            data: 'data_no',
-                            name: 'data_no'
+                            name: 'request_info',
+                            orderable: false,
+                            searchable: false
                         },
                         {
                             data: 'dev_date_display',
-                            name: 'dev_date'
-                        },
-                        {
-                            data: 'day',
-                            name: 'day'
+                            name: 'dev_date',
+                            orderable: true,
+                            searchable: false
                         },
                         {
                             data: 'current_week_display',
                             name: 'current_week_display',
-                            orderable: false
+                            orderable: false,
+                            searchable: false
+                        },
+                        {
+                            data: 'next_schedule_display',
+                            name: 'next_schedule_display',
+                            orderable: false,
+                            searchable: false
                         },
                         {
                             data: 'overall_status_display',
                             name: 'overall_status',
-                            orderable: false
+                            orderable: true,
+                            searchable: false
                         }
                         @if (auth()->user()->can('edit stability headers') || auth()->user()->can('delete stability headers'))
                             , {

@@ -70,7 +70,7 @@
                                 <th>Data No</th>
                                 <td>{{ $header->data_no ?: '-' }}</td>
                                 <th>Tanggal Develop</th>
-                                <td>{{ $header->dev_date ? $header->dev_date->format('d/m/Y') : '-' }}</td>
+                                <td>{{ $header->dev_date ? $header->dev_date->translatedFormat('d M Y') : '-' }}</td>
                             </tr>
                             <tr>
                                 <th>Hari</th>
@@ -88,9 +88,9 @@
                             </tr>
                             <tr>
                                 <th>Tanggal Selesai</th>
-                                <td>{{ $header->completion_date ? $header->completion_date->format('d/m/Y') : '-' }}</td>
+                                <td>{{ $header->completion_date ? $header->completion_date->translatedFormat('d M Y') : '-' }}</td>
                                 <th>Dibuat Pada</th>
-                                <td>{{ $header->created_at ? $header->created_at->format('d/m/Y H:i') : '-' }}</td>
+                                <td>{{ $header->created_at ? $header->created_at->translatedFormat('d M Y H:i') : '-' }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -129,7 +129,7 @@
                                 @forelse($header->details as $d)
                                 <tr data-id="{{ $d->id }}">
                                     <td><span class="badge badge-primary">{{ $d->point_type ?: '-' }}</span></td>
-                                    <td>{{ $d->actual_date ? $d->actual_date->format('d/m/Y') : '-' }}</td>
+                                    <td>{{ $d->actual_date ? $d->actual_date->translatedFormat('d M Y') : '-' }}</td>
                                     <td>{{ $d->color ?: '-' }}</td>
                                     <td>{{ $d->odor ?: '-' }}</td>
                                     <td>{{ $d->texture ?: '-' }}</td>
@@ -175,12 +175,12 @@
                         <div>
                             <i class="fa fa-user-plus"></i> Dibuat oleh
                             <strong>{{ $header->creator ? $header->creator->name : '-' }}</strong>
-                            <span>&middot; {{ $header->created_at ? $header->created_at->format('d/m/Y H:i') : '-' }}</span>
+                            <span>&middot; {{ $header->created_at ? $header->created_at->translatedFormat('d M Y H:i') : '-' }}</span>
                         </div>
                         <div>
                             <i class="fa fa-user-edit"></i> Diubah oleh
                             <strong>{{ $header->updater ? $header->updater->name : '-' }}</strong>
-                            <span>&middot; {{ $header->updated_at ? $header->updated_at->format('d/m/Y H:i') : '-' }}</span>
+                            <span>&middot; {{ $header->updated_at ? $header->updated_at->translatedFormat('d M Y H:i') : '-' }}</span>
                         </div>
                     </div>
                    
@@ -213,7 +213,7 @@
                                 <label for="edit_point_type">Titik Stabtest</label>
                                 <select id="edit_point_type" name="point_type" class="form-control">
                                     <option value="">-- Pilih Titik Stabtest --</option>
-                                    @foreach(['1 minggu','2 minggu','4 minggu','6 minggu','8 minggu','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
+                                    @foreach(['1 minggu','2 minggu','3 minggu','4 minggu','5 minggu','6 minggu','7 minggu','8 minggu','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
                                     <option value="{{ $tp }}">{{ $tp }}</option>
                                     @endforeach
                                 </select>
@@ -330,7 +330,7 @@
                 <input type="hidden" name="stability_id" value="{{ $header->id }}">
                 <div class="modal-body">
                     <div class="well well-sm" style="margin-bottom:15px;">
-                        <small class="text-muted"><i class="fa fa-info-circle"></i> Tanggal observasi dihitung otomatis berdasarkan tanggal data terakhir (<strong>{{ $lastDetailDate ? \Carbon\Carbon::parse($lastDetailDate)->format('d/m/Y') : '-' }}</strong>) + jumlah hari dari titik stabtest yang dipilih.</small>
+                        <small class="text-muted"><i class="fa fa-info-circle"></i> Tanggal observasi dihitung otomatis berdasarkan tanggal data terakhir (<strong>{{ $lastDetailDate ? \Carbon\Carbon::parse($lastDetailDate)->translatedFormat('d M Y') : '-' }}</strong>) + jumlah hari dari titik stabtest yang dipilih.</small>
                     </div>
                     <div class="row">
                         <div class="col-md-4">
@@ -338,7 +338,7 @@
                                 <label for="add_point_type">Titik Stabtest <span class="text-danger">*</span></label>
                                 <select id="add_point_type" name="point_type" class="form-control" required>
                                     <option value="">-- Pilih Titik Stabtest --</option>
-                                    @foreach(['1 minggu','2 minggu','4 minggu','6 minggu','8 minggu','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
+                                    @foreach(['1 minggu','2 minggu','3 minggu','4 minggu','5 minggu','6 minggu','7 minggu','8 minggu','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
                                     <option value="{{ $tp }}">{{ $tp }}</option>
                                     @endforeach
                                 </select>
@@ -773,7 +773,7 @@
                 'size'      => $f->size,
                 'uploaded_name' => $f->uploaded_name
                     ?: ($f->uploadedBy ? $f->uploadedBy->name : null),
-                'uploaded_at' => $f->created_at ? $f->created_at->format('d/m/Y H:i') : null,
+                'uploaded_at' => $f->created_at ? $f->created_at->translatedFormat('d M Y H:i') : null,
             ];
         })->values()];
     })->all();
@@ -959,7 +959,7 @@ $(document).ready(function() {
     const lastDetailDate = '{{ $lastDetailDate }}';
     const devDate = '{{ $header->dev_date ? $header->dev_date->format("Y-m-d") : "" }}';
     const pointTypeDays = {
-        '1 minggu': 0, '2 minggu': 7, '4 minggu': 21, '6 minggu': 35, '8 minggu': 49,
+        '1 minggu': 0, '2 minggu': 7, '3 minggu': 14, '4 minggu': 21, '5 minggu': 28, '6 minggu': 35, '7 minggu': 42, '8 minggu': 49,
         '3 bulan': 77, '6 bulan': 161, '9 bulan': 245, '12 bulan': 329, '18 bulan': 497, '24 bulan': 665, '36 bulan': 993
     };
 
@@ -1052,13 +1052,15 @@ $(document).ready(function() {
         });
     });
 
-    // Helper: format date Y-m-d -> d/m/Y
+    // Helper: format date Y-m-d -> d M Y (Indonesia)
     function formatDate(dateStr) {
         if (!dateStr || dateStr === '-') return '-';
         const raw = String(dateStr).slice(0, 10);
         const parts = raw.split('-');
         if (parts.length === 3) {
-            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const m = parseInt(parts[1], 10);
+            return `${parts[2]} ${bulan[m - 1] || parts[1]} ${parts[0]}`;
         }
         return dateStr;
     }
@@ -1066,8 +1068,9 @@ $(document).ready(function() {
     // Helper: render row HTML dari data detail
     function renderDetailRow(d) {
         const badgeClass = {
-            '1 minggu': 'badge-primary', '2 minggu': 'badge-primary', '4 minggu': 'badge-primary',
-            '6 minggu': 'badge-primary', '8 minggu': 'badge-primary',
+            '1 minggu': 'badge-primary', '2 minggu': 'badge-primary', '3 minggu': 'badge-primary',
+            '4 minggu': 'badge-primary', '5 minggu': 'badge-primary', '6 minggu': 'badge-primary',
+            '7 minggu': 'badge-primary', '8 minggu': 'badge-primary',
             '3 bulan': 'badge-info', '6 bulan': 'badge-info', '9 bulan': 'badge-info',
             '12 bulan': 'badge-warning', '18 bulan': 'badge-warning',
             '24 bulan': 'badge-danger', '36 bulan': 'badge-danger'

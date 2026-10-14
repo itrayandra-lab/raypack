@@ -14,10 +14,9 @@ class StabilityPrintFpdf extends Fpdf
     protected $fullWidth = 194;
 
     protected $groupMap = [
-        'Suhu Ruangan'    => 'Suhu 25±2°C (Ruang)',
-        'Climatic Chamber' => 'Suhu 40±2°C dan RH 70±5% (Climatic Chamber)',
-        'Suhu Matahari'   => 'Paparan Sinar Matahari',
-        'Suhu Kulkas'     => 'Suhu Kulkas',
+        'Suhu Ruangan'    => 'SUHU 25±2°C (RUANG)',
+        'Climatic Chamber' => 'SUHU 40±2°C dan RH 70±5% (CLIMATIC CHAMBER)',
+        'Suhu Matahari'   => 'PAPARAN SINAR MATAHARI',
     ];
 
     public function __construct(StabilityHeader $header, string $kop = 'lca')
@@ -40,7 +39,8 @@ class StabilityPrintFpdf extends Fpdf
         $this->drawInfo();
 
         $details = $this->header->details
-            ->sortBy('week')
+            ->sortBy('point_type_weeks')
+            ->reject(fn($d) => $this->isEmptyRow($d))
             ->values();
 
         foreach ($this->groupMap as $key => $title) {
@@ -48,12 +48,8 @@ class StabilityPrintFpdf extends Fpdf
             $this->drawGroupTable($title, $group);
         }
 
-        $unmapped = $details->filter(fn($d) => !array_key_exists((string) $d->temperature, $this->groupMap));
-        if ($unmapped->count()) {
-            $this->drawGroupTable('Pengujian Lainnya', $unmapped);
-        }
-
         $this->drawKeterangan();
+        $this->drawHasilPengujian();
         $this->drawSignatures();
 
         return $this->Output('S', $this->getFilename());
@@ -197,15 +193,61 @@ class StabilityPrintFpdf extends Fpdf
 
     protected function drawTitle()
     {
-        $this->SetFont('Arial', 'B', 12);
         $this->SetTextColor(0, 0, 0);
-        $this->Cell($this->fullWidth, 7, 'DATA UJI STABILITAS PRODUK/KEMASAN', 0, 1, 'L');
+
+        $dataNo = $this->header->data_no ?: '-';
+        $titleW = 128;
+        $noW = $this->fullWidth - $titleW;
+
+        $this->SetFont('Arial', 'B', 12);
+        $this->Cell($titleW, 7, 'DATA UJI STABILITAS PRODUK/KEMASAN', 0, 0, 'L');
+
+        $this->SetFont('Arial', 'B', 10);
+        $this->Cell($noW, 7, 'No. Data: ' . $dataNo, 0, 1, 'R');
+
         $this->Ln(2);
     }
 
     protected function firstDetail()
     {
-        return $this->header->details->sortBy('week')->first();
+        return $this->header->details->sortBy('point_type_weeks')->first();
+    }
+
+    protected function productNotifLabel(): string
+    {
+        $name = $this->header->product_notif_name ?? null;
+
+        if (blank($name)) {
+            return '-';
+        }
+
+        $brand = $this->header->product_notif_brand ?? null;
+
+        return trim(($brand ? mb_strtoupper($brand) . ' ' : '') . $name);
+    }
+
+    protected function monthOf($detail): ?int
+    {
+        if ($detail->point_type_weeks === null) {
+            return null;
+        }
+
+        return max(1, (int) ceil($detail->point_type_weeks / 4));
+    }
+
+    protected function isEmptyRow($detail): bool
+    {
+        if (filled($detail->actual_date)) {
+            return false;
+        }
+
+        foreach (['odor', 'color', 'texture', 'ph_result', 'physical_test_result', 'homogeneity', 'visual_observation_status', 'remarks', 'remarks_status'] as $field) {
+            if (filled($detail->{$field})) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     protected function drawInfo()
@@ -284,22 +326,22 @@ class StabilityPrintFpdf extends Fpdf
         $this->Cell(2, $lineHeight, ':', 0, 0, 'L');
         $startX = $this->GetX();
         $currentY = $this->GetY();
-        $this->Cell($valueW - 2, $lineHeight, '', 0, 1, 'L');
+        $this->Cell($valueW - 2, $lineHeight, $this->productNotifLabel(), 0, 1, 'L');
         $this->SetDrawColor(200, 200, 200);
         $this->Line($startX, $currentY + $lineHeight - 0.5, $startX + $valueW - 2, $currentY + $lineHeight - 0.5);
-        $this->SetDrawColor(0, 0, 0);
+        $this->SetDrawColor(160, 160, 160);
 
         $this->Ln(3);
 
         // Section Pemerian (tabel dengan border)
         $this->SetFont('Arial', 'B', 9);
         $this->SetFillColor(255, 255, 255);
-        $this->SetLineWidth(0.02); // Border sangat tipis
+        $this->SetLineWidth(0.01); // Border sangat tipis
         $col1W = 45;
         $col2W = $this->fullWidth - $col1W;
 
         // Header Pemerian
-        $this->Cell($this->fullWidth, 6, 'Pemerian', 1, 1, 'L', true);
+        $this->Cell($this->fullWidth, 6, 'Spesifikasi', 1, 1, 'L', true);
 
         // Bentuk
         $this->SetFont('Arial', 'B', 9);
@@ -328,10 +370,8 @@ class StabilityPrintFpdf extends Fpdf
         $this->Ln(3);
 
         // Section Data T0 (tabel dengan 3 kolom)
-        $tik0 = $this->firstDetail();
-        
         $this->SetFont('Arial', 'B', 9);
-        $this->SetLineWidth(0.02); // Border sangat tipis
+        $this->SetLineWidth(0.01); // Border sangat tipis
         $this->Cell($this->fullWidth, 6, 'Data T0', 1, 1, 'L', true);
 
         // Header row
@@ -348,22 +388,22 @@ class StabilityPrintFpdf extends Fpdf
         $this->SetFont('Arial', 'B', 9);
         $this->Cell($colA, 6, 'pH', 1, 0, 'L', true);
         $this->SetFont('Arial', '', 9);
-        $this->Cell($colB, 6, '-', 1, 0, 'L', true);
-        $this->Cell($colC, 6, '', 1, 1, 'L', true);
+        $this->Cell($colB, 6, $spec->ph_standard ?: '-', 1, 0, 'L', true);
+        $this->Cell($colC, 6, $spec->ph_result ?: '', 1, 1, 'L', true);
 
         // Viskositas/Melting Point
         $this->SetFont('Arial', 'B', 9);
         $this->Cell($colA, 6, 'Viskositas/Melting Point', 1, 0, 'L', true);
         $this->SetFont('Arial', '', 9);
-        $this->Cell($colB, 6, $spec->range_standard ?? '-', 1, 0, 'L', true);
-        $this->Cell($colC, 6, $tik0 ? ($tik0->physical_test_result ?: '') : '', 1, 1, 'L', true);
+        $this->Cell($colB, 6, $spec->range_standard ?: '-', 1, 0, 'L', true);
+        $this->Cell($colC, 6, $spec->range_result ?: '', 1, 1, 'L', true);
 
         // Berat Jenis
         $this->SetFont('Arial', 'B', 9);
         $this->Cell($colA, 6, 'Berat Jenis', 1, 0, 'L', true);
         $this->SetFont('Arial', '', 9);
-        $this->Cell($colB, 6, '', 1, 0, 'L', true);
-        $this->Cell($colC, 6, '', 1, 1, 'L', true);
+        $this->Cell($colB, 6, $spec->density_standard ?: '-', 1, 0, 'L', true);
+        $this->Cell($colC, 6, $spec->density_result ?: '', 1, 1, 'L', true);
 
         // Kadar Air
         $this->SetFont('Arial', 'B', 9);
@@ -373,17 +413,18 @@ class StabilityPrintFpdf extends Fpdf
         $this->Cell($colC, 6, '', 1, 1, 'L', true);
 
         $this->SetLineWidth(0.2); // Reset ke default
+        $this->SetDrawColor(0, 0, 0); // Kembalikan border tabel lain ke hitam
         $this->Ln(3);
     }
 
     protected function drawGroupTable($title, $details)
     {
-        // Group title bar
-        $this->SetFont('Arial', 'B', 8);
-        $this->SetFillColor(70, 70, 70);
-        $this->SetTextColor(255, 255, 255);
-        $this->Cell($this->fullWidth, 6, ' ' . $title, 0, 1, 'L', true);
+        // Group title (polos, tanpa background)
+        $this->SetFont('Arial', 'B', 9.5);
         $this->SetTextColor(0, 0, 0);
+        $this->Ln(3.5);
+        $this->Cell($this->fullWidth, 6, $title, 0, 1, 'C');
+        $this->Ln(2.5);
 
         $wBulan = 14;
         $wTanggal = 20;
@@ -396,87 +437,148 @@ class StabilityPrintFpdf extends Fpdf
         $wStatus = 24;
         $wKet = 24;
 
-        $h = 4.5;
-        $hBig = $h * 2;
+        $viscLabel = 'Viscositas/Melting Point/Kadar Air/Drop Test/Caking Test';
+
+        $h = 5;
+        $lineH = 4;
+        $dataLineH = 4.5;
 
         $x0 = $this->GetX();
         $y0 = $this->GetY();
 
-        $this->SetFont('Arial', 'B', 6.5);
-        $this->SetFillColor(225, 225, 225);
+        $this->SetFont('Arial', 'B', 7.5);
+        $this->SetLineWidth(0.01);
+        $this->SetDrawColor(160, 160, 160);
+        $viscLines = $this->getNbLines($wFisik - 1, $viscLabel);
+        $subH = max($h, $viscLines * $lineH);
+        $tallH = $h + $subH;
 
         // Tall cells (span 2 rows)
-        $this->Cell($wBulan, $hBig, 'Bulan ke-', 1, 0, 'C', true);
-        $this->Cell($wTanggal, $hBig, 'Tanggal', 1, 0, 'C', true);
+        $this->Cell($wBulan, $tallH, 'Bulan ke-', 1, 0, 'C');
+        $this->Cell($wTanggal, $tallH, 'Tanggal', 1, 0, 'C');
 
         $px = $this->GetX();
         $py = $this->GetY();
         $paramW = $wBau + $wWarna + $wBentuk + $wPh + $wFisik + $wHomo;
-        $this->Cell($paramW, $h, 'Parameter Uji', 1, 0, 'C', true);
+        $this->Cell($paramW, $h, 'Parameter Uji', 1, 0, 'C');
 
-        $this->Cell($wStatus, $hBig, 'Status Stabilitas', 1, 0, 'C', true);
-        $this->Cell($wKet, $hBig, 'Keterangan', 1, 0, 'C', true);
+        $this->Cell($wStatus, $tallH, 'Status Stabilitas', 1, 0, 'C');
+        $this->Cell($wKet, $tallH, 'Keterangan', 1, 0, 'C');
 
         // Sub header row
         $this->SetXY($px, $py + $h);
-        $this->Cell($wBau, $h, 'Bau', 1, 0, 'C', true);
-        $this->Cell($wWarna, $h, 'Warna', 1, 0, 'C', true);
-        $this->Cell($wBentuk, $h, 'Bentuk', 1, 0, 'C', true);
-        $this->Cell($wPh, $h, 'pH', 1, 0, 'C', true);
-        $this->Cell($wFisik, $h, 'Visc/Melting', 1, 0, 'C', true);
-        $this->Cell($wHomo, $h, 'Homogenitas', 1, 1, 'C', true);
+        $this->Cell($wBau, $subH, 'Bau', 1, 0, 'C');
+        $this->Cell($wWarna, $subH, 'Warna', 1, 0, 'C');
+        $this->Cell($wBentuk, $subH, 'Bentuk', 1, 0, 'C');
+        $this->Cell($wPh, $subH, 'pH', 1, 0, 'C');
 
-        $this->SetY($y0 + $hBig);
-        $this->SetFont('Arial', '', 6.5);
+        $vx = $this->GetX();
+        $vy = $this->GetY();
+        $this->Cell($wFisik, $subH, '', 1, 0, 'C');
+        $offset = max(0, ($subH - $viscLines * $lineH) / 2);
+        $this->SetXY($vx, $vy + $offset);
+        $this->MultiCell($wFisik, $lineH, $viscLabel, 0, 'C');
+        $this->SetXY($vx + $wFisik, $vy);
+
+        $this->Cell($wHomo, $subH, 'Homogenitas', 1, 1, 'C');
+
+        $this->SetY($y0 + $tallH);
+        $this->SetFont('Arial', '', 7.5);
 
         if ($details->isEmpty()) {
             $this->Cell($this->fullWidth, 6, 'Belum ada data', 1, 1, 'C');
+            $this->SetLineWidth(0.2);
+            $this->SetDrawColor(0, 0, 0);
             $this->Ln(3);
             return;
         }
 
+        // Susun baris lalu kelompokkan per bulan agar sel "Bulan ke-" dapat di-merge vertikal.
+        $rowData = [];
         foreach ($details as $d) {
-            $values = [
-                $wBau => $d->odor ?: '-',
-                $wWarna => $d->color ?: '-',
-                $wBentuk => $d->texture ?: '-',
-                $wPh => $d->ph_result ?: '-',
-                $wFisik => $d->physical_test_result ?: '-',
-                $wHomo => $d->homogeneity ?: '-',
-                $wStatus => $d->visual_observation_status ?: '-',
-                $wKet => $d->remarks ?: ($d->remarks_status ?: '-'),
+            $cells = [
+                [$wBau, $d->odor ?: '-'],
+                [$wWarna, $d->color ?: '-'],
+                [$wBentuk, $d->texture ?: '-'],
+                [$wPh, $d->ph_result ?: '-'],
+                [$wFisik, $d->physical_test_result ?: '-'],
+                [$wHomo, $d->homogeneity ?: '-'],
+                [$wStatus, $d->visual_observation_status ?: '-'],
+                [$wKet, $d->remarks ?: ($d->remarks_status ?: '-')],
             ];
 
             $maxLines = 1;
-            foreach ($values as $w => $v) {
+            foreach ($cells as [$w, $v]) {
                 $maxLines = max($maxLines, $this->getNbLines($w - 1, $v));
             }
-            $rowH = max(5, 4 * $maxLines);
 
-            if ($this->GetY() + $rowH > 280) {
+            $month = $this->monthOf($d);
+            $rowData[] = [
+                'month'  => $month === null ? '-' : $month,
+                'detail' => $d,
+                'cells'  => $cells,
+                'rowH'   => max(6, $dataLineH * $maxLines),
+            ];
+        }
+
+        $groups = [];
+        foreach ($rowData as $row) {
+            $lastIndex = count($groups) - 1;
+            if ($lastIndex >= 0 && $groups[$lastIndex]['month'] === $row['month']) {
+                $groups[$lastIndex]['rows'][] = $row;
+            } else {
+                $groups[] = ['month' => $row['month'], 'rows' => [$row]];
+            }
+        }
+
+        foreach ($groups as $group) {
+            $groupH = 0;
+            foreach ($group['rows'] as $row) {
+                $groupH += $row['rowH'];
+            }
+
+            if ($this->GetY() + $groupH > 280) {
                 $this->AddPage();
             }
 
-            $currX = $this->GetX();
-            $currY = $this->GetY();
+            $gx = $this->GetX();
+            $gy = $this->GetY();
 
-            $this->Cell($wBulan, $rowH, $d->week !== null ? $d->week : '-', 1, 0, 'C');
-            $this->Cell($wTanggal, $rowH, $d->actual_date ? $d->actual_date->format('d/m/Y') : '-', 1, 0, 'C');
+            // Sel bulan di-merge vertikal (border satu sel setinggi seluruh grup),
+            // teks bulan rata atas sejajar baris pertama.
+            $this->Rect($gx, $gy, $wBulan, $groupH);
+            $this->SetXY($gx, $gy);
+            $this->Cell($wBulan, $group['rows'][0]['rowH'], $group['month'], 0, 0, 'C');
+            $this->SetXY($gx + $wBulan, $gy);
 
-            foreach ($values as $w => $v) {
-                $x = $this->GetX();
-                $y = $this->GetY();
-                $this->Cell($w, $rowH, '', 1, 0, 'L');
-                $lines = $this->getNbLines($w - 1, $v);
-                $offset = ($rowH - ($lines * 4)) / 2;
-                $this->SetXY($x + 0.5, $y + max(0, $offset));
-                $this->MultiCell($w - 1, 4, (string) $v, 0, 'L');
-                $this->SetXY($x + $w, $y);
+            foreach ($group['rows'] as $row) {
+                $d = $row['detail'];
+                $rowH = $row['rowH'];
+
+                $rx = $this->GetX();
+                $ry = $this->GetY();
+
+                $this->Cell($wTanggal, $rowH, $d->actual_date ? $d->actual_date->format('d/m/Y') : '-', 1, 0, 'C');
+
+                foreach ($row['cells'] as [$w, $v]) {
+                    $x = $this->GetX();
+                    $y = $this->GetY();
+                    $this->Cell($w, $rowH, '', 1, 0, 'L');
+                    $lines = $this->getNbLines($w - 1, $v);
+                    $offset = ($rowH - ($lines * $dataLineH)) / 2;
+                    $this->SetXY($x + 0.5, $y + max(0, $offset));
+                    $this->MultiCell($w - 1, $dataLineH, (string) $v, 0, 'L');
+                    $this->SetXY($x + $w, $y);
+                }
+
+                $this->SetXY($rx, $ry + $rowH);
             }
 
-            $this->SetXY($currX, $currY + $rowH);
+            $this->SetXY($gx, $gy + $groupH);
         }
 
+        $this->SetLineWidth(0.2);
+        $this->SetDrawColor(0, 0, 0);
         $this->Ln(3);
     }
 
@@ -486,18 +588,70 @@ class StabilityPrintFpdf extends Fpdf
             $this->AddPage();
         }
 
-        $this->SetFont('Arial', 'B', 8);
-        $this->SetFillColor(225, 225, 225);
         $this->SetTextColor(0, 0, 0);
-        $this->Cell($this->fullWidth, 5, ' Keterangan', 1, 1, 'L', true);
+        $this->SetFont('Arial', 'B', 8);
+        $this->Cell($this->fullWidth, 5, 'Keterangan:', 0, 1, 'L');
 
-        $note = "Pengujian stabilitas dilakukan pada titik 0, 1, 2, 4, 6, 8, 12, dan 24 minggu untuk 6 bulan pertama, "
-            . "dilanjutkan pengujian jangka panjang hingga 3 tahun. Jenis pengujian fisik disesuaikan dengan bentuk "
-            . "sediaan dan kondisi penyimpanan.";
+        $notes = [
+            'Pengujian dilakukan selama 6 bulan dengan ketentuan titik pengujian pada 0, 1, 2, 4, 6, 8, 12, dan 24 minggu, dan pada suhu ruang dilanjutkan stabilitas jangka panjang selama 3 tahun dengan ketentuan titik pengujian 9, 12, 18, 24, dan 36 bulan.',
+            'Pengujian viscositas/melting point/ kadar air/ Drop Test/ Caking Test disesuaikan dengan jenis sediaan yang di uji.',
+            'Pengujian pada suhu dingin tidak dilakukan untuk semua jenis sediaan, hanya untuk produk tertentu yang kemungkinan membutuhkan penyimpanan dibawah suhu ruang.',
+        ];
 
         $this->SetFont('Arial', '', 7);
-        $this->MultiCell($this->fullWidth, 4, $note, 1, 'L');
-        $this->Ln(2);
+        $baseMargin = 8;
+        $indent = 5;
+
+        foreach ($notes as $note) {
+            $this->SetXY($baseMargin, $this->GetY());
+            $this->Cell($indent, 4, '-', 0, 0, 'L');
+            $this->SetLeftMargin($baseMargin + $indent);
+            $this->SetX($baseMargin + $indent);
+            $this->MultiCell($this->fullWidth - $indent, 4, $note, 0, 'L');
+            $this->SetLeftMargin($baseMargin);
+            $this->Ln(0.5);
+        }
+
+        $this->Ln(1.5);
+    }
+
+    protected function drawHasilPengujian()
+    {
+        if ($this->GetY() > 230) {
+            $this->AddPage();
+        }
+
+        $this->SetTextColor(0, 0, 0);
+        $this->SetFont('Arial', 'B', 8);
+        $this->Cell($this->fullWidth, 5, 'Hasil Pengujian:', 0, 1, 'L');
+
+        $content = trim((string) ($this->header->final_conclusion ?: ''));
+        if ($content === '') {
+            $content = '-';
+        }
+
+        $this->SetFont('Arial', '', 8);
+
+        $pad = 2;
+        $innerW = $this->fullWidth - (2 * $pad);
+        $lineH = 4;
+        $lines = $this->getNbLines($innerW, $content);
+        $boxH = max(18, ($lines * $lineH) + (2 * $pad));
+
+        $x = $this->GetX();
+        $y = $this->GetY();
+
+        $this->SetLineWidth(0.01);
+        $this->SetDrawColor(160, 160, 160);
+        $this->Rect($x, $y, $this->fullWidth, $boxH);
+
+        $this->SetXY($x + $pad, $y + $pad);
+        $this->MultiCell($innerW, $lineH, $content, 0, 'L');
+
+        $this->SetLineWidth(0.2);
+        $this->SetDrawColor(0, 0, 0);
+        $this->SetY($y + $boxH);
+        $this->Ln(3);
     }
 
     protected function drawSignatures()
@@ -505,25 +659,54 @@ class StabilityPrintFpdf extends Fpdf
         $this->SetFont('Arial', '', 8);
         $colW = $this->fullWidth / 3;
 
-        $signers = [
-            ['Disusun Oleh', 'Salwa Nurfitria, S.Si', 'Analis RnD Stabilitas'],
-            ['Diperiksa Oleh', 'Putty Isma Qauly S.Farm', 'Head RnD'],
-            ['Diketahui', 'apt. Rina Susanti, S.Si.', 'Penanggung Jawab Teknis'],
+        $signoffs = ($this->header->relationLoaded('signoffs') ? $this->header->signoffs : collect())
+            ->keyBy('role');
+
+        $defaults = [
+            'prepared'     => ['Disusun Oleh', 'Salwa Nurfitria, S.Si', 'Analis RnD Stabilitas'],
+            'reviewed'     => ['Diperiksa Oleh', 'Putty Isma Qauly S.Farm', 'Head RnD'],
+            'acknowledged' => ['Diketahui', 'apt. Rina Susanti, S.Si.', 'Penanggung Jawab Teknis'],
         ];
+
+        $signers = [];
+        foreach ($defaults as $role => $d) {
+            $signoff = $signoffs->get($role);
+            $name = $signoff?->employee?->name ?? $signoff?->signed_name ?? $d[1];
+            $signers[] = [$d[0], $name, $signoff?->title ?: $d[2], $signoff?->verification_code];
+        }
 
         $x0 = $this->GetX();
         $y0 = $this->GetY();
+
+        if ($y0 > $this->GetPageHeight() - 56) {
+            $this->AddPage();
+            $x0 = $this->GetX();
+            $y0 = $this->GetY();
+        }
 
         foreach ($signers as $i => $s) {
             $x = $x0 + ($i * $colW);
             $this->SetXY($x, $y0);
             $this->Cell($colW, 5, $s[0] . ' :', 0, 2, 'C');
-            $this->SetXY($x, $y0 + 20);
+
+            $qrFile = null;
+            if (!empty($s[3])) {
+                $qrFile = qr_generate_temp_file(route('verification.verify', $s[3]), ['size' => 400, 'ecc' => 'M']);
+            }
+            if ($qrFile) {
+                $qrSize = 30;
+                $this->Image($qrFile, $x + ($colW - $qrSize) / 2, $y0 + 6, $qrSize, $qrSize);
+                @unlink($qrFile);
+            }
+
+            $this->SetFont('Arial', 'B', 8);
+            $this->SetXY($x, $y0 + 37);
             $this->Cell($colW, 5, '( ' . $s[1] . ' )', 0, 2, 'C');
-            $this->SetXY($x, $y0 + 25);
+            $this->SetFont('Arial', '', 8);
+            $this->SetXY($x, $y0 + 42);
             $this->Cell($colW, 5, $s[2], 0, 2, 'C');
         }
 
-        $this->SetY($y0 + 30);
+        $this->SetY($y0 + 47);
     }
 }

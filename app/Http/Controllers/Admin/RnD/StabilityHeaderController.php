@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Admin\RnD;
 
 use App\Fpdf\StabilityPrintFpdf;
 use App\Http\Controllers\Controller;
+use App\Models\Employee;
 use App\Models\Formula;
 use App\Models\StabilityDetail;
 use App\Models\StabilityHeader;
+use App\Models\StabilitySignoff;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
 
 class StabilityHeaderController extends Controller
@@ -33,14 +36,193 @@ class StabilityHeaderController extends Controller
         'Minggu',
     ];
 
+    const POINT_SEQUENCE = [
+        '1 minggu',
+        '2 minggu',
+        '4 minggu',
+        '6 minggu',
+        '8 minggu',
+        '3 bulan',
+        '6 bulan',
+        '9 bulan',
+        '12 bulan',
+        '18 bulan',
+        '24 bulan',
+        '36 bulan',
+    ];
+
+    const MONTHS_ID = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'Mei',
+        'Jun',
+        'Jul',
+        'Agu',
+        'Sep',
+        'Okt',
+        'Nov',
+        'Des',
+    ];
+
+    private function toIndonesianDate($date)
+    {
+        if (!$date) {
+            return '-';
+        }
+
+        $date = \Carbon\Carbon::parse($date);
+
+        return $date->format('d') . ' ' . self::MONTHS_ID[(int) $date->format('n') - 1] . ' ' . $date->format('Y');
+    }
+
+    private function displayPointLabel(string $label)
+    {
+        if (preg_match('/^(\d+)\s+minggu$/i', $label, $matches)) {
+            return 'Minggu Ke-' . $matches[1];
+        }
+
+        return $label;
+    }
+
+    private function nextScheduleInfo($row)
+    {
+        if ($row->overall_status !== 'Proses') {
+            $last = $row->details->sortBy([
+                ['point_type_weeks', 'desc'],
+                ['actual_date', 'desc'],
+                ['id', 'desc'],
+            ])->first();
+
+            return [
+                'state'           => 'stopped',
+                'label'           => $last ? $last->point_type : null,
+                'date'            => ($last && $last->actual_date) ? $last->actual_date->copy() : null,
+                'completion_date' => $row->completion_date ? $row->completion_date->copy() : null,
+            ];
+        }
+
+        $last = $row->details->sortBy([
+            ['point_type_weeks', 'desc'],
+            ['actual_date', 'desc'],
+            ['id', 'desc'],
+        ])->first();
+
+        $lastWeeks = $last ? StabilityDetail::pointTypeWeeks($last->point_type) : 0;
+
+        $baseDate = ($last && $last->actual_date)
+            ? $last->actual_date->copy()
+            : ($row->dev_date ? $row->dev_date->copy() : null);
+
+        if (!$baseDate) {
+            return ['state' => 'nodate'];
+        }
+
+        $nextLabel = null;
+
+        foreach (self::POINT_SEQUENCE as $candidate) {
+            if (StabilityDetail::pointTypeWeeks($candidate) > $lastWeeks) {
+                $nextLabel = $candidate;
+                break;
+            }
+        }
+
+        if ($nextLabel === null) {
+            return ['state' => 'done'];
+        }
+
+        $days = (StabilityDetail::pointTypeWeeks($nextLabel) - 1) * 7;
+
+        return [
+            'state' => 'next',
+            'label' => $nextLabel,
+            'date'  => $baseDate->copy()->addDays($days),
+        ];
+    }
+
     public function index(Request $request)
     {
         abort_unless(auth()->user()->can('view stability headers'), 403);
 
         if ($request->ajax()) {
-            $headers = StabilityHeader::with(['formula.product.brand', 'request', 'details'])->orderByDesc('id')->get();
+            $lastDetailAgg = DB::table('t_stability_details')
+                ->select('stability_id', DB::raw('MAX(point_type_weeks) as max_weeks'))
+                ->groupBy('stability_id');
 
-            return DataTables::of($headers)
+            $lastDetailSub = DB::table('t_stability_details as dd')
+                ->joinSub($lastDetailAgg, 'agg', function ($join) {
+                    $join->on('agg.stability_id', '=', 'dd.stability_id')
+                        ->on('agg.max_weeks', '=', 'dd.point_type_weeks');
+                })
+                ->select(
+                    'dd.stability_id',
+                    DB::raw('MAX(dd.point_type_weeks) as last_weeks'),
+                    DB::raw('MAX(dd.actual_date) as last_date')
+                )
+                ->groupBy('dd.stability_id');
+
+            $query = StabilityHeader::query()
+                ->select('t_stability_headers.*')
+                ->leftJoinSub($lastDetailSub, 'ld', function ($join) {
+                    $join->on('ld.stability_id', '=', 't_stability_headers.id');
+                })
+                ->with(['formula.product.brand', 'request', 'details']);
+
+            $lastWeeks = 'ld.last_weeks';
+            $lastDate = 'ld.last_date';
+
+            $nextWeeksExpr = "CASE" .
+                " WHEN $lastWeeks IS NULL OR $lastWeeks < 1 THEN 1" .
+                " WHEN $lastWeeks < 2 THEN 2" .
+                " WHEN $lastWeeks < 4 THEN 4" .
+                " WHEN $lastWeeks < 6 THEN 6" .
+                " WHEN $lastWeeks < 8 THEN 8" .
+                " WHEN $lastWeeks < 12 THEN 12" .
+                " WHEN $lastWeeks < 24 THEN 24" .
+                " WHEN $lastWeeks < 36 THEN 36" .
+                " WHEN $lastWeeks < 48 THEN 48" .
+                " WHEN $lastWeeks < 72 THEN 72" .
+                " WHEN $lastWeeks < 96 THEN 96" .
+                " WHEN $lastWeeks < 144 THEN 144" .
+                " ELSE NULL END";
+
+            $nextDueExpr = "DATE_ADD(COALESCE($lastDate, t_stability_headers.dev_date), INTERVAL (($nextWeeksExpr) - 1) * 7 DAY)";
+
+            if (!$request->filled('order.0.column')) {
+                $query->orderByRaw("(t_stability_headers.overall_status = 'Proses') DESC")
+                    ->orderByRaw("(($nextDueExpr) IS NULL) ASC")
+                    ->orderByRaw("$nextDueExpr ASC");
+            }
+
+            return DataTables::eloquent($query)
+                ->filter(function ($instance) use ($request) {
+                    $search = $request->input('search.value');
+
+                    if (blank($search)) {
+                        return;
+                    }
+
+                    $instance->where(function ($q) use ($search) {
+                        $q->where('t_stability_headers.data_no', 'like', "%{$search}%")
+                            ->orWhere('t_stability_headers.overall_status', 'like', "%{$search}%")
+                            ->orWhere('t_stability_headers.day', 'like', "%{$search}%")
+                            ->orWhereRaw("DATE_FORMAT(t_stability_headers.dev_date, '%d/%m/%Y') LIKE ?", ["%{$search}%"])
+                            ->orWhereHas('formula', function ($f) use ($search) {
+                                $f->where('formula_no', 'like', "%{$search}%")
+                                    ->orWhere('product_name', 'like', "%{$search}%")
+                                    ->orWhereHas('product', function ($p) use ($search) {
+                                        $p->where('name', 'like', "%{$search}%")
+                                            ->orWhereHas('brand', function ($b) use ($search) {
+                                                $b->where('brand_name', 'like', "%{$search}%");
+                                            });
+                                    });
+                            })
+                            ->orWhereHas('request', function ($r) use ($search) {
+                                $r->where('no_request', 'like', "%{$search}%");
+                            });
+                    });
+                })
                 ->addIndexColumn()
                 ->addColumn('formula_info', function($row) {
                     $brandName = ($row->formula && $row->formula->product && $row->formula->product->brand)
@@ -59,25 +241,85 @@ class StabilityHeaderController extends Controller
                     ';
                 })
                 ->addColumn('request_info', function($row) {
-                    return $row->request ? $row->request->no_request : '-';
+                    $requestNo = $row->request ? $row->request->no_request : '-';
+
+                    return '
+                        <div>
+                            <span>' . $requestNo . '</span><br>
+                            <span class="text-muted" style="font-size:12px;">' . ($row->data_no ?: '-') . '</span>
+                        </div>
+                    ';
                 })
                 ->addColumn('dev_date_display', function($row) {
-                    return $row->dev_date ? $row->dev_date->format('d/m/Y') : '-';
+                    return $this->toIndonesianDate($row->dev_date);
                 })
                 ->addColumn('current_week_display', function($row) {
-                    if (!$row->dev_date) return '<span class="badge badge-secondary">-</span>';
-
-                    $current = StabilityDetail::calculateWeek(now()->toDateString(), $row->dev_date);
                     $maxWeek = $row->details->max('week');
-                    if ($maxWeek && $current > $maxWeek) {
-                        $current = $maxWeek;
+
+                    if (!$maxWeek) {
+                        return '<span class="badge badge-secondary">-</span>';
                     }
 
-                    return '<span class="badge badge-info">Minggu ke-' . $current . '</span>';
+                    return '<span class="badge badge-info">Minggu Ke-' . $maxWeek . '</span>';
                 })
                 ->addColumn('overall_status_display', function($row) {
                     $badge = self::OVERALL_STATUSES[$row->overall_status] ?? 'badge-secondary';
                     return '<span class="badge ' . $badge . '">' . $row->overall_status . '</span>';
+                })
+                ->addColumn('next_schedule_display', function($row) {
+                    $info = $this->nextScheduleInfo($row);
+
+                    if ($info['state'] === 'stopped') {
+                        $parts = [];
+                        if ($info['label']) {
+                            $parts[] = $this->displayPointLabel($info['label']);
+                        }
+                        if ($info['date']) {
+                            $parts[] = $this->toIndonesianDate($info['date']);
+                        }
+
+                        $html = '<div><span class="badge badge-secondary"><i class="fa fa-stop"></i> Berhenti</span>';
+
+                        if (!empty($parts)) {
+                            $html .= '<div style="font-size:11px;color:#6b7c8b;">' . implode(' · ', $parts) . '</div>';
+                        }
+
+                        if (!empty($info['completion_date'])) {
+                            $html .= '<div style="font-size:11px;color:#6b7c8b;">Selesai ' . $this->toIndonesianDate($info['completion_date']) . '</div>';
+                        }
+
+                        return $html . '</div>';
+                    }
+
+                    if ($info['state'] === 'done') {
+                        return '<span class="badge badge-success"><i class="fa fa-check"></i> Semua titik selesai</span>';
+                    }
+
+                    if ($info['state'] === 'nodate') {
+                        return '<span class="badge badge-secondary">-</span>';
+                    }
+
+                    $due = $info['date'];
+                    $daysLeft = (int) now()->startOfDay()->diffInDays($due->copy()->startOfDay(), false);
+
+                    if ($daysLeft < 0) {
+                        $rel = 'Telat ' . abs($daysLeft) . ' hari';
+                        $relClass = 'text-danger';
+                    } elseif ($daysLeft === 0) {
+                        $rel = 'Hari ini';
+                        $relClass = 'text-warning';
+                    } else {
+                        $rel = $daysLeft >= 30
+                            ? $daysLeft . ' hari lagi (~' . (int) round($daysLeft / 30) . ' bulan)'
+                            : $daysLeft . ' hari lagi';
+                        $relClass = $daysLeft <= 3 ? 'text-warning' : 'text-muted';
+                    }
+
+                    return '<div>' .
+                        '<span class="badge badge-primary">' . $this->displayPointLabel($info['label']) . '</span>' .
+                        '<div style="font-size:11px;color:#6b7c8b;">' . $this->toIndonesianDate($due) . '</div>' .
+                        '<small class="' . $relClass . '">' . $rel . '</small>' .
+                    '</div>';
                 })
                 ->addColumn('action', function($row) {
                     $actions = '<div style="display:flex;gap:4px;flex-wrap:wrap;">';
@@ -102,7 +344,7 @@ class StabilityHeaderController extends Controller
 
                     return $actions;
                 })
-                ->rawColumns(['formula_info', 'current_week_display', 'overall_status_display', 'action'])
+                ->rawColumns(['formula_info', 'request_info', 'current_week_display', 'overall_status_display', 'next_schedule_display', 'action'])
                 ->make(true);
         }
 
@@ -116,7 +358,15 @@ class StabilityHeaderController extends Controller
 
         $page = 'Buat Stability Test';
         $dataNo = StabilityHeader::generateDataNo();
-        return view('pages.admin.rnd.stability_header.create', compact('page', 'dataNo'));
+
+        $currentUser = Auth::user();
+        $defaultSigners = [
+            'prepared'     => ($currentUser && $currentUser->employee) ? $currentUser->employee->id : null,
+            'reviewed'     => Employee::where('name', 'PUTTY ISMA QAULY S.Farm')->value('id'),
+            'acknowledged' => Employee::where('name', 'apt. RINA SUSANTI S.Farm')->value('id'),
+        ];
+
+        return view('pages.admin.rnd.stability_header.create', compact('page', 'dataNo', 'defaultSigners'));
     }
 
     public function store(Request $request)
@@ -144,6 +394,9 @@ class StabilityHeaderController extends Controller
             'detail_homogeneity' => 'nullable|string|max:255',
             'detail_remarks_status' => 'nullable|string|max:255',
             'detail_remarks' => 'nullable|string',
+            'signoffs' => 'nullable|array',
+            'signoffs.*.employee_id' => 'nullable|integer|exists:m_employee,id',
+            'signoffs.*.title' => 'nullable|string|max:255',
         ]);
 
         DB::beginTransaction();
@@ -182,6 +435,8 @@ class StabilityHeaderController extends Controller
             ]);
 
             $header->syncFinalConclusionFromLatestDetail();
+
+            $this->saveSignoffs($header, (array) $request->input('signoffs', []));
 
             DB::commit();
 
@@ -227,10 +482,24 @@ class StabilityHeaderController extends Controller
     {
         abort_unless(auth()->user()->can('view stability headers'), 403);
 
-        $header = StabilityHeader::with([
-            'formula.customer', 'formula.product.brand', 'formula.sampleRequest',
-            'formula.specification', 'request', 'details',
-        ])->findOrFail($id);
+        $header = StabilityHeader::query()
+            ->leftJoin('m_products as np', function ($join) {
+                $join->on('np.formulation_id', '=', 't_stability_headers.formula_id')
+                    ->whereNull('np.deleted_at');
+            })
+            ->leftJoin('m_brand as nb', 'nb.id', '=', 'np.brand_id')
+            ->select(
+                't_stability_headers.*',
+                'np.name as product_notif_name',
+                'nb.brand_name as product_notif_brand'
+            )
+            ->with([
+                'formula.customer', 'formula.product.brand', 'formula.sampleRequest',
+                'formula.specification', 'request', 'details',
+                'signoffs.employee',
+            ])
+            ->orderBy('np.id')
+            ->findOrFail($id);
 
         $kop = strtolower((string) $request->query('kop', 'lca'));
         if (!in_array($kop, ['lca', 'dia'], true)) {
@@ -250,7 +519,10 @@ class StabilityHeaderController extends Controller
     {
         abort_unless(auth()->user()->can('edit stability headers'), 403);
 
-        $header = StabilityHeader::with(['formula.customer', 'formula.sampleRequest', 'formula.product.brand', 'request'])->findOrFail($id);
+        $header = StabilityHeader::with(['formula.customer', 'formula.sampleRequest', 'formula.product.brand', 'request', 'signoffs.employee'])->findOrFail($id);
+
+        StabilitySignoff::ensureFor($header->id);
+        $header->load('signoffs.employee');
 
         $page = 'Edit Stability Test - ' . ($header->formula ? $header->formula->formula_no : '#'.$header->id);
         return view('pages.admin.rnd.stability_header.edit', compact('page', 'header'));
@@ -269,6 +541,9 @@ class StabilityHeaderController extends Controller
             'final_conclusion' => 'nullable|string',
             'rnd_note' => 'nullable|string',
             'completion_date' => 'nullable|date',
+            'signoffs' => 'nullable|array',
+            'signoffs.*.employee_id' => 'nullable|integer|exists:m_employee,id',
+            'signoffs.*.title' => 'nullable|string|max:255',
         ]);
 
         DB::beginTransaction();
@@ -286,6 +561,8 @@ class StabilityHeaderController extends Controller
                 'updated_by' => Auth::id(),
             ]);
 
+            $this->saveSignoffs($header, (array) $request->input('signoffs', []));
+
             DB::commit();
 
             return response()->json([
@@ -301,6 +578,32 @@ class StabilityHeaderController extends Controller
                 'success' => false,
                 'message' => 'Terjadi kesalahan: ' . $e->getMessage(),
             ], 500);
+        }
+    }
+
+    protected function saveSignoffs(StabilityHeader $header, array $data): void
+    {
+        foreach (StabilitySignoff::ROLES as $role => $order) {
+            $row = $data[$role] ?? [];
+            $employeeId = isset($row['employee_id']) && $row['employee_id'] !== '' ? (int) $row['employee_id'] : null;
+            $name = $employeeId ? Employee::where('id', $employeeId)->value('name') : null;
+
+            $signoff = StabilitySignoff::firstOrNew([
+                'stability_header_id' => $header->id,
+                'role' => $role,
+            ]);
+
+            if (!$signoff->exists || !$signoff->verification_code) {
+                $signoff->verification_code = (string) Str::uuid();
+            }
+
+            $signoff->title = ($row['title'] ?? null) ?: StabilitySignoff::TITLES[$role];
+            $signoff->employee_id = $employeeId;
+            $signoff->signed_name = $name;
+            $signoff->sign_status = $employeeId ? 'approved' : 'pending';
+            $signoff->signed_at = $employeeId ? ($signoff->signed_at ?: now()) : null;
+            $signoff->order = $order;
+            $signoff->save();
         }
     }
 
@@ -321,6 +624,34 @@ class StabilityHeaderController extends Controller
                 'message' => 'Terjadi kesalahan: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    public function searchEmployees(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        if ($q !== '') {
+            $q = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $q);
+        }
+
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = 10;
+
+        $names = \App\Models\Employee::query()
+            ->where('status', 'Active')
+            ->whereNotNull('name')
+            ->where('name', '!=', '')
+            ->when($q !== '', fn($query) => $query->where('name', 'like', "%{$q}%"))
+            ->orderBy('name')
+            ->select('id', 'name')
+            ->forPage($page, $perPage + 1)
+            ->get();
+
+        $hasMore = $names->count() > $perPage;
+
+        return response()->json([
+            'results'    => $names->take($perPage)->values()->map(fn($e) => ['id' => $e->id, 'text' => $e->name]),
+            'pagination' => ['more' => $hasMore],
+        ]);
     }
 
     public function getFormulaInfo($id)

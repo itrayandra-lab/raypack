@@ -71,8 +71,11 @@ class StabilityDetail extends Model
         $map = [
             '1 minggu' => 1,
             '2 minggu' => 2,
+            '3 minggu' => 3,
             '4 minggu' => 4,
+            '5 minggu' => 5,
             '6 minggu' => 6,
+            '7 minggu' => 7,
             '8 minggu' => 8,
             '3 bulan'  => 12,
             '6 bulan'  => 24,

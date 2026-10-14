@@ -95,6 +95,11 @@ class StabilityHeader extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function signoffs()
+    {
+        return $this->hasMany(StabilitySignoff::class, 'stability_header_id')->orderBy('order');
+    }
+
     public function updater()
     {
         return $this->belongsTo(User::class, 'updated_by');

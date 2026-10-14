@@ -149,9 +149,31 @@
                 <h4 class="modal-title">Pilih PO</h4>
             </div>
             <div class="modal-body">
-                <div class="form-group" style="position:relative;">
-                    <input type="text" id="modal-search" class="form-control" placeholder="Cari PO, produk, atau formula...">
-                    <span id="modal-search-spinner" style="display:none;position:absolute;right:10px;top:8px;color:#999;"><i class="fa fa-spinner fa-pulse"></i></span>
+                <div class="row" style="margin-bottom:10px;">
+                    <div class="col-md-8">
+                        <div class="form-group" style="position:relative;">
+                            <input type="text" id="modal-search" class="form-control" placeholder="Cari PO, produk, atau formula...">
+                            <span id="modal-search-spinner" style="display:none;position:absolute;right:10px;top:8px;color:#999;"><i class="fa fa-spinner fa-pulse"></i></span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label style="font-weight:600;font-size:12px;">Filter Booking Bahan</label>
+                            <select id="filter-booking-pct" class="form-control input-sm">
+                                <option value="0">0% (Semua)</option>
+                                <option value="10">10%</option>
+                                <option value="20" selected>20% (Default)</option>
+                                <option value="30">30%</option>
+                                <option value="40">40%</option>
+                                <option value="50">50%</option>
+                                <option value="60">60%</option>
+                                <option value="70">70%</option>
+                                <option value="80">80%</option>
+                                <option value="90">90%</option>
+                                <option value="100">100%</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
                 <div id="modal-loading" style="display:none;padding:20px;text-align:center;color:#666;">
                     <i class="fa fa-spinner fa-spin"></i> Memuat data...
@@ -238,6 +260,7 @@ $(document).ready(function () {
     var lastPage = 1;
     var totalItems = 0;
     var searchTerm = '';
+    var bookingPctFilter = 20; // default
 
     $('#machine_id').select2({ placeholder: '-- Pilih Mesin --', allowClear: true, width: '100%' });
 
@@ -264,12 +287,20 @@ $(document).ready(function () {
     $('#btn-pilih-po').on('click', openModal);
     $('#po_display').on('click', openModal);
 
+    // Filter booking % change -> reload modal data
+    $('#filter-booking-pct').on('change', function () {
+        if ($('#modal-pilih-po').hasClass('in')) {
+            loadModalData(1);
+        }
+    });
+
     function loadModalData(page) {
         $('#modal-loading').show();
         currentPage = page;
+        bookingPctFilter = $('#filter-booking-pct').val();
         $.ajax({
             url: '{{ route("ppic.produksi.api.checks") }}',
-            data: { search: searchTerm, page: page },
+            data: { search: searchTerm, page: page, booking_pct: bookingPctFilter },
             dataType: 'json',
             success: function (res) {
                 hideLazyLoading();
