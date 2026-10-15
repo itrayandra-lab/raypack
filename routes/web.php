@@ -551,6 +551,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::post('stability-files/upload', [StabilityFileController::class , 'upload'])->name('stability-files.upload')->middleware('permission:view stability headers');
     Route::post('stability-files/compress-image', [StabilityFileController::class , 'compressImage'])->name('stability-files.compress-image')->middleware('permission:view stability headers');
     Route::delete('stability-files/{stabilityFile}', [StabilityFileController::class , 'destroy'])->name('stability-files.destroy')->middleware('permission:view stability headers');
+    Route::post('stability-files/{stabilityFile}/update', [StabilityFileController::class , 'update'])->name('stability-files.update')->middleware('permission:view stability headers');
 
     # Stability Share Link (generate / revoke)
     Route::post('stability-files/share', [StabilityFileController::class , 'share'])->name('stability-files.share')->middleware('permission:view stability headers');

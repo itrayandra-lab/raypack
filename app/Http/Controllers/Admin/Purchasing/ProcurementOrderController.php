@@ -1291,7 +1291,6 @@ class ProcurementOrderController extends Controller
     public function update(Request $request, ProcurementOrder $procurementOrder)
     {
         abort_unless(auth()->user()->can('edit procurement orders'), 403);
-        abort_unless(in_array($procurementOrder->status, ['Draft', 'Received']), 403);
 
         $request->validate([
             'po_number'                    => 'required|string|unique:t_procurement_order,po_number,' . $procurementOrder->id,

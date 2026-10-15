@@ -43,11 +43,6 @@ class StabilityDetail extends Model
         return $this->belongsTo(StabilityHeader::class, 'stability_id');
     }
 
-    public function files()
-    {
-        return $this->hasMany(StabilityDetailFile::class, 'stability_detail_id')->whereNotNull('file_path');
-    }
-
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

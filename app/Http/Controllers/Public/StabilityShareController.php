@@ -7,6 +7,7 @@ use App\Helpers\ImageCompressionHelper;
 use App\Http\Controllers\Controller;
 use App\Models\StabilityDetail;
 use App\Models\StabilityDetailFile;
+use App\Models\StabilityHeader;
 use Illuminate\Http\Request;
 
 class StabilityShareController extends Controller
@@ -20,11 +21,20 @@ class StabilityShareController extends Controller
      */
     public function show(string $token)
     {
-        $detail = $this->findDetail($token);
-        $header = $detail->stability;
-        $files = $detail->files()->orderBy('order')->orderBy('id')->get();
+        $ctx = $this->resolveToken($token);
+        $header = $ctx['header'];
+        $files = StabilityDetailFile::with('uploadedBy')
+            ->where('stability_header_id', $header->id)
+            ->where('point_type_weeks', $ctx['point_type_weeks'])
+            ->whereNotNull('file_path')
+            ->orderBy('order')
+            ->orderBy('id')
+            ->get();
 
-        return view('pages.public.stability_share', compact('detail', 'header', 'files', 'token'));
+        $detail = (object) ['point_type' => $ctx['point_type']];
+        $hasFile = $files->isNotEmpty();
+
+        return view('pages.public.stability_share', compact('detail', 'header', 'files', 'token', 'hasFile'));
     }
 
     /**
@@ -32,8 +42,21 @@ class StabilityShareController extends Controller
      */
     public function upload(Request $request, string $token)
     {
-        $detail = $this->findDetail($token);
-        $header = $detail->stability;
+        $ctx = $this->resolveToken($token);
+        $header = $ctx['header'];
+        $holder = $ctx['holder'];
+
+        $alreadyUploaded = StabilityDetailFile::where('stability_header_id', $header->id)
+            ->where('point_type_weeks', $ctx['point_type_weeks'])
+            ->whereNotNull('file_path')
+            ->exists();
+
+        if ($alreadyUploaded) {
+            return response()->json([
+                'success' => false,
+                'message' => 'File untuk periode ini sudah ada. Link ini hanya untuk satu kali upload.',
+            ], 422);
+        }
 
         $request->validate([
             'uploader_name' => 'nullable|string|max:100',
@@ -41,53 +64,46 @@ class StabilityShareController extends Controller
             'files.*'       => 'file|max:10240|mimes:jpeg,jpg,png,webp,gif,pdf,doc,docx,xls,xlsx,ppt,pptx',
         ]);
 
-        $order = (int) StabilityDetailFile::where('stability_detail_id', $detail->id)->max('order');
-        $uploaderName = $request->input('uploader_name');
+        $file = $request->file('files')[0];
 
-        $saved = [];
-        foreach ($request->file('files') as $file) {
-            try {
-                $path = FileHelper::saveFile(
-                    $file,
-                    "stability/{$header->id}/{$detail->id}",
-                    'stabtest'
-                );
-            } catch (\Throwable $e) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Gagal menyimpan file "' . $file->getClientOriginalName() . '": ' . $e->getMessage(),
-                ], 422);
-            }
-
-            $order++;
-            $record = StabilityDetailFile::create([
-                'stability_header_id' => $header->id,
-                'stability_detail_id' => $detail->id,
-                'file_path'           => $path,
-                'file_name'           => $file->getClientOriginalName(),
-                'mime_type'           => $file->getMimeType(),
-                'size'                => $file->getSize(),
-                'order'               => $order,
-                'uploaded_by'         => null,
-                'uploaded_name'       => $uploaderName,
-                'uploaded_ip'         => $request->ip(),
-            ]);
-
-            $saved[] = [
-                'id'         => $record->id,
-                'file_name'  => $record->file_name,
-                'url'        => $record->url,
-                'size'       => $record->size,
-                'size_human' => $this->humanSize($record->size),
-                'uploaded_name' => $record->uploaded_name,
-                'uploaded_at'   => $record->created_at ? $record->created_at->format('d/m/Y H:i') : null,
-            ];
+        try {
+            $path = FileHelper::saveFile(
+                $file,
+                "stability/{$header->id}/week-{$ctx['point_type_weeks']}",
+                'stabtest'
+            );
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menyimpan file "' . $file->getClientOriginalName() . '": ' . $e->getMessage(),
+            ], 422);
         }
+
+        $holder->update([
+            'point_type'    => $holder->point_type ?: $ctx['point_type'],
+            'actual_date'   => $holder->actual_date ?: $ctx['actual_date'],
+            'week'          => $holder->week ?: $ctx['week'],
+            'file_path'     => $path,
+            'file_name'     => $file->getClientOriginalName(),
+            'mime_type'     => $file->getMimeType(),
+            'size'          => $file->getSize(),
+            'uploaded_by'   => null,
+            'uploaded_name' => $request->input('uploader_name'),
+            'uploaded_ip'   => $request->ip(),
+        ]);
 
         return response()->json([
             'success' => true,
-            'message' => count($saved) . ' file berhasil diunggah.',
-            'files'   => $saved,
+            'message' => '1 file berhasil diunggah.',
+            'files'   => [[
+                'id'            => $holder->id,
+                'file_name'     => $holder->file_name,
+                'url'           => $holder->url,
+                'size'          => $holder->size,
+                'size_human'    => $this->humanSize($holder->size),
+                'uploaded_name' => $holder->uploaded_name,
+                'uploaded_at'   => $holder->created_at ? $holder->created_at->format('d/m/Y H:i') : null,
+            ]],
         ]);
     }
 
@@ -96,7 +112,7 @@ class StabilityShareController extends Controller
      */
     public function compress(Request $request, string $token)
     {
-        $this->findDetail($token);
+        $this->resolveToken($token);
 
         $request->validate([
             'file' => 'required|file|mimes:jpeg,jpg,png,webp,gif|max:10240',
@@ -113,11 +129,24 @@ class StabilityShareController extends Controller
             ->header('Cache-Control', 'no-store');
     }
 
-    private function findDetail(string $token): StabilityDetail
+    private function resolveToken(string $token): array
     {
         $holder = StabilityDetailFile::where('share_token', $token)->firstOrFail();
+        $header = StabilityHeader::with('formula')->findOrFail($holder->stability_header_id);
 
-        return StabilityDetail::with('stability.formula')->findOrFail($holder->stability_detail_id);
+        $detail = StabilityDetail::where('stability_id', $header->id)
+            ->where('point_type_weeks', $holder->point_type_weeks)
+            ->orderBy('id')
+            ->first();
+
+        return [
+            'holder'           => $holder,
+            'header'           => $header,
+            'point_type'       => $holder->point_type ?: ($detail?->point_type ?: '-'),
+            'actual_date'      => $holder->actual_date ?: $detail?->actual_date,
+            'week'             => $holder->week ?: ($detail?->week ?: $holder->point_type_weeks),
+            'point_type_weeks' => $holder->point_type_weeks,
+        ];
     }
 
     private function humanSize($bytes): string
