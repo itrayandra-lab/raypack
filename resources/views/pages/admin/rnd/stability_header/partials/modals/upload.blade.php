@@ -16,9 +16,9 @@
                         <div class="col-md-6">
                             <div class="form-group" style="margin-bottom:10px;">
                                 <label for="upload_point_type">Pilih Minggu <span class="text-danger">*</span></label>
-                                <select id="upload_point_type" class="form-control">
+                                <select id="upload_point_type" name="point_type" class="form-control">
                                     <option value="">-- Pilih Minggu --</option>
-                                    @foreach(['1 minggu','2 minggu','4 minggu','6 minggu','8 minggu','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
+                                    @foreach(['0 minggu','1 minggu','2 minggu','4 minggu','6 minggu','8 minggu','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
                                     <option value="{{ $tp }}">{{ $tp }}</option>
                                     @endforeach
                                 </select>

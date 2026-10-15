@@ -29,6 +29,7 @@ class StabilityDetailFile extends Model
         'uploaded_by',
         'uploaded_name',
         'uploaded_ip',
+        'print_visible',
     ];
 
     protected $casts = [
@@ -38,6 +39,7 @@ class StabilityDetailFile extends Model
         'point_type_weeks' => 'integer',
         'week' => 'integer',
         'actual_date' => 'date',
+        'print_visible' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];

@@ -35,8 +35,8 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label for="data_no">Data No</label>
-                                <input type="text" id="data_no" name="data_no" class="form-control" value="{{ $header->data_no }}" disabled>
-                                <small class="text-muted">Otomatis dibuat berdasarkan kode perusahaan & tahun</small>
+                                <input type="text" id="data_no" name="data_no" class="form-control" value="{{ old('data_no', $header->data_no) }}">
+                                <small class="text-muted">Otomatis dibuat berdasarkan kode perusahaan &amp; tahun, dapat diubah manual</small>
                             </div>
                         </div>
                     </div>

@@ -229,33 +229,54 @@ class DeliveryNotePrintFpdf extends Fpdf
             $startX = 10;
             $lineH = 5;
 
-            $prodStrWidth = $this->GetStringWidth($productName);
-            $prodLines = max(1, (int) ceil($prodStrWidth / ($wProduk - 1)));
-            $prodTextHeight = $prodLines * $lineH;
+            $xFormulasi = $startX;
+            $xTanggal = $xFormulasi + $wFormulasi;
+            $xProduk = $xTanggal + $wTanggal;
+            $xNetto = $xProduk + $wProduk;
+            $xQty = $xNetto + $wNetto;
+            $xKet = $xQty + $wQty;
 
-            $remStrWidth = $this->GetStringWidth($remark);
-            $remLines = $remark ? max(1, (int) ceil($remStrWidth / ($wKet - 1))) : 0;
-            $remTextHeight = $remLines * $lineH;
-
-            $cellHeight = max($prodTextHeight, $remTextHeight, $lineH);
-            $prodYOffset = $remark ? max(0, ($cellHeight - $prodTextHeight) / 2) : 0;
-
-            $this->SetXY($startX, $startY);
-            $this->Cell($wFormulasi, $cellHeight, $formulaNo, 0, 0, 'L');
-            $this->Cell($wTanggal, $cellHeight, $formulaDate, 0, 0, 'L');
-
-            $this->SetXY($startX + $wFormulasi + $wTanggal, $startY + $prodYOffset);
+            // Tulis Produk & Keterangan via MultiCell tanpa border dulu
+            $this->SetXY($xProduk, $startY);
             $this->MultiCell($wProduk, $lineH, $productName, 0, 'L');
+            $yAfterProduk = $this->GetY();
 
-            $this->SetXY($startX + $wFormulasi + $wTanggal + $wProduk, $startY);
-            $this->Cell($wNetto, $cellHeight, $nettoSatuan, 0, 0, 'L');
-            $this->Cell($wQty, $cellHeight, $qty, 0, 0, 'L');
-
-            $this->SetXY($startX + $wFormulasi + $wTanggal + $wProduk + $wNetto + $wQty, $startY);
+            $this->SetXY($xKet, $startY);
             $this->MultiCell($wKet, $lineH, $remark, 0, 'L');
+            $yAfterKet = $this->GetY();
 
-            $endY = max($this->GetY(), $startY + $cellHeight);
-            $this->SetY($endY);
+            $actualHeight = max($yAfterProduk - $startY, $yAfterKet - $startY, $lineH);
+
+            // Gambar border untuk SEMUA kolom dengan tinggi yg sama
+            $this->Rect($xFormulasi, $startY, $wFormulasi, $actualHeight);
+            $this->Rect($xTanggal, $startY, $wTanggal, $actualHeight);
+            $this->Rect($xProduk, $startY, $wProduk, $actualHeight);
+            $this->Rect($xNetto, $startY, $wNetto, $actualHeight);
+            $this->Rect($xQty, $startY, $wQty, $actualHeight);
+            $this->Rect($xKet, $startY, $wKet, $actualHeight);
+
+            // Tulis ulang isi kolom dengan vertikal center
+            // Formulasi
+            $this->SetXY($xFormulasi, $startY + ($actualHeight - $lineH) / 2);
+            $this->Cell($wFormulasi, $lineH, $formulaNo, 0, 0, 'L');
+
+            // Tanggal
+            $this->SetXY($xTanggal, $startY + ($actualHeight - $lineH) / 2);
+            $this->Cell($wTanggal, $lineH, $formulaDate, 0, 0, 'L');
+
+            // Produk - sudah tertulis via MultiCell
+
+            // Netto
+            $this->SetXY($xNetto, $startY + ($actualHeight - $lineH) / 2);
+            $this->Cell($wNetto, $lineH, $nettoSatuan, 0, 0, 'L');
+
+            // QTY
+            $this->SetXY($xQty, $startY + ($actualHeight - $lineH) / 2);
+            $this->Cell($wQty, $lineH, $qty, 0, 0, 'L');
+
+            // Keterangan - sudah tertulis via MultiCell
+
+            $this->SetY($startY + $actualHeight);
         }
 
         $this->Line(10, $this->GetY(), 200, $this->GetY());

@@ -30,20 +30,19 @@ class StabilityHeader extends Model
         'completion_date' => 'date',
     ];
 
-    public static function generateDataNo()
+    public static function generateDataNo($companyCode = 'LCA', $year = null)
     {
-        $companyCode = 'LCA';
-        $year = date('y');
-        $prefix = "{$companyCode}{$year}-";
+        $year = $year ?: date('y');
+        $prefix = strtoupper($companyCode) . $year . '-';
 
-        $lastNo = self::where('data_no', 'like', $prefix . '%')
-            ->orderByDesc('data_no')
-            ->value('data_no');
+        $max = (int) self::where('data_no', 'like', $prefix . '%')
+            ->pluck('data_no')
+            ->map(function ($no) use ($prefix) {
+                return preg_match('/^' . preg_quote($prefix, '/') . '(\d+)$/', (string) $no, $m) ? (int) $m[1] : 0;
+            })
+            ->max();
 
-        $next = 1;
-        if ($lastNo && preg_match('/-(\d+)$/', $lastNo, $m)) {
-            $next = (int) $m[1] + 1;
-        }
+        $next = $max + 1;
 
         do {
             $dataNo = sprintf('%s%04d', $prefix, $next);
