@@ -506,21 +506,42 @@ class StabilityPrintFpdf extends Fpdf
         $this->Ln(3);
     }
 
+    protected function headerTallCell($w, $h, $label)
+    {
+        $x = $this->GetX();
+        $y = $this->GetY();
+
+        $this->Cell($w, $h, '', 1, 0, 'C');
+
+        $lines = $this->getNbLines($w, $label);
+        if ($lines <= 1) {
+            $this->SetXY($x, $y);
+            $this->Cell($w, $h, $label, 0, 0, 'C');
+        } else {
+            $lh = 3.6;
+            $offset = max(0, ($h - $lines * $lh) / 2);
+            $this->SetXY($x, $y + $offset);
+            $this->MultiCell($w, $lh, $label, 0, 'C');
+        }
+
+        $this->SetXY($x + $w, $y);
+    }
+
     protected function drawGroupTable($title, $details)
     {
         $savedMargin = $this->bMargin;
         $bottom = $this->h - $savedMargin;
 
-        $wBulan = 14;
-        $wTanggal = 20;
+        $wBulan = 11;
+        $wTanggal = 19;
         $wBau = 18;
         $wWarna = 18;
         $wBentuk = 18;
         $wPh = 12;
         $wFisik = 26;
-        $wHomo = 20;
-        $wStatus = 24;
-        $wKet = 24;
+        $wHomo = 21;
+        $wStatus = 15;
+        $wKet = 36;
 
         $viscLabel = 'Viscositas/Melting Point/Drop Test/Caking Test';
 
@@ -555,16 +576,16 @@ class StabilityPrintFpdf extends Fpdf
         $this->SetDrawColor(160, 160, 160);
 
         // Tall cells (span 2 rows)
-        $this->Cell($wBulan, $tallH, 'Bulan ke-', 1, 0, 'C');
-        $this->Cell($wTanggal, $tallH, 'Tanggal', 1, 0, 'C');
+        $this->headerTallCell($wBulan, $tallH, 'Bulan ke-');
+        $this->headerTallCell($wTanggal, $tallH, 'Tanggal');
 
         $px = $this->GetX();
         $py = $this->GetY();
         $paramW = $wBau + $wWarna + $wBentuk + $wPh + $wFisik + $wHomo;
         $this->Cell($paramW, $h, 'Parameter Uji', 1, 0, 'C');
 
-        $this->Cell($wStatus, $tallH, 'Status Stabilitas', 1, 0, 'C');
-        $this->Cell($wKet, $tallH, 'Keterangan', 1, 0, 'C');
+        $this->headerTallCell($wStatus, $tallH, 'Status Stabilitas');
+        $this->headerTallCell($wKet, $tallH, 'Keterangan');
 
         // Sub header row
         $this->SetXY($px, $py + $h);
@@ -606,7 +627,7 @@ class StabilityPrintFpdf extends Fpdf
                 [$wFisik, $d->physical_test_result ?: '-'],
                 [$wHomo, $d->homogeneity ?: '-'],
                 [$wStatus, $d->visual_observation_status ?: '-'],
-                [$wKet, $d->remarks ?: ($d->remarks_status ?: '-')],
+                [$wKet, $d->remarks ?: ($d->remarks ?: '-')],
             ];
 
             $maxLines = 1;
