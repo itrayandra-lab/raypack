@@ -1,0 +1,1215 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Ppic;
+
+use App\Http\Controllers\Controller;
+use App\Models\MixingQc;
+use App\Models\MixingQcItem;
+use App\Models\MixingQcItemRecord;
+use App\Models\MixingQcRecord;
+use App\Models\MixingQcVisco;
+use App\Models\ProductionItem;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Yajra\DataTables\Facades\DataTables;
+
+/**
+ * Checking Ruahan — mandiri (batch baru), pakai tabel mixing-qc existing.
+ * Penanda record ruahan: t_mixing_qc.mixing_id IS NULL.
+ */
+class RuahanQcController extends Controller
+{
+    public const POINTS = [
+        'Bentuk',
+        'Warna',
+        'Homogenitas',
+        'Viscositas',
+        'pH',
+        'Berat Jenis',
+        'Rotor visco/rpm',
+        'Torq/Angle',
+        'Bau',
+    ];
+
+    public function index(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        if ($request->ajax()) {
+            $statusFilter = $request->get('status', 'all');
+
+            $query = MixingQc::query()->with('checker')
+                ->whereNull('mixing_id')
+                ->when($statusFilter !== 'all', fn ($q) => $q->where('status', $statusFilter))
+                ->orderByDesc('created_at');
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('qc_info', fn ($r) => '<strong>' . e($r->qc_no) . '</strong><br><small class="text-muted">' . e($r->batch_no) . '</small>')
+                ->addColumn('produk', fn ($r) => '<strong>' . e($r->product_name ?? '-') . '</strong>')
+                ->addColumn('tgl', function ($r) {
+                    $tgl = $r->checked_at ? $r->checked_at->format('d/m/Y H:i') : $r->created_at->format('d/m/Y H:i');
+                    return '<strong>' . e($tgl) . '</strong><br><small class="text-muted">' . e($r->checker?->name ?? '-') . '</small>';
+                })
+                ->addColumn('status', function ($r) {
+                    $map = [
+                        'draft' => 'label-default',
+                        'pending' => 'label-info',
+                        'diterima' => 'label-success',
+                        'revisi' => 'label-warning',
+                        'ditolak' => 'label-danger',
+                    ];
+                    return '<span class="label ' . ($map[$r->status] ?? 'label-default') . '">' . strtoupper($r->status) . '</span>';
+                })
+                ->addColumn('action', function ($r) {
+                    $btn = '<div class="btn-group">';
+                    $btn .= '<button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown"><i class="fa fa-gear"></i> Aksi <span class="caret"></span></button>';
+                    $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
+                    $btn .= '<li><a href="' . route('ppic.ruahan-qc.show', $r->id) . '"><i class="fa fa-file-text-o"></i> Detail</a></li>';
+                    if (auth()->user()->can('ppic.produksi.update')) {
+                        $btn .= '<li><a href="' . route('ppic.ruahan-qc.edit', $r->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
+                        $btn .= '<li><a href="' . route('ppic.ruahan-qc.recheck', $r->id) . '"><i class="fa fa-refresh"></i> Cek Ulang</a></li>';
+                    }
+                    $btn .= '</ul></div>';
+                    return $btn;
+                })
+                ->filterColumn('qc_info', function ($query, $keyword) {
+                    $query->where(fn ($q) => $q->where('qc_no', 'like', "%{$keyword}%")->orWhere('batch_no', 'like', "%{$keyword}%"));
+                })
+                ->filterColumn('produk', fn ($query, $keyword) => $query->where('product_name', 'like', "%{$keyword}%"))
+                ->rawColumns(['qc_info', 'produk', 'tgl', 'status', 'action'])
+                ->make(true);
+        }
+
+        $statusFilter = $request->get('status', 'all');
+        $base = MixingQc::whereNull('mixing_id');
+        $statusCounts = [
+            'all' => (clone $base)->count(),
+            'draft' => (clone $base)->where('status', 'draft')->count(),
+            'pending' => (clone $base)->where('status', 'pending')->count(),
+            'diterima' => (clone $base)->where('status', 'diterima')->count(),
+            'revisi' => (clone $base)->where('status', 'revisi')->count(),
+            'ditolak' => (clone $base)->where('status', 'ditolak')->count(),
+        ];
+
+        $page = 'QC - Checking Ruahan';
+        return view('pages.admin.ppic.ruahan_qc.index', compact('page', 'statusCounts', 'statusFilter'));
+    }
+
+    public function create()
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $page = 'QC - Checking Ruahan';
+        $qcNo = $this->generateQcNo();
+        $ruahan = null;
+        $points = self::POINTS;
+        $mode = 'create';
+        $batchOptions = $this->availableBatches();
+        return view('pages.admin.ppic.ruahan_qc.form', compact('page', 'qcNo', 'ruahan', 'points', 'batchOptions', 'mode'));
+    }
+
+    public function store(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+
+        $request->validate([
+            'batch_no' => ['required', 'string', 'max:100', Rule::exists('t_production_items', 'batch_no'), Rule::unique('t_mixing_qc', 'batch_no')->whereNull('mixing_id')],
+            'product_name' => 'required|string|max:255',
+            'quantity_sample' => 'nullable|numeric|min:0',
+            'uom' => 'nullable|string|max:50',
+            'kondisi' => 'nullable|string|max:255',
+            'aging' => 'nullable|string|max:255',
+            'treatment' => 'nullable|string|max:255',
+            'note' => 'nullable|string',
+            'catatan' => 'nullable|string',
+            'status' => 'required|in:draft,pending,diterima,revisi,ditolak',
+            'items' => 'nullable|array',
+            'items.*.point_pengecekan' => 'required|string',
+            'items.*.standar' => 'nullable|string',
+            'items.*.hasil' => 'nullable|string',
+            'items.*.status' => 'nullable|in:sesuai,tidak_sesuai',
+        ]);
+
+        $isFinal = ! in_array($request->status, ['draft', 'pending']);
+
+        $qc = MixingQc::create([
+            'mixing_id' => null,
+            'qc_round' => 1,
+            'qc_no' => $this->generateQcNo(),
+            'batch_no' => $request->batch_no,
+            'product_name' => $request->product_name,
+            'quantity_sample' => $request->quantity_sample,
+            'uom' => $request->uom,
+            'kondisi' => $request->kondisi,
+            'aging' => $request->aging,
+            'treatment' => $request->treatment,
+            'note' => $request->note,
+            'catatan' => $request->catatan,
+            'status' => $request->status,
+            'checked_by' => $isFinal ? Auth::id() : null,
+            'checked_at' => $isFinal ? now() : null,
+        ]);
+
+        $this->saveItems($qc, $request);
+
+        return redirect()->route('ppic.ruahan-qc.show', $qc->id)->with('success', 'Record ruahan berhasil disimpan.');
+    }
+
+    public function show(MixingQc $ruahanQc)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+        abort_if($ruahanQc->mixing_id !== null, 404);
+
+        $ruahanQc->load(['checker', 'items']);
+        $page = 'QC - Checking Ruahan';
+        $points = self::POINTS;
+        // Visco dikelompokkan per round (header id + round); terkini = round header.
+        $viscoByRound = MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)
+            ->orderBy('id')->get()->groupBy('qc_round');
+        $currentVisco = $viscoByRound[$ruahanQc->qc_round] ?? collect();
+        $ruahanQc->items->each(fn ($it) => $it->setRelation(
+            'viscoSamples',
+            $currentVisco->where('mixing_qc_item_id', $it->id)->values()
+        ));
+        $fmt = function ($v) {
+            $v = (float) $v;
+            if ($v == (int) $v) {
+                return number_format($v, 0, ',', '.');
+            }
+            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        };
+        $qcHistory = MixingQcRecord::with(['items', 'checker'])
+            ->whereNull('mixing_id')
+            ->where('batch_no', $ruahanQc->batch_no)
+            ->orderBy('qc_round')
+            ->get();
+        $batchItem = ProductionItem::with(['production.formula', 'production.check.formula'])
+            ->where('batch_no', $ruahanQc->batch_no)->first();
+        $formulaNo = $batchItem?->production?->formula?->formula_no
+            ?? $batchItem?->production?->check?->formula?->formula_no ?? '-';
+        return view('pages.admin.ppic.ruahan_qc.show', compact('page', 'points', 'qcHistory', 'fmt', 'viscoByRound', 'formulaNo') + ['ruahan' => $ruahanQc]);
+    }
+
+    public function edit(MixingQc $ruahanQc)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_if($ruahanQc->mixing_id !== null, 404);
+
+        $ruahanQc->load(['items']);
+        $ruahanQc->items->each(function ($it) use ($ruahanQc) {
+            $it->setRelation(
+                'viscoSamples',
+                MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)
+                    ->where('qc_round', $ruahanQc->qc_round)
+                    ->where('mixing_qc_item_id', $it->id)
+                    ->orderBy('id')->get()
+            );
+        });
+        $page = 'QC - Checking Ruahan';
+        $points = self::POINTS;
+        $mode = 'edit';
+        $batchOptions = $this->availableBatches($ruahanQc->batch_no);
+        return view('pages.admin.ppic.ruahan_qc.form', compact('page', 'points', 'mode') + ['ruahan' => $ruahanQc, 'qcNo' => $ruahanQc->qc_no, 'batchOptions' => $batchOptions]);
+    }
+
+    public function update(Request $request, MixingQc $ruahanQc)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_if($ruahanQc->mixing_id !== null, 404);
+
+        $request->validate([
+            'batch_no' => ['required', 'string', 'max:100', Rule::exists('t_production_items', 'batch_no'), Rule::unique('t_mixing_qc', 'batch_no')->whereNull('mixing_id')->ignore($ruahanQc->id)],
+            'product_name' => 'required|string|max:255',
+            'quantity_sample' => 'nullable|numeric|min:0',
+            'uom' => 'nullable|string|max:50',
+            'kondisi' => 'nullable|string|max:255',
+            'aging' => 'nullable|string|max:255',
+            'treatment' => 'nullable|string|max:255',
+            'note' => 'nullable|string',
+            'catatan' => 'nullable|string',
+            'status' => 'required|in:draft,pending,diterima,revisi,ditolak',
+            'items' => 'nullable|array',
+            'items.*.point_pengecekan' => 'required|string',
+            'items.*.standar' => 'nullable|string',
+            'items.*.hasil' => 'nullable|string',
+            'items.*.status' => 'nullable|in:sesuai,tidak_sesuai',
+        ]);
+
+        $isFinal = ! in_array($request->status, ['draft', 'pending']);
+
+        $ruahanQc->update([
+            'batch_no' => $request->batch_no,
+            'product_name' => $request->product_name,
+            'quantity_sample' => $request->quantity_sample,
+            'uom' => $request->uom,
+            'kondisi' => $request->kondisi,
+            'aging' => $request->aging,
+            'treatment' => $request->treatment,
+            'note' => $request->note,
+            'catatan' => $request->catatan,
+            'status' => $request->status,
+            'checked_by' => $isFinal ? Auth::id() : $ruahanQc->checked_by,
+            'checked_at' => $isFinal ? now() : $ruahanQc->checked_at,
+        ]);
+
+        // Edit = perbaikan tanpa arsip: ganti visco round berjalan (histori round lain utuh).
+        MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)->where('qc_round', $ruahanQc->qc_round)->delete();
+
+        $this->syncItemsInPlace($ruahanQc, $request);
+
+        return redirect()->route('ppic.ruahan-qc.show', $ruahanQc->id)->with('success', 'Record ruahan berhasil diperbarui.');
+    }
+
+    /**
+     * Form cek ulang: header/batch dikunci, yang diubah hanya poin cek (+keputusan).
+     */
+    public function recheck(MixingQc $ruahanQc)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_if($ruahanQc->mixing_id !== null, 404);
+
+        $ruahanQc->load(['items.viscoSamples']);
+        $page = 'QC - Checking Ruahan';
+        $points = self::POINTS;
+        $mode = 'recheck';
+        $batchOptions = $this->availableBatches($ruahanQc->batch_no);
+
+        // Form cek ulang = input fresh cek ke-2 dst: hasil + status poin dikosongkan
+        // (standar referensi tetap), visco dikosongkan, field header dikosongkan.
+        // Hanya tampilan (in-memory, tanpa save); arsip cek sebelumnya tetap utuh di DB.
+        $ruahanQc->setRelation('items', $ruahanQc->items->map(function ($it) {
+            $it->hasil = null;
+            $it->status = null;
+            $it->setRelation('viscoSamples', collect());
+            return $it;
+        }));
+        foreach (['quantity_sample', 'uom', 'kondisi', 'aging', 'treatment', 'note', 'catatan'] as $field) {
+            $ruahanQc->$field = null;
+        }
+        $ruahanQc->status = 'draft';
+
+        return view('pages.admin.ppic.ruahan_qc.form', compact('page', 'points', 'mode', 'batchOptions') + ['ruahan' => $ruahanQc, 'qcNo' => $ruahanQc->qc_no]);
+    }
+
+    /**
+     * Simpan cek ulang: hasil cek saat ini diarsipkan ke record (round+1),
+     * lalu baris t_mixing_qc_item yang sama di-update dengan hasil baru.
+     */
+    public function storeRecheck(Request $request, MixingQc $ruahanQc)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_if($ruahanQc->mixing_id !== null, 404);
+
+        $request->validate([
+            'quantity_sample' => 'nullable|numeric|min:0',
+            'uom' => 'nullable|string|max:50',
+            'kondisi' => 'nullable|string|max:255',
+            'aging' => 'nullable|string|max:255',
+            'treatment' => 'nullable|string|max:255',
+            'note' => 'nullable|string',
+            'catatan' => 'nullable|string',
+            'status' => 'required|in:draft,pending,diterima,revisi,ditolak',
+            'items' => 'nullable|array',
+            'items.*.point_pengecekan' => 'required|string',
+            'items.*.standar' => 'nullable|string',
+            'items.*.hasil' => 'nullable|string',
+            'items.*.status' => 'nullable|in:sesuai,tidak_sesuai',
+        ]);
+
+        $ruahanQc->load('items');
+
+        // Round yang diarsipkan = posisi cek saat ini; header naik ke round berikutnya.
+        $maxRecordRound = MixingQcRecord::whereNull('mixing_id')->where('batch_no', $ruahanQc->batch_no)->max('qc_round') ?? 0;
+        $archiveRound = max($ruahanQc->qc_round, $maxRecordRound + 1);
+        $newRound = $archiveRound + 1;
+
+        $record = MixingQcRecord::create([
+            'mixing_id' => null,
+            'qc_round' => $archiveRound,
+            'qc_no' => $ruahanQc->qc_no,
+            'batch_no' => $ruahanQc->batch_no,
+            'product_name' => $ruahanQc->product_name,
+            'quantity_sample' => $ruahanQc->quantity_sample,
+            'uom' => $ruahanQc->uom,
+            'kondisi' => $ruahanQc->kondisi,
+            'aging' => $ruahanQc->aging,
+            'treatment' => $ruahanQc->treatment,
+            'note' => $ruahanQc->note,
+            'catatan' => $ruahanQc->catatan,
+            'status' => $ruahanQc->status,
+            'checked_by' => $ruahanQc->checked_by,
+            'checked_at' => $ruahanQc->checked_at,
+        ]);
+
+        foreach ($ruahanQc->items as $oldItem) {
+            MixingQcItemRecord::create([
+                'mixing_qc_record_id' => $record->id,
+                'point_pengecekan' => $oldItem->point_pengecekan,
+                'standar' => $oldItem->standar,
+                'hasil' => $oldItem->hasil,
+                'status' => $oldItem->status,
+            ]);
+        }
+
+        $isFinal = ! in_array($request->status, ['draft', 'pending']);
+
+        $ruahanQc->update([
+            'qc_round' => $newRound,
+            'quantity_sample' => $request->quantity_sample,
+            'uom' => $request->uom,
+            'kondisi' => $request->kondisi,
+            'aging' => $request->aging,
+            'treatment' => $request->treatment,
+            'note' => $request->note,
+            'catatan' => $request->catatan,
+            'status' => $request->status,
+            'checked_by' => $isFinal ? Auth::id() : $ruahanQc->checked_by,
+            'checked_at' => $isFinal ? now() : $ruahanQc->checked_at,
+        ]);
+
+        $this->syncItemsInPlace($ruahanQc, $request);
+
+        return redirect()->route('ppic.ruahan-qc.show', $ruahanQc->id)->with('success', 'Hasil cek ulang berhasil disimpan. Hasil sebelumnya tersimpan di riwayat.');
+    }
+
+    /**
+     * Batch produksi (t_production_items) yang belum pernah di-checking ruahan.
+     * 1 checking = 1 batch: batch yang sudah ada di t_mixing_qc (mixing_id NULL) disembunyikan.
+     */
+    private function availableBatches(?string $includeBatch = null)
+    {
+        $usedBatches = MixingQc::whereNull('mixing_id')
+            ->when($includeBatch, fn ($q) => $q->where('batch_no', '!=', $includeBatch))
+            ->pluck('batch_no')
+            ->all();
+
+        return ProductionItem::query()
+            ->select([
+                'pi.batch_no',
+                'prod.name as product_name',
+                'b.brand_name',
+                DB::raw('COALESCE(f1.formula_no, f2.formula_no) as formula_no'),
+                DB::raw('MAX(pi.created_at) as last_created'),
+            ])
+            ->from('t_production_items as pi')
+            ->join('t_production as p', 'pi.production_id', '=', 'p.id')
+            ->leftJoin('m_products as prod', 'p.product_id', '=', 'prod.id')
+            ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
+            ->leftJoin('t_ppic_material_check as c', 'p.check_id', '=', 'c.id')
+            ->leftJoin('t_formula as f1', 'p.formula_id', '=', 'f1.id')
+            ->leftJoin('t_formula as f2', 'c.formula_id', '=', 'f2.id')
+            ->whereNotNull('pi.batch_no')
+            ->where('pi.batch_no', '!=', '')
+            ->when(! empty($usedBatches), fn ($q) => $q->whereNotIn('pi.batch_no', $usedBatches))
+            ->groupBy('pi.batch_no', 'prod.name', 'b.brand_name', 'f1.formula_no', 'f2.formula_no')
+            ->orderByDesc('last_created')
+            ->orderByDesc('pi.batch_no')
+            ->get()
+            ->map(function ($item) {
+                $productName = trim(($item->brand_name ?? '') . ' ' . ($item->product_name ?? ''));
+                return [
+                    'batch_no' => $item->batch_no,
+                    'product_name' => $productName !== '' ? $productName : $item->batch_no,
+                    'formula_no' => $item->formula_no ?? '-',
+                    'label' => $item->batch_no . ($productName !== '' ? ' — ' . $productName : ''),
+                ];
+            });
+    }
+
+    /**
+     * Spesifikasi formulasi untuk batch produksi (dipakai form untuk isi kolom Standar otomatis).
+     * GET /ruahan-qc/api/specification?batch_no=...
+     */
+    public function specification(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        $request->validate(['batch_no' => 'required|string']);
+
+        $item = ProductionItem::with(['production.formula.specification', 'production.check.formula.specification'])
+            ->where('batch_no', $request->batch_no)
+            ->first();
+
+        abort_if(! $item, 404);
+
+        $prod = $item->production;
+        $spec = $prod?->formula?->specification ?? $prod?->check?->formula?->specification;
+        $formulaNo = $prod?->formula?->formula_no ?? $prod?->check?->formula?->formula_no;
+
+        if (! $spec) {
+            return response()->json(['success' => false, 'message' => 'Spesifikasi tidak ditemukan untuk formulasi batch ini.', 'formula_no' => $formulaNo]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'formula_no' => $formulaNo,
+            'spec' => [
+                'Bentuk' => $spec->form_types ?? '',
+                'Warna' => $spec->color ?? '',
+                'Homogenitas' => $spec->homogeneity ?? '',
+                'Viscositas' => $spec->viscosity_standard_rotor ?? ($spec->revs_standard ?? ''),
+                'pH' => $spec->ph_standard ?? '',
+                'Berat Jenis' => $spec->density_standard ?? '',
+                'Rotor visco/rpm' => $spec->revs_standard ?? '',
+                'Torq/Angle' => $spec->angle_standard ?? '',
+                'Bau' => $spec->odor ?? '',
+            ],
+        ]);
+    }
+
+    private function saveItems(MixingQc $qc, Request $request): void
+    {
+        $viscoSamples = $request->input('visco_samples', []);
+        if (! $request->filled('items')) {
+            return;
+        }
+
+        foreach ($request->items as $idx => $itemData) {
+            $qcItem = MixingQcItem::create([
+                'mixing_qc_id' => $qc->id,
+                'point_pengecekan' => $itemData['point_pengecekan'],
+                'standar' => $itemData['standar'] ?? null,
+                'hasil' => $itemData['hasil'] ?? null,
+                'status' => $itemData['status'] ?? null,
+            ]);
+
+            if (isset($viscoSamples[$idx]) && is_array($viscoSamples[$idx])) {
+                $this->attachVisco($qcItem, $viscoSamples[$idx], $qc->id, $qc->qc_round);
+            }
+        }
+    }
+
+    /**
+     * Update poin di baris yang sama (dicocokkan per point_pengecekan),
+     * tanpa membuat baris baru di t_mixing_qc_item.
+     * Visco selalu jadi baris baru (id header + round) — tidak pernah dihapus.
+     */
+    private function syncItemsInPlace(MixingQc $qc, Request $request): void
+    {
+        $viscoSamples = $request->input('visco_samples', []);
+        if (! $request->filled('items')) {
+            return;
+        }
+
+        $existing = $qc->items()->get()->keyBy('point_pengecekan');
+
+        foreach ($request->items as $idx => $itemData) {
+            $qcItem = $existing->get($itemData['point_pengecekan']);
+            if ($qcItem) {
+                $qcItem->update([
+                    'standar' => $itemData['standar'] ?? null,
+                    'hasil' => $itemData['hasil'] ?? null,
+                    'status' => $itemData['status'] ?? null,
+                ]);
+            } else {
+                $qcItem = MixingQcItem::create([
+                    'mixing_qc_id' => $qc->id,
+                    'point_pengecekan' => $itemData['point_pengecekan'],
+                    'standar' => $itemData['standar'] ?? null,
+                    'hasil' => $itemData['hasil'] ?? null,
+                    'status' => $itemData['status'] ?? null,
+                ]);
+            }
+
+            if (isset($viscoSamples[$idx]) && is_array($viscoSamples[$idx])) {
+                $this->attachVisco($qcItem, $viscoSamples[$idx], $qc->id, $qc->qc_round);
+            }
+        }
+    }
+
+    /**
+     * Simpan rincian visco sebagai baris baru (mixing_qc_id + qc_round).
+     * 4 sampel di modal = 4 baris. Rata-rata ditulis ke hasil poin Viscositas.
+     */
+    private function attachVisco(MixingQcItem $qcItem, array $samples, int $qcId, int $round): void
+    {
+        $viskoValues = [];
+        foreach ($samples as $sample) {
+            if (! isset($sample['visko']) && ! isset($sample['rotor']) && ! isset($sample['revs']) && ! isset($sample['angle'])) {
+                continue;
+            }
+            $viskoVal = (float) ($sample['visko'] ?? 0);
+            if ($viskoVal > 0) {
+                $viskoValues[] = $viskoVal;
+            }
+            MixingQcVisco::create([
+                'mixing_qc_item_id' => $qcItem->id,
+                'mixing_qc_id' => $qcId,
+                'qc_round' => $round,
+                'rotor' => $this->numOrNull($sample['rotor'] ?? null),
+                'revs' => $this->numOrNull($sample['revs'] ?? null),
+                'angle' => $this->numOrNull($sample['angle'] ?? null),
+                'visko' => $this->numOrNull($sample['visko'] ?? null),
+            ]);
+        }
+
+        if (! empty($viskoValues)) {
+            $avgVisko = array_sum($viskoValues) / count($viskoValues);
+            $formatted = $avgVisko == (int) $avgVisko
+                ? number_format($avgVisko, 0, ',', '.')
+                : rtrim(rtrim(number_format($avgVisko, 3, ',', '.'), '0'), ',');
+            $qcItem->update(['hasil' => $formatted . ' mPa.s']);
+        }
+    }
+
+    /**
+     * Kolom visco di DB bertipe decimal; nilai non-numerik (mis. "R3" di rotor)
+     * dikembalikan sebagai null agar tidak error 1366 Incorrect decimal value.
+     */
+    private function numOrNull($value)
+    {
+        if ($value === null) {
+            return null;
+        }
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+        return is_numeric($value) ? $value : null;
+    }
+
+    private function generateQcNo(): string
+    {
+        $now = now();
+        $mmyy = $now->format('my');
+        $month = $now->month;
+        $year = $now->year;
+
+        $distinctDates = MixingQc::whereYear('created_at', $year)
+            ->whereMonth('created_at', $month)
+            ->where('status', '!=', 'draft')
+            ->selectRaw('DATE(created_at) as qc_date')
+            ->distinct()
+            ->orderBy('qc_date')
+            ->pluck('qc_date');
+
+        $today = $now->format('Y-m-d');
+        $dayRank = 1;
+        foreach ($distinctDates as $i => $date) {
+            if ($date === $today) {
+                $dayRank = $i + 1;
+                break;
+            }
+            $dayRank = $i + 2;
+        }
+
+        $totalCount = MixingQc::whereYear('created_at', $year)
+            ->whereMonth('created_at', $month)
+            ->where('status', '!=', 'draft')
+            ->count();
+
+        return sprintf('%s-R%03d-%03d', $mmyy, $dayRank, $totalCount + 1);
+    }
+
+    /**
+     * Header kolom Excel migrasi — mirror tabel DB tapi relasi pakai batch_no (natural key),
+     * bukan id. 1 workbook = 3 sheet: t_mixing_qc, t_mixing_qc_item, t_mixing_qc_visco.
+     * Kolom bertanda * wajib diisi saat import.
+     */
+    public static function excelHeaders(): array
+    {
+        return self::headerQc();
+    }
+
+    public static function headerQc(): array
+    {
+        return [
+            'qc_no',
+            'batch_no*',
+            'product_name*',
+            'quantity_sample',
+            'uom',
+            'kondisi',
+            'aging',
+            'treatment',
+            'note',
+            'catatan',
+            'status*',
+            'tanggal_cek',
+            'qc_round',
+        ];
+    }
+
+    public static function headerItem(): array
+    {
+        return [
+            'batch_no*',
+            'point_pengecekan*',
+            'standar',
+            'hasil',
+            'status',
+        ];
+    }
+
+    public static function headerVisco(): array
+    {
+        return [
+            'batch_no*',
+            'rotor',
+            'revs',
+            'angle',
+            'visko',
+            'qc_round',
+        ];
+    }
+
+    private function exportQuery(?string $statusFilter)
+    {
+        return MixingQc::query()->with(['items', 'checker'])
+            ->whereNull('mixing_id')
+            ->when($statusFilter && $statusFilter !== 'all', fn ($q) => $q->where('status', $statusFilter))
+            ->orderByDesc('created_at');
+    }
+
+    /**
+     * Baris sheet t_mixing_qc: mirror kolom tabel, relasi pakai batch_no.
+     */
+    private function buildQcSheetRows($records): array
+    {
+        $rows = [];
+        foreach ($records as $r) {
+            $rows[] = [
+                $r->qc_no,
+                $r->batch_no,
+                $r->product_name,
+                $r->quantity_sample,
+                $r->uom,
+                $r->kondisi,
+                $r->aging,
+                $r->treatment,
+                $r->note,
+                $r->catatan,
+                $r->status,
+                $r->checked_at ? $r->checked_at->format('Y-m-d H:i') : ($r->created_at ? $r->created_at->format('Y-m-d H:i') : ''),
+                $r->qc_round,
+            ];
+        }
+        return $rows;
+    }
+
+    /**
+     * Baris sheet t_mixing_qc_item: 1 baris = 1 poin 1 batch (9 baris per batch).
+     * Kolom batch_no sebagai pengganti mixing_qc_id.
+     */
+    private function buildItemSheetRows($records): array
+    {
+        $rows = [];
+        foreach ($records as $r) {
+            foreach ($r->items as $it) {
+                $rows[] = [
+                    $r->batch_no,
+                    $it->point_pengecekan,
+                    $it->standar,
+                    $it->hasil,
+                    $it->status,
+                ];
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * Baris sheet t_mixing_qc_visco: 1 baris = 1 sampel visco.
+     * Kolom batch_no sebagai pengganti mixing_qc_id / mixing_qc_item_id.
+     */
+    private function buildViscoSheetRows($records): array
+    {
+        $rows = [];
+        foreach ($records as $r) {
+            $visco = MixingQcVisco::where('mixing_qc_id', $r->id)
+                ->where('qc_round', $r->qc_round)
+                ->orderBy('id')->get();
+            foreach ($visco as $v) {
+                $rows[] = [
+                    $r->batch_no,
+                    $v->rotor,
+                    $v->revs,
+                    $v->angle,
+                    $v->visko,
+                    $v->qc_round,
+                ];
+            }
+        }
+        return $rows;
+    }
+
+    private function styleSheet($sheet): void
+    {
+        $lastCol = $sheet->getHighestColumn();
+        $lastRow = $sheet->getHighestRow();
+        $maxCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($lastCol);
+        for ($i = 1; $i <= $maxCol; $i++) {
+            $sheet->getColumnDimension(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i))->setAutoSize(true);
+        }
+        $sheet->setAutoFilter("A1:{$lastCol}1");
+        $sheet->freezePane('A2');
+        $sheet->getStyle("A1:{$lastCol}{$lastRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+    }
+
+    private function styleAndDownload(Spreadsheet $spreadsheet, string $filename)
+    {
+        foreach ($spreadsheet->getAllSheets() as $sheet) {
+            $this->styleSheet($sheet);
+        }
+        $spreadsheet->setActiveSheetIndex(0);
+        $writer = new Xlsx($spreadsheet);
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    private function writeHeadersToSheet($sheet, string $title, array $headers): void
+    {
+        $sheet->setTitle($title);
+        foreach ($headers as $i => $h) {
+            $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1) . '1';
+            $sheet->setCellValue($cell, $h);
+            $sheet->getStyle($cell)->getFont()->setBold(true);
+            $sheet->getStyle($cell)->getFont()->getColor()->setARGB('FFFFFFFF');
+            $sheet->getStyle($cell)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FF337AB7');
+            $sheet->getStyle($cell)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle($cell)->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+        }
+    }
+
+    private function fillSheetRows($sheet, array $rows, array $stringCols = []): void
+    {
+        $r = 2;
+        foreach ($rows as $row) {
+            foreach ($row as $c => $val) {
+                $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c + 1) . $r;
+                if (in_array($c, $stringCols, true)) {
+                    $sheet->setCellValueExplicit($cell, (string) ($val ?? ''), DataType::TYPE_STRING);
+                } else {
+                    $sheet->setCellValue($cell, $val);
+                }
+            }
+            $r++;
+        }
+    }
+
+    /**
+     * Export data ruahan QC ke Excel, mirror 3 tabel DB (relasi pakai batch_no).
+     * Mendukung ?status=.
+     */
+    public function export(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+        $records = $this->exportQuery($request->get('status', 'all'))->get();
+
+        $spreadsheet = new Spreadsheet();
+        $sheetQc = $spreadsheet->getActiveSheet();
+        $this->writeHeadersToSheet($sheetQc, 't_mixing_qc', self::headerQc());
+        $this->fillSheetRows($sheetQc, $this->buildQcSheetRows($records), [0, 1, 2]);
+
+        $sheetItem = $spreadsheet->createSheet();
+        $this->writeHeadersToSheet($sheetItem, 't_mixing_qc_item', self::headerItem());
+        $this->fillSheetRows($sheetItem, $this->buildItemSheetRows($records), [0, 1]);
+
+        $sheetVisco = $spreadsheet->createSheet();
+        $this->writeHeadersToSheet($sheetVisco, 't_mixing_qc_visco', self::headerVisco());
+        $this->fillSheetRows($sheetVisco, $this->buildViscoSheetRows($records), [0]);
+
+        return $this->styleAndDownload($spreadsheet, 'Ruahan_QC_' . date('Ymd_His') . '.xlsx');
+    }
+
+    /**
+     * Template kosong untuk migrasi/import (3 sheet mirror tabel).
+     */
+    public function template()
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        $spreadsheet = new Spreadsheet();
+        $sheetQc = $spreadsheet->getActiveSheet();
+        $this->writeHeadersToSheet($sheetQc, 't_mixing_qc', self::headerQc());
+        // Contoh 1 baris agar pengisi tahu format
+        $sheetQc->setCellValue('B2', '1026 004');
+        $sheetQc->setCellValue('C2', 'Contoh Produk');
+        $sheetQc->setCellValue('K2', 'diterima');
+        $sheetQc->setCellValue('L2', date('Y-m-d H:i'));
+        $sheetQc->setCellValue('M2', 1);
+
+        $sheetItem = $spreadsheet->createSheet();
+        $this->writeHeadersToSheet($sheetItem, 't_mixing_qc_item', self::headerItem());
+        $sheetItem->setCellValue('A2', '1026 004');
+        $sheetItem->setCellValue('B2', 'Bentuk');
+        $sheetItem->setCellValue('C2', 'Sesuai standar');
+        $sheetItem->setCellValue('D2', 'Baik');
+        $sheetItem->setCellValue('E2', 'sesuai');
+        $sheetItem->setCellValue('A3', '1026 004');
+        $sheetItem->setCellValue('B3', 'Viscositas');
+        $sheetItem->setCellValue('E3', 'sesuai');
+
+        $sheetVisco = $spreadsheet->createSheet();
+        $this->writeHeadersToSheet($sheetVisco, 't_mixing_qc_visco', self::headerVisco());
+        $sheetVisco->setCellValue('A2', '1026 004');
+        $sheetVisco->setCellValue('B2', 'R3');
+        $sheetVisco->setCellValue('E2', '12500');
+        $sheetVisco->setCellValue('F2', 1);
+
+        return $this->styleAndDownload($spreadsheet, 'Template_Ruahan_QC.xlsx');
+    }
+
+    /**
+     * Ambil baris sheet berdasarkan nama (case-insensitive, prefix t_ opsional).
+     * Return array toArray() atau null bila sheet tidak ada.
+     */
+    private function sheetRowsByName($spreadsheet, string $name): ?array
+    {
+        $want = strtolower(ltrim(trim($name), ' '));
+        $wantNoPrefix = preg_replace('/^t_/', '', $want);
+        foreach ($spreadsheet->getAllSheets() as $sh) {
+            $title = strtolower(trim((string) $sh->getTitle()));
+            $titleNoPrefix = preg_replace('/^t_/', '', $title);
+            if ($title === $want || $titleNoPrefix === $wantNoPrefix) {
+                return $sh->toArray(null, true, true, false);
+            }
+        }
+        return null;
+    }
+
+    private function headerMapOf(array $rows): array
+    {
+        $map = [];
+        if (empty($rows)) {
+            return $map;
+        }
+        foreach ($rows[0] as $idx => $h) {
+            $key = strtolower(trim((string) $h));
+            $key = rtrim($key, '*');
+            $map[$key] = $idx;
+        }
+        return $map;
+    }
+
+    private function canonicalPoint(?string $v): ?string
+    {
+        if ($v === null) {
+            return null;
+        }
+        $v = trim($v);
+        foreach (self::POINTS as $p) {
+            if (strtolower($p) === strtolower($v)) {
+                return $p;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Import migrasi dari Excel 3 sheet (mirror tabel, relasi pakai batch_no).
+     * Batch yang sudah ada di QC dilewati (skip) beserta item/visco-nya.
+     */
+    public function import(Request $request)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        $request->validate(['file' => 'required|file|mimes:xlsx,xls,csv|max:10240']);
+
+        $spreadsheet = IOFactory::load($request->file('file')->getRealPath());
+
+        $qcRows = $this->sheetRowsByName($spreadsheet, 't_mixing_qc');
+        if ($qcRows === null) {
+            // File 1 sheet format lama (kolom standar_Bentuk): arahkan ke template baru
+            $first = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+            $heads = array_map(fn ($h) => rtrim(strtolower(trim((string) $h)), '*'), $first[0] ?? []);
+            if (in_array('standar_bentuk', $heads, true)) {
+                return response()->json(['success' => false, 'message' => 'Format file lama (1 sheet). Unduh Template terbaru (3 sheet: t_mixing_qc, t_mixing_qc_item, t_mixing_qc_visco) lalu pindahkan datanya.'], 422);
+            }
+            return response()->json(['success' => false, 'message' => 'Sheet t_mixing_qc tidak ditemukan. Unduh template terbaru.'], 422);
+        }
+        $itemRows = $this->sheetRowsByName($spreadsheet, 't_mixing_qc_item') ?? [];
+        $viscoRows = $this->sheetRowsByName($spreadsheet, 't_mixing_qc_visco') ?? [];
+
+        if (count($qcRows) < 2) {
+            return response()->json(['success' => false, 'message' => 'Sheet t_mixing_qc kosong atau tidak ada data.'], 422);
+        }
+
+        $qcMap = $this->headerMapOf($qcRows);
+        if (! isset($qcMap['batch_no']) || ! isset($qcMap['product_name']) || ! isset($qcMap['status'])) {
+            return response()->json(['success' => false, 'message' => 'Header wajib batch_no*, product_name*, status* tidak ditemukan di sheet t_mixing_qc. Unduh template terbaru.'], 422);
+        }
+
+        $getQc = function (array $row, string $name) use ($qcMap) {
+            $key = strtolower($name);
+            if (! array_key_exists($key, $qcMap)) {
+                return null;
+            }
+            $v = $row[$qcMap[$key]] ?? null;
+            if ($v === null) {
+                return null;
+            }
+            $v = trim((string) $v);
+            return $v === '' ? null : $v;
+        };
+
+        $allowedStatus = ['draft', 'pending', 'diterima', 'revisi', 'ditolak'];
+        $created = 0;
+        $skipped = 0;
+        $errors = [];
+        /** @var array<string, MixingQc> batch_no => model baru */
+        $qcByBatch = [];
+
+        foreach ($qcRows as $idx => $row) {
+            if ($idx === 0) {
+                continue;
+            }
+            $rowNo = $idx + 1;
+            $batchNo = $getQc($row, 'batch_no');
+            $productName = $getQc($row, 'product_name');
+            $status = strtolower((string) ($getQc($row, 'status') ?? ''));
+
+            if ($batchNo === null && $productName === null) {
+                continue;
+            }
+            if ($batchNo === null || $productName === null || $status === '') {
+                $skipped++;
+                $errors[] = "t_mixing_qc baris {$rowNo}: batch_no / product_name / status wajib diisi.";
+                continue;
+            }
+            if (! in_array($status, $allowedStatus, true)) {
+                $skipped++;
+                $errors[] = "t_mixing_qc baris {$rowNo} ({$batchNo}): status '{$status}' tidak valid.";
+                continue;
+            }
+            if (! ProductionItem::where('batch_no', $batchNo)->exists()) {
+                $skipped++;
+                $errors[] = "t_mixing_qc baris {$rowNo}: batch '{$batchNo}' tidak ditemukan di data produksi.";
+                continue;
+            }
+            if (MixingQc::whereNull('mixing_id')->where('batch_no', $batchNo)->exists()) {
+                $skipped++;
+                continue;
+            }
+
+            try {
+                $qc = DB::transaction(function () use ($getQc, $row, $batchNo, $productName, $status) {
+                    $qcNoInput = $getQc($row, 'qc_no');
+                    $qcNo = $qcNoInput && ! MixingQc::where('qc_no', $qcNoInput)->exists()
+                        ? $qcNoInput
+                        : $this->generateQcNo();
+                    $checkedAt = $this->parseCheckedAt($getQc($row, 'tanggal_cek'));
+                    $isFinal = ! in_array($status, ['draft', 'pending']);
+                    $qtyRaw = $getQc($row, 'quantity_sample');
+                    $roundRaw = $getQc($row, 'qc_round');
+                    return MixingQc::create([
+                        'mixing_id' => null,
+                        'qc_round' => is_numeric($roundRaw) && (int) $roundRaw > 0 ? (int) $roundRaw : 1,
+                        'qc_no' => $qcNo,
+                        'batch_no' => $batchNo,
+                        'product_name' => $productName,
+                        'quantity_sample' => is_numeric($qtyRaw) ? $qtyRaw : null,
+                        'uom' => $getQc($row, 'uom'),
+                        'kondisi' => $getQc($row, 'kondisi'),
+                        'aging' => $getQc($row, 'aging'),
+                        'treatment' => $getQc($row, 'treatment'),
+                        'note' => $getQc($row, 'note'),
+                        'catatan' => $getQc($row, 'catatan'),
+                        'status' => $status,
+                        'checked_by' => $isFinal ? Auth::id() : null,
+                        'checked_at' => $isFinal ? ($checkedAt ?? now()) : $checkedAt,
+                    ]);
+                });
+                $qcByBatch[$batchNo] = $qc;
+                $created++;
+            } catch (\Throwable $e) {
+                $skipped++;
+                $errors[] = "t_mixing_qc baris {$rowNo} ({$batchNo}): gagal disimpan.";
+            }
+        }
+
+        // Sheet item: batch_no + point_pengecekan sebagai pengganti id relasi
+        $itemCreated = 0;
+        if (count($itemRows) >= 2) {
+            $itemMap = $this->headerMapOf($itemRows);
+            if (isset($itemMap['batch_no']) && isset($itemMap['point_pengecekan'])) {
+                $getItem = function (array $row, string $name) use ($itemMap) {
+                    $key = strtolower($name);
+                    if (! array_key_exists($key, $itemMap)) {
+                        return null;
+                    }
+                    $v = $row[$itemMap[$key]] ?? null;
+                    if ($v === null) {
+                        return null;
+                    }
+                    $v = trim((string) $v);
+                    return $v === '' ? null : $v;
+                };
+                $seenPoint = [];
+                foreach ($itemRows as $idx => $row) {
+                    if ($idx === 0) {
+                        continue;
+                    }
+                    $rowNo = $idx + 1;
+                    $batchNo = $getItem($row, 'batch_no');
+                    $point = $this->canonicalPoint($getItem($row, 'point_pengecekan'));
+                    if ($batchNo === null && $point === null) {
+                        continue;
+                    }
+                    if (! isset($qcByBatch[$batchNo])) {
+                        continue; // batch di-skip / tidak lolos validasi header
+                    }
+                    if ($point === null) {
+                        $skipped++;
+                        $errors[] = "t_mixing_qc_item baris {$rowNo}: point_pengecekan tidak dikenal.";
+                        continue;
+                    }
+                    $dupKey = $batchNo . '|' . $point;
+                    if (isset($seenPoint[$dupKey])) {
+                        continue;
+                    }
+                    $seenPoint[$dupKey] = true;
+                    MixingQcItem::create([
+                        'mixing_qc_id' => $qcByBatch[$batchNo]->id,
+                        'point_pengecekan' => $point,
+                        'standar' => $getItem($row, 'standar'),
+                        'hasil' => $getItem($row, 'hasil'),
+                        'status' => $this->normalizeItemStatus($getItem($row, 'status')),
+                    ]);
+                    $itemCreated++;
+                }
+            }
+        }
+
+        // Lengkapi 9 poin yang tidak ada barisnya agar konsisten dengan input manual
+        foreach ($qcByBatch as $batchNo => $qc) {
+            $have = MixingQcItem::where('mixing_qc_id', $qc->id)->pluck('point_pengecekan')->all();
+            foreach (self::POINTS as $point) {
+                if (! in_array($point, $have, true)) {
+                    MixingQcItem::create([
+                        'mixing_qc_id' => $qc->id,
+                        'point_pengecekan' => $point,
+                        'standar' => null,
+                        'hasil' => null,
+                        'status' => null,
+                    ]);
+                }
+            }
+        }
+
+        // Sheet visco: batch_no sebagai pengganti mixing_qc_id / mixing_qc_item_id
+        $viscoBatches = [];
+        if (count($viscoRows) >= 2) {
+            $viscoMap = $this->headerMapOf($viscoRows);
+            if (isset($viscoMap['batch_no'])) {
+                $getVisco = function (array $row, string $name) use ($viscoMap) {
+                    $key = strtolower($name);
+                    if (! array_key_exists($key, $viscoMap)) {
+                        return null;
+                    }
+                    $v = $row[$viscoMap[$key]] ?? null;
+                    if ($v === null) {
+                        return null;
+                    }
+                    $v = trim((string) $v);
+                    return $v === '' ? null : $v;
+                };
+                foreach ($viscoRows as $idx => $row) {
+                    if ($idx === 0) {
+                        continue;
+                    }
+                    $batchNo = $getVisco($row, 'batch_no');
+                    if ($batchNo === null || ! isset($qcByBatch[$batchNo])) {
+                        continue;
+                    }
+                    $rotor = $this->numOrNull($getVisco($row, 'rotor'));
+                    $revs = $this->numOrNull($getVisco($row, 'revs'));
+                    $angle = $this->numOrNull($getVisco($row, 'angle'));
+                    $visko = $this->numOrNull($getVisco($row, 'visko'));
+                    if ($rotor === null && $revs === null && $angle === null && $visko === null) {
+                        continue;
+                    }
+                    $qc = $qcByBatch[$batchNo];
+                    $viscoItem = MixingQcItem::where('mixing_qc_id', $qc->id)
+                        ->where('point_pengecekan', 'Viscositas')->first();
+                    if (! $viscoItem) {
+                        continue;
+                    }
+                    $roundRaw = $getVisco($row, 'qc_round');
+                    MixingQcVisco::create([
+                        'mixing_qc_item_id' => $viscoItem->id,
+                        'mixing_qc_id' => $qc->id,
+                        'qc_round' => is_numeric($roundRaw) && (int) $roundRaw > 0 ? (int) $roundRaw : $qc->qc_round,
+                        'rotor' => $rotor,
+                        'revs' => $revs,
+                        'angle' => $angle,
+                        'visko' => $visko,
+                    ]);
+                    $viscoBatches[$batchNo] = true;
+                }
+            }
+        }
+
+        // Rata-rata visco ditulis ke hasil poin Viscositas (sama seperti input manual)
+        foreach (array_keys($viscoBatches) as $batchNo) {
+            $qc = $qcByBatch[$batchNo];
+            $vals = MixingQcVisco::where('mixing_qc_id', $qc->id)
+                ->whereNotNull('visko')->pluck('visko')
+                ->map(fn ($v) => (float) $v)->filter(fn ($v) => $v > 0)->values();
+            if ($vals->isNotEmpty()) {
+                $avg = $vals->sum() / $vals->count();
+                $formatted = $avg == (int) $avg
+                    ? number_format($avg, 0, ',', '.')
+                    : rtrim(rtrim(number_format($avg, 3, ',', '.'), '0'), ',');
+                MixingQcItem::where('mixing_qc_id', $qc->id)
+                    ->where('point_pengecekan', 'Viscositas')
+                    ->update(['hasil' => $formatted . ' mPa.s']);
+            }
+        }
+
+        $message = "Import selesai: {$created} QC dibuat, {$itemCreated} item poin disimpan" . ($skipped > 0 ? ", {$skipped} dilewati." : ".");
+        if (! empty($errors)) {
+            $message .= ' ' . implode(' ', array_slice($errors, 0, 10));
+            if (count($errors) > 10) {
+                $message .= ' ... dan ' . (count($errors) - 10) . ' baris lainnya.';
+            }
+        }
+
+        return response()->json(['success' => $created > 0, 'message' => $message, 'created' => $created, 'skipped' => $skipped]);
+    }
+
+    private function normalizeItemStatus(?string $v): ?string
+    {
+        if ($v === null) {
+            return null;
+        }
+        $v = strtolower(trim($v));
+        if (in_array($v, ['sesuai', 'ok', 'lolos', 'pass'], true)) {
+            return 'sesuai';
+        }
+        if (in_array($v, ['tidak_sesuai', 'tidak sesuai', 'ng', 'tidak', 'fail'], true)) {
+            return 'tidak_sesuai';
+        }
+        return null;
+    }
+
+    private function parseCheckedAt(?string $v)
+    {
+        if ($v === null) {
+            return null;
+        }
+        if (is_numeric($v)) {
+            try {
+                return \Carbon\Carbon::instance(\PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float) $v));
+            } catch (\Throwable $e) {
+                return null;
+            }
+        }
+        try {
+            return \Carbon\Carbon::parse($v);
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+}

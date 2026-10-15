@@ -1,0 +1,158 @@
+@extends('layouts.admin.app')
+@section('title', $page)
+@section('content')
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-primary">
+            <div class="panel-heading"><h3 class="panel-title">{{ $page }} - {{ $ruahan->qc_no }}</h3></div>
+            <div class="panel-body">
+                @if(session('success'))
+                    <div class="alert alert-success alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>{{ session('success') }}</div>
+                @endif
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-bordered" style="width:100%;">
+                            <tr><th style="width:130px;">No. QC</th><td><strong>{{ $ruahan->qc_no }}</strong> <span class="label label-info">Cek #{{ $ruahan->qc_round }}</span></td></tr>
+                            <tr><th>No. Batch</th><td><strong>{{ $ruahan->batch_no }}</strong></td></tr>
+                            <tr><th>Produk</th><td>{{ $ruahan->product_name }}</td></tr>
+                            <tr><th>QTY Sampel</th><td>{{ $ruahan->quantity_sample !== null ? $fmt($ruahan->quantity_sample) : '-' }} {{ $ruahan->uom ?? '' }}</td></tr>
+                            <tr><th>No. Formulasi</th><td>{{ $formulaNo }}</td></tr>
+                            <tr><th>Checker</th><td>{{ $ruahan->checker?->name ?? '-' }} | {{ $ruahan->checked_at ? $ruahan->checked_at->format('d/m/Y H:i') : $ruahan->created_at->format('d/m/Y H:i') }}</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-bordered" style="width:100%;">
+                            <tr><th style="width:130px;">Kondisi</th><td>{{ $ruahan->kondisi ?? '-' }}</td></tr>
+                            <tr><th>Aging</th><td>{{ $ruahan->aging ?? '-' }}</td></tr>
+                            <tr><th>Treatment</th><td>{{ $ruahan->treatment ?? '-' }}</td></tr>
+                            <tr><th>Status</th><td><span class="label label-{{ $ruahan->status === 'diterima' ? 'success' : ($ruahan->status === 'ditolak' ? 'danger' : ($ruahan->status === 'revisi' ? 'warning' : 'default')) }}">{{ strtoupper($ruahan->status) }}</span></td></tr>
+                            <tr><th>Note</th><td>{{ $ruahan->note ?? '-' }}</td></tr>
+                            <tr><th>Catatan</th><td>{{ $ruahan->catatan ?? '-' }}</td></tr>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel panel-default">
+                    <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-flask"></i> Hasil Pengecekan Terkini (Cek #{{ $ruahan->qc_round }})</h4></div>
+                    <div class="panel-body">
+                        <table class="table table-bordered table-striped">
+                            <thead><tr><th style="width:30px;">No</th><th>Point</th><th>Standar</th><th>Hasil</th><th>Status</th></tr></thead>
+                            <tbody>
+                                @foreach($points as $i => $name)
+                                @php $it = $ruahan->items->firstWhere('point_pengecekan', $name); @endphp
+                                <tr>
+                                    <td class="text-center">{{ $i + 1 }}</td>
+                                    <td>{{ $name }}</td>
+                                    <td>{{ $it->standar ?? '-' }}</td>
+                                    <td>
+                                        <strong>{{ $it->hasil ?? '-' }}</strong>
+                                        @if($name === 'Viscositas' && $it && $it->viscoSamples->isNotEmpty())
+                                        <div style="margin-top:6px;font-size:11px;">
+                                            @foreach($it->viscoSamples as $j => $vs)
+                                            <span class="label label-info">#{{ $j + 1 }}: {{ $vs->visko !== null ? $fmt($vs->visko) : '-' }} mPa.s</span>
+                                            @endforeach
+                                        </div>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if(($it->status ?? '') === 'sesuai') <span class="label label-success">Sesuai</span>
+                                        @elseif(($it->status ?? '') === 'tidak_sesuai') <span class="label label-danger">Tidak Sesuai</span>
+                                        @else <span class="label label-default">-</span> @endif
+                                    </td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <a href="{{ route('ppic.ruahan-qc.index') }}" class="btn btn-default"><i class="fa fa-arrow-left"></i> Kembali</a>
+                @can('ppic.produksi.update')
+                <a href="{{ route('ppic.ruahan-qc.edit', $ruahan->id) }}" class="btn btn-primary"><i class="fa fa-edit"></i> Edit</a>
+                <a href="{{ route('ppic.ruahan-qc.recheck', $ruahan->id) }}" class="btn btn-warning"><i class="fa fa-refresh"></i> Cek Ulang</a>
+                @endcan
+            </div>
+        </div>
+    </div>
+</div>
+
+@if(($qcHistory ?? collect())->isNotEmpty())
+<hr>
+<div class="row">
+    <div class="col-md-12">
+        <div class="panel panel-default">
+            <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-history"></i> Riwayat Pengecekan ({{ $qcHistory->count() }}x)</h4></div>
+            <div class="panel-body">
+                <div class="panel-group" id="ruahan-history-accordion" role="tablist" aria-multiselectable="true">
+                @foreach($qcHistory as $rec)
+                <div class="panel panel-{{ $rec->status === 'diterima' ? 'success' : ($rec->status === 'ditolak' ? 'danger' : 'warning') }}">
+                    <div class="panel-heading" role="tab" style="cursor:pointer;border-radius:0;" data-toggle="collapse" data-parent="#ruahan-history-accordion" data-target="#ruahan-round-{{ $rec->qc_round }}" aria-expanded="false">
+                        <h4 class="panel-title">
+                            <i class="fa fa-chevron-circle-down"></i>
+                            <strong>Cek #{{ $rec->qc_round }}</strong> &mdash;
+                            <span class="label {{ $rec->status === 'diterima' ? 'label-success' : ($rec->status === 'ditolak' ? 'label-danger' : 'label-warning') }}">{{ strtoupper($rec->status) }}</span>
+                            &mdash; {{ $rec->checker?->name ?? '-' }} | {{ $rec->checked_at ? $rec->checked_at->format('d/m/Y H:i') : $rec->created_at->format('d/m/Y H:i') }}
+                        </h4>
+                    </div>
+                    <div id="ruahan-round-{{ $rec->qc_round }}" class="panel-collapse collapse" role="tabpanel">
+                        <div class="panel-body">
+                            <div class="row" style="margin-bottom:10px;">
+                                <div class="col-md-6">
+                                    <table class="table table-bordered table-condensed" style="margin-bottom:0;">
+                                        <tr><th style="width:130px;">No. QC</th><td><strong>{{ $rec->qc_no }}</strong></td></tr>
+                                        <tr><th>QTY Sampel</th><td>{{ $rec->quantity_sample !== null ? $fmt($rec->quantity_sample) : '-' }} {{ $rec->uom ?? '' }}</td></tr>
+                                        <tr><th>Kondisi</th><td>{{ $rec->kondisi ?? '-' }}</td></tr>
+                                        <tr><th>Aging</th><td>{{ $rec->aging ?? '-' }}</td></tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-bordered table-condensed" style="margin-bottom:0;">
+                                        <tr><th style="width:130px;">Treatment</th><td>{{ $rec->treatment ?? '-' }}</td></tr>
+                                        <tr><th>Status</th><td><span class="label {{ $rec->status === 'diterima' ? 'label-success' : ($rec->status === 'ditolak' ? 'label-danger' : 'label-warning') }}">{{ strtoupper($rec->status) }}</span></td></tr>
+                                        <tr><th>Note</th><td>{{ $rec->note ?? '-' }}</td></tr>
+                                        <tr><th>Catatan</th><td>{{ $rec->catatan ?? '-' }}</td></tr>
+                                    </table>
+                                </div>
+                            </div>
+                            <table class="table table-bordered table-striped table-condensed" style="margin-bottom:0;">
+                                <thead><tr><th style="width:30px;">No</th><th>Poin</th><th>Standar</th><th>Hasil</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    @foreach($points as $i => $name)
+                                    @php $it = $rec->items->firstWhere('point_pengecekan', $name); @endphp
+                                    <tr>
+                                        <td class="text-center">{{ $i + 1 }}</td>
+                                        <td>{{ $name }}</td>
+                                        <td>{{ $it->standar ?? '-' }}</td>
+                                        <td>
+                                            <strong>{{ $it->hasil ?? '-' }}</strong>
+                                            @if($name === 'Viscositas')
+                                            @php $histVisco = $viscoByRound[$rec->qc_round] ?? collect(); @endphp
+                                            @if($histVisco->isNotEmpty())
+                                            <div style="margin-top:6px;font-size:11px;">
+                                                @foreach($histVisco as $j => $vs)
+                                                <span class="label label-info">#{{ $j + 1 }}: {{ $vs->visko !== null ? $fmt($vs->visko) : '-' }} mPa.s</span>
+                                                @endforeach
+                                            </div>
+                                            @endif
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if(($it->status ?? '') === 'sesuai') <span class="label label-success">Sesuai</span>
+                                            @elseif(($it->status ?? '') === 'tidak_sesuai') <span class="label label-danger">Tidak Sesuai</span>
+                                            @else <span class="label label-default">-</span> @endif
+                                        </td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                @endforeach
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+@endsection

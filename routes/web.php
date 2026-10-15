@@ -56,6 +56,7 @@ use App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController;
 use App\Http\Controllers\Admin\Ppic\PpicPackagingCheckController;
 use App\Http\Controllers\Admin\Ppic\PenimbanganController;
 use App\Http\Controllers\Admin\Ppic\ProduksiController;
+use App\Http\Controllers\Admin\Ppic\RuahanQcController;
 use App\Http\Controllers\Admin\PreDevelopment\PrototypeRequestController;
 use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
 use App\Http\Controllers\Admin\Purchasing\ProcurementOrderController;
@@ -1411,6 +1412,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/', 'qcIndex')->name('index');
             Route::get('/{item}/check', 'qcCheck')->name('check')->middleware('permission:ppic.produksi.update');
             Route::get('/{item}', 'qcShow')->name('show');
+        });
+
+        Route::prefix('ruahan-qc')->name('ruahan-qc.')->controller(RuahanQcController::class)->middleware('permission:ppic.produksi.view')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/api/specification', 'specification')->name('api.specification');
+            Route::get('/export', 'export')->name('export');
+            Route::get('/template', 'template')->name('template')->middleware('permission:ppic.produksi.update');
+            Route::post('/import', 'import')->name('import')->middleware('permission:ppic.produksi.update');
+            Route::get('/create', 'create')->name('create')->middleware('permission:ppic.produksi.update');
+            Route::post('/', 'store')->name('store')->middleware('permission:ppic.produksi.update');
+            Route::get('/{ruahanQc}/edit', 'edit')->name('edit')->middleware('permission:ppic.produksi.update');
+            Route::put('/{ruahanQc}', 'update')->name('update')->middleware('permission:ppic.produksi.update');
+            Route::get('/{ruahanQc}/recheck', 'recheck')->name('recheck')->middleware('permission:ppic.produksi.update');
+            Route::put('/{ruahanQc}/recheck', 'storeRecheck')->name('recheck-store')->middleware('permission:ppic.produksi.update');
+            Route::get('/{ruahanQc}', 'show')->name('show');
         });
 
         # Filling
