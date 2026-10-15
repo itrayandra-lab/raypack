@@ -484,22 +484,22 @@ class StabilityPrintFpdf extends Fpdf
         $this->SetFont('Arial', 'B', 9);
         $this->Cell($colA, 6, 'pH', 1, 0, 'L', true);
         $this->SetFont('Arial', '', 9);
-        $this->Cell($colB, 6, $spec->ph_standard ?: '-', 1, 0, 'L', true);
-        $this->Cell($colC, 6, $spec->ph_result ?: '', 1, 1, 'L', true);
+        $this->Cell($colB, 6, $spec->ph_standard ?? '-', 1, 0, 'L', true);
+        $this->Cell($colC, 6, $spec->ph_result ?? '', 1, 1, 'L', true);
 
         // Viskositas/Melting Point
         $this->SetFont('Arial', 'B', 9);
         $this->Cell($colA, 6, 'Viskositas/Melting Point', 1, 0, 'L', true);
         $this->SetFont('Arial', '', 9);
-        $this->Cell($colB, 6, $spec->range_standard ?: '-', 1, 0, 'L', true);
-        $this->Cell($colC, 6, $spec->range_result ?: '', 1, 1, 'L', true);
+        $this->Cell($colB, 6, $spec->range_standard ?? '-', 1, 0, 'L', true);
+        $this->Cell($colC, 6, $spec->range_result ?? '', 1, 1, 'L', true);
 
         // Berat Jenis
         $this->SetFont('Arial', 'B', 9);
         $this->Cell($colA, 6, 'Berat Jenis', 1, 0, 'L', true);
         $this->SetFont('Arial', '', 9);
-        $this->Cell($colB, 6, $spec->density_standard ?: '-', 1, 0, 'L', true);
-        $this->Cell($colC, 6, $spec->density_result ?: '', 1, 1, 'L', true);
+        $this->Cell($colB, 6, $spec->density_standard ?? '-', 1, 0, 'L', true);
+        $this->Cell($colC, 6, $spec->density_result ?? '', 1, 1, 'L', true);
 
         $this->SetLineWidth(0.2); // Reset ke default
         $this->SetDrawColor(0, 0, 0); // Kembalikan border tabel lain ke hitam
