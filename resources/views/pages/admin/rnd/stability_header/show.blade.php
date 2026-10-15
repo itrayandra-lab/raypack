@@ -96,6 +96,99 @@
                     </table>
                 </div>
 
+                @php $spec = $header->formula ? $header->formula->specification : null; @endphp
+                @if($spec)
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;margin-top:30px;">
+                    <h4 class="panel-title" style="margin:0;">
+                        <i class="fa fa-flask"></i> Spesifikasi
+                    </h4>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-bordered table-condensed" style="margin-bottom:15px;">
+                            <thead>
+                                <tr><th colspan="2" style="background:#f8f9fa;">Spesifikasi Fisik</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td width="40%" style="background:#f8f9fa;"><strong>Warna</strong></td>
+                                    <td>{{ $spec->color ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Bentuk</strong></td>
+                                    <td>{{ $spec->form_types ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Bau</strong></td>
+                                    <td>{{ $spec->odor ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Kemasan</strong></td>
+                                    <td>{{ $spec->packagingType ? $spec->packagingType->package_name : '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Homogenitas</strong></td>
+                                    <td>{{ $spec->homogeneity ?: '-' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-bordered table-condensed" style="margin-bottom:15px;">
+                            <thead>
+                                <tr>
+                                    <th>Parameter Uji</th>
+                                    <th width="30%">Standar</th>
+                                    <th width="30%">Hasil</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>pH</strong></td>
+                                    <td>{{ $spec->ph_standard ?: '-' }}</td>
+                                    <td>{{ $spec->ph_result ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Viskositas - Rotor</strong></td>
+                                    <td>{{ $spec->viscosity_standard_rotor ?: '-' }}</td>
+                                    <td>{{ $spec->viscosity_result_rotor ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Viskositas - Revs</strong></td>
+                                    <td>{{ $spec->revs_standard ?: '-' }}</td>
+                                    <td>{{ $spec->revs_result ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Viskositas - Time</strong></td>
+                                    <td>{{ $spec->viscosity_time_standard ?: '-' }}</td>
+                                    <td>{{ $spec->viscosity_time_result ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Viskositas - Angel</strong></td>
+                                    <td>{{ $spec->angle_standard ?: '-' }}</td>
+                                    <td>{{ $spec->angle_result ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Viskositas - Range</strong></td>
+                                    <td>{{ $spec->range_standard ?: '-' }}</td>
+                                    <td>{{ $spec->range_result ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Berat Jenis</strong></td>
+                                    <td>{{ $spec->density_standard ?: '-' }}</td>
+                                    <td>{{ $spec->density_result ?: '-' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                @if($spec->note)
+                <div class="well well-sm" style="margin-bottom:15px;">
+                    <strong>Catatan Spesifikasi:</strong> {{ $spec->note }}
+                </div>
+                @endif
+                @endif
+
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; margin-top: 30px;">
                     <h4 class="panel-title" style="margin:0;">
                         <i class="fa fa-calendar-check-o"></i> Progress Mingguan

@@ -114,6 +114,8 @@
                             </div>
                         </div>
                     </div>
+
+                    @include('pages.admin.rnd.stability_header.partials.modals.spec_accordion', ['accId' => 'editSpecAccordion'])
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>

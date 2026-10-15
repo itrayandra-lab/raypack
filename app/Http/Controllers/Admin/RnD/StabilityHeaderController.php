@@ -524,7 +524,7 @@ class StabilityHeaderController extends Controller
             )
             ->with([
                 'formula.customer', 'formula.product.brand', 'formula.sampleRequest',
-                'formula.specification', 'request', 'details',
+                'formula.specification.packagingType', 'request', 'details',
                 'signoffs.employee',
             ])
             ->orderBy('np.id')
