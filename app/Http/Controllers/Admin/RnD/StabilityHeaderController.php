@@ -144,7 +144,7 @@ class StabilityHeaderController extends Controller
 
     public function index(Request $request)
     {
-        abort_unless(auth()->user()->can('view stability headers'), 403);
+        abort_unless(auth()->user()->can('view stability'), 403);
 
         if ($request->ajax()) {
             $lastDetailAgg = DB::table('t_stability_details')
@@ -329,7 +329,7 @@ class StabilityHeaderController extends Controller
                                     <i class="fa fa-play"></i> Proses Stabtest
                                 </a>';
 
-                    if (auth()->user()->can('delete stability headers')) {
+                    if (auth()->user()->can('delete stability')) {
                         $actions .= '<button type="button" class="btn btn-danger btn-xs delete-stability-header" data-id="'.$row->id.'" title="Hapus">
                                         <i class="fa fa-trash"></i>
                                     </button>';
@@ -337,7 +337,7 @@ class StabilityHeaderController extends Controller
 
                     $actions .= '</div>';
 
-                    if (!auth()->user()->can('edit stability headers') && !auth()->user()->can('delete stability headers')) {
+                    if (!auth()->user()->can('edit stability') && !auth()->user()->can('delete stability')) {
                         $actions = '<a href="' . route('stability-headers.show', $row->id) . '" class="btn btn-info btn-xs" title="Proses Stabtest">
                                         <i class="fa fa-play"></i> Proses Stabtest
                                     </a>';
@@ -355,7 +355,7 @@ class StabilityHeaderController extends Controller
 
     public function create()
     {
-        abort_unless(auth()->user()->can('create stability headers'), 403);
+        abort_unless(auth()->user()->can('create stability'), 403);
 
         $page = 'Buat Stability Test';
         $dataNo = StabilityHeader::generateDataNo();
@@ -372,11 +372,12 @@ class StabilityHeaderController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(auth()->user()->can('create stability headers'), 403);
+        abort_unless(auth()->user()->can('create stability'), 403);
 
         $request->validate([
             'formula_id' => 'required|exists:t_formula,id',
             'request_id' => 'nullable|exists:t_sample_request,id',
+            'data_no' => 'nullable|string|max:255|unique:t_stability_headers,data_no',
             'dev_date' => 'nullable|date',
             'day' => 'nullable|in:' . implode(',', self::DAYS),
             'overall_status' => 'required|in:' . implode(',', array_keys(self::OVERALL_STATUSES)),
@@ -405,7 +406,7 @@ class StabilityHeaderController extends Controller
             $header = StabilityHeader::create([
                 'formula_id' => $request->formula_id,
                 'request_id' => $request->request_id,
-                'data_no' => StabilityHeader::generateDataNo(),
+                'data_no' => $request->filled('data_no') ? $request->data_no : StabilityHeader::generateDataNo(),
                 'dev_date' => $request->dev_date,
                 'day' => $request->day,
                 'overall_status' => $request->overall_status,
@@ -467,7 +468,7 @@ class StabilityHeaderController extends Controller
 
     public function show($id)
     {
-        abort_unless(auth()->user()->can('view stability headers'), 403);
+        abort_unless(auth()->user()->can('view stability'), 403);
 
         $header = StabilityHeader::with(['formula.product.brand', 'request', 'details' => fn($q) => $q->orderBy('week')])->findOrFail($id);
 
@@ -508,7 +509,7 @@ class StabilityHeaderController extends Controller
 
     public function printPdf(Request $request, $id)
     {
-        abort_unless(auth()->user()->can('view stability headers'), 403);
+        abort_unless(auth()->user()->can('view stability'), 403);
 
         $header = StabilityHeader::query()
             ->leftJoin('m_products as np', function ($join) {
@@ -534,7 +535,16 @@ class StabilityHeaderController extends Controller
             $kop = 'lca';
         }
 
-        $pdf = new StabilityPrintFpdf($header, $kop);
+        $lampiranFiles = StabilityDetailFile::query()
+            ->where('stability_header_id', $header->id)
+            ->whereNotNull('file_path')
+            ->where('print_visible', true)
+            ->orderBy('order')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('point_type_weeks');
+
+        $pdf = new StabilityPrintFpdf($header, $kop, $lampiranFiles);
         $output = $pdf->build();
         $filename = $pdf->getFilename();
 
@@ -545,7 +555,7 @@ class StabilityHeaderController extends Controller
 
     public function edit($id)
     {
-        abort_unless(auth()->user()->can('edit stability headers'), 403);
+        abort_unless(auth()->user()->can('edit stability'), 403);
 
         $header = StabilityHeader::with(['formula.customer', 'formula.sampleRequest', 'formula.product.brand', 'request', 'signoffs.employee'])->findOrFail($id);
 
@@ -558,11 +568,12 @@ class StabilityHeaderController extends Controller
 
     public function update(Request $request, $id)
     {
-        abort_unless(auth()->user()->can('edit stability headers'), 403);
+        abort_unless(auth()->user()->can('edit stability'), 403);
 
         $request->validate([
             'formula_id' => 'required|exists:t_formula,id',
             'request_id' => 'nullable|exists:t_sample_request,id',
+            'data_no' => 'nullable|string|max:255|unique:t_stability_headers,data_no,' . $id,
             'dev_date' => 'nullable|date',
             'day' => 'nullable|in:' . implode(',', self::DAYS),
             'overall_status' => 'required|in:' . implode(',', array_keys(self::OVERALL_STATUSES)),
@@ -580,6 +591,7 @@ class StabilityHeaderController extends Controller
             $header->update([
                 'formula_id' => $request->formula_id,
                 'request_id' => $request->request_id,
+                'data_no' => $request->data_no,
                 'dev_date' => $request->dev_date,
                 'day' => $request->day,
                 'overall_status' => $request->overall_status,
@@ -637,7 +649,7 @@ class StabilityHeaderController extends Controller
 
     public function destroy($id)
     {
-        abort_unless(auth()->user()->can('delete stability headers'), 403);
+        abort_unless(auth()->user()->can('delete stability'), 403);
 
         try {
             $header = StabilityHeader::findOrFail($id);

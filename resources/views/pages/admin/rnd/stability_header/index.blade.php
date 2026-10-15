@@ -2,7 +2,7 @@
 @section('title', $page)
 @section('content')
 
-    @cannot('view stability headers')
+    @cannot('view stability')
         <div class="row">
             <div class="col-md-12">
                 <div class="panel panel-warning">
@@ -44,7 +44,7 @@
                         </div>
 
                         <div class="panel-action mb-3">
-                            @can('create stability headers')
+                            @can('create stability')
                                 <a href="{{ route('stability-headers.create') }}" class="btn btn-success">
                                     <i class="fa fa-plus"></i> Buat Stability Test Baru
                                 </a>
@@ -62,7 +62,7 @@
                                     <th width="10%">Minggu Terakhir</th>
                                     <th width="14%">Jadwal Selanjutnya</th>
                                     <th width="13%">Overall Status</th>
-                                    @if (auth()->user()->can('edit stability headers') || auth()->user()->can('delete stability headers'))
+                                    @if (auth()->user()->can('edit stability') || auth()->user()->can('delete stability'))
                                         <th width="12%">Action</th>
                                     @endif
                                 </tr>
@@ -78,7 +78,7 @@
 @push('scripts')
     <script>
         $(document).ready(function() {
-            @if (auth()->user()->can('view stability headers'))
+            @if (auth()->user()->can('view stability'))
                 const table = $('#stability-headers-table').DataTable({
                     processing: true,
                     serverSide: true,
@@ -136,7 +136,7 @@
                             orderable: true,
                             searchable: false
                         }
-                        @if (auth()->user()->can('edit stability headers') || auth()->user()->can('delete stability headers'))
+                        @if (auth()->user()->can('edit stability') || auth()->user()->can('delete stability'))
                             , {
                                 data: 'action',
                                 name: 'action',
@@ -149,7 +149,7 @@
                     pageLength: 25
                 });
 
-                @if (auth()->user()->can('delete stability headers'))
+                @if (auth()->user()->can('delete stability'))
                     // Delete stability test
                     $(document).on('click', '.delete-stability-header', function() {
                         const id = $(this).data('id');

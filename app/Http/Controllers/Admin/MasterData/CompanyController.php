@@ -81,6 +81,12 @@ class CompanyController extends Controller
         if ($company->logo_path) {
             FileHelper::deleteFile($company->logo_path);
         }
+        if ($company->letterhead_portrait_header) {
+            FileHelper::deleteFile($company->letterhead_portrait_header);
+        }
+        if ($company->letterhead_portrait_footer) {
+            FileHelper::deleteFile($company->letterhead_portrait_footer);
+        }
         
         $company->delete();
 
@@ -182,7 +188,9 @@ private function validateCompany(Request $request, $companyId = null)
             'email' => 'nullable|email|max:255',
             'email_delivery_note' => 'nullable|email|max:255',
             'email_purchase_order' => 'nullable|email|max:255',
-            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048'
+            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'letterhead_portrait_header' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'letterhead_portrait_footer' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048'
         ]);
     }
 
@@ -199,6 +207,30 @@ private function validateCompany(Request $request, $companyId = null)
                 $request->file('logo'), 
                 'logos', 
                 'company_logo_' . $request->code
+            );
+        }
+
+        if ($request->hasFile('letterhead_portrait_header')) {
+            if ($company && $company->letterhead_portrait_header) {
+                FileHelper::deleteFile($company->letterhead_portrait_header);
+            }
+            
+            $data['letterhead_portrait_header'] = FileHelper::saveFile(
+                $request->file('letterhead_portrait_header'), 
+                'letterheads', 
+                'letterhead_header_' . $request->code
+            );
+        }
+
+        if ($request->hasFile('letterhead_portrait_footer')) {
+            if ($company && $company->letterhead_portrait_footer) {
+                FileHelper::deleteFile($company->letterhead_portrait_footer);
+            }
+            
+            $data['letterhead_portrait_footer'] = FileHelper::saveFile(
+                $request->file('letterhead_portrait_footer'), 
+                'letterheads', 
+                'letterhead_footer_' . $request->code
             );
         }
 

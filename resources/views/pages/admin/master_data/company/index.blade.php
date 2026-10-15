@@ -162,6 +162,22 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Kop Surat Potrait - Header</label>
+                                        <input type="file" name="letterhead_portrait_header" class="form-control" accept="image/*">
+                                        <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Kop Surat Potrait - Footer</label>
+                                        <input type="file" name="letterhead_portrait_footer" class="form-control" accept="image/*">
+                                        <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB</small>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                         <div class="tab-pane" id="create-bank-tab">
                             <p class="text-muted"><small><i class="fa fa-info-circle"></i> Rekening bank dapat ditambahkan setelah perusahaan disimpan.</small></p>
@@ -274,6 +290,30 @@
                                         </div>
                                         <input type="file" name="logo" class="form-control" accept="image/*">
                                         <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB. Kosongkan jika tidak ingin mengubah logo.</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Kop Surat Potrait - Header</label>
+                                        <div id="current-letterhead-header" class="mb-2" style="display: none;">
+                                            <img id="letterhead-header-preview" src="" alt="Letterhead Header" class="img-thumbnail" style="max-height: 100px;">
+                                            <p class="text-muted">Header saat ini</p>
+                                        </div>
+                                        <input type="file" name="letterhead_portrait_header" class="form-control" accept="image/*">
+                                        <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB. Kosongkan jika tidak ingin mengubah.</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Kop Surat Potrait - Footer</label>
+                                        <div id="current-letterhead-footer" class="mb-2" style="display: none;">
+                                            <img id="letterhead-footer-preview" src="" alt="Letterhead Footer" class="img-thumbnail" style="max-height: 100px;">
+                                            <p class="text-muted">Footer saat ini</p>
+                                        </div>
+                                        <input type="file" name="letterhead_portrait_footer" class="form-control" accept="image/*">
+                                        <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 2MB. Kosongkan jika tidak ingin mengubah.</small>
                                     </div>
                                 </div>
                             </div>
@@ -517,6 +557,20 @@
                     $('#current-logo').show();
                 } else {
                     $('#current-logo').hide();
+                }
+
+                if (data.letterhead_portrait_header) {
+                    $('#letterhead-header-preview').attr('src', "{{ asset('storage') }}/" + data.letterhead_portrait_header);
+                    $('#current-letterhead-header').show();
+                } else {
+                    $('#current-letterhead-header').hide();
+                }
+
+                if (data.letterhead_portrait_footer) {
+                    $('#letterhead-footer-preview').attr('src', "{{ asset('storage') }}/" + data.letterhead_portrait_footer);
+                    $('#current-letterhead-footer').show();
+                } else {
+                    $('#current-letterhead-footer').hide();
                 }
                 
                 $('#edit-company-form').attr('action', "{{ url('portal/companies') }}/" + data.id);

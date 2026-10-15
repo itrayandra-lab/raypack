@@ -12,6 +12,13 @@ class StabilityPrintFpdf extends Fpdf
     protected $kop;
     protected $company;
     protected $fullWidth = 194;
+    protected $lampiranFiles = null;
+    protected $tempImages = [];
+    protected $companyColor = [60, 141, 188];
+    protected $letterheadHeaderPath = null;
+    protected $letterheadFooterPath = null;
+    protected $headerH = 0;
+    protected $footerH = 0;
 
     protected $groupMap = [
         'Suhu Ruangan'    => 'SUHU 25±2°C (RUANG)',
@@ -19,22 +26,107 @@ class StabilityPrintFpdf extends Fpdf
         'Suhu Matahari'   => 'PAPARAN SINAR MATAHARI',
     ];
 
-    public function __construct(StabilityHeader $header, string $kop = 'lca')
+    public function __construct(StabilityHeader $header, string $kop = 'lca', $lampiranFiles = null)
     {
         parent::__construct('P', 'mm', 'A4');
         $this->header = $header;
         $this->kop = strtolower($kop);
+        $this->lampiranFiles = $lampiranFiles;
         $this->company = Company::whereRaw('LOWER(code) = ?', [$this->kop])->first();
-        $this->SetMargins(8, 8, 8);
-        $this->SetAutoPageBreak(true, 12);
+        $this->companyColor = $this->resolveCompanyColor();
+
+        $this->letterheadHeaderPath = $this->resolveLetterhead($this->company->letterhead_portrait_header ?? null);
+        $this->letterheadFooterPath = $this->resolveLetterhead($this->company->letterhead_portrait_footer ?? null);
+        $this->headerH = $this->imageHeightForWidth($this->letterheadHeaderPath, 210);
+        $this->footerH = $this->imageHeightForWidth($this->letterheadFooterPath, 210);
+
+        $topMargin = $this->headerH > 0 ? $this->headerH + 4 : 8;
+        $bottomMargin = $this->footerH > 0 ? $this->footerH + 4 : 12;
+
+        $this->SetMargins(8, $topMargin, 8);
+        $this->SetAutoPageBreak(true, $bottomMargin);
         $this->fullWidth = 210 - 8 - 8;
+    }
+
+    public function Header()
+    {
+        if ($this->letterheadHeaderPath) {
+            $this->Image($this->letterheadHeaderPath, 0, 0, 210, $this->headerH);
+            $this->drawLetterheadTitleOverlay();
+            $this->SetY($this->tMargin);
+            return;
+        }
+
+        $this->SetFont('Arial', '', 8);
+        $this->drawKop();
+    }
+
+    protected function drawLetterheadTitleOverlay()
+    {
+        $this->SetFont('Arial', 'B', 15);
+        $this->SetTextColor($this->companyColor[0], $this->companyColor[1], $this->companyColor[2]);
+
+        $w = 120;
+        $x = 210 - 8 - $w;
+        $y = max(2, ($this->headerH / 2) - 7);
+
+        $this->SetXY($x, $y);
+        $this->Cell($w, 7, 'LAPORAN STABILITAS', 0, 2, 'R');
+        $this->SetX($x);
+        $this->Cell($w, 7, 'PRODUK/KEMASAN', 0, 2, 'R');
+    }
+
+    public function Footer()
+    {
+        if ($this->letterheadFooterPath) {
+            $this->Image($this->letterheadFooterPath, 0, $this->h - $this->footerH, 210, $this->footerH);
+        }
+    }
+
+    protected function resolveLetterhead($relative): ?string
+    {
+        if (empty($relative)) {
+            return null;
+        }
+
+        $path = storage_path('app/public/' . ltrim(str_replace('storage/', '', $relative), '/'));
+
+        return is_file($path) ? $path : null;
+    }
+
+    protected function imageHeightForWidth(?string $path, float $width): float
+    {
+        if (!$path) {
+            return 0.0;
+        }
+
+        $info = @getimagesize($path);
+        if (!$info || empty($info[0])) {
+            return 0.0;
+        }
+
+        return $width * ($info[1] / $info[0]);
+    }
+
+    protected function resolveCompanyColor(): array
+    {
+        $hex = $this->company->color ?? null;
+
+        if ($hex && preg_match('/^#?([0-9a-fA-F]{6})$/', trim($hex), $m)) {
+            return [
+                hexdec(substr($m[1], 0, 2)),
+                hexdec(substr($m[1], 2, 2)),
+                hexdec(substr($m[1], 4, 2)),
+            ];
+        }
+
+        return [60, 141, 188];
     }
 
     public function build()
     {
         $this->AddPage();
         $this->SetFont('Arial', '', 8);
-        $this->drawKop();
         $this->drawTitle();
         $this->drawInfo();
 
@@ -51,8 +143,12 @@ class StabilityPrintFpdf extends Fpdf
         $this->drawKeterangan();
         $this->drawHasilPengujian();
         $this->drawSignatures();
+        $this->drawLampiranGambar();
 
-        return $this->Output('S', $this->getFilename());
+        $output = $this->Output('S', $this->getFilename());
+        $this->cleanupTempImages();
+
+        return $output;
     }
 
     public function getFilename()
@@ -412,12 +508,8 @@ class StabilityPrintFpdf extends Fpdf
 
     protected function drawGroupTable($title, $details)
     {
-        // Group title (polos, tanpa background)
-        $this->SetFont('Arial', 'B', 9.5);
-        $this->SetTextColor(0, 0, 0);
-        $this->Ln(3.5);
-        $this->Cell($this->fullWidth, 6, $title, 0, 1, 'C');
-        $this->Ln(2.5);
+        $savedMargin = $this->bMargin;
+        $bottom = $this->h - $savedMargin;
 
         $wBulan = 14;
         $wTanggal = 20;
@@ -436,15 +528,31 @@ class StabilityPrintFpdf extends Fpdf
         $lineH = 4;
         $dataLineH = 4.5;
 
+        $this->SetFont('Arial', 'B', 7.5);
+        $viscLines = $this->getNbLines($wFisik - 1, $viscLabel);
+        $subH = max($h, $viscLines * $lineH);
+        $tallH = $h + $subH;
+
+        // Perlu ruang untuk judul grup + header tabel + minimal satu baris data.
+        if ($this->GetY() + 3.5 + 6 + 2.5 + $tallH + 6 > $bottom) {
+            $this->AddPage();
+        }
+
+        $this->SetAutoPageBreak(false);
+
+        // Group title (polos, tanpa background)
+        $this->SetFont('Arial', 'B', 9.5);
+        $this->SetTextColor(0, 0, 0);
+        $this->Ln(3.5);
+        $this->Cell($this->fullWidth, 6, $title, 0, 1, 'C');
+        $this->Ln(2.5);
+
         $x0 = $this->GetX();
         $y0 = $this->GetY();
 
         $this->SetFont('Arial', 'B', 7.5);
         $this->SetLineWidth(0.01);
         $this->SetDrawColor(160, 160, 160);
-        $viscLines = $this->getNbLines($wFisik - 1, $viscLabel);
-        $subH = max($h, $viscLines * $lineH);
-        $tallH = $h + $subH;
 
         // Tall cells (span 2 rows)
         $this->Cell($wBulan, $tallH, 'Bulan ke-', 1, 0, 'C');
@@ -482,6 +590,7 @@ class StabilityPrintFpdf extends Fpdf
             $this->Cell($this->fullWidth, 6, 'Belum ada data', 1, 1, 'C');
             $this->SetLineWidth(0.2);
             $this->SetDrawColor(0, 0, 0);
+            $this->SetAutoPageBreak(true, $savedMargin);
             $this->Ln(3);
             return;
         }
@@ -525,54 +634,78 @@ class StabilityPrintFpdf extends Fpdf
         }
 
         foreach ($groups as $group) {
-            $groupH = 0;
-            foreach ($group['rows'] as $row) {
-                $groupH += $row['rowH'];
-            }
+            $pending = $group['rows'];
 
-            if ($this->GetY() + $groupH > 280) {
-                $this->AddPage();
-            }
+            while (!empty($pending)) {
+                $available = ($this->h - $savedMargin) - $this->GetY();
 
-            $gx = $this->GetX();
-            $gy = $this->GetY();
-
-            // Sel bulan di-merge vertikal (border satu sel setinggi seluruh grup),
-            // teks bulan rata atas sejajar baris pertama.
-            $this->Rect($gx, $gy, $wBulan, $groupH);
-            $this->SetXY($gx, $gy);
-            $this->Cell($wBulan, $group['rows'][0]['rowH'], $group['month'], 0, 0, 'C');
-            $this->SetXY($gx + $wBulan, $gy);
-
-            foreach ($group['rows'] as $row) {
-                $d = $row['detail'];
-                $rowH = $row['rowH'];
-
-                $rx = $this->GetX();
-                $ry = $this->GetY();
-
-                $this->Cell($wTanggal, $rowH, $d->actual_date ? $d->actual_date->format('d/m/Y') : '-', 1, 0, 'C');
-
-                foreach ($row['cells'] as [$w, $v]) {
-                    $x = $this->GetX();
-                    $y = $this->GetY();
-                    $this->Cell($w, $rowH, '', 1, 0, 'L');
-                    $lines = $this->getNbLines($w - 1, $v);
-                    $offset = ($rowH - ($lines * $dataLineH)) / 2;
-                    $this->SetXY($x + 0.5, $y + max(0, $offset));
-                    $this->MultiCell($w - 1, $dataLineH, (string) $v, 0, 'L');
-                    $this->SetXY($x + $w, $y);
+                if ($available < $pending[0]['rowH'] && $this->GetY() > $this->tMargin + 0.01) {
+                    $this->AddPage();
+                    $available = ($this->h - $savedMargin) - $this->GetY();
                 }
 
-                $this->SetXY($rx, $ry + $rowH);
-            }
+                $block = [];
+                $usedH = 0;
+                foreach ($pending as $row) {
+                    if (!empty($block) && ($usedH + $row['rowH']) > $available) {
+                        break;
+                    }
+                    $block[] = $row;
+                    $usedH += $row['rowH'];
+                }
 
-            $this->SetXY($gx, $gy + $groupH);
+                $this->drawGroupBlock($group['month'], $block, $wBulan, $wTanggal, $dataLineH);
+                $pending = array_slice($pending, count($block));
+            }
         }
 
         $this->SetLineWidth(0.2);
         $this->SetDrawColor(0, 0, 0);
+        $this->SetAutoPageBreak(true, $savedMargin);
         $this->Ln(3);
+    }
+
+    protected function drawGroupBlock($month, $rows, $wBulan, $wTanggal, $dataLineH)
+    {
+        $groupH = 0;
+        foreach ($rows as $row) {
+            $groupH += $row['rowH'];
+        }
+
+        $gx = $this->GetX();
+        $gy = $this->GetY();
+
+        // Sel bulan di-merge vertikal (border satu sel setinggi seluruh grup),
+        // teks bulan rata atas sejajar baris pertama.
+        $this->Rect($gx, $gy, $wBulan, $groupH);
+        $this->SetXY($gx, $gy);
+        $this->Cell($wBulan, $rows[0]['rowH'], $month, 0, 0, 'C');
+        $this->SetXY($gx + $wBulan, $gy);
+
+        foreach ($rows as $row) {
+            $d = $row['detail'];
+            $rowH = $row['rowH'];
+
+            $rx = $this->GetX();
+            $ry = $this->GetY();
+
+            $this->Cell($wTanggal, $rowH, $d->actual_date ? $d->actual_date->format('d/m/Y') : '-', 1, 0, 'C');
+
+            foreach ($row['cells'] as [$w, $v]) {
+                $x = $this->GetX();
+                $y = $this->GetY();
+                $this->Cell($w, $rowH, '', 1, 0, 'L');
+                $lines = $this->getNbLines($w - 1, $v);
+                $offset = ($rowH - ($lines * $dataLineH)) / 2;
+                $this->SetXY($x + 0.5, $y + max(0, $offset));
+                $this->MultiCell($w - 1, $dataLineH, (string) $v, 0, 'L');
+                $this->SetXY($x + $w, $y);
+            }
+
+            $this->SetXY($rx, $ry + $rowH);
+        }
+
+        $this->SetXY($gx, $gy + $groupH);
     }
 
     protected function drawKeterangan()
@@ -671,7 +804,7 @@ class StabilityPrintFpdf extends Fpdf
         $x0 = $this->GetX();
         $y0 = $this->GetY();
 
-        if ($y0 > $this->GetPageHeight() - 56) {
+        if ($y0 > $this->h - $this->bMargin - 50) {
             $this->AddPage();
             $x0 = $this->GetX();
             $y0 = $this->GetY();
@@ -701,5 +834,313 @@ class StabilityPrintFpdf extends Fpdf
         }
 
         $this->SetY($y0 + 47);
+    }
+
+    protected function lampiranGridItems(): array
+    {
+        return [
+            [0, '0 minggu'], [1, '1 minggu'],
+            [2, '2 minggu'], [4, '4 minggu'],
+            [6, '6 minggu'], [8, '8 minggu'],
+            [12, '3 bulan'], [24, '6 bulan'],
+            [36, '9 bulan'], [48, '12 bulan'],
+            [72, '18 bulan'], [96, '24 bulan'],
+            [144, '36 bulan'],
+        ];
+    }
+
+    protected function drawLampiranGambar()
+    {
+        $items = [];
+        foreach ($this->lampiranGridItems() as $item) {
+            if ($this->lampiranFileFor($item[0]) !== null) {
+                $items[] = $item;
+            }
+        }
+
+        if (empty($items)) {
+            return;
+        }
+
+        $this->AddPage();
+        $this->SetTextColor(0, 0, 0);
+
+        $this->SetFont('Arial', 'B', 11);
+        $this->Cell($this->fullWidth, 7, 'LAMPIRAN GAMBAR HASIL UJI STABILITAS PRODUK', 0, 1, 'C');
+
+        $ruleY = $this->GetY();
+        $cx = $this->GetX() + ($this->fullWidth / 2);
+        $this->SetDrawColor($this->companyColor[0], $this->companyColor[1], $this->companyColor[2]);
+        $this->SetLineWidth(0.7);
+        $this->Line($cx - 45, $ruleY, $cx + 45, $ruleY);
+        $this->SetLineWidth(0.2);
+        $this->SetDrawColor(0, 0, 0);
+        $this->Ln(2);
+
+        $this->drawLampiranLegend();
+        $this->Ln(2.5);
+
+        $gap = 6;
+        $colW = ($this->fullWidth - $gap) / 2;
+        $labelH = 7;
+        $imgH = 48;
+        $rowH = $labelH + $imgH + 5;
+
+        foreach (array_chunk($items, 2) as $row) {
+            if ($this->GetY() + $labelH + $imgH > $this->h - $this->bMargin) {
+                $this->AddPage();
+            }
+
+            $x = $this->GetX();
+            $y = $this->GetY();
+
+            foreach ($row as $i => $item) {
+                $this->drawLampiranCell(
+                    $x + ($i * ($colW + $gap)),
+                    $y,
+                    $colW,
+                    $labelH,
+                    $imgH,
+                    $item[1],
+                    $this->lampiranFileFor($item[0])
+                );
+            }
+
+            $this->SetY($y + $rowH);
+        }
+    }
+
+    protected function drawLampiranLegend()
+    {
+        $segments = [
+            ['Keterangan Gambar (', ''],
+            ['R', 'B'],
+            ['uangan, ', ''],
+            ['O', 'B'],
+            ['ven, ', ''],
+            ['M', 'B'],
+            ['atahari)', ''],
+        ];
+
+        $total = 0;
+        foreach ($segments as $seg) {
+            $this->SetFont('Arial', $seg[1], 8);
+            $total += $this->GetStringWidth($seg[0]);
+        }
+
+        $y = $this->GetY();
+        $x = $this->GetX() + ($this->fullWidth - $total) / 2;
+
+        foreach ($segments as $seg) {
+            $this->SetFont('Arial', $seg[1], 8);
+            $w = $this->GetStringWidth($seg[0]);
+            $this->SetXY($x, $y);
+            $this->Cell($w, 5, $seg[0], 0, 0, 'L');
+            $x += $w;
+        }
+
+        $this->SetY($y + 5);
+    }
+
+    protected function drawLampiranCell($x, $y, $w, $labelH, $imgH, $label, $file)
+    {
+        $pad = 2;
+        $cellH = $labelH + $imgH;
+        $px = $x + $pad;
+        $py = $y + $labelH + $pad;
+        $pw = $w - (2 * $pad);
+        $ph = $imgH - (2 * $pad);
+
+        $this->SetLineWidth(0.15);
+        $this->SetDrawColor(150, 150, 150);
+        $this->SetTextColor(0, 0, 0);
+
+        $this->Rect($x, $y, $w, $cellH, 'D');
+        $this->Line($x, $y + $labelH, $x + $w, $y + $labelH);
+
+        $this->SetFont('Arial', 'B', 8.5);
+        $this->SetXY($x, $y);
+        $this->Cell($w, $labelH, $label, 0, 0, 'C');
+
+        $path = $this->imagePathForFpdf($file);
+        if ($path) {
+            $info = @getimagesize($path);
+            $iw = $info ? (int) $info[0] : 0;
+            $ih = $info ? (int) $info[1] : 0;
+
+            if ($iw > 0 && $ih > 0) {
+                $scale = min($pw / $iw, $ph / $ih);
+                $dw = $iw * $scale;
+                $dh = $ih * $scale;
+                $ix = $px + ($pw - $dw) / 2;
+                $iy = $py + ($ph - $dh) / 2;
+
+                try {
+                    $this->Image($path, $ix, $iy, $dw, $dh);
+                } catch (\Throwable $e) {
+                    // lewati gambar yang gagal dirender
+                }
+            }
+        } else {
+            $this->SetFont('Arial', '', 7);
+            $this->SetTextColor(120, 120, 120);
+            $this->SetXY($x, $py + ($ph / 2) - 2);
+            $this->Cell($w, 4, 'Tidak ada gambar', 0, 0, 'C');
+        }
+
+        $this->SetLineWidth(0.2);
+        $this->SetDrawColor(0, 0, 0);
+        $this->SetTextColor(0, 0, 0);
+    }
+
+    protected function RoundedRect($x, $y, $w, $h, $r, $style = '')
+    {
+        $k = $this->k;
+        $hp = $this->h;
+
+        if ($style === 'F') {
+            $op = 'f';
+        } elseif ($style === 'FD' || $style === 'DF') {
+            $op = 'B';
+        } else {
+            $op = 'S';
+        }
+
+        $r = min($r, $w / 2, $h / 2);
+        $myArc = 4 / 3 * (sqrt(2) - 1);
+
+        $this->_out(sprintf('%.2F %.2F m', ($x + $r) * $k, ($hp - $y) * $k));
+        $xc = $x + $w - $r;
+        $yc = $y + $r;
+        $this->_out(sprintf('%.2F %.2F l', $xc * $k, ($hp - $y) * $k));
+        $this->_Arc($xc + $r * $myArc, $yc - $r, $xc + $r, $yc - $r * $myArc, $xc + $r, $yc);
+        $xc = $x + $w - $r;
+        $yc = $y + $h - $r;
+        $this->_out(sprintf('%.2F %.2F l', ($x + $w) * $k, ($hp - $yc) * $k));
+        $this->_Arc($xc + $r, $yc + $r * $myArc, $xc + $r * $myArc, $yc + $r, $xc, $yc + $r);
+        $xc = $x + $r;
+        $yc = $y + $h - $r;
+        $this->_out(sprintf('%.2F %.2F l', $xc * $k, ($hp - ($y + $h)) * $k));
+        $this->_Arc($xc - $r * $myArc, $yc + $r, $xc - $r, $yc + $r * $myArc, $xc - $r, $yc);
+        $xc = $x + $r;
+        $yc = $y + $r;
+        $this->_out(sprintf('%.2F %.2F l', $x * $k, ($hp - $yc) * $k));
+        $this->_Arc($xc - $r, $yc - $r * $myArc, $xc - $r * $myArc, $yc - $r, $xc, $yc - $r);
+        $this->_out($op);
+    }
+
+    protected function _Arc($x1, $y1, $x2, $y2, $x3, $y3)
+    {
+        $h = $this->h;
+        $this->_out(sprintf(
+            '%.2F %.2F %.2F %.2F %.2F %.2F c',
+            $x1 * $this->k,
+            ($h - $y1) * $this->k,
+            $x2 * $this->k,
+            ($h - $y2) * $this->k,
+            $x3 * $this->k,
+            ($h - $y3) * $this->k
+        ));
+    }
+
+    protected function lampiranFileFor($weeks)
+    {
+        if (!$this->lampiranFiles) {
+            return null;
+        }
+
+        $group = $this->lampiranFiles->get((int) $weeks);
+
+        return $group ? $group->first() : null;
+    }
+
+    protected function imagePathForFpdf($file): ?string
+    {
+        if (!$file || !$file->file_path) {
+            return null;
+        }
+
+        $path = storage_path('app/public/' . ltrim($file->file_path, '/'));
+        if (!is_file($path)) {
+            return null;
+        }
+
+        $converted = $this->convertToJpeg($path);
+        if ($converted) {
+            return $converted;
+        }
+
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return in_array($ext, ['jpg', 'jpeg', 'png', 'gif'], true) ? $path : null;
+    }
+
+    protected function convertToJpeg(string $path): ?string
+    {
+        if (!function_exists('imagecreatefromstring')) {
+            return null;
+        }
+
+        $data = @file_get_contents($path);
+        if ($data === false) {
+            return null;
+        }
+
+        $img = @imagecreatefromstring($data);
+        if (!$img) {
+            return null;
+        }
+
+        $w = imagesx($img);
+        $h = imagesy($img);
+        $maxDim = 1600;
+
+        if ($w > $maxDim || $h > $maxDim) {
+            $scale = min($maxDim / $w, $maxDim / $h);
+            $nw = max(1, (int) round($w * $scale));
+            $nh = max(1, (int) round($h * $scale));
+            $resized = imagecreatetruecolor($nw, $nh);
+            imagecopyresampled($resized, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+            imagedestroy($img);
+            $img = $resized;
+            $w = $nw;
+            $h = $nh;
+        }
+
+        $canvas = imagecreatetruecolor($w, $h);
+        $white = imagecolorallocate($canvas, 255, 255, 255);
+        imagefilledrectangle($canvas, 0, 0, $w, $h, $white);
+        imagecopy($canvas, $img, 0, 0, 0, 0, $w, $h);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'stapl');
+        if ($tmp === false) {
+            imagedestroy($canvas);
+            imagedestroy($img);
+            return null;
+        }
+        $tmp .= '.jpg';
+
+        $ok = imagejpeg($canvas, $tmp, 82);
+        imagedestroy($canvas);
+        imagedestroy($img);
+
+        if (!$ok) {
+            return null;
+        }
+
+        $this->tempImages[] = $tmp;
+
+        return $tmp;
+    }
+
+    protected function cleanupTempImages(): void
+    {
+        foreach ($this->tempImages as $tmp) {
+            if (is_file($tmp)) {
+                @unlink($tmp);
+            }
+        }
+
+        $this->tempImages = [];
     }
 }

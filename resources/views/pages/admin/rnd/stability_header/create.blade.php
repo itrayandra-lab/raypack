@@ -31,8 +31,8 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label for="data_no">Data No <span class="text-danger">*</span></label>
-                                <input type="text" id="data_no" name="data_no" class="form-control" value="{{ old('data_no', $dataNo) }}" disabled>
-                                <small class="text-muted">Otomatis dibuat berdasarkan kode perusahaan & tahun</small>
+                                <input type="text" id="data_no" name="data_no" class="form-control" value="{{ old('data_no', $dataNo) }}">
+                                <small class="text-muted">Terisi otomatis (urut tahun, lanjut dari No terbesar), bisa diubah manual</small>
                             </div>
                         </div>
                     </div>

@@ -109,6 +109,7 @@
                             <table class="table table-bordered table-striped table-condensed" id="lampiranTable" style="margin:0;">
                                 <thead>
                                     <tr>
+                                        <th style="width:80px;text-align:center;">Tampil Diprint?</th>
                                         <th style="width:150px;">Minggu</th>
                                         <th style="width:120px;">Tanggal</th>
                                         <th style="width:80px;text-align:center;">Gambar</th>
@@ -122,6 +123,19 @@
                                     @forelse($detailFiles as $weekKey => $files)
                                         @foreach($files as $f)
                                         <tr>
+                                            <td style="text-align:center;vertical-align:middle;">
+                                                @if($f->file_path)
+                                                    <label class="stab-print-check{{ $f->print_visible ? ' is-checked' : '' }}" title="Tampilkan di print">
+                                                        <input type="checkbox" class="chk-print-visible" data-id="{{ $f->id }}" {{ $f->print_visible ? 'checked' : '' }}>
+                                                        <span class="stab-print-box"><i class="fa fa-check"></i></span>
+                                                    </label>
+                                                @else
+                                                    <label class="stab-print-check" title="Belum ada file">
+                                                        <input type="checkbox" disabled>
+                                                        <span class="stab-print-box"><i class="fa fa-check"></i></span>
+                                                    </label>
+                                                @endif
+                                            </td>
                                             @if($loop->first)
                                             <td rowspan="{{ $files->count() }}" style="vertical-align:middle;"><span class="badge badge-primary">{{ $f->point_type ?: '-' }}</span></td>
                                             <td rowspan="{{ $files->count() }}" style="vertical-align:middle;">{{ $f->actual_date ? $f->actual_date->translatedFormat('d M Y') : '-' }}</td>
@@ -153,6 +167,7 @@
                                                         <button type="button" class="btn btn-xs btn-warning btn-edit-lampiran"
                                                             data-id="{{ $f->id }}"
                                                             data-point="{{ $f->point_type }}"
+                                                            data-week="{{ $f->point_type_weeks }}"
                                                             data-date="{{ $f->actual_date ? $f->actual_date->format('Y-m-d') : '' }}"
                                                             data-token="{{ $f->share_token ? 1 : 0 }}"
                                                             title="Edit">
@@ -172,6 +187,7 @@
                                                         <button type="button" class="btn btn-xs btn-warning btn-edit-lampiran"
                                                             data-id="{{ $f->id }}"
                                                             data-point="{{ $f->point_type }}"
+                                                            data-week="{{ $f->point_type_weeks }}"
                                                             data-date="{{ $f->actual_date ? $f->actual_date->format('Y-m-d') : '' }}"
                                                             data-token="{{ $f->share_token ? 1 : 0 }}"
                                                             title="Edit">
@@ -186,7 +202,7 @@
                                         </tr>
                                         @endforeach
                                     @empty
-                                        <tr><td colspan="7" class="text-center text-muted" style="padding:24px;">Belum ada lampiran gambar untuk data ini.</td></tr>
+                                        <tr><td colspan="8" class="text-center text-muted" style="padding:24px;">Belum ada lampiran gambar untuk data ini.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>
@@ -425,6 +441,89 @@
         letter-spacing: .3px;
         color: #7b8a97;
     }
+    .stab-print-check {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        cursor: pointer;
+        position: relative;
+    }
+    .stab-print-check input.chk-print-visible {
+        position: absolute;
+        opacity: 0;
+        width: 0;
+        height: 0;
+        margin: 0;
+    }
+    .stab-print-check .stab-print-box {
+        width: 22px;
+        height: 22px;
+        border: 2px solid #c2ccd6;
+        border-radius: 6px;
+        background: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: transparent;
+        font-size: 11px;
+        line-height: 1;
+        transition: all .16s ease;
+        box-shadow: inset 0 1px 2px rgba(0,0,0,.04);
+    }
+    .stab-print-check:hover .stab-print-box {
+        border-color: #3c8dbc;
+        box-shadow: 0 0 0 3px rgba(60,141,188,.12);
+    }
+    .stab-print-check .stab-print-box .fa { transform: scale(.4); transition: transform .16s ease; }
+    .stab-print-check input.chk-print-visible:checked + .stab-print-box,
+    .stab-print-check.is-checked .stab-print-box {
+        background: linear-gradient(135deg, #34c759, #1f9d55);
+        border-color: #1f9d55;
+        color: #fff;
+        box-shadow: 0 0 0 3px rgba(40,167,69,.18);
+    }
+    .stab-print-check input.chk-print-visible:checked + .stab-print-box .fa,
+    .stab-print-check.is-checked .stab-print-box .fa { transform: scale(1); }
+    .stab-print-check input.chk-print-visible:focus + .stab-print-box {
+        box-shadow: 0 0 0 3px rgba(60,141,188,.3);
+    }
+    .stab-print-check input.chk-print-visible:disabled + .stab-print-box {
+        background: #f2f4f7;
+        border-color: #e3e7eb;
+        box-shadow: none;
+        color: transparent;
+        cursor: not-allowed;
+    }
+    .stab-print-check:has(input.chk-print-visible:disabled) { cursor: not-allowed; }
+    .stab-print-check.is-loading { cursor: progress; }
+    .stab-print-check.is-loading .stab-print-box {
+        border-color: #3c8dbc;
+        color: #3c8dbc;
+        box-shadow: 0 0 0 3px rgba(60,141,188,.15);
+    }
+    .stab-print-check.is-loading .stab-print-box .fa { transform: scale(1) !important; }
+    @keyframes stab-chk-shake {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-3px); }
+        40% { transform: translateX(3px); }
+        60% { transform: translateX(-2px); }
+        80% { transform: translateX(2px); }
+    }
+    .stab-print-check.is-error .stab-print-box {
+        background: #fdeaea;
+        border-color: #e04b4b;
+        color: #e04b4b;
+        box-shadow: 0 0 0 3px rgba(224,75,75,.18);
+        animation: stab-chk-shake .4s ease;
+    }
+    .stab-print-check.is-error .stab-print-box .fa { transform: scale(1) !important; }
+    @keyframes stab-chk-pop {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.25); }
+        100% { transform: scale(1); }
+    }
+    .stab-print-check.is-success .stab-print-box { animation: stab-chk-pop .35s ease; }
     .stab-thumb-skeleton {
         position: absolute;
         top: 0; left: 0; right: 0; bottom: 0;
@@ -468,6 +567,7 @@
                 'url'       => $f->url,
                 'has_file'  => (bool) $f->file_path,
                 'has_token' => (bool) $f->share_token,
+                'print_visible' => (bool) $f->print_visible,
                 'size'      => $f->size,
                 'size_human'    => $f->size_human,
                 'ext'           => $f->ext,
@@ -669,11 +769,11 @@ $(document).ready(function() {
     const lastDetailDate = '{{ $lastDetailDate }}';
     const devDate = '{{ $header->dev_date ? $header->dev_date->format("Y-m-d") : "" }}';
     const pointTypeDays = {
-        '1 minggu': 0, '2 minggu': 7, '3 minggu': 14, '4 minggu': 21, '5 minggu': 28, '6 minggu': 35, '7 minggu': 42, '8 minggu': 49,
+        '0 minggu': 0, '1 minggu': 0, '2 minggu': 7, '3 minggu': 14, '4 minggu': 21, '5 minggu': 28, '6 minggu': 35, '7 minggu': 42, '8 minggu': 49,
         '3 bulan': 77, '6 bulan': 161, '9 bulan': 245, '12 bulan': 329, '18 bulan': 497, '24 bulan': 665, '36 bulan': 993
     };
     const pointTypeWeeksMap = {
-        '1 minggu': 1, '2 minggu': 2, '4 minggu': 4, '6 minggu': 6, '8 minggu': 8,
+        '0 minggu': 0, '1 minggu': 1, '2 minggu': 2, '4 minggu': 4, '6 minggu': 6, '8 minggu': 8,
         '3 bulan': 12, '6 bulan': 24, '9 bulan': 36, '12 bulan': 48, '18 bulan': 72, '24 bulan': 96, '36 bulan': 144
     };
     const pointDateMap = @json($pointDateMap);
@@ -846,6 +946,7 @@ $(document).ready(function() {
         upload: '{{ route("stability-files.upload") }}',
         destroy: (id) => '{{ route("stability-files.destroy", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
         update: (id) => '{{ route("stability-files.update", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
+        printVisible: (id) => '{{ route("stability-files.print-visible", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
         share: '{{ route("stability-files.share") }}',
         revoke: '{{ route("stability-files.share-revoke") }}',
     };
@@ -864,6 +965,10 @@ $(document).ready(function() {
 
     let uploadDetailId = null;
     let uploadItems = [];
+
+    function weekSelected() {
+        return uploadDetailId !== null && uploadDetailId !== undefined && uploadDetailId !== '';
+    }
     let compressingCount = 0;
     let uploading = false;
     let itemSeq = 0;
@@ -958,7 +1063,7 @@ $(document).ready(function() {
         } else if (compressingCount > 0) {
             $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses (' + compressingCount + ')...');
         } else {
-            $btn.prop('disabled', (!hasReady && !editMode) || !uploadDetailId).html(
+            $btn.prop('disabled', (!hasReady && !editMode) || !weekSelected()).html(
                 editMode ? '<i class="fa fa-save"></i> Simpan Perubahan' : '<i class="fa fa-upload"></i> Upload'
             );
         }
@@ -1235,7 +1340,7 @@ $(document).ready(function() {
         groups.sort(function(a, b) { return a.key - b.key; });
 
         if (!groups.length) {
-            $tbody.html('<tr><td colspan="7" class="text-center text-muted" style="padding:24px;">Belum ada lampiran gambar untuk data ini.</td></tr>');
+            $tbody.html('<tr><td colspan="8" class="text-center text-muted" style="padding:24px;">Belum ada lampiran gambar untuk data ini.</td></tr>');
             return;
         }
 
@@ -1243,6 +1348,10 @@ $(document).ready(function() {
         groups.forEach(function(g) {
             g.list.forEach(function(f, idx) {
                 html += '<tr>';
+                const chk = f.has_file
+                    ? '<label class="stab-print-check' + (f.print_visible ? ' is-checked' : '') + '" title="Tampilkan di print"><input type="checkbox" class="chk-print-visible" data-id="' + f.id + '"' + (f.print_visible ? ' checked' : '') + '><span class="stab-print-box"><i class="fa fa-check"></i></span></label>'
+                    : '<label class="stab-print-check" title="Belum ada file"><input type="checkbox" disabled><span class="stab-print-box"><i class="fa fa-check"></i></span></label>';
+                html += '<td style="text-align:center;vertical-align:middle;">' + chk + '</td>';
                 if (idx === 0) {
                     html += '<td rowspan="' + g.list.length + '" style="vertical-align:middle;"><span class="badge badge-primary">' + escapeHtml(f.point_type || '-') + '</span></td>';
                     html += '<td rowspan="' + g.list.length + '" style="vertical-align:middle;">' + escapeHtml(f.actual_date || '-') + '</td>';
@@ -1259,7 +1368,7 @@ $(document).ready(function() {
                           '<i class="fa fa-file-o"></i><span class="stab-type-badge">' + escapeHtml(f.ext) + '</span>' +
                       '</div>';
                 html += '<td style="text-align:center;">' + thumb + '</td>';
-                const editBtn = '<button type="button" class="btn btn-xs btn-warning btn-edit-lampiran" data-id="' + f.id + '" data-point="' + escapeHtml(f.point_type || '') + '" data-date="' + (f.actual_date_raw || '') + '" data-token="' + (f.has_token ? 1 : 0) + '" title="Edit"><i class="fa fa-pencil"></i></button>';
+                const editBtn = '<button type="button" class="btn btn-xs btn-warning btn-edit-lampiran" data-id="' + f.id + '" data-point="' + escapeHtml(f.point_type || '') + '" data-week="' + (f.point_type_weeks != null ? f.point_type_weeks : '') + '" data-date="' + (f.actual_date_raw || '') + '" data-token="' + (f.has_token ? 1 : 0) + '" title="Edit"><i class="fa fa-pencil"></i></button>';
                 const deleteBtn = '<button type="button" class="btn btn-xs btn-danger btn-delete-lampiran" data-id="' + f.id + '" title="Hapus"><i class="fa fa-trash"></i></button>';
                 const aksiTd = '<td style="text-align:center;"><div style="display:flex;gap:4px;justify-content:center;">' + editBtn + deleteBtn + '</div></td>';
                 if (!f.has_file) {
@@ -1311,7 +1420,7 @@ $(document).ready(function() {
             refreshUploadButton();
             return;
         }
-        uploadDetailId = pointTypeWeeksMap[label] || 0;
+        uploadDetailId = Object.prototype.hasOwnProperty.call(pointTypeWeeksMap, label) ? pointTypeWeeksMap[label] : null;
         $('#upload_point_type_weeks').val(uploadDetailId);
         $('#upload_actual_date').val(pointDateMap[label] || addDays(lastDetailDate, pointTypeDays[label] || 0));
         $('#uploadModalSubtitle').text('(' + label + ')');
@@ -1551,12 +1660,14 @@ $(document).ready(function() {
 
     let uploadEditFileId = null;
 
-    function openEditLampiranModal(id, point, dateRaw, hasToken) {
+    function openEditLampiranModal(id, point, dateRaw, hasToken, weekValue) {
         uploadEditFileId = id;
         uploading = false;
         resetUploadSelection();
 
-        const weeks = pointTypeWeeksMap[point] || 0;
+        const weeks = (weekValue !== '' && weekValue !== undefined && weekValue !== null)
+            ? parseInt(weekValue, 10)
+            : (Object.prototype.hasOwnProperty.call(pointTypeWeeksMap, point) ? pointTypeWeeksMap[point] : null);
         uploadDetailId = weeks;
 
         $('#upload_stability_header_id').val(stabilityHeaderId);
@@ -1577,7 +1688,7 @@ $(document).ready(function() {
 
     $(document).on('click', '.btn-edit-lampiran', function() {
         const $b = $(this);
-        openEditLampiranModal($b.data('id'), $b.data('point') || '', $b.data('date') || '', parseInt($b.data('token'), 10) === 1);
+        openEditLampiranModal($b.data('id'), $b.data('point') || '', $b.data('date') || '', parseInt($b.data('token'), 10) === 1, $b.data('week'));
     });
 
     $('#btnUnlinkLampiran').on('click', function() {
@@ -1610,6 +1721,66 @@ $(document).ready(function() {
                 });
         });
     });
+
+    function findLampiranFile(id) {
+        let found = null;
+        Object.keys(detailFiles).forEach(function(k) {
+            (detailFiles[k] || []).forEach(function(f) { if (f.id === id) found = f; });
+        });
+        return found;
+    }
+
+    $(document).on('click', '.chk-print-visible', function(e) {
+        const $chk = $(this);
+        if ($chk.prop('disabled') || $chk.data('busy')) {
+            e.preventDefault();
+            return;
+        }
+        e.preventDefault();
+
+        const $label = $chk.closest('.stab-print-check');
+        const $box = $label.find('.stab-print-box');
+        const id = $chk.data('id');
+        const newVal = !$label.hasClass('is-checked');
+        const entry = findLampiranFile(id);
+
+        $chk.data('busy', true);
+        $label.removeClass('is-error is-success').addClass('is-loading');
+        $box.html('<i class="fa fa-spinner fa-spin"></i>');
+
+        $.post(fileRoutes.printVisible(id), { _token: csrfToken, print_visible: newVal ? 1 : 0 })
+            .done(function(res) {
+                if (!res || !res.success) {
+                    onPrintToggleFail($label, $box);
+                    return;
+                }
+                const on = !!res.print_visible;
+                $chk.prop('checked', on);
+                $label.toggleClass('is-checked', on);
+                if (entry) entry.print_visible = on;
+                $label.removeClass('is-loading').addClass('is-success');
+                $box.html('<i class="fa fa-check"></i>');
+                setTimeout(function() { $label.removeClass('is-success'); }, 500);
+            })
+            .fail(function() {
+                onPrintToggleFail($label, $box);
+            })
+            .always(function() {
+                $chk.data('busy', false);
+            });
+    });
+
+    function onPrintToggleFail($label, $box) {
+        $label.removeClass('is-loading is-success').addClass('is-error');
+        $box.html('<i class="fa fa-times"></i>');
+        Swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal menyimpan pengaturan print.', timer: 1700, showConfirmButton: false });
+        setTimeout(function() {
+            $label.removeClass('is-error');
+            if (!$label.hasClass('is-loading')) {
+                $box.html('<i class="fa fa-check"></i>');
+            }
+        }, 1400);
+    }
 
     function doDeleteFile(fileId, detailId) {
         fetch(fileRoutes.destroy(fileId), {
@@ -1668,7 +1839,7 @@ $(document).ready(function() {
     }
 
     $('#btnShareLink').on('click', function() {
-        if (!uploadDetailId) {
+        if (!weekSelected()) {
             Swal.fire({
                 icon: 'warning',
                 title: 'Pilih Minggu dulu',
@@ -1720,7 +1891,7 @@ $(document).ready(function() {
     });
 
     $('#btnRevokeShareLink').on('click', function() {
-        if (!uploadDetailId) return;
+        if (!weekSelected()) return;
         Swal.fire({
             title: 'Cabut link ini?',
             text: 'Link yang sudah dibagikan tidak akan bisa diakses lagi.',
@@ -1745,7 +1916,7 @@ $(document).ready(function() {
     $('#uploadFileForm').on('submit', function(e) {
         e.preventDefault();
 
-        if (!uploadDetailId) {
+        if (!weekSelected()) {
             Swal.fire('Pilih minggu', 'Silakan pilih minggu terlebih dahulu.', 'warning');
             return;
         }

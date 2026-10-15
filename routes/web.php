@@ -524,13 +524,13 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::delete('procedures/{procedure}', [ProcedureController::class , 'destroy'])->name('procedures.destroy');
 
     # Stability Header management (RnD)
-    Route::get('stability-headers', [StabilityHeaderController::class , 'index'])->name('stability-headers.index')->middleware('permission:view stability headers');
+    Route::get('stability-headers', [StabilityHeaderController::class , 'index'])->name('stability-headers.index')->middleware('permission:view stability');
     Route::get('stability-headers/create', [StabilityHeaderController::class , 'create'])->name('stability-headers.create');
     Route::get('stability-headers/search-employees', [StabilityHeaderController::class , 'searchEmployees'])->name('stability-headers.search-employees');
-    Route::get('stability-headers/{stabilityHeader}/print', [StabilityHeaderController::class , 'printPdf'])->name('stability-headers.print')->middleware('permission:view stability headers');
-    Route::get('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'show'])->name('stability-headers.show')->middleware('permission:view stability headers');
-    Route::get('stability-headers/{stabilityHeader}/edit', [StabilityHeaderController::class , 'edit'])->name('stability-headers.edit')->middleware('permission:edit stability headers');
-    Route::put('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'update'])->name('stability-headers.update')->middleware('permission:edit stability headers');
+    Route::get('stability-headers/{stabilityHeader}/print', [StabilityHeaderController::class , 'printPdf'])->name('stability-headers.print')->middleware('permission:view stability');
+    Route::get('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'show'])->name('stability-headers.show')->middleware('permission:view stability');
+    Route::get('stability-headers/{stabilityHeader}/edit', [StabilityHeaderController::class , 'edit'])->name('stability-headers.edit')->middleware('permission:edit stability');
+    Route::put('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'update'])->name('stability-headers.update')->middleware('permission:edit stability');
     Route::get('stability-headers-formula-info/{id}', [StabilityHeaderController::class , 'getFormulaInfo'])->name('stability-headers.formula-info');
     Route::post('stability-headers', [StabilityHeaderController::class , 'store'])->name('stability-headers.store');
     Route::delete('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'destroy'])->name('stability-headers.destroy');
@@ -544,14 +544,15 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::post('stability-details/{stabilityDetail}/delete-ajax', [StabilityDetailController::class , 'destroyAjax'])->name('stability-details.destroy-ajax');
 
     # Stability Detail files (RnD)
-    Route::post('stability-files/upload', [StabilityFileController::class , 'upload'])->name('stability-files.upload')->middleware('permission:view stability headers');
-    Route::post('stability-files/compress-image', [StabilityFileController::class , 'compressImage'])->name('stability-files.compress-image')->middleware('permission:view stability headers');
-    Route::delete('stability-files/{stabilityFile}', [StabilityFileController::class , 'destroy'])->name('stability-files.destroy')->middleware('permission:view stability headers');
-    Route::post('stability-files/{stabilityFile}/update', [StabilityFileController::class , 'update'])->name('stability-files.update')->middleware('permission:view stability headers');
+    Route::post('stability-files/upload', [StabilityFileController::class , 'upload'])->name('stability-files.upload')->middleware('permission:view stability');
+    Route::post('stability-files/compress-image', [StabilityFileController::class , 'compressImage'])->name('stability-files.compress-image')->middleware('permission:view stability');
+    Route::delete('stability-files/{stabilityFile}', [StabilityFileController::class , 'destroy'])->name('stability-files.destroy')->middleware('permission:view stability');
+    Route::post('stability-files/{stabilityFile}/update', [StabilityFileController::class , 'update'])->name('stability-files.update')->middleware('permission:view stability');
+    Route::post('stability-files/{stabilityFile}/print-visible', [StabilityFileController::class , 'updatePrintVisible'])->name('stability-files.print-visible')->middleware('permission:view stability');
 
     # Stability Share Link (generate / revoke)
-    Route::post('stability-files/share', [StabilityFileController::class , 'share'])->name('stability-files.share')->middleware('permission:view stability headers');
-    Route::post('stability-files/share-revoke', [StabilityFileController::class , 'revokeShare'])->name('stability-files.share-revoke')->middleware('permission:view stability headers');
+    Route::post('stability-files/share', [StabilityFileController::class , 'share'])->name('stability-files.share')->middleware('permission:view stability');
+    Route::post('stability-files/share-revoke', [StabilityFileController::class , 'revokeShare'])->name('stability-files.share-revoke')->middleware('permission:view stability');
 
     # Product Approval System
     Route::prefix('product-approvals')->name('product-approvals.')->group(function () {

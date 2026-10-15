@@ -22,7 +22,7 @@ class StabilityFileController extends Controller
      */
     public function upload(Request $request)
     {
-        abort_unless(auth()->user()->can('view stability headers'), 403);
+        abort_unless(auth()->user()->can('view stability'), 403);
 
         $request->validate([
             'stability_header_id' => 'required|integer|exists:t_stability_headers,id',
@@ -91,7 +91,7 @@ class StabilityFileController extends Controller
      */
     public function destroy($stabilityFile)
     {
-        abort_unless(auth()->user()->can('view stability headers'), 403);
+        abort_unless(auth()->user()->can('view stability'), 403);
 
         $file = StabilityDetailFile::findOrFail($stabilityFile);
 
@@ -113,7 +113,7 @@ class StabilityFileController extends Controller
      */
     public function update(Request $request, $stabilityFile)
     {
-        abort_unless(auth()->user()->can('view stability headers'), 403);
+        abort_unless(auth()->user()->can('view stability'), 403);
 
         $request->validate([
             'point_type'       => 'nullable|string|max:255',
@@ -209,11 +209,31 @@ class StabilityFileController extends Controller
     }
 
     /**
+     * Toggle tampil/tidaknya lampiran pada hasil print.
+     */
+    public function updatePrintVisible(Request $request, $stabilityFile)
+    {
+        abort_unless(auth()->user()->can('view stability'), 403);
+
+        $request->validate([
+            'print_visible' => 'required|boolean',
+        ]);
+
+        $file = StabilityDetailFile::findOrFail($stabilityFile);
+        $file->update(['print_visible' => $request->boolean('print_visible')]);
+
+        return response()->json([
+            'success'       => true,
+            'print_visible' => (bool) $file->print_visible,
+        ]);
+    }
+
+    /**
      * Generate (atau ambil ulang) link share publik untuk sebuah detail stabtest.
      */
     public function share(Request $request)
     {
-        abort_unless(auth()->user()->can('view stability headers'), 403);
+        abort_unless(auth()->user()->can('view stability'), 403);
 
         $request->validate([
             'stability_header_id' => 'required|integer|exists:t_stability_headers,id',
@@ -251,7 +271,7 @@ class StabilityFileController extends Controller
      */
     public function revokeShare(Request $request)
     {
-        abort_unless(auth()->user()->can('view stability headers'), 403);
+        abort_unless(auth()->user()->can('view stability'), 403);
 
         $request->validate([
             'stability_header_id' => 'required|integer|exists:t_stability_headers,id',
@@ -344,7 +364,7 @@ class StabilityFileController extends Controller
      */
     public function compressImage(Request $request)
     {
-        abort_unless(auth()->user()->can('view stability headers'), 403);
+        abort_unless(auth()->user()->can('view stability'), 403);
 
         $request->validate([
             'file' => 'required|file|mimes:jpeg,jpg,png,webp,gif|max:10240',
@@ -369,6 +389,7 @@ class StabilityFileController extends Controller
             'url'              => $record->url,
             'has_file'         => (bool) $record->file_path,
             'has_token'        => (bool) $record->share_token,
+            'print_visible'    => (bool) $record->print_visible,
             'size'             => $record->size,
             'size_human'       => $this->humanSize($record->size),
             'ext'              => $record->ext,
