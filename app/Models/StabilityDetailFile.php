@@ -15,7 +15,10 @@ class StabilityDetailFile extends Model
 
     protected $fillable = [
         'stability_header_id',
-        'stability_detail_id',
+        'point_type',
+        'actual_date',
+        'point_type_weeks',
+        'week',
         'share_token',
         'file_path',
         'file_name',
@@ -32,6 +35,9 @@ class StabilityDetailFile extends Model
         'meta' => 'array',
         'size' => 'integer',
         'order' => 'integer',
+        'point_type_weeks' => 'integer',
+        'week' => 'integer',
+        'actual_date' => 'date',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
@@ -39,11 +45,6 @@ class StabilityDetailFile extends Model
     public function stabilityHeader(): BelongsTo
     {
         return $this->belongsTo(StabilityHeader::class, 'stability_header_id');
-    }
-
-    public function stabilityDetail(): BelongsTo
-    {
-        return $this->belongsTo(StabilityDetail::class, 'stability_detail_id');
     }
 
     public function uploadedBy(): BelongsTo
@@ -54,6 +55,35 @@ class StabilityDetailFile extends Model
     public function getUrlAttribute(): ?string
     {
         return $this->file_path ? Storage::disk('public')->url($this->file_path) : null;
+    }
+
+    public function getIsImageAttribute(): bool
+    {
+        return $this->mime_type && str_starts_with($this->mime_type, 'image/');
+    }
+
+    public function getUploadedDisplayNameAttribute(): ?string
+    {
+        return ($this->uploaded_by && $this->uploadedBy ? $this->uploadedBy->name : null)
+            ?: $this->uploaded_name;
+    }
+
+    public function getExtAttribute(): string
+    {
+        return strtoupper(pathinfo((string) $this->file_name, PATHINFO_EXTENSION)) ?: 'FILE';
+    }
+
+    public function getSizeHumanAttribute(): string
+    {
+        $bytes = (int) $this->size;
+        if ($bytes <= 0) {
+            return '0 B';
+        }
+
+        $units = ['B', 'KB', 'MB', 'GB'];
+        $i = min((int) floor(log($bytes, 1024)), count($units) - 1);
+
+        return round($bytes / (1024 ** $i), $i > 0 ? 1 : 0) . ' ' . $units[$i];
     }
 
     protected static function boot()

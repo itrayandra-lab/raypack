@@ -405,13 +405,6 @@ class StabilityPrintFpdf extends Fpdf
         $this->Cell($colB, 6, $spec->density_standard ?: '-', 1, 0, 'L', true);
         $this->Cell($colC, 6, $spec->density_result ?: '', 1, 1, 'L', true);
 
-        // Kadar Air
-        $this->SetFont('Arial', 'B', 9);
-        $this->Cell($colA, 6, 'Kadar Air', 1, 0, 'L', true);
-        $this->SetFont('Arial', '', 9);
-        $this->Cell($colB, 6, '', 1, 0, 'L', true);
-        $this->Cell($colC, 6, '', 1, 1, 'L', true);
-
         $this->SetLineWidth(0.2); // Reset ke default
         $this->SetDrawColor(0, 0, 0); // Kembalikan border tabel lain ke hitam
         $this->Ln(3);
@@ -437,7 +430,7 @@ class StabilityPrintFpdf extends Fpdf
         $wStatus = 24;
         $wKet = 24;
 
-        $viscLabel = 'Viscositas/Melting Point/Kadar Air/Drop Test/Caking Test';
+        $viscLabel = 'Viscositas/Melting Point/Drop Test/Caking Test';
 
         $h = 5;
         $lineH = 4;
@@ -594,7 +587,7 @@ class StabilityPrintFpdf extends Fpdf
 
         $notes = [
             'Pengujian dilakukan selama 6 bulan dengan ketentuan titik pengujian pada 0, 1, 2, 4, 6, 8, 12, dan 24 minggu, dan pada suhu ruang dilanjutkan stabilitas jangka panjang selama 3 tahun dengan ketentuan titik pengujian 9, 12, 18, 24, dan 36 bulan.',
-            'Pengujian viscositas/melting point/ kadar air/ Drop Test/ Caking Test disesuaikan dengan jenis sediaan yang di uji.',
+            'Pengujian viscositas/melting point/ Drop Test/ Caking Test disesuaikan dengan jenis sediaan yang di uji.',
             'Pengujian pada suhu dingin tidak dilakukan untuk semua jenis sediaan, hanya untuk produk tertentu yang kemungkinan membutuhkan penyimpanan dibawah suhu ruang.',
         ];
 

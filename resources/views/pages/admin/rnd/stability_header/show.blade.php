@@ -96,14 +96,113 @@
                     </table>
                 </div>
 
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;margin-top:30px;">
+                    <h4 class="panel-title" style="margin:0;">
+                        <i class="fa fa-image"></i> Lampiran Gambar
+                    </h4>
+                    <button type="button" class="btn btn-success btn-sm" id="btnTambahLampiranBaru">
+                        <i class="fa fa-plus"></i> Tambah Lampiran Baru
+                    </button>
+                </div>
+                <div class="well well-sm" style="margin-bottom:0;">
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped table-condensed" id="lampiranTable" style="margin:0;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:150px;">Minggu</th>
+                                        <th style="width:120px;">Tanggal</th>
+                                        <th style="width:80px;text-align:center;">Gambar</th>
+                                        <th>Nama File</th>
+                                        <th style="width:100px;">Ukuran</th>
+                                        <th style="width:230px;">Diunggah oleh</th>
+                                        <th style="width:70px;text-align:center;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($detailFiles as $weekKey => $files)
+                                        @foreach($files as $f)
+                                        <tr>
+                                            @if($loop->first)
+                                            <td rowspan="{{ $files->count() }}" style="vertical-align:middle;"><span class="badge badge-primary">{{ $f->point_type ?: '-' }}</span></td>
+                                            <td rowspan="{{ $files->count() }}" style="vertical-align:middle;">{{ $f->actual_date ? $f->actual_date->translatedFormat('d M Y') : '-' }}</td>
+                                            @endif
+                                            <td style="text-align:center;">
+                                                @if(!$f->file_path)
+                                                    <div class="stab-file-thumb stab-file-thumb-icon" style="width:46px;height:46px;margin:0 auto;opacity:.55;">
+                                                        <i class="fa fa-hourglass-half"></i>
+                                                        <span class="stab-type-badge">WAIT</span>
+                                                    </div>
+                                                @elseif($f->is_image)
+                                                    <div class="stab-file-thumb" style="width:46px;height:46px;margin:0 auto;">
+                                                        <img class="stab-file-img lampiran-img" loading="lazy" alt="{{ $f->file_name }}"
+                                                            src="{{ $f->url }}" data-url="{{ $f->url }}" data-name="{{ $f->file_name }}">
+                                                    </div>
+                                                @else
+                                                    <div class="stab-file-thumb stab-file-thumb-icon" style="width:46px;height:46px;margin:0 auto;">
+                                                        <i class="fa fa-file-o"></i>
+                                                        <span class="stab-type-badge">{{ $f->ext }}</span>
+                                                    </div>
+                                                @endif
+                                            </td>
+                                            @if(!$f->file_path)
+                                                <td class="text-muted"><i class="fa fa-link"></i> Menunggu diunggah</td>
+                                                <td class="text-muted">-</td>
+                                                <td class="text-muted"><small>Dibagikan via link</small><br><small class="text-muted">{{ $f->created_at ? $f->created_at->translatedFormat('d M Y H:i') : '' }}</small></td>
+                                                <td style="text-align:center;">
+                                                    <div style="display:flex;gap:4px;justify-content:center;">
+                                                        <button type="button" class="btn btn-xs btn-warning btn-edit-lampiran"
+                                                            data-id="{{ $f->id }}"
+                                                            data-point="{{ $f->point_type }}"
+                                                            data-date="{{ $f->actual_date ? $f->actual_date->format('Y-m-d') : '' }}"
+                                                            data-token="{{ $f->share_token ? 1 : 0 }}"
+                                                            title="Edit">
+                                                            <i class="fa fa-pencil"></i>
+                                                        </button>
+                                                        <button type="button" class="btn btn-xs btn-danger btn-delete-lampiran" data-id="{{ $f->id }}" title="Hapus">
+                                                            <i class="fa fa-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            @else
+                                                <td><a href="#" class="file-preview-link" data-name="{{ $f->file_name }}" data-url="{{ $f->url }}">{{ $f->file_name }}</a></td>
+                                                <td>{{ $f->ext }} &middot; {{ $f->size_human }}</td>
+                                                <td>{{ $f->uploaded_display_name ?: '-' }}<br><small class="text-muted">{{ $f->created_at ? $f->created_at->translatedFormat('d M Y H:i') : '' }}</small></td>
+                                                <td style="text-align:center;">
+                                                    <div style="display:flex;gap:4px;justify-content:center;">
+                                                        <button type="button" class="btn btn-xs btn-warning btn-edit-lampiran"
+                                                            data-id="{{ $f->id }}"
+                                                            data-point="{{ $f->point_type }}"
+                                                            data-date="{{ $f->actual_date ? $f->actual_date->format('Y-m-d') : '' }}"
+                                                            data-token="{{ $f->share_token ? 1 : 0 }}"
+                                                            title="Edit">
+                                                            <i class="fa fa-pencil"></i>
+                                                        </button>
+                                                        <button type="button" class="btn btn-xs btn-danger btn-delete-lampiran" data-id="{{ $f->id }}" title="Hapus lampiran">
+                                                            <i class="fa fa-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            @endif
+                                        </tr>
+                                        @endforeach
+                                    @empty
+                                        <tr><td colspan="7" class="text-center text-muted" style="padding:24px;">Belum ada lampiran gambar untuk data ini.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; margin-top: 30px;">
                     <h4 class="panel-title" style="margin:0;">
                         <i class="fa fa-calendar-check-o"></i> Progress Mingguan
                         <small class="text-muted">(urutan dari Minggu 1)</small>
                     </h4>
-                    <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#addDetailModal">
-                        <i class="fa fa-plus"></i> Tambah Proses
-                    </button>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#addDetailModal">
+                            <i class="fa fa-plus"></i> Tambah Proses
+                        </button>
+                    </div>
                 </div>
                 <div class="well well-sm" style="margin-bottom:15px;">
                     <div class="table-responsive">
@@ -146,14 +245,6 @@
                                                 data-id="{{ $d->id }}">
                                                 <i class="fa fa-pencil"></i>
                                             </button>
-                                            <button type="button" class="btn btn-primary btn-xs btn-upload-file" title="Upload file stabtest"
-                                                data-id="{{ $d->id }}" data-point="{{ $d->point_type }}" data-week="{{ $d->week }}"
-                                                data-toggle="modal" data-target="#uploadFileModal">
-                                                <span class="upload-icon-wrap">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-image-plus preview-icon" style="vertical-align:-2px;"><path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/></svg>
-                                                    <span class="file-count" data-id="{{ $d->id }}" style="{{ $d->files->count() ? '' : 'display:none;' }}">{{ $d->files->count() }}</span>
-                                                </span>
-                                            </button>
                                             <button type="button" class="btn btn-danger btn-xs btn-delete-detail" title="Hapus"
                                                 data-id="{{ $d->id }}">
                                                 <i class="fa fa-trash"></i>
@@ -189,383 +280,12 @@
     </div>
 </div>
 
-<!-- Modal Edit Observasi (static) -->
-<div class="modal fade" id="editDetailModal" tabindex="-1" role="dialog" data-backdrop="static" data-keyboard="false">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title"><i class="fa fa-pencil"></i> Edit Observasi Minggu <span id="editDetailMinggu"></span></h4>
-            </div>
-            <form id="editDetailForm" method="POST">
-                @csrf
-                <input type="hidden" name="point_type" id="edit_point_type_hidden">
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="edit_actual_date">Tanggal Observasi</label>
-                                <input type="date" id="edit_actual_date" name="actual_date" class="form-control">
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="edit_point_type">Titik Stabtest</label>
-                                <select id="edit_point_type" name="point_type" class="form-control">
-                                    <option value="">-- Pilih Titik Stabtest --</option>
-                                    @foreach(['1 minggu','2 minggu','3 minggu','4 minggu','5 minggu','6 minggu','7 minggu','8 minggu','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
-                                    <option value="{{ $tp }}">{{ $tp }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-4" style="display:none;">
-                            <div class="form-group">
-                                <label>Minggu (otomatis)</label>
-                                <input type="text" class="form-control" id="edit_week" disabled>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="edit_color">Warna</label>
-                                <input type="text" id="edit_color" name="color" class="form-control" placeholder="Contoh: Putih susu">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="edit_odor">Bau/Bocor (Kemasan)</label>
-                                <input type="text" id="edit_odor" name="odor" class="form-control" placeholder="Contoh: Khas">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="edit_texture">Bentuk</label>
-                                <input type="text" id="edit_texture" name="texture" class="form-control" placeholder="Contoh: Lembut">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="edit_temperature">Suhu</label>
-                                <select id="edit_temperature" name="temperature" class="form-control">
-                                    <option value="">-- Pilih Suhu --</option>
-                                    @foreach(['Suhu Ruangan','Climatic Chamber','Suhu Matahari','Suhu Kulkas'] as $temp)
-                                    <option value="{{ $temp }}">{{ $temp }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="edit_ph_result">PH/Fungsi (Kemasan)</label>
-                                <input type="text" id="edit_ph_result" name="ph_result" class="form-control" placeholder="Contoh: 5.81">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="edit_physical_test_result">Viscositas</label>
-                                <input type="text" id="edit_physical_test_result" name="physical_test_result" class="form-control" placeholder="Contoh: Memenuhi syarat">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="edit_visual_observation_status">Hasil yang Terlihat</label>
-                                <select id="edit_visual_observation_status" name="visual_observation_status" class="form-control">
-                                    <option value="">-- Pilih Hasil --</option>
-                                    @foreach(['Tidak Stabil','Stabil'] as $hasil)
-                                    <option value="{{ $hasil }}">{{ $hasil }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="edit_homogeneity">Homogenitas</label>
-                                <input type="text" id="edit_homogeneity" name="homogeneity" class="form-control" placeholder="Contoh: Homogen">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="edit_remarks_status">Kesimpulan</label>
-                                <textarea id="edit_remarks_status" name="remarks_status" class="form-control" rows="3" placeholder="Contoh: Hasil stabilitas yaitu tidak stabil dengan 3 suhu pengujian, dikarenakan adanya perubahan warna di minggu ke-6. Maka dari itu, perlu dilakukan reformulasi."></textarea>
-                            </div>
-                        </div>
-                        <div class="col-md-8">
-                            <div class="form-group">
-                                <label for="edit_remarks">Keterangan</label>
-                                <textarea id="edit_remarks" name="remarks" class="form-control" rows="3" placeholder="Keterangan observasi..."></textarea>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" id="btnUpdateDetail" class="btn btn-primary">
-                        <i class="fa fa-save"></i> Simpan Perubahan
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- Modal Tambah Proses (static) -->
-<div class="modal fade" id="addDetailModal" tabindex="-1" role="dialog" data-backdrop="static" data-keyboard="false">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title"><i class="fa fa-plus"></i> Tambah Proses Observasi</h4>
-            </div>
-            <form id="addDetailForm" method="POST">
-                @csrf
-                <input type="hidden" name="stability_id" value="{{ $header->id }}">
-                <div class="modal-body">
-                    <div class="well well-sm" style="margin-bottom:15px;">
-                        <small class="text-muted"><i class="fa fa-info-circle"></i> Tanggal observasi dihitung otomatis berdasarkan tanggal data terakhir (<strong>{{ $lastDetailDate ? \Carbon\Carbon::parse($lastDetailDate)->translatedFormat('d M Y') : '-' }}</strong>) + jumlah hari dari titik stabtest yang dipilih.</small>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="add_point_type">Titik Stabtest <span class="text-danger">*</span></label>
-                                <select id="add_point_type" name="point_type" class="form-control" required>
-                                    <option value="">-- Pilih Titik Stabtest --</option>
-                                    @foreach(['1 minggu','2 minggu','3 minggu','4 minggu','5 minggu','6 minggu','7 minggu','8 minggu','3 bulan','6 bulan','9 bulan','12 bulan','18 bulan','24 bulan','36 bulan'] as $tp)
-                                    <option value="{{ $tp }}">{{ $tp }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="add_actual_date">Tanggal Observasi</label>
-                                <input type="date" id="add_actual_date" name="actual_date" class="form-control">
-                                <small class="text-muted">Otomatis terisi berdasarkan Titik Stabtest, bisa diubah manual</small>
-                            </div>
-                        </div>
-                        <div class="col-md-4" style="display:none;">
-                            <div class="form-group">
-                                <label>Minggu (otomatis)</label>
-                                <input type="text" class="form-control" id="add_week" disabled placeholder="Menghitung otomatis...">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="add_color">Warna</label>
-                                <input type="text" id="add_color" name="color" class="form-control" placeholder="Contoh: Putih susu">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="add_odor">Bau/Bocor (Kemasan)</label>
-                                <input type="text" id="add_odor" name="odor" class="form-control" placeholder="Contoh: Khas">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="add_texture">Bentuk</label>
-                                <input type="text" id="add_texture" name="texture" class="form-control" placeholder="Contoh: Lembut">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="add_temperature">Suhu</label>
-                                <select id="add_temperature" name="temperature" class="form-control">
-                                    <option value="">-- Pilih Suhu --</option>
-                                    @foreach(['Suhu Ruangan','Climatic Chamber','Suhu Matahari','Suhu Kulkas'] as $temp)
-                                    <option value="{{ $temp }}">{{ $temp }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="add_ph_result">PH/Fungsi (Kemasan)</label>
-                                <input type="text" id="add_ph_result" name="ph_result" class="form-control" placeholder="Contoh: 5.81">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="add_physical_test_result">Viscositas</label>
-                                <input type="text" id="add_physical_test_result" name="physical_test_result" class="form-control" placeholder="Contoh: Memenuhi syarat">
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="add_visual_observation_status">Hasil yang Terlihat</label>
-                                <select id="add_visual_observation_status" name="visual_observation_status" class="form-control">
-                                    <option value="">-- Pilih Hasil --</option>
-                                    @foreach(['Tidak Stabil','Stabil'] as $hasil)
-                                    <option value="{{ $hasil }}">{{ $hasil }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label for="add_homogeneity">Homogenitas</label>
-                                <input type="text" id="add_homogeneity" name="homogeneity" class="form-control" placeholder="Contoh: Homogen">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label for="add_remarks_status">Kesimpulan</label>
-                                <textarea id="add_remarks_status" name="remarks_status" class="form-control" rows="3" placeholder="Contoh: Hasil stabilitas yaitu tidak stabil dengan 3 suhu pengujian, dikarenakan adanya perubahan warna di minggu ke-6. Maka dari itu, perlu dilakukan reformulasi."></textarea>
-                            </div>
-                        </div>
-                        <div class="col-md-8">
-                            <div class="form-group">
-                                <label for="add_remarks">Keterangan</label>
-                                <textarea id="add_remarks" name="remarks" class="form-control" rows="3" placeholder="Keterangan observasi..."></textarea>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" id="btnAddDetail" class="btn btn-success">
-                        <i class="fa fa-save"></i> Simpan
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- Modal Upload File Stabtest (static) -->
-<div class="modal fade" id="uploadFileModal" tabindex="-1" role="dialog" data-backdrop="static" data-keyboard="false">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title"><i class="fa fa-file"></i> Upload File Stabtest <span id="uploadModalSubtitle" class="text-muted"></span></h4>
-            </div>
-            <form id="uploadFileForm" method="POST" action="{{ route('stability-files.upload') }}" enctype="multipart/form-data">
-                @csrf
-                <input type="hidden" name="stability_detail_id" id="upload_stability_detail_id">
-                <div class="modal-body">
-                    <div class="form-group" style="margin-bottom:10px;">
-                        <label>Pilih File <span class="text-danger">*</span></label>
-                        <div id="upload_dropzone" class="stab-dropzone">
-                            <i class="fa fa-cloud-upload" style="font-size:26px;color:#3c8dbc;"></i>
-                            <div style="margin-top:6px;">Klik atau seret file ke sini</div>
-                            <small class="text-muted">Maksimal 10 MB per file</small>
-                        </div>
-                        <input type="file" id="upload_files" name="files[]" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.doc,.docx,.xls,.xlsx,.ppt,.pptx" style="display:none;">
-                    </div>
-                    <div id="upload_selected" style="display:none;max-height:260px;overflow:auto;"></div>
-                    <div id="upload_alert" style="display:none;margin-top:10px;"></div>
-                    <hr style="margin-top:10px;margin-bottom:10px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                        <label style="margin:0;">File Tersimpan</label>
-                        <button type="button" class="btn btn-xs btn-info" id="btnShareLink" title="Buat link publik untuk lihat &amp; upload file">
-                            <i class="fa fa-share-alt"></i> Bagikan
-                        </button>
-                    </div>
-                    <ul id="upload_existing_files" class="list-unstyled" style="margin:0;max-height:180px;overflow:auto;">
-                        <li class="text-muted">Belum ada file.</li>
-                    </ul>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                    <button type="submit" id="btnUploadFile" class="btn btn-primary">
-                        <i class="fa fa-upload"></i> Upload
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-{{-- Preview file --}}
-<div class="modal fade" id="previewFileModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title"><i class="fa fa-eye"></i> <span id="previewFileName">Preview</span></h4>
-            </div>
-            <div class="modal-body text-center" id="previewFileBody" style="min-height:200px;"></div>
-            <div class="modal-footer">
-                <a href="#" id="previewFileDownload" class="btn btn-default" download><i class="fa fa-download"></i> Download</a>
-                <button type="button" class="btn btn-primary" data-dismiss="modal">Tutup</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- Modal Bagikan Link (Copy / Scan QR) --}}
-<div class="modal fade" id="shareLinkModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title"><i class="fa fa-share-alt"></i> Bagikan File Stabtest</h4>
-            </div>
-            <div class="modal-body">
-                <ul class="nav nav-tabs" role="tablist" style="margin-bottom:14px;">
-                    <li role="presentation" class="active">
-                        <a href="#shareTabCopy" role="tab" data-toggle="tab"><i class="fa fa-link"></i> Copy Link</a>
-                    </li>
-                    <li role="presentation">
-                        <a href="#shareTabQr" role="tab" data-toggle="tab"><i class="fa fa-qrcode"></i> Scan QR</a>
-                    </li>
-                </ul>
-                <div class="tab-content">
-                    <div role="tabpanel" class="tab-pane active" id="shareTabCopy">
-                        <div class="input-group">
-                            <input type="text" class="form-control" id="shareLinkInput" readonly>
-                            <span class="input-group-btn">
-                                <button type="button" class="btn btn-primary" id="btnCopyShareLink">
-                                    <i class="fa fa-copy"></i> Copy
-                                </button>
-                            </span>
-                        </div>
-                        <small class="text-muted" style="display:block;margin-top:8px;">
-                            Siapa pun dengan link ini bisa melihat &amp; mengunggah file (tidak bisa menghapus).
-                        </small>
-                    </div>
-                    <div role="tabpanel" class="tab-pane" id="shareTabQr">
-                        <div id="shareQrLoading" class="text-center" style="padding:35px 0;color:#6b7c8b;display:none;">
-                            <i class="fa fa-spinner fa-spin" style="font-size:34px;"></i>
-                            <p style="margin-top:10px;margin-bottom:0;">Membuat QR...</p>
-                        </div>
-                        <div class="text-center" id="shareQrWrap" style="display:none;">
-                            <img id="shareQrImg" alt="QR Code" style="width:260px;height:260px;border:1px solid #e5e9ee;border-radius:8px;padding:8px;background:#fff;">
-                            <small class="text-muted" style="display:block;margin-top:10px;">
-                                Pindai QR untuk membuka halaman upload file.
-                            </small>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer" style="display:flex;justify-content:space-between;align-items:center;">
-                <button type="button" class="btn btn-danger btn-xs" id="btnRevokeShareLink">
-                    <i class="fa fa-ban"></i> Cabut Link
-                </button>
-                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
-            </div>
-        </div>
-    </div>
-</div>
-
+@include('pages.admin.rnd.stability_header.partials.modals.edit')
+@include('pages.admin.rnd.stability_header.partials.modals.add')
+@include('pages.admin.rnd.stability_header.partials.modals.pick_week')
+@include('pages.admin.rnd.stability_header.partials.modals.upload')
+@include('pages.admin.rnd.stability_header.partials.modals.preview')
+@include('pages.admin.rnd.stability_header.partials.modals.share')
 @endsection
 
 @push('styles')
@@ -579,8 +299,8 @@
         font-size: 12px;
         vertical-align: middle !important;
         text-align: center;
-        background: #3c8dbc;
-        color: #fff;
+        background: transparent;
+        color: inherit;
     }
     .detail-table td {
         font-size: 12px;
@@ -735,47 +455,36 @@
         text-decoration: none;
         color: #3c8dbc;
     }
-    .btn-upload-file {
-        position: relative;
-    }
-    .upload-icon-wrap {
-        position: relative;
-        display: inline-block;
-        line-height: 1;
-    }
-    .upload-icon-wrap .file-count {
-        position: absolute;
-        top: -7px;
-        left: -9px;
-        min-width: 15px;
-        height: 15px;
-        line-height: 15px;
-        padding: 0 3px;
-        border-radius: 8px;
-        background: #00c0ef;
-        color: #fff;
-        font-size: 9px;
-        font-weight: 700;
-        text-align: center;
-        display: inline-block;
-    }
 </style>
 @endpush
 
 @push('scripts')
 @php
-    $detailFilesJson = $header->details->mapWithKeys(function ($d) {
-        return [$d->id => $d->files->map(function ($f) {
+    $detailFilesJson = $detailFiles->map(function ($files) {
+        return $files->map(function ($f) {
             return [
                 'id'        => $f->id,
                 'file_name' => $f->file_name,
                 'url'       => $f->url,
+                'has_file'  => (bool) $f->file_path,
+                'has_token' => (bool) $f->share_token,
                 'size'      => $f->size,
-                'uploaded_name' => $f->uploaded_name
-                    ?: ($f->uploadedBy ? $f->uploadedBy->name : null),
+                'size_human'    => $f->size_human,
+                'ext'           => $f->ext,
+                'is_image'      => $f->is_image,
+                'point_type'    => $f->point_type,
+                'point_type_weeks' => $f->point_type_weeks,
+                'actual_date'   => $f->actual_date ? $f->actual_date->translatedFormat('d M Y') : null,
+                'actual_date_raw' => $f->actual_date ? $f->actual_date->format('Y-m-d') : null,
+                'uploaded_name' => $f->uploaded_display_name,
                 'uploaded_at' => $f->created_at ? $f->created_at->translatedFormat('d M Y H:i') : null,
             ];
-        })->values()];
+        })->values();
+    })->all();
+    $pointDateMap = $fileWeeks->mapWithKeys(function ($w) {
+        return $w['point_type'] && $w['actual_date']
+            ? [$w['point_type'] => $w['actual_date']->format('Y-m-d')]
+            : [];
     })->all();
 @endphp
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -783,6 +492,7 @@
 <script>
 $(document).ready(function() {
     const csrfToken = '{{ csrf_token() }}';
+    const stabilityHeaderId = {{ $header->id }};
     
     // Route URLs - generated server-side
     const routes = {
@@ -962,6 +672,11 @@ $(document).ready(function() {
         '1 minggu': 0, '2 minggu': 7, '3 minggu': 14, '4 minggu': 21, '5 minggu': 28, '6 minggu': 35, '7 minggu': 42, '8 minggu': 49,
         '3 bulan': 77, '6 bulan': 161, '9 bulan': 245, '12 bulan': 329, '18 bulan': 497, '24 bulan': 665, '36 bulan': 993
     };
+    const pointTypeWeeksMap = {
+        '1 minggu': 1, '2 minggu': 2, '4 minggu': 4, '6 minggu': 6, '8 minggu': 8,
+        '3 bulan': 12, '6 bulan': 24, '9 bulan': 36, '12 bulan': 48, '18 bulan': 72, '24 bulan': 96, '36 bulan': 144
+    };
+    const pointDateMap = @json($pointDateMap);
 
     function updateFinalConclusion(val) {
         $('#cellFinalConclusion').text(val || '-');
@@ -1099,14 +814,6 @@ $(document).ready(function() {
                             data-id="${d.id}">
                             <i class="fa fa-pencil"></i>
                         </button>
-                        <button type="button" class="btn btn-primary btn-xs btn-upload-file" title="Upload file stabtest"
-                            data-id="${d.id}" data-point="${d.point_type || ''}" data-week="${d.week || ''}"
-                            data-toggle="modal" data-target="#uploadFileModal">
-                            <span class="upload-icon-wrap">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-image-plus preview-icon" style="vertical-align:-2px;"><path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/></svg>
-                                <span class="file-count" data-id="${d.id}" style="display:none;">0</span>
-                            </span>
-                        </button>
                         <button type="button" class="btn btn-danger btn-xs btn-delete-detail" title="Hapus"
                             data-id="${d.id}">
                             <i class="fa fa-trash"></i>
@@ -1138,6 +845,7 @@ $(document).ready(function() {
         compress: '{{ route("stability-files.compress-image") }}',
         upload: '{{ route("stability-files.upload") }}',
         destroy: (id) => '{{ route("stability-files.destroy", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
+        update: (id) => '{{ route("stability-files.update", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
         share: '{{ route("stability-files.share") }}',
         revoke: '{{ route("stability-files.share-revoke") }}',
     };
@@ -1181,6 +889,7 @@ $(document).ready(function() {
             return;
         }
         list.forEach(function(f) {
+            if (!f.url) return;
             const size = f.size_human || fmtSize(f.size);
             const ext = fileExt(f.file_name);
             const isImg = IMAGE_EXT.indexOf(ext) !== -1;
@@ -1232,26 +941,26 @@ $(document).ready(function() {
         });
     }
 
-    function updateFileBadge(detailId) {
-        const count = (detailFiles[detailId] || []).length;
-        const $badge = $('.btn-upload-file[data-id="' + detailId + '"] .file-count');
-        $badge.text(count);
-        if (count > 0) {
-            $badge.show();
-        } else {
-            $badge.hide();
+    function updateFileBadge(weekKey) {
+        const count = (detailFiles[weekKey] || []).length;
+        const $badge = $('.btn-pick-week[data-week-key="' + weekKey + '"] .stab-week-count');
+        if ($badge.length) {
+            $badge.text(count);
         }
     }
 
     function refreshUploadButton() {
         const hasReady = uploadItems.some(function(it) { return it.status === 'ready'; });
         const $btn = $('#btnUploadFile');
+        const editMode = !!uploadEditFileId;
         if (uploading) {
-            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Mengunggah...');
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> ' + (editMode ? 'Menyimpan...' : 'Mengunggah...'));
         } else if (compressingCount > 0) {
             $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses (' + compressingCount + ')...');
         } else {
-            $btn.prop('disabled', !hasReady).html('<i class="fa fa-upload"></i> Upload');
+            $btn.prop('disabled', (!hasReady && !editMode) || !uploadDetailId).html(
+                editMode ? '<i class="fa fa-save"></i> Simpan Perubahan' : '<i class="fa fa-upload"></i> Upload'
+            );
         }
     }
 
@@ -1492,17 +1201,171 @@ $(document).ready(function() {
         refreshUploadButton();
     }
 
-    $('#uploadFileModal').on('show.bs.modal', function(e) {
-        const $btn = $(e.relatedTarget);
-        uploadDetailId = $btn.data('id');
+    function revealLampiranImages($scope) {
+        $scope.find('img.stab-file-img').each(function() {
+            const img = this;
+            const $thumb = $(img).closest('.stab-file-thumb');
+            const done = function() { $thumb.addClass('is-loaded'); };
+            if (img.complete && img.naturalWidth > 0) {
+                done();
+            } else {
+                img.addEventListener('load', done);
+                img.addEventListener('error', function() { $thumb.addClass('is-error'); });
+            }
+        });
+    }
+    revealLampiranImages($(document));
+
+    function removeLampiranFromState(fileId) {
+        Object.keys(detailFiles).forEach(function(k) {
+            detailFiles[k] = (detailFiles[k] || []).filter(function(f) { return f.id !== fileId; });
+            if (!detailFiles[k].length) delete detailFiles[k];
+        });
+    }
+
+    function rebuildLampiranTable() {
+        const $tbody = $('#lampiranTable tbody');
+        if (!$tbody.length) return;
+
+        const groups = [];
+        Object.keys(detailFiles).forEach(function(k) {
+            const list = detailFiles[k] || [];
+            if (list.length) groups.push({ key: parseInt(k, 10), list: list });
+        });
+        groups.sort(function(a, b) { return a.key - b.key; });
+
+        if (!groups.length) {
+            $tbody.html('<tr><td colspan="7" class="text-center text-muted" style="padding:24px;">Belum ada lampiran gambar untuk data ini.</td></tr>');
+            return;
+        }
+
+        let html = '';
+        groups.forEach(function(g) {
+            g.list.forEach(function(f, idx) {
+                html += '<tr>';
+                if (idx === 0) {
+                    html += '<td rowspan="' + g.list.length + '" style="vertical-align:middle;"><span class="badge badge-primary">' + escapeHtml(f.point_type || '-') + '</span></td>';
+                    html += '<td rowspan="' + g.list.length + '" style="vertical-align:middle;">' + escapeHtml(f.actual_date || '-') + '</td>';
+                }
+                const thumb = !f.has_file
+                    ? '<div class="stab-file-thumb stab-file-thumb-icon" style="width:46px;height:46px;margin:0 auto;opacity:.55;">' +
+                          '<i class="fa fa-hourglass-half"></i><span class="stab-type-badge">WAIT</span>' +
+                      '</div>'
+                    : f.is_image
+                    ? '<div class="stab-file-thumb" style="width:46px;height:46px;margin:0 auto;">' +
+                          '<img class="stab-file-img lampiran-img" loading="lazy" alt="' + escapeHtml(f.file_name) + '" src="' + f.url + '" data-url="' + f.url + '" data-name="' + escapeHtml(f.file_name) + '">' +
+                      '</div>'
+                    : '<div class="stab-file-thumb stab-file-thumb-icon" style="width:46px;height:46px;margin:0 auto;">' +
+                          '<i class="fa fa-file-o"></i><span class="stab-type-badge">' + escapeHtml(f.ext) + '</span>' +
+                      '</div>';
+                html += '<td style="text-align:center;">' + thumb + '</td>';
+                const editBtn = '<button type="button" class="btn btn-xs btn-warning btn-edit-lampiran" data-id="' + f.id + '" data-point="' + escapeHtml(f.point_type || '') + '" data-date="' + (f.actual_date_raw || '') + '" data-token="' + (f.has_token ? 1 : 0) + '" title="Edit"><i class="fa fa-pencil"></i></button>';
+                const deleteBtn = '<button type="button" class="btn btn-xs btn-danger btn-delete-lampiran" data-id="' + f.id + '" title="Hapus"><i class="fa fa-trash"></i></button>';
+                const aksiTd = '<td style="text-align:center;"><div style="display:flex;gap:4px;justify-content:center;">' + editBtn + deleteBtn + '</div></td>';
+                if (!f.has_file) {
+                    html += '<td class="text-muted"><i class="fa fa-link"></i> Menunggu diunggah</td>';
+                    html += '<td class="text-muted">-</td>';
+                    html += '<td class="text-muted"><small>Dibagikan via link</small>' + (f.uploaded_at ? '<br><small class="text-muted">' + escapeHtml(f.uploaded_at) + '</small>' : '') + '</td>';
+                    html += aksiTd;
+                } else {
+                    html += '<td><a href="#" class="file-preview-link" data-name="' + escapeHtml(f.file_name) + '" data-url="' + f.url + '">' + escapeHtml(f.file_name) + '</a></td>';
+                    html += '<td>' + escapeHtml(f.ext) + ' &middot; ' + escapeHtml(f.size_human || fmtSize(f.size)) + '</td>';
+                    html += '<td>' + escapeHtml(f.uploaded_name || '-') + (f.uploaded_at ? '<br><small class="text-muted">' + escapeHtml(f.uploaded_at) + '</small>' : '') + '</td>';
+                    html += aksiTd;
+                }
+                html += '</tr>';
+            });
+        });
+        $tbody.html(html);
+        revealLampiranImages($tbody);
+    }
+
+    $(document).on('click', '#btnTambahLampiranBaru', function() {
+        uploadEditFileId = null;
+        uploadDetailId = null;
+        uploading = false;
+        resetUploadSelection();
+        $('#upload_stability_header_id').val(stabilityHeaderId);
+        $('#upload_file_id').val('');
+        $('#upload_point_type_weeks').val('');
+        $('#upload_point_type').val('');
+        $('#upload_actual_date').val('');
+        $('#upload_alert').hide().empty();
+        $('#uploadModalTitle').text('Lampiran Gambar');
+        $('#uploadModalSubtitle').text('');
+        $('#upload_file_required').show();
+        $('#btnUnlinkLampiran').hide();
+        renderExistingFiles(null);
+        refreshUploadButton();
+        $('#uploadFileModal').modal('show');
+    });
+
+    $('#upload_point_type').on('change', function() {
+        const label = $(this).val();
+        if (!label) {
+            uploadDetailId = null;
+            $('#upload_point_type_weeks').val('');
+            $('#upload_actual_date').val('');
+            $('#uploadModalSubtitle').text('');
+            renderExistingFiles(null);
+            refreshUploadButton();
+            return;
+        }
+        uploadDetailId = pointTypeWeeksMap[label] || 0;
+        $('#upload_point_type_weeks').val(uploadDetailId);
+        $('#upload_actual_date').val(pointDateMap[label] || addDays(lastDetailDate, pointTypeDays[label] || 0));
+        $('#uploadModalSubtitle').text('(' + label + ')');
+        renderExistingFiles(uploadDetailId);
+        refreshUploadButton();
+    });
+
+    function openUploadModal(weekKey, point, week) {
+        uploadEditFileId = null;
+        uploadDetailId = weekKey;
         uploading = false;
         resetUploadSelection();
 
-        $('#upload_stability_detail_id').val(uploadDetailId);
+        $('#upload_stability_header_id').val(stabilityHeaderId);
+        $('#upload_file_id').val('');
+        $('#upload_point_type').val(point || '');
+        $('#upload_point_type_weeks').val(weekKey);
         $('#upload_alert').hide().empty();
-        $('#uploadModalSubtitle').text('(Minggu ' + ($btn.data('week') || '-') + ' - ' + ($btn.data('point') || '-') + ')');
+        $('#uploadModalTitle').text('Lampiran Gambar');
+        $('#uploadModalSubtitle').text('(Minggu ' + (week || '-') + ' - ' + (point || '-') + ')');
+        $('#upload_file_required').show();
+        $('#btnUnlinkLampiran').hide();
 
-        renderExistingFiles(uploadDetailId);
+        renderExistingFiles(weekKey);
+        refreshUploadButton();
+        $('#uploadFileModal').modal('show');
+    }
+
+    $('#uploadFileModal').on('hidden.bs.modal', function() {
+        uploadEditFileId = null;
+        $('#upload_file_id').val('');
+        $('#uploadModalTitle').text('Lampiran Gambar');
+        $('#upload_file_required').show();
+        $('#btnUnlinkLampiran').hide();
+    });
+
+    let pendingWeekChoice = null;
+
+    $(document).on('click', '.btn-pick-week', function() {
+        const $b = $(this);
+        pendingWeekChoice = {
+            key: $b.data('week-key'),
+            point: $b.data('point'),
+            week: $b.data('week')
+        };
+        $('#pickWeekModal').modal('hide');
+    });
+
+    $('#pickWeekModal').on('hidden.bs.modal', function() {
+        if (pendingWeekChoice) {
+            const choice = pendingWeekChoice;
+            pendingWeekChoice = null;
+            openUploadModal(choice.key, choice.point, choice.week);
+        }
     });
 
     // Custom drag & drop input
@@ -1646,6 +1509,108 @@ $(document).ready(function() {
         });
     });
 
+    $(document).on('click', '.btn-delete-lampiran', function() {
+        const fileId = $(this).data('id');
+
+        Swal.fire({
+            title: 'Hapus lampiran ini?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Hapus',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#dd4b39'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            fetch(fileRoutes.destroy(fileId), {
+                method: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' }
+            }).then(function(r) {
+                return r.json().then(function(j) { return { ok: r.ok, body: j }; });
+            }).then(function(res) {
+                if (!res.ok || !res.body.success) {
+                    throw new Error(res.body.message || 'Gagal menghapus lampiran.');
+                }
+                removeLampiranFromState(fileId);
+                rebuildLampiranTable();
+                Swal.fire({ icon: 'success', title: 'Terhapus', timer: 1200, showConfirmButton: false });
+            }).catch(function(err) {
+                Swal.fire('Gagal', err.message || 'Terjadi kesalahan saat menghapus.', 'error');
+            });
+        });
+    });
+
+    function removeShareTokenFromState(weeks) {
+        Object.keys(detailFiles).forEach(function(k) {
+            if (String(k) !== String(weeks)) return;
+            detailFiles[k] = (detailFiles[k] || []).map(function(f) {
+                return f.has_file ? f : Object.assign({}, f, { has_token: false });
+            }).filter(function(f) { return f.has_file || f.has_token; });
+            if (!detailFiles[k].length) delete detailFiles[k];
+        });
+    }
+
+    let uploadEditFileId = null;
+
+    function openEditLampiranModal(id, point, dateRaw, hasToken) {
+        uploadEditFileId = id;
+        uploading = false;
+        resetUploadSelection();
+
+        const weeks = pointTypeWeeksMap[point] || 0;
+        uploadDetailId = weeks;
+
+        $('#upload_stability_header_id').val(stabilityHeaderId);
+        $('#upload_file_id').val(id);
+        $('#upload_point_type').val(point || '');
+        $('#upload_point_type_weeks').val(weeks);
+        $('#upload_actual_date').val(dateRaw || '');
+        $('#upload_alert').hide().empty();
+        $('#uploadModalTitle').text('Edit Lampiran Gambar');
+        $('#uploadModalSubtitle').text(point ? '(' + point + ')' : '');
+        $('#upload_file_required').hide();
+        $('#btnUnlinkLampiran').toggle(!!hasToken);
+
+        renderExistingFiles(weeks);
+        refreshUploadButton();
+        $('#uploadFileModal').modal('show');
+    }
+
+    $(document).on('click', '.btn-edit-lampiran', function() {
+        const $b = $(this);
+        openEditLampiranModal($b.data('id'), $b.data('point') || '', $b.data('date') || '', parseInt($b.data('token'), 10) === 1);
+    });
+
+    $('#btnUnlinkLampiran').on('click', function() {
+        const wk = uploadDetailId;
+        if (wk == null) return;
+
+        Swal.fire({
+            title: 'Unlink link ini?',
+            text: 'Link yang sudah dibagikan tidak akan bisa diakses lagi.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Unlink',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#dd4b39'
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            $.post(fileRoutes.revoke, { _token: csrfToken, stability_header_id: stabilityHeaderId, point_type_weeks: wk })
+                .done(function(res) {
+                    if (!res || !res.success) {
+                        Swal.fire('Gagal', (res && res.message) || 'Gagal unlink.', 'error');
+                        return;
+                    }
+                    removeShareTokenFromState(wk);
+                    rebuildLampiranTable();
+                    $('#btnUnlinkLampiran').hide();
+                    Swal.fire({ icon: 'success', title: 'Link di-unlink', timer: 1400, showConfirmButton: false });
+                })
+                .fail(function() {
+                    Swal.fire('Gagal', 'Gagal unlink link.', 'error');
+                });
+        });
+    });
+
     function doDeleteFile(fileId, detailId) {
         fetch(fileRoutes.destroy(fileId), {
             method: 'DELETE',
@@ -1661,6 +1626,7 @@ $(document).ready(function() {
             }
             renderExistingFiles(detailId);
             updateFileBadge(detailId);
+            rebuildLampiranTable();
             Swal.fire({ icon: 'success', title: 'Terhapus', timer: 1400, showConfirmButton: false });
         }).catch(function(err) {
             Swal.fire('Gagal', err.message || 'Terjadi kesalahan saat menghapus.', 'error');
@@ -1702,11 +1668,22 @@ $(document).ready(function() {
     }
 
     $('#btnShareLink').on('click', function() {
-        if (!uploadDetailId) return;
+        if (!uploadDetailId) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Pilih Minggu dulu',
+                text: 'Silakan pilih Minggu pada kolom "Pilih Minggu" sebelum membagikan link.',
+                confirmButtonText: 'OK',
+                confirmButtonColor: '#3c8dbc'
+            }).then(function() {
+                $('#upload_point_type').focus();
+            });
+            return;
+        }
         openShareModal();
         const $btn = $(this).prop('disabled', true);
 
-        $.post(fileRoutes.share, { _token: csrfToken, stability_detail_id: uploadDetailId })
+        $.post(fileRoutes.share, { _token: csrfToken, stability_header_id: stabilityHeaderId, point_type_weeks: uploadDetailId, point_type: $('#upload_point_type').val() || '', actual_date: $('#upload_actual_date').val() || '' })
             .done(function(res) {
                 $btn.prop('disabled', false);
                 if (!res || !res.success) {
@@ -1754,7 +1731,7 @@ $(document).ready(function() {
             confirmButtonColor: '#dd4b39'
         }).then(function(r) {
             if (!r.isConfirmed) return;
-            $.post(fileRoutes.revoke, { _token: csrfToken, stability_detail_id: uploadDetailId })
+            $.post(fileRoutes.revoke, { _token: csrfToken, stability_header_id: stabilityHeaderId, point_type_weeks: uploadDetailId })
                 .done(function(res) {
                     $('#shareLinkModal').modal('hide');
                     Swal.fire({ icon: 'success', title: 'Tercabut', text: (res && res.message) || 'Link berhasil dicabut.', timer: 1600, showConfirmButton: false });
@@ -1768,7 +1745,10 @@ $(document).ready(function() {
     $('#uploadFileForm').on('submit', function(e) {
         e.preventDefault();
 
-        if (!uploadDetailId) return;
+        if (!uploadDetailId) {
+            Swal.fire('Pilih minggu', 'Silakan pilih minggu terlebih dahulu.', 'warning');
+            return;
+        }
 
         if (compressingCount > 0) {
             Swal.fire('Tunggu', 'Sedang memproses file, tunggu sebentar.', 'info');
@@ -1776,7 +1756,7 @@ $(document).ready(function() {
         }
 
         const readyItems = uploadItems.filter(function(it) { return it.status === 'ready' && it.final; });
-        if (!readyItems.length) {
+        if (!uploadEditFileId && !readyItems.length) {
             Swal.fire('Pilih file', 'Silakan pilih minimal satu file untuk diunggah.', 'warning');
             return;
         }
@@ -1789,8 +1769,16 @@ $(document).ready(function() {
         refreshUploadButton();
         $('#upload_alert').hide().empty();
 
+        if (uploadEditFileId) {
+            doEditUpload(readyItems);
+            return;
+        }
+
         const fd = new FormData();
-        fd.append('stability_detail_id', uploadDetailId);
+        fd.append('stability_header_id', stabilityHeaderId);
+        fd.append('point_type_weeks', uploadDetailId);
+        fd.append('point_type', $('#upload_point_type').val() || '');
+        fd.append('actual_date', $('#upload_actual_date').val() || '');
         readyItems.forEach(function(it) { fd.append('files[]', it.final); });
 
         fetch(fileRoutes.upload, {
@@ -1814,12 +1802,67 @@ $(document).ready(function() {
 
             uploading = false;
             resetUploadSelection();
+            $('#uploadFileModal').modal('hide');
+            rebuildLampiranTable();
 
             Swal.fire({ icon: 'success', title: 'Berhasil', text: res.body.message, timer: 1800, showConfirmButton: false });
         }).catch(function(err) {
             uploading = false;
             refreshUploadButton();
             showUploadRetry(err.message || 'Terjadi kesalahan saat mengunggah.');
+        });
+    }
+
+    function doEditUpload(readyItems) {
+        const editId = uploadEditFileId;
+        const key = uploadDetailId;
+
+        const fd = new FormData();
+        fd.append('_token', csrfToken);
+        fd.append('point_type', $('#upload_point_type').val() || '');
+        fd.append('point_type_weeks', key);
+        fd.append('actual_date', $('#upload_actual_date').val() || '');
+        readyItems.forEach(function(it) { fd.append('files[]', it.final); });
+
+        fetch(fileRoutes.update(editId), {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+            body: fd
+        }).then(function(r) {
+            return r.json().then(function(j) { return { ok: r.ok, body: j }; });
+        }).then(function(res) {
+            if (!res.ok || !res.body.success) {
+                throw new Error(res.body.message || 'Gagal menyimpan perubahan.');
+            }
+
+            const removedId = res.body.removed_id;
+            if (removedId) {
+                Object.keys(detailFiles).forEach(function(k) {
+                    detailFiles[k] = (detailFiles[k] || []).filter(function(f) { return f.id !== removedId; });
+                    if (!detailFiles[k].length) delete detailFiles[k];
+                });
+            }
+            if (res.body.data) {
+                const d = res.body.data;
+                if (!detailFiles[d.point_type_weeks]) detailFiles[d.point_type_weeks] = [];
+                detailFiles[d.point_type_weeks].push(d);
+            }
+            (res.body.files || []).forEach(function(f) {
+                if (!detailFiles[f.point_type_weeks]) detailFiles[f.point_type_weeks] = [];
+                detailFiles[f.point_type_weeks].push(f);
+            });
+
+            uploading = false;
+            uploadEditFileId = null;
+            resetUploadSelection();
+            $('#uploadFileModal').modal('hide');
+            updateFileBadge(key);
+            rebuildLampiranTable();
+            Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.body.message, timer: 1600, showConfirmButton: false });
+        }).catch(function(err) {
+            uploading = false;
+            refreshUploadButton();
+            showUploadRetry(err.message || 'Terjadi kesalahan saat menyimpan.');
         });
     }
 

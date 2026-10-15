@@ -253,8 +253,8 @@
                                             {{ $f->file_name }}
                                         </a>
                                         <span class="file-size">{{ $ext }} &middot; {{ $f->size_human ?? round(($f->size ?: 0) / 1024, 1) . ' KB' }}</span>
-                                        @if($f->uploaded_name)
-                                            <span class="file-size">Diunggah oleh <strong>{{ $f->uploaded_name }}</strong>{{ $f->created_at ? ' · ' . $f->created_at->format('d/m/Y H:i') : '' }}</span>
+                                        @if($f->uploaded_display_name)
+                                            <span class="file-size">Diunggah oleh <strong>{{ $f->uploaded_display_name }}</strong>{{ $f->created_at ? ' · ' . $f->created_at->format('d/m/Y H:i') : '' }}</span>
                                         @endif
                                     </div>
                                 </li>
@@ -264,7 +264,8 @@
                         </ul>
                     </div>
 
-                    <div class="card-box">
+                    @unless($hasFile)
+                    <div class="card-box" id="uploadCard">
                         <h3 class="section-title"><i class="fa fa-upload"></i> Upload File / Foto</h3>
 
                         <div class="form-group">
@@ -293,6 +294,7 @@
                             </button>
                         </div>
                     </div>
+                    @endunless
 
                     <div class="footer">
                         <i class="fa fa-lock"></i> Halaman ini hanya dapat dilihat &amp; diunggah melalui link yang dibagikan.
@@ -671,6 +673,7 @@
                 uploading = false;
                 render();
                 showAlert('success', '<i class="fa fa-check-circle"></i> ' + res.body.message);
+                setTimeout(function() { $('#uploadCard').slideUp(); }, 1200);
             }).catch(function(err) {
                 uploading = false;
                 render();

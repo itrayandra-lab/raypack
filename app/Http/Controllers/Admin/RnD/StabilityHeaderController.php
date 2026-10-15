@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\Formula;
 use App\Models\StabilityDetail;
+use App\Models\StabilityDetailFile;
 use App\Models\StabilityHeader;
 use App\Models\StabilitySignoff;
 use Illuminate\Http\Request;
@@ -468,14 +469,41 @@ class StabilityHeaderController extends Controller
     {
         abort_unless(auth()->user()->can('view stability headers'), 403);
 
-        $header = StabilityHeader::with(['formula.product.brand', 'request', 'details' => fn($q) => $q->orderBy('week')->with('files.uploadedBy')])->findOrFail($id);
+        $header = StabilityHeader::with(['formula.product.brand', 'request', 'details' => fn($q) => $q->orderBy('week')])->findOrFail($id);
+
+        $detailFiles = StabilityDetailFile::with('uploadedBy')
+            ->where('stability_header_id', $header->id)
+            ->where(function ($q) {
+                $q->whereNotNull('file_path')->orWhereNotNull('share_token');
+            })
+            ->orderBy('order')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('point_type_weeks')
+            ->sortKeys();
+
+        $fileWeeks = $header->details
+            ->groupBy('point_type_weeks')
+            ->map(function ($group) use ($detailFiles) {
+                $first = $group->first();
+                $key = $first->point_type_weeks;
+                return [
+                    'point_type'       => $first->point_type,
+                    'point_type_weeks' => $key,
+                    'week'             => $first->week,
+                    'actual_date'      => $first->actual_date,
+                    'count'            => $key !== null && isset($detailFiles[$key]) ? $detailFiles[$key]->count() : 0,
+                ];
+            })
+            ->sortBy('point_type_weeks')
+            ->values();
 
         $lastDetail = $header->details->last();
         $lastDetailDate = $lastDetail && $lastDetail->actual_date ? $lastDetail->actual_date->format('Y-m-d') : ($header->dev_date ? $header->dev_date->format('Y-m-d') : '');
         $lastDetailTipePoint = $lastDetail ? $lastDetail->point_type : '';
 
         $page = 'Detail Stability Test - ' . ($header->formula ? $header->formula->formula_no : '#'.$header->id);
-        return view('pages.admin.rnd.stability_header.show', compact('page', 'header', 'lastDetailDate', 'lastDetailTipePoint'));
+        return view('pages.admin.rnd.stability_header.show', compact('page', 'header', 'lastDetailDate', 'lastDetailTipePoint', 'detailFiles', 'fileWeeks'));
     }
 
     public function printPdf(Request $request, $id)
