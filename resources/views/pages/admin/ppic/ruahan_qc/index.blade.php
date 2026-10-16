@@ -127,11 +127,13 @@
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info" style="font-size:12px;">
-                        Mirror 3 tabel DB, relasi pakai <code>batch_no</code> (bukan id) — mis. <code>1026 004</code>.<br>
+                        Mirror 5 tabel DB, relasi pakai <code>batch_no</code> (bukan id) — mis. <code>1026 004</code>.<br>
                         Sheet <code>t_mixing_qc</code>: 1 baris = 1 QC. Wajib: <code>batch_no</code>, <code>product_name</code>, <code>status</code>.<br>
                         Sheet <code>t_mixing_qc_item</code>: 1 baris = 1 poin 1 batch (9 baris per batch).<br>
-                        Sheet <code>t_mixing_qc_visco</code>: 1 baris = 1 sampel visco.<br>
-                        Batch harus sudah ada di data produksi. Batch yang sudah ada di QC dilewati (skip).<br>
+                        Sheet <code>t_mixing_qc_visco</code>: 1 baris = 1 sampel visco (kolom <code>qc_round</code> penanda round).<br>
+                        Sheet <code>t_mixing_qc_record</code>: histori header per round. Wajib: <code>batch_no</code>, <code>qc_round</code>, <code>status</code>.<br>
+                        Sheet <code>t_mixing_qc_item_record</code>: histori poin per round. Wajib: <code>batch_no</code>, <code>qc_round</code>, <code>point_pengecekan</code>.<br>
+                        Batch harus sudah ada di data produksi. Batch yang sudah ada di QC dilewati (skip); histori yang sudah ada tidak diduplikat.<br>
                         Status QC: <code>draft, pending, diterima, revisi, ditolak</code>.
                         Status poin: <code>sesuai / tidak_sesuai</code>.
                     </div>
