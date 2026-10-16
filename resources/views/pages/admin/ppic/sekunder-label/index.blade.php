@@ -1,6 +1,10 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
+<style>
+    .table-responsive { overflow-x: visible; }
+    .table-responsive .dropdown-menu { position: absolute !important; }
+</style>
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -33,7 +37,7 @@
                                 <th>Qty Dikerjakan</th>
                                 <th>Label Dus</th>
                                 <th>Draft / Dikirim</th>
-                                <th style="width:170px;">Aksi</th>
+                                <th style="width:110px;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -56,8 +60,28 @@
                                 <td><strong>{{ $dus }}</strong> dus / {{ number_format($qty, 0, ',', '.') }} pcs</td>
                                 <td><span class="label label-default">{{ $draftDus }} draft</span> <span class="label label-primary">{{ $dikirimDus }} dikirim</span></td>
                                 <td>
-                                    <a href="{{ route('ppic.sekunder-label.show', $row->id) }}" class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Detail</a>
-                                    <a href="{{ route('ppic.sekunder-label.edit', $row->id) }}" class="btn btn-warning btn-xs"><i class="fa fa-edit"></i> Edit</a>
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                            <i class="fa fa-gear"></i> Aksi <span class="caret"></span>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-right">
+                                            <li><a href="{{ route('ppic.sekunder-label.show', $row->id) }}"><i class="fa fa-eye"></i> Detail</a></li>
+                                            <li><a href="{{ route('ppic.sekunder-label.print-label', $row->id) }}" target="_blank"><i class="fa fa-print"></i> Print Label</a></li>
+                                            @can('ppic.produksi.update')
+                                            <li><a href="{{ route('ppic.sekunder-label.edit', $row->id) }}"><i class="fa fa-edit"></i> Edit</a></li>
+                                            <li class="divider"></li>
+                                            <li>
+                                                <a href="#" onclick="event.preventDefault(); if(confirm('Yakin hapus seluruh label batch {{ $row->batch_no }} ({{ $dus }} dus)? Hanya bisa jika semua dus masih Draft.')){ document.getElementById('delete-label-{{ $row->id }}').submit(); }">
+                                                    <i class="fa fa-trash text-danger"></i> <span class="text-danger">Hapus</span>
+                                                </a>
+                                                <form id="delete-label-{{ $row->id }}" action="{{ route('ppic.sekunder-label.destroy', $row->id) }}" method="POST" style="display:none;">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                </form>
+                                            </li>
+                                            @endcan
+                                        </ul>
+                                    </div>
                                 </td>
                             </tr>
                             @empty

@@ -120,7 +120,7 @@ class SekunderLabelFpdf extends Fpdf
         $this->SetXY($x0, $row6y);
         $this->Cell($cw, $rh, 'Kadaluarsa', 0, 0, 'L');
         $this->Line($x0 + $cw, $row6y, $x0 + $cw, $row6y + $rh);
-        $expDateStr = $expDate ? date('m/y', strtotime($expDate)) : '-';
+        $expDateStr = $expDate ? date('my', strtotime($expDate)) : '-';
         $this->SetFont('Helvetica', '', 8);
         $this->SetXY($x0 + $cw, $row6y);
         $this->Cell($cw, $rh, $expDateStr, 0, 0, 'L');
@@ -138,11 +138,12 @@ class SekunderLabelFpdf extends Fpdf
         $this->SetXY($x0 + $cw, $row7y);
         $this->Cell($cw, $rh, (string)($box->no_dus ?? '-'), 0, 0, 'L');
 
-        // QR Code in col 3, rowspan 2 (rows 6-7)
-        $qrSize = 18;
+        // QR Code di col 3, rowspan 2 (rows 6-7), dicetak 22mm agar logo company terbaca jelas.
+        // Isi: 1 URL untuk internal & publik (/s/dus/{uuid}).
+        $qrSize = 22;
         $qrX = $x0 + 2 * $cw + ($cw - $qrSize) / 2;
         $qrY = $row6y + ($rh * 2 - $qrSize) / 2;
-        $qrUrl = url('/portal/ppic/scan/' . ($box->uuid ?? ''));
+        $qrUrl = $this->qrDataUrl($box);
 
         $logoPath = $this->resolveCompanyLogo($box);
         $qrFile = $this->generateQrTempFile($qrUrl, $logoPath);
@@ -151,6 +152,20 @@ class SekunderLabelFpdf extends Fpdf
         }
 
         return [$qrFile];
+    }
+
+    /**
+     * Payload QR: URL publik verifikasi dus berbasis UUID.
+     * Contoh: https://domain/s/dus/{uuid}
+     */
+    public function qrDataUrl($box): string
+    {
+        $uuid = (string) ($box->uuid ?? '');
+        try {
+            return route('public.dus.show', ['uuid' => $uuid], true);
+        } catch (\Throwable $e) {
+            return url('/s/dus/' . $uuid);
+        }
     }
 
     protected function extractBrandFromNamaProduk(string $namaProduk): string
@@ -191,13 +206,15 @@ class SekunderLabelFpdf extends Fpdf
 
     protected function generateQrTempFile(string $url, ?string $logoPath = null): ?string
     {
-        // QR lokal (QRGenerateHelper), tanpa API remote. Dicetak 18mm → ecc H + logo 25%.
-        // Logo custom dari company; kalau tidak ada/tidak valid → fallback ke assets/logo.png.
+        // Generate lokal (QRGenerateHelper, ECC-H): ~25ms/dus.
+        // Remote qrserver tidak dipakai lagi karena tiap dus butuh 1 request
+        // HTTPS sequential (~2 detik/dus → 20 dus ≈ 40 detik loading).
+        // Isi scan & logo identik dengan versi remote.
         return qr_generate_temp_file($url, [
             'size'       => 600,
             'ecc'        => 'H',
-            'logo_ratio' => 0.25,
-            'logo'       => ($logoPath && file_exists($logoPath)) ? $logoPath : null,
+            'logo_ratio' => 0.30,
+            'logo'       => ($logoPath && file_exists($logoPath)) ? $logoPath : false,
         ]);
     }
 }

@@ -10,7 +10,7 @@
     $netto = $prod?->netto ?? 0;
     $nettoFmt = $netto ? ((float)$netto == (int)$netto ? number_format((float)$netto, 0, ',', '.') : rtrim(rtrim(number_format((float)$netto, 3, ',', '.'), '0'), ',')) : null;
     $expDate = $pi?->expired_date ?? null;
-    $expStr = $expDate ? date('m/y', strtotime($expDate)) : '-';
+    $expStr = $expDate ? date('my', strtotime($expDate)) : '-';
     $productLabel = trim(($brand->brand_name ?? '') . ' ' . ($product->name ?? $box->nama_produk));
 
     $statusQcMap = [
@@ -137,7 +137,7 @@ $(document).ready(function () {
         }).then(function (result) {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: '{{ url("scan") }}/' + uuid + '/qc',
+                    url: '{{ route('ppic.scan.qc', $box->uuid) }}',
                     method: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',
@@ -171,7 +171,7 @@ $(document).ready(function () {
         }).then(function (result) {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: '{{ url("scan") }}/' + uuid + '/gudang/terima',
+                    url: '{{ route('ppic.scan.gudang.terima', $box->uuid) }}',
                     method: 'POST',
                     data: { _token: '{{ csrf_token() }}' },
                     dataType: 'json',
@@ -209,7 +209,7 @@ $(document).ready(function () {
         }).then(function (result) {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: '{{ url("scan") }}/' + uuid + '/gudang/keluarkan',
+                    url: '{{ route('ppic.scan.gudang.keluarkan', $box->uuid) }}',
                     method: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',

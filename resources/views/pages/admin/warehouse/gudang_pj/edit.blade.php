@@ -112,10 +112,10 @@
                 <hr>
                 <div class="alert alert-danger">
                     <h4><i class="fa fa-warning"></i> Zona Berbahaya</h4>
-                    <p>Menghapus stok akan menghapus semua riwayat movement terkait. Tindakan ini tidak dapat dibatalkan.</p>
+                    <p>Menghapus stok bersifat sementara (soft delete). Data tidak hilang permanen, hanya ditandai terhapus dan disembunyikan dari daftar. Riwayat movement tetap tersimpan untuk audit.</p>
                 </div>
                 <form action="{{ route('warehouse.gudang-pj.destroy', $stock) }}" method="POST"
-                      onsubmit="return confirm('Yakin hapus batch {{ $stock->batch_number }}? Semua riwayat movement akan ikut terhapus.')">
+                      onsubmit="return confirm('Yakin hapus batch {{ $stock->batch_number }}? Data hanya dihapus sementara (soft delete).')">
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="btn btn-danger">

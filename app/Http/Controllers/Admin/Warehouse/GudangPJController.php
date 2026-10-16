@@ -231,17 +231,24 @@ class GudangPJController extends Controller
     }
 
     /**
-     * Hapus stok produk jadi.
+     * Hapus stok produk jadi (soft delete) - data tidak benar-benar terhapus.
      */
     public function destroy(Stock $stock)
     {
         abort_if($stock->warehouses_category !== 'Gudang Produk Jadi', 404);
 
         $batchNumber = $stock->batch_number;
-        $stock->movements()->delete();
-        $stock->reserves()->delete();
-        if ($stock->coa) $stock->coa()->delete();
+
+        // Soft delete - data tidak benar-benar terhapus, hanya ditandai deleted_at.
+        // Movements, reserves, dan COA tetap ada untuk audit trail (sama seperti Gudang BB/BK).
         $stock->delete();
+
+        if (request()->expectsJson() || request()->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Stok batch {$batchNumber} berhasil dihapus (soft delete).",
+            ]);
+        }
 
         return redirect()->route('warehouse.gudang-pj.index')
             ->with('success', "Stok batch {$batchNumber} berhasil dihapus.");
@@ -271,7 +278,12 @@ class GudangPJController extends Controller
             ->orderBy('no_dus')
             ->get();
 
-        abort_if($boxes->isEmpty(), 404);
+        // Dus terakhir baru saja diterima (terimaBox → back ke sini):
+        // alihkan ke daftar penerimaan, bukan 404.
+        if ($boxes->isEmpty()) {
+            return redirect()->route('warehouse.gudang-pj.receiving')
+                ->with('success', "Tidak ada dus batch {$item->batch_no} yang menunggu penerimaan.");
+        }
 
         $page = 'Gudang Produk Jadi - Detail Penerimaan';
         return view('pages.admin.warehouse.gudang_pj.receiving_detail', compact('item', 'boxes', 'page'));
@@ -279,7 +291,12 @@ class GudangPJController extends Controller
 
     public function terimaBox(Request $request, SekunderBox $box)
     {
-        abort_if($box->status_gudang !== 'dikirim', 404);
+        // Submit ganda / refresh setelah terima: dus sudah tidak berstatus
+        // dikirim → alihkan ke daftar, bukan 404.
+        if ($box->status_gudang !== 'dikirim') {
+            return redirect()->route('warehouse.gudang-pj.receiving')
+                ->with('success', 'Dus ' . ($box->id_dus ?? $box->no_dus) . ' sudah diterima sebelumnya.');
+        }
 
         DB::transaction(function () use ($box) {
             $this->createStockFromBox($box);
@@ -370,7 +387,8 @@ class GudangPJController extends Controller
                 'qty_total'           => $qty,
                 'qty_available'       => $qty,
                 'qty_reserved'        => 0,
-                'status_qc'           => 'Check QC',
+                // Finish good langsung release (tanpa QC gudang).
+                'status_qc'           => 'Release',
                 'note'                => $item->batch_no,
                 'created_by'          => Auth::id(),
             ]);
@@ -414,6 +432,9 @@ class GudangPJController extends Controller
 
         $boxes = ($stock->item_type === 'FinishGoodItem')
             ? SekunderBox::where('production_item_id', $stock->item_id)
+                // Hanya dus yang sudah diterima gudang. Dus masih draft (sekunder)
+                // atau baru dikirim belum menambah stok, jadi jangan ditampilkan.
+                ->where('status_gudang', 'diterima')
                 ->whereRaw('qty_dus > qty_keluar')
                 ->orderBy('no_dus')
                 ->get(['id', 'id_dus', 'no_dus', 'qty_dus', 'qty_keluar', 'status_qc', 'status_gudang', 'keterangan'])
@@ -577,7 +598,9 @@ class GudangPJController extends Controller
     /**
      * Proses pengeluaran manual per dus.
      * - Setiap dus hanya boleh dikeluarkan maksimal sesuai sisa (qty_dus - qty_keluar).
-     * - Jika dus lunas, status_gudang diubah menjadi 'dikeluarkan'.
+     * - Qty penuh (sama dengan sisa): dus lama lunas, status_gudang menjadi 'dikeluarkan'.
+     * - Qty parsial (sebagian): dibuatkan DUS BARU (repacking) sebesar qty keluar
+     *   dengan status langsung 'dikeluarkan'; dus lama tetap 'diterima' menyimpan sisa.
      */
     public function prosesKeluarDus(Request $request)
     {
@@ -596,9 +619,10 @@ class GudangPJController extends Controller
 
         $userId = Auth::id();
         $referenceNo = trim($request->reference_no) ?: 'DUS-MANUAL';
+        $repackCount = 0;
 
         try {
-            DB::transaction(function () use ($request, $stock, $userId, $referenceNo) {
+            DB::transaction(function () use ($request, $stock, $userId, $referenceNo, &$repackCount) {
                 $locked = Stock::lockForUpdate()->findOrFail($stock->id);
                 $locked->load('productionItem.production.product');
 
@@ -657,9 +681,22 @@ class GudangPJController extends Controller
                     $referenceNo = $sj->sj_no;
                 }
 
+                // Nomor dus berikutnya untuk dus baru hasil repacking.
+                $nextNo = ((int) SekunderBox::where('production_item_id', $locked->item_id)->max('no_dus')) + 1;
+                $repackCount = 0;
+
                 foreach ($items as $item) {
                     $box = SekunderBox::findOrFail($item['box_id']);
                     $qty = (float) $item['qty'];
+                    $sisaBefore = $box->qty_sisa;
+
+                    // Parsial (sisa > toleransi pembulatan): pecah ke dus baru (repacking).
+                    // Dus baru langsung keluar, dus lama menyimpan sisa.
+                    $newBox = null;
+                    if (($sisaBefore - $qty) > 0.005) {
+                        $newBox = $this->createRepackBox($box, $qty, $nextNo, $userId);
+                        $nextNo++;
+                    }
 
                     $box->qty_keluar = (float) $box->qty_keluar + $qty;
                     if ($box->qty_sisa <= 0) {
@@ -667,6 +704,10 @@ class GudangPJController extends Controller
                     }
                     $box->updated_by = $userId;
                     $box->save();
+
+                    if ($newBox) {
+                        $repackCount++;
+                    }
 
                     StockMovement::create([
                         'stock_id'         => $locked->id,
@@ -680,7 +721,9 @@ class GudangPJController extends Controller
                         'converted_qty'    => $qty,
                         'reference_no'     => $referenceNo,
                         'product_id'       => $locked->productionItem?->production?->product_id,
-                        'notes'            => 'Manual Dus: ' . $box->id_dus . ' | ' . $locked->batch_number,
+                        'notes'            => $newBox
+                            ? 'Repacking: ' . $box->id_dus . ' -> ' . $newBox->id_dus . ' | ' . $locked->batch_number
+                            : 'Manual Dus: ' . $box->id_dus . ' | ' . $locked->batch_number,
                         'created_by'       => $userId,
                         'surat_jalan_id'   => $sj ? $sj->id : null,
                     ]);
@@ -707,10 +750,10 @@ class GudangPJController extends Controller
             });
 
             if ($request->expectsJson() || $request->ajax()) {
-                return response()->json(['success' => true, 'message' => 'Pengeluaran per dus berhasil diproses.']);
+                return response()->json(['success' => true, 'message' => 'Pengeluaran per dus berhasil diproses.' . ($repackCount > 0 ? " {$repackCount} dus baru (repacking) dibuat." : ''), 'repack_count' => $repackCount]);
             }
 
-            return back()->with('success', 'Pengeluaran per dus berhasil diproses.');
+            return back()->with('success', 'Pengeluaran per dus berhasil diproses.' . ($repackCount > 0 ? " {$repackCount} dus baru (repacking) dibuat." : ''));
         } catch (\Exception $e) {
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
@@ -718,6 +761,41 @@ class GudangPJController extends Controller
 
             return back()->withInput()->with('error', 'Gagal memproses pengeluaran: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Buat dus baru hasil repacking (pengeluaran parsial).
+     * Dus baru langsung berstatus 'dikeluarkan' sebesar qty keluar;
+     * dus lama tetap 'diterima' menyimpan sisa.
+     */
+    private function createRepackBox(SekunderBox $box, float $qty, int $noDus, int $userId): SekunderBox
+    {
+        $prefix = preg_replace('/[^A-Za-z0-9]/', '', $box->no_batch ?? '');
+        $date = date('dmy');
+
+        // id_dus unik, maks 20 karakter (kolom t_sekunder_boxes.id_dus).
+        $n = $noDus;
+        do {
+            $suffix = '-' . $date . '-' . str_pad($n, 3, '0', STR_PAD_LEFT);
+            $idDus = substr($prefix, 0, max(0, 20 - strlen($suffix))) . $suffix;
+            $n++;
+        } while (SekunderBox::where('id_dus', $idDus)->exists());
+
+        return SekunderBox::create([
+            'sekunder_job_id'    => $box->sekunder_job_id,
+            'production_item_id' => $box->production_item_id,
+            'id_dus'             => $idDus,
+            'no_batch'           => $box->no_batch,
+            'nama_produk'        => $box->nama_produk,
+            'qty_dus'            => round($qty, 2),
+            'qty_keluar'         => round($qty, 2),
+            'no_dus'             => $noDus,
+            'keterangan'         => 'Repacking dari ' . $box->id_dus,
+            'status_qc'          => $box->status_qc,
+            'status_gudang'      => 'dikeluarkan',
+            'created_by'         => $userId,
+            'updated_by'         => $userId,
+        ]);
     }
 
     private function parseNoDusInput(string $input): array

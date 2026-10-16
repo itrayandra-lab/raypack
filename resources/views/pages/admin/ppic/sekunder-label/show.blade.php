@@ -33,7 +33,7 @@
                     </tr>
                     <tr>
                         <th>Netto / Expired</th>
-                        <td>{{ $nettoFmt }}{{ $prod?->uom?->symbol ?? '' }} / {{ $item->expired_date ?? '-' }}</td>
+                        <td>{{ $nettoFmt }}{{ $prod?->uom?->symbol ?? '' }} / {{ $item->expired_date ? date('my', strtotime($item->expired_date)) : '-' }}</td>
                         <th>Qty Dikerjakan</th>
                         <td><strong>{{ number_format($sekunder?->qty_dikerjakan ?? 0, 0, ',', '.') }}</strong> pcs (per dus: {{ number_format($sekunder?->qty_per_dus ?? 0, 0, ',', '.') }})</td>
                     </tr>
@@ -47,6 +47,7 @@
                 <div>
                     <button type="button" class="btn btn-xs btn-info" id="btnPrint"><i class="fa fa-print"></i> Print Label</button>
                     <button type="button" class="btn btn-xs btn-success" id="btnKirim"><i class="fa fa-archive"></i> Kirim ke Gudang Produk Jadi</button>
+                    <p class="text-muted" style="margin:6px 0 0;font-size:11px;">Centang dus untuk print ulang sebagian (semua status bisa di-print ulang berkali-kali); kosongkan centang untuk print semua dus.</p>
                 </div>
             </div>
         </div>
@@ -62,18 +63,16 @@
                                 <th>ID Dus</th>
                                 <th>No. Dus</th>
                                 <th>Qty</th>
-                                <th>Status QC</th>
                                 <th>Status Gudang</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($boxes as $b)
                             <tr>
-                                <td>@if($b->status_gudang === 'draft')<input type="checkbox" class="box-check" value="{{ $b->id }}">@endif</td>
+                                <td><input type="checkbox" class="box-check" value="{{ $b->id }}" data-status="{{ $b->status_gudang }}"></td>
                                 <td><strong>{{ $b->id_dus }}</strong></td>
                                 <td>{{ $b->no_dus }}</td>
                                 <td>{{ number_format((float) $b->qty_dus, 0, ',', '.') }} pcs</td>
-                                <td>{{ $b->status_qc ?? '-' }}</td>
                                 <td>
                                     @if($b->status_gudang === 'draft')<span class="label label-default">Draft</span>
                                     @elseif($b->status_gudang === 'dikirim')<span class="label label-primary">Dikirim</span>
@@ -96,9 +95,12 @@ $(function () {
     var itemId = {{ $item->id }};
     $('#checkAll').on('change', function () { $('.box-check').prop('checked', $(this).prop('checked')); });
     $('#btnKirim').on('click', function () {
-        var ids = $('.box-check:checked').map(function () { return $(this).val(); }).get();
+        var checked = $('.box-check:checked');
+        var ids = checked.filter(function () { return $(this).data('status') === 'draft'; }).map(function () { return $(this).val(); }).get();
         if (!ids.length) { Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Pilih dulu label (status Draft) yang akan dikirim.' }); return; }
-        Swal.fire({ title: 'Kirim ' + ids.length + ' dus ke Gudang Produk Jadi?', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, kirim' }).then(function (r) {
+        var skip = checked.length - ids.length;
+        var info = skip > 0 ? ' (' + skip + ' dus non-Draft diabaikan)' : '';
+        Swal.fire({ title: 'Kirim ' + ids.length + ' dus ke Gudang Produk Jadi?' + info, icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, kirim' }).then(function (r) {
             if (!r.isConfirmed) return;
             $.ajax({
                 url: '{{ route('ppic.sekunder-label.kirim') }}',
