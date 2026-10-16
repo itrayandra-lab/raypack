@@ -96,6 +96,7 @@ use App\Http\Controllers\Admin\Warehouse\ReturBarangKemasanController;
 use App\Http\Controllers\Admin\Warehouse\StockMovementController;
 use App\Http\Controllers\Admin\Warehouse\StokAwalController;
 use App\Http\Controllers\Admin\Ppic\BulkStockController;
+use App\Http\Controllers\Admin\Qc\CoaProdukJadiController;
 use App\Http\Controllers\Admin\Ppic\SekunderController;
 use App\Http\Controllers\Admin\Ppic\SekunderLabelController;
 use App\Http\Controllers\Auth\LoginController;
@@ -1535,6 +1536,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Quality Control
     Route::prefix('qc')->name('qc.')->group(function () {
+        Route::prefix('coa-finished-goods')->name('coa-finished-goods.')->controller(CoaProdukJadiController::class)->group(function () {
+            Route::get('/', 'index')->name('index')->middleware('permission:qc.view');
+            Route::get('/create', 'create')->name('create')->middleware('permission:qc.process');
+            Route::post('/', 'store')->name('store')->middleware('permission:qc.process');
+            Route::get('/batch/{item}', 'batchData')->name('batch-data')->middleware('permission:qc.view');
+            Route::get('/{coaProdukJadi}', 'show')->name('show')->middleware('permission:qc.view');
+            Route::get('/{coaProdukJadi}/print', 'print')->name('print')->middleware('permission:qc.view');
+            Route::get('/{coaProdukJadi}/edit', 'edit')->name('edit')->middleware('permission:qc.process');
+            Route::put('/{coaProdukJadi}', 'update')->name('update')->middleware('permission:qc.process');
+        });
+
+        # Redirect URL lama (Indonesia) ke URL baru (Inggris)
+        Route::redirect('coa-produk-jadi', '/portal/qc/coa-finished-goods', 301);
+        Route::redirect('coa-produk-jadi/{any}', '/portal/qc/coa-finished-goods/{any}', 301)->where('any', '.*');
+
         Route::resource('kop-batch-records', KopBatchRecordController::class)
             ->only(['index', 'store', 'update', 'destroy'])
             ->middleware('permission:view kop-batch-record');

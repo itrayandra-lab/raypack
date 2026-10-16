@@ -790,7 +790,7 @@
                 @canany(['qc.view', 'qc.process', 'view kop-batch-record'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Filling', 'QC - Sekunder', 'Kop Batch Record']) }}">
+                        class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'QC - COA Produk Jadi', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Checking Ruahan', 'QC - Filling', 'QC - Sekunder', 'Kop Batch Record']) }}">
                         <i class="fa fa-check-circle"></i> <span>Quality Control</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -823,6 +823,11 @@
                             </a>
                         </li>
                         <li>
+                            <a class="{{ isActive($page, 'QC - Checking Ruahan') }}" href="{{ route('ppic.ruahan-qc.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Checking Ruahan
+                            </a>
+                        </li>
+                        <li>
                             <a class="{{ isActive($page, 'QC - Filling') }}" href="{{ route('ppic.filling.qc-check.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Filling
                             </a>
@@ -834,8 +839,17 @@
                         </li>
                         @endcan
                         @endcan
-                        @can('view kop-batch-record')
+                        @if(auth()->user()->can('qc.view') || auth()->user()->can('view kop-batch-record'))
                         <li class="sidebar-label">Dokumen</li>
+                        @endif
+                        @can('qc.view')
+                        <li>
+                            <a class="{{ isActive($page, 'QC - COA Produk Jadi') }}" href="{{ route('qc.coa-finished-goods.index') }}">
+                                <i class="mdi mdi-circle-small"></i> COA Produk Jadi
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view kop-batch-record')
                         <li>
                             <a class="{{ isActive($page, 'Kop Batch Record') }}" href="{{ route('qc.kop-batch-records.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Kop Batch Record

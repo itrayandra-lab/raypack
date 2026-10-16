@@ -18,6 +18,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Yajra\DataTables\Facades\DataTables;
 
 class GudangPJController extends Controller
 {
@@ -29,58 +30,128 @@ class GudangPJController extends Controller
      */
     public function index(Request $request)
     {
-        // NOTE: Stock::item() dinamis per item_type sehingga tidak aman untuk
-        // eager-load koleksi campuran (IngredientsTechnical + FinishGoodItem).
-        // Eager-load relasi spesifik agar tidak crash:
-        // "Call to undefined relationship [production] on IngredientsTechnical".
-        $query = Stock::with([
-                'uom',
-                'warehouse',
-                'qcFinishGoods',
-                'ingredientTechnical',
-                'productionItem.production.product.brand',
-                'productionItem.production.uom',
-            ])
-            ->byWarehouseCategory('Gudang Produk Jadi')
-            ->orderBy('date_in', 'desc');
+        if ($request->ajax()) {
+            // NOTE: Stock::item() dinamis per item_type sehingga tidak aman untuk
+            // eager-load koleksi campuran (IngredientsTechnical + FinishGoodItem).
+            $query = Stock::with([
+                    'uom',
+                    'warehouse',
+                    'qcFinishGoods',
+                    'ingredientTechnical',
+                    'productionItem.production.product.brand',
+                    'productionItem.production.uom',
+                ])
+                ->byWarehouseCategory('Gudang Produk Jadi')
+                ->orderBy('date_in', 'desc');
 
-        if ($request->filled('status_qc')) {
-            $query->where('status_qc', $request->status_qc);
+            if ($request->filled('status_qc')) {
+                if ($request->status_qc === 'Release') {
+                    $query->where(function ($q) {
+                        $q->where('status_qc', 'Release')
+                          ->orWhere('item_type', 'FinishGoodItem');
+                    });
+                } else {
+                    $query->where('status_qc', $request->status_qc)
+                        ->where('item_type', '!=', 'FinishGoodItem');
+                }
+            }
+
+            if ($request->filled('date_from')) {
+                $query->whereDate('date_in', '>=', $request->date_from);
+            }
+
+            if ($request->filled('date_to')) {
+                $query->whereDate('date_in', '<=', $request->date_to);
+            }
+
+            // Search bawaan DataTables: $request->search = ['value' => ..., 'regex' => ...]
+            // + search kustom (#table-search) dikirim sebagai `q`.
+            $searchInput = $request->input('search');
+            $search = is_array($searchInput) ? ($searchInput['value'] ?? '') : $searchInput;
+            if ($request->filled('q')) {
+                $search = $request->input('q');
+            }
+
+            if (!empty($search)) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('batch_number', 'like', "%{$search}%")
+                      ->orWhereHas('ingredientTechnical', function ($iq) use ($search) {
+                          $iq->where('ingredient_name', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('productionItem', function ($iq) use ($search) {
+                          $iq->where('batch_no', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('productionItem.production.product', function ($pq) use ($search) {
+                          $pq->where('name', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('productionItem.production.product.brand', function ($bq) use ($search) {
+                          $bq->where('brand_name', 'like', "%{$search}%");
+                      });
+                });
+            }
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('batch_number_display', function ($s) {
+                    $html = e($s->batch_number);
+                    if ($s->expiry_date && $s->expiry_date->isPast()) {
+                        $html .= ' <span style="color:#a00;font-weight:600;">KADALUWARSA</span>';
+                    }
+                    return $html;
+                })
+                ->addColumn('produk_label', fn($s) => $s->produk_label ?? '-')
+                ->addColumn('tanggal_masuk', fn($s) => $s->date_in ? $s->date_in->format('d/m/Y') : '-')
+                ->addColumn('expiry_display', fn($s) => $s->expiry_date ? $s->expiry_date->format('m/y') : '-')
+                ->addColumn('qty_total_display', fn($s) => fmt_qty($s->qty_total) . ' ' . uom_lowest_label($s->uom))
+                ->addColumn('qty_available_display', function ($s) {
+                    $html = e(fmt_qty($s->qty_available));
+                    if ($s->qty_available <= 0 && $s->canReleaseManually()) {
+                        $html .= ' <span class="label label-danger">STOK HABIS</span>';
+                    }
+                    return $html;
+                })
+                ->addColumn('qty_reserved_display', fn($s) => fmt_qty($s->qty_reserved))
+                ->addColumn('status_qc_display', function ($s) {
+                    $badgeMap = [
+                        'Release'   => 'success',
+                        'Check QC'  => 'warning',
+                        'Tolak'     => 'danger',
+                        'Karantina' => 'info',
+                    ];
+                    $status = $s->qc_status_display;
+                    $badge = $badgeMap[$status] ?? 'default';
+                    return '<span class="label label-' . $badge . '">' . e($status) . '</span>';
+                })
+                ->addColumn('action', function ($s) {
+                    $showUrl = route('warehouse.gudang-pj.show', $s->id);
+                    $editUrl = route('warehouse.gudang-pj.edit', $s->id);
+                    $deleteUrl = route('warehouse.gudang-pj.destroy', $s->id);
+
+                    $btn = '<div class="btn-group">';
+                    $btn .= '<button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                    $btn .= '<i class="fa fa-gear"></i> Aksi <span class="caret"></span></button>';
+                    $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
+                    $btn .= '<li><a href="' . $showUrl . '"><i class="fa fa-eye"></i> Detail</a></li>';
+                    $btn .= '<li><a href="' . $editUrl . '"><i class="fa fa-edit"></i> Edit</a></li>';
+                    $btn .= '<li class="divider"></li>';
+                    $btn .= '<li><a href="#" class="btn-delete-pj" data-url="' . $deleteUrl . '" data-batch="' . e($s->batch_number) . '">';
+                    $btn .= '<i class="fa fa-trash text-danger"></i> <span class="text-danger">Hapus</span></a></li>';
+                    if ($s->item_type === 'FinishGoodItem') {
+                        $keluarUrl = route('warehouse.gudang-pj.keluar-dus.page', $s->id);
+                        $btn .= '<li class="divider"></li>';
+                        $btn .= '<li><a href="' . $keluarUrl . '"><i class="fa fa-sign-out"></i> Pengeluaran</a></li>';
+                    }
+                    $btn .= '</ul></div>';
+
+                    return $btn;
+                })
+                ->rawColumns(['batch_number_display', 'qty_available_display', 'status_qc_display', 'action'])
+                ->make(true);
         }
 
-        if ($request->filled('date_from')) {
-            $query->whereDate('date_in', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->whereDate('date_in', '<=', $request->date_to);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('batch_number', 'like', "%{$search}%")
-                  // Stok lama manual (IngredientsTechnical)
-                  ->orWhereHas('ingredientTechnical', function ($iq) use ($search) {
-                      $iq->where('ingredient_name', 'like', "%{$search}%");
-                  })
-                  // Stok finish-good dari sekunder (ProductionItem)
-                  ->orWhereHas('productionItem', function ($iq) use ($search) {
-                      $iq->where('batch_no', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('productionItem.production.product', function ($pq) use ($search) {
-                      $pq->where('name', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('productionItem.production.product.brand', function ($bq) use ($search) {
-                      $bq->where('brand_name', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        $stocks = $query->paginate(20)->withQueryString();
         $page = 'Gudang Produk Jadi - Stok';
 
-        return view('pages.admin.warehouse.gudang_pj.index', compact('stocks', 'page'));
+        return view('pages.admin.warehouse.gudang_pj.index', compact('page'));
     }
 
     /**
@@ -446,27 +517,71 @@ class GudangPJController extends Controller
     }
 
     /**
-     * Daftar booking Pending untuk Gudang PJ + form pengeluaran langsung.
+     * Rekap / riwayat pengeluaran Gudang PJ (semua movement Keluar).
      * Requirements: 10.1
      */
     public function pengeluaran(Request $request)
     {
-        $reserves = StockReserve::with(['stock.uom', 'stock.ingredientTechnical', 'stock.productionItem.production.product', 'requester'])
-            ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Produk Jadi'))
-            ->where('status', 'Pending')
-            ->orderBy('created_at', 'desc')
-            ->paginate(20)
-            ->withQueryString();
+        if ($request->ajax()) {
+            $query = StockMovement::with([
+                    'stock.uom',
+                    'stock.ingredientTechnical',
+                    'stock.productionItem.production.product.brand',
+                    'creator',
+                ])
+                ->whereHas('stock', fn($q) => $q->byWarehouseCategory('Gudang Produk Jadi'))
+                ->where('movement_type', 'Keluar')
+                ->orderBy('transaction_date', 'desc')
+                ->orderBy('created_at', 'desc');
 
-        $stocks = Stock::with(['uom', 'ingredientTechnical', 'productionItem.production.product'])
-            ->byWarehouseCategory('Gudang Produk Jadi')
-            ->release()
-            ->orderBy('batch_number')
-            ->get();
+            if ($request->filled('date_from')) {
+                $query->whereDate('transaction_date', '>=', $request->date_from);
+            }
+            if ($request->filled('date_to')) {
+                $query->whereDate('transaction_date', '<=', $request->date_to);
+            }
+
+            if ($request->filled('search') && $request->search['value'] != '') {
+                $search = $request->search['value'];
+                $query->where(function ($q) use ($search) {
+                    $q->where('batch_number', 'like', "%{$search}%")
+                      ->orWhere('reference_no', 'like', "%{$search}%")
+                      ->orWhere('notes', 'like', "%{$search}%")
+                      ->orWhereHas('stock.ingredientTechnical', function ($iq) use ($search) {
+                          $iq->where('ingredient_name', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('stock.productionItem.production.product', function ($pq) use ($search) {
+                          $pq->where('name', 'like', "%{$search}%");
+                      })
+                      ->orWhereHas('creator', function ($cq) use ($search) {
+                          $cq->where('name', 'like', "%{$search}%");
+                      });
+                });
+            }
+
+            return DataTables::of($query)
+                ->addIndexColumn()
+                ->addColumn('tanggal_keluar', fn($m) => $m->transaction_date ? $m->transaction_date->format('d/m/Y') : '-')
+                ->addColumn('batch_number_display', fn($m) => $m->batch_number ?? '-')
+                ->addColumn('produk_label', fn($m) => $m->stock?->produk_label ?? '-')
+                ->addColumn('qty_out_display', fn($m) => fmt_qty(abs($m->converted_qty ?? $m->qty_change)) . ' ' . uom_lowest_label($m->stock?->uom))
+                ->addColumn('reference_no_display', fn($m) => $m->reference_no ?? '-')
+                ->addColumn('creator_name', fn($m) => optional($m->creator)->name ?? '-')
+                ->addColumn('notes_display', fn($m) => $m->notes ?? '-')
+                ->addColumn('action', function ($m) {
+                    if (!$m->stock) {
+                        return '-';
+                    }
+                    $showUrl = route('warehouse.gudang-pj.show', $m->stock_id);
+                    return '<a href="' . $showUrl . '" class="btn btn-xs btn-info"><i class="fa fa-eye"></i> Detail Stok</a>';
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
 
         $page = 'Gudang Produk Jadi - Pengeluaran';
 
-        return view('pages.admin.warehouse.gudang_pj.pengeluaran', compact('reserves', 'stocks', 'page'));
+        return view('pages.admin.warehouse.gudang_pj.pengeluaran', compact('page'));
     }
 
     /**
