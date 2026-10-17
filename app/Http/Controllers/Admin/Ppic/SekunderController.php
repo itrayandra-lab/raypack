@@ -8,7 +8,6 @@ use App\Models\OperationActivity;
 use App\Models\ProductionItem;
 use App\Models\SekunderBox;
 use App\Models\SekunderJob;
-use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\Uom;
 use App\Models\Warehouse;
@@ -57,7 +56,7 @@ class SekunderController extends Controller
                     \DB::raw('(SELECT COALESCE(SUM(qty), 0) FROM t_filling_handovers WHERE filling_id = fl.id) as handover_total_qty'),
                     \DB::raw('(SELECT COALESCE(SUM(qty), 0) FROM t_filling_handovers WHERE filling_id = fl.id AND status = "diterima") as handover_diterima_qty'),
                     \DB::raw('(SELECT COUNT(*) FROM t_filling_handovers WHERE filling_id = fl.id AND status = "diterima") as handover_box_count'),
-                    \DB::raw('(SELECT COALESCE(SUM(qty_total), 0) FROM t_stock WHERE item_type = "FinishGoodItem" AND item_id = pi.id AND warehouses_category = "Gudang Produk Jadi") as gudang_jadi_qty'),
+                    \DB::raw('(SELECT COALESCE(SUM(b.qty_dus), 0) FROM t_sekunder_boxes b WHERE b.production_item_id = pi.id AND b.status_gudang IN ("dikirim", "diterima", "dikeluarkan")) as gudang_jadi_qty'),
                     \DB::raw('(SELECT GROUP_CONCAT(b.qty_dus ORDER BY b.no_dus SEPARATOR \',\') FROM t_sekunder_boxes b WHERE b.sekunder_job_id = sk.id) as box_qty_list'),
                 ])
                 ->from('t_production_items as pi')
@@ -379,10 +378,11 @@ class SekunderController extends Controller
 
         $labeledDus = $sekunder->boxes->count();
         $labeledQty = (float) $sekunder->boxes->sum('qty_dus');
-        $terkirimGudang = (float) \App\Models\Stock::where('item_type', 'FinishGoodItem')
-            ->where('item_id', $item->id)
-            ->where('warehouses_category', 'Gudang Produk Jadi')
-            ->sum('qty_total');
+        // Dihitung dari label dus (bukan stok GPJ) agar konsisten walau qty
+        // stok gudang disesuaikan manual lewat halaman edit.
+        $terkirimGudang = (float) $sekunder->boxes
+            ->whereIn('status_gudang', ['dikirim', 'diterima', 'dikeluarkan'])
+            ->sum('qty_dus');
 
         return view('pages.admin.ppic.sekunder.show', compact(
             'pageTitle', 'page', 'item', 'sekunder', 'fmt',
@@ -682,10 +682,11 @@ class SekunderController extends Controller
 
         $sampleValue = (int) preg_replace('/[^0-9]/', '', $sekunder->sample_pertinggal ?? '0');
         $maxTotal = $sekunder->qty_dikerjakan - $sampleValue;
-        $alreadySent = Stock::where('item_type', 'FinishGoodItem')
-            ->where('item_id', $item->id)
-            ->where('warehouses_category', 'Gudang Produk Jadi')
-            ->sum('qty_total');
+        // Sisa kirim dari label dus (bukan stok GPJ) agar penyesuaian stok
+        // manual di gudang tidak mengubah kuota kirim PPIC.
+        $alreadySent = (float) SekunderBox::where('production_item_id', $item->id)
+            ->whereIn('status_gudang', ['dikirim', 'diterima', 'dikeluarkan'])
+            ->sum('qty_dus');
         $remaining = $maxTotal - $alreadySent;
 
         if ($selectedQty > $remaining) {

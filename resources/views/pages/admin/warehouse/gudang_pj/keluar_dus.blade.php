@@ -83,9 +83,35 @@
 
                 {{-- Daftar Dus --}}
                 <div id="dus-result-area">
-                    <div id="dus-result-empty" class="text-muted" style="font-size:13px;padding:8px 0;">
-                        Masukkan no dus untuk menampilkan daftar dus yang tersedia.
+                    {{-- Loading state --}}
+                    <div id="dus-loading" class="text-center text-muted" style="padding:28px 10px;display:none;">
+                        <i class="fa fa-spinner fa-spin" style="font-size:30px;display:block;margin-bottom:10px;"></i>
+                        <span style="font-size:13px;">Memeriksa ketersediaan dus...</span>
                     </div>
+
+                    {{-- Initial (belum ada input) --}}
+                    <div id="dus-result-empty" class="text-center" style="padding:28px 10px;color:#999;">
+                        <i class="fa fa-search" style="font-size:34px;display:block;margin-bottom:10px;opacity:.45;"></i>
+                        <div style="font-size:13px;">Masukkan no dus lalu klik <b>Tampilkan Dus</b>.</div>
+                        <div class="text-muted" style="font-size:11px;margin-top:4px;">Format: <b>all</b> &middot; <b>1-5</b> &middot; <b>1,3,5</b> &middot; <b>1-3,5,7-9</b></div>
+                    </div>
+
+                    {{-- Tidak ada dus cocok / tersedia --}}
+                    <div id="dus-result-noresult" class="alert alert-warning text-center" style="display:none;">
+                        <i class="fa fa-inbox" style="font-size:30px;display:block;margin-bottom:8px;"></i>
+                        <strong>Tidak ada dus yang cocok / tersedia untuk input tersebut.</strong>
+                        <div id="dus-result-noresult-sub" class="text-muted" style="font-size:12px;margin-top:6px;"></div>
+                    </div>
+
+                    {{-- Format input tidak dikenal --}}
+                    <div id="dus-result-invalid" class="alert alert-danger text-center" style="display:none;">
+                        <i class="fa fa-exclamation-triangle" style="font-size:30px;display:block;margin-bottom:8px;"></i>
+                        <strong id="dus-result-invalid-msg">Format input tidak dikenal.</strong>
+                        <div class="text-muted" style="font-size:12px;margin-top:6px;">
+                            Gunakan format: <b>all</b> (semua), <b>1-5</b> (range), <b>1,3,5</b> (spesifik), atau kombinasi <b>1-3,5,7-9</b>.
+                        </div>
+                    </div>
+
                     <div class="alert alert-info" id="dus-repack-hint" style="margin-bottom:10px;display:none;">
                         <i class="fa fa-info-circle"></i>
                         Qty keluar boleh <b>sebagian</b> dari isi dus. Jika qty keluar lebih kecil dari sisa dus,
@@ -100,7 +126,7 @@
                                     <th>ID Dus</th>
                                     <th style="width:150px;">Qty Tersedia (pcs)</th>
                                     <th style="width:180px;">Qty Keluar</th>
-                                    <th style="width:220px;">Keterangan</th>
+                                    <th style="width:220px;">Keterangan (jika diproses)</th>
                                 </tr>
                             </thead>
                             <tbody id="dus-result-tbody"></tbody>
@@ -153,60 +179,85 @@
 <script>
 $(document).ready(function () {
     var stockId = {{ $stock->id }};
-    var dusBoxes = [];
 
-    function resetDusResult() {
-        $('#dus-result-empty').show();
-        $('#dus-result-empty').text('Masukkan no dus untuk menampilkan daftar dus yang tersedia.');
-        $('#dus-repack-hint').hide();
-        $('#dus-result-table').hide();
+    function hideDusStates() {
+        $('#dus-loading, #dus-result-empty, #dus-result-noresult, #dus-result-invalid, #dus-repack-hint, #dus-result-table').hide();
+    }
+
+    function showInitialState() {
+        hideDusStates();
         $('#dus-result-tbody').empty();
         $('#dus-total-qty').text('0');
+        $('#dus-result-empty').show();
+    }
+
+    function showLoadingState() {
+        hideDusStates();
+        $('#dus-result-tbody').empty();
+        $('#dus-total-qty').text('0');
+        $('#dus-loading').show();
+    }
+
+    function showNoResultState(subHtml) {
+        hideDusStates();
+        $('#dus-result-tbody').empty();
+        $('#dus-total-qty').text('0');
+        $('#dus-result-noresult-sub').html(subHtml || '');
+        $('#dus-result-noresult').show();
+    }
+
+    function showInvalidState(msg) {
+        hideDusStates();
+        $('#dus-result-invalid-msg').text(msg);
+        $('#dus-result-invalid').show();
     }
 
     function fmtNum(v) {
         return Number(v || 0).toLocaleString('id-ID');
     }
 
-    function parseDusInput(input) {
-        if (!input) return [];
-        input = input.trim().toLowerCase();
-        if (!input) return [];
-        var selectedNos = new Set();
-        if (input === 'all') {
-            dusBoxes.forEach(function (b) { selectedNos.add(b.no_dus); });
-            return dusBoxes.filter(function (b) { return selectedNos.has(b.no_dus); });
-        }
-        var parts = input.split(',');
-        for (var p = 0; p < parts.length; p++) {
-            var part = parts[p].trim();
-            var rangeMatch = part.match(/^(\d+)\s*-\s*(\d+)$/);
-            if (rangeMatch) {
-                var start = parseInt(rangeMatch[1]);
-                var end = parseInt(rangeMatch[2]);
-                for (var n = start; n <= end; n++) {
-                    selectedNos.add(n);
+    // Validasi format: all, 1-5, 1,3,5, atau kombinasi 1-3,5,7-9
+    function validateDusInput(input) {
+        var s = input.trim().toLowerCase();
+        if (s === 'all') return { ok: true };
+        var parts = s.split(',');
+        for (var i = 0; i < parts.length; i++) {
+            var part = parts[i].trim();
+            if (!part) {
+                return { ok: false, reason: 'Ada bagian kosong pada input (periksa koma berlebih).' };
+            }
+            var m = part.match(/^(\d+)\s*-\s*(\d+)$/);
+            if (m) {
+                if (parseInt(m[1]) > parseInt(m[2])) {
+                    return { ok: false, reason: 'Range terbalik: "' + part + '". Tulis dari angka kecil ke besar, contoh 1-5.' };
                 }
-            } else {
-                var num = parseInt(part);
-                if (!isNaN(num)) {
-                    selectedNos.add(num);
-                }
+                continue;
+            }
+            if (!/^\d+$/.test(part)) {
+                return { ok: false, reason: '"' + part + '" bukan angka. Gunakan all, 1-5, 1,3,5, atau 1-3,5,7-9.' };
             }
         }
-        return dusBoxes.filter(function (b) { return selectedNos.has(b.no_dus); });
+        return { ok: true };
+    }
+
+    // [1,2,3,5,7,8] -> "1-3, 5, 7-8"
+    function compressRanges(nums) {
+        nums = nums.slice().sort(function (a, b) { return a - b; });
+        var out = [], start = null, prev = null;
+        for (var i = 0; i < nums.length; i++) {
+            var n = nums[i];
+            if (start === null) { start = prev = n; continue; }
+            if (n === prev + 1) { prev = n; continue; }
+            out.push(start === prev ? String(start) : start + '-' + prev);
+            start = prev = n;
+        }
+        if (start !== null) out.push(start === prev ? String(start) : start + '-' + prev);
+        return out.join(', ');
     }
 
     function renderDusTable(boxes) {
         var $tbody = $('#dus-result-tbody');
         $tbody.empty();
-
-        if (boxes.length === 0) {
-            $('#dus-result-empty').show();
-            $('#dus-result-table').hide();
-            $('#dus-result-empty').text('Tidak ada dus yang cocok / tersedia untuk input tersebut.');
-            return;
-        }
 
         boxes.sort(function (a, b) { return (a.no_dus || 0) - (b.no_dus || 0); });
         $.each(boxes, function (i, box) {
@@ -222,7 +273,7 @@ $(document).ready(function () {
             $tbody.append(tr);
         });
 
-        $('#dus-result-empty').hide();
+        hideDusStates();
         $('#dus-repack-hint').show();
         $('#dus-result-table').show();
         refreshRepackInfo();
@@ -236,11 +287,11 @@ $(document).ready(function () {
             var v = parseFloat($this.val());
             var $info = $this.closest('tr').find('.dus-repack-info');
             if (isNaN(v) || v <= 0) {
-                $info.removeClass('label-success label-warning').addClass('label-default').text('Tidak keluar');
+                $info.removeClass('label-success label-warning').addClass('label-default').text('Tidak dikeluarkan');
             } else if (v < max - 0.005) {
-                $info.removeClass('label-default label-success').addClass('label-warning').text('Dus baru (repacking), sisa ' + fmtNum(max - v) + ' di dus lama');
+                $info.removeClass('label-default label-success').addClass('label-warning').text('Keluar sebagian → sisa ' + fmtNum(max - v) + ' pcs dibuat dus baru (repacking)');
             } else {
-                $info.removeClass('label-default label-warning').addClass('label-success').text('Dus habis');
+                $info.removeClass('label-default label-warning').addClass('label-success').text('Keluar penuh → dus akan habis');
             }
         });
     }
@@ -267,26 +318,55 @@ $(document).ready(function () {
     });
 
     $('#btn-tampilkan-dus').on('click', function () {
+        var $btn = $(this);
         var input = $('#dus_input').val();
+
         if (!input.trim()) {
-            resetDusResult();
+            showInitialState();
             return;
         }
+
+        var v = validateDusInput(input);
+        if (!v.ok) {
+            showInvalidState(v.reason);
+            return;
+        }
+
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memeriksa...');
+        showLoadingState();
+
         $.ajax({
             url: '{{ route("warehouse.gudang-pj.boxes-dus", "__STOCK__") }}'.replace('__STOCK__', stockId),
             type: 'GET',
             data: { dus: input },
             success: function (res) {
-                dusBoxes = res.boxes || [];
-                renderDusTable(parseDusInput(input));
+                var boxes = (res && res.boxes) ? res.boxes : [];
+                if (boxes.length === 0) {
+                    var notFound = res.not_found || [];
+                    var avail = res.available_no_dus || [];
+                    var lines = [];
+                    if (notFound.length) {
+                        lines.push('No dus tidak ditemukan atau sudah habis: <b>' + notFound.join(', ') + '</b>.');
+                    }
+                    if (avail.length) {
+                        lines.push('Dus yang masih tersedia saat ini: <b>' + compressRanges(avail) + '</b> (' + avail.length + ' dus).');
+                    } else {
+                        lines.push('Semua dus pada batch ini sudah dikeluarkan.');
+                    }
+                    showNoResultState(lines.join('<br>'));
+                } else {
+                    renderDusTable(boxes);
+                }
             },
             error: function (xhr) {
-                dusBoxes = [];
-                resetDusResult();
+                showInitialState();
                 var msg = 'Gagal memuat data dus';
                 if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
                 else if (xhr.responseJSON && xhr.responseJSON.errors) msg = Object.values(xhr.responseJSON.errors).flat().join('\n');
                 alert(msg);
+            },
+            complete: function () {
+                $btn.prop('disabled', false).html('<i class="fa fa-search"></i> Tampilkan Dus');
             }
         });
     });

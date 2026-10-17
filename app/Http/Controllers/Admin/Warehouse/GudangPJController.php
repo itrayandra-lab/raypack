@@ -13,15 +13,20 @@ use App\Models\StockMovement;
 use App\Models\StockReserve;
 use App\Models\Uom;
 use App\Models\Warehouse;
+use App\Services\SekunderBoxStockService;
 use App\Services\StockService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Yajra\DataTables\Facades\DataTables;
 
 class GudangPJController extends Controller
 {
-    public function __construct(private StockService $stockService) {}
+    public function __construct(
+        private StockService $stockService,
+        private SekunderBoxStockService $sekunderStock,
+    ) {}
 
     /**
      * Daftar stok Gudang Produk Jadi dengan filter.
@@ -41,8 +46,7 @@ class GudangPJController extends Controller
                 'productionItem.production.product.brand',
                 'productionItem.production.uom',
             ])
-            ->byWarehouseCategory('Gudang Produk Jadi')
-            ->orderBy('date_in', 'desc');
+            ->byWarehouseCategory('Gudang Produk Jadi');
 
         if ($request->filled('status_qc')) {
             $query->where('status_qc', $request->status_qc);
@@ -56,31 +60,138 @@ class GudangPJController extends Controller
             $query->whereDate('date_in', '<=', $request->date_to);
         }
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('batch_number', 'like', "%{$search}%")
-                  // Stok lama manual (IngredientsTechnical)
-                  ->orWhereHas('ingredientTechnical', function ($iq) use ($search) {
-                      $iq->where('ingredient_name', 'like', "%{$search}%");
-                  })
-                  // Stok finish-good dari sekunder (ProductionItem)
-                  ->orWhereHas('productionItem', function ($iq) use ($search) {
-                      $iq->where('batch_no', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('productionItem.production.product', function ($pq) use ($search) {
-                      $pq->where('name', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('productionItem.production.product.brand', function ($bq) use ($search) {
-                      $bq->where('brand_name', 'like', "%{$search}%");
-                  });
+        // Kecuali user secara eksplisit minta lihat stok habis
+        $showHabis = $request->input('show_habis', '0') === '1';
+        if (!$showHabis) {
+            $query->where(function ($q) {
+                $q->where('qty_total', '>', 0)
+                  ->orWhere('qty_reserved', '>', 0);
             });
         }
 
-        $stocks = $query->paginate(20)->withQueryString();
+        if ($request->ajax()) {
+            try {
+                // Search global per-kata (token): setiap kata harus cocok di salah satu
+                // kolom (batch, produk, brand, batch produksi, atau netto+uom).
+                // Token-based agar frasa lintas kolom seperti "KANAK Baby" tetap ketemu.
+                $search = trim((string) $request->input('search.value'));
+                if ($search !== '') {
+                    $tokens = array_filter(preg_split('/\s+/', $search), fn ($t) => $t !== '');
+                    foreach ($tokens as $token) {
+                        $like = "%{$token}%";
+                        $query->where(function ($q) use ($like, $token) {
+                            $q->where('batch_number', 'like', $like)
+                              // Stok lama manual (IngredientsTechnical)
+                              ->orWhereHas('ingredientTechnical', function ($iq) use ($like) {
+                                  $iq->where('ingredient_name', 'like', $like);
+                              })
+                              // Stok finish-good dari sekunder (ProductionItem)
+                              ->orWhereHas('productionItem', function ($iq) use ($like) {
+                                  $iq->where('batch_no', 'like', $like);
+                              })
+                              ->orWhereHas('productionItem.production.product', function ($pq) use ($like) {
+                                  $pq->where('name', 'like', $like);
+                              })
+                              ->orWhereHas('productionItem.production.product.brand', function ($bq) use ($like) {
+                                  $bq->where('brand_name', 'like', $like);
+                              })
+                              // Netto + uom (contoh: "60ml") sesuai label produk
+                              ->orWhereHas('productionItem.production', function ($pq) use ($like) {
+                                  $pq->whereRaw(
+                                      "CONCAT(CASE WHEN netto = FLOOR(netto) THEN CAST(netto AS UNSIGNED) ELSE CAST(netto AS CHAR) END, COALESCE((SELECT symbol FROM m_uom WHERE m_uom.id = t_production.uom_id), '')) LIKE ?",
+                                      [$like]
+                                  );
+                              });
+                        });
+                    }
+                }
+
+                $query->orderBy('date_in', 'desc')->orderBy('created_at', 'desc');
+
+                return DataTables::of($query)
+                    ->addIndexColumn()
+                    ->addColumn('batch_number_display', function ($stock) {
+                        $isExpired = $stock->expiry_date && $stock->expiry_date->isPast();
+                        $html = e($stock->batch_number);
+                        if ($isExpired) {
+                            $html .= ' <span class="label label-danger">KADALUWARSA</span>';
+                        }
+                        return $html;
+                    })
+                    ->addColumn('produk_display', fn ($stock) => html_entity_decode($stock->produk_label ?? '-', ENT_QUOTES, 'UTF-8'))
+                    ->addColumn('date_in_display', fn ($stock) => $stock->date_in ? $stock->date_in->format('d/m/Y') : '-')
+                    ->addColumn('expiry_date_display', function ($stock) {
+                        if (!$stock->expiry_date) {
+                            return '-';
+                        }
+
+                        $daysLeft  = now()->startOfDay()->diffInDays($stock->expiry_date, false);
+                        $isExpired = $daysLeft < 0;
+
+                        $html = $stock->expiry_date->format('d/m/Y');
+
+                        if ($isExpired) {
+                            $html .= ' <span class="label label-danger">KADALUWARSA</span>';
+                        } elseif ($daysLeft <= 7) {
+                            $label = $daysLeft == 0 ? 'Hari ini exp' : ($daysLeft == 1 ? '1 hari lagi exp' : $daysLeft . ' hari lagi exp');
+                            $html .= ' <span class="label label-danger">' . $label . '</span>';
+                        } elseif ($daysLeft <= 30) {
+                            $weeks = ceil($daysLeft / 7);
+                            $label = $weeks >= 4 ? '1 bulan lagi exp' : $weeks . ' minggu lagi exp';
+                            $html .= ' <span class="label label-warning">' . $label . '</span>';
+                        } elseif ($daysLeft <= 90) {
+                            $months = ceil($daysLeft / 30);
+                            $label = $months . ' bulan lagi exp';
+                            $html .= ' <span class="label label-info">' . $label . '</span>';
+                        }
+
+                        return $html;
+                    })
+                    ->addColumn('qty_total_display', fn ($stock) => fmt_qty($stock->qty_total) . ' ' . uom_lowest_label($stock->uom))
+                    ->addColumn('qty_available_display', function ($stock) {
+                        $html = fmt_qty($stock->qty_available);
+                        if ($stock->qty_available <= 0 && $stock->canReleaseManually()) {
+                            $html .= ' <span class="label label-danger">STOK HABIS</span>';
+                        }
+                        return $html;
+                    })
+                    ->addColumn('qty_reserved_display', fn ($stock) => fmt_qty($stock->qty_reserved))
+                    ->addColumn('status_qc_display', function ($stock) {
+                        $qcStatus = $stock->qc_status_display;
+                        $badgeMap = [
+                            'Release'   => 'success',
+                            'Check QC'  => 'warning',
+                            'Tolak'     => 'danger',
+                            'Karantina' => 'info',
+                        ];
+                        $badge = $badgeMap[$qcStatus] ?? 'default';
+                        return '<span class="label label-' . $badge . '">' . e($qcStatus) . '</span>';
+                    })
+                    ->addColumn('action', function ($stock) {
+                        $btn = '<a href="' . route('warehouse.gudang-pj.show', $stock) . '" class="btn btn-xs btn-info" title="Detail">';
+                        $btn .= '<i class="fa fa-eye"></i></a> ';
+
+                        $btn .= '<a href="' . route('warehouse.gudang-pj.edit', $stock) . '" class="btn btn-xs btn-warning" title="Edit">';
+                        $btn .= '<i class="fa fa-pencil"></i></a> ';
+
+                        if ($stock->item_type === 'FinishGoodItem') {
+                            $btn .= '<a href="' . route('warehouse.gudang-pj.keluar-dus.page', $stock) . '" class="btn btn-xs btn-danger" title="Pengeluaran">';
+                            $btn .= '<i class="fa fa-sign-out"></i></a>';
+                        }
+
+                        return $btn;
+                    })
+                    ->rawColumns(['batch_number_display', 'expiry_date_display', 'qty_available_display', 'status_qc_display', 'action'])
+                    ->make(true);
+            } catch (\Exception $e) {
+                \Log::error('GudangPJController index error', ['message' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+                return response()->json(['error' => $e->getMessage()], 500);
+            }
+        }
+
         $page = 'Gudang Produk Jadi - Stok';
 
-        return view('pages.admin.warehouse.gudang_pj.index', compact('stocks', 'page'));
+        return view('pages.admin.warehouse.gudang_pj.index', compact('page'));
     }
 
     /**
@@ -211,20 +322,63 @@ class GudangPJController extends Controller
             'warehouse_id' => 'required|exists:m_warehouse,id',
             'uom_id'       => 'required|exists:m_uom,id',
             'date_in'      => 'required|date',
-            'expiry_date'  => 'nullable|date',
+            'expiry_date'  => 'nullable|date|after_or_equal:date_in',
             'qty_total'    => 'required|numeric|min:0',
             'note'         => 'nullable|string',
         ]);
 
-        $stock->update([
-            'warehouse_id' => $request->warehouse_id,
-            'uom_id'       => $request->uom_id,
-            'date_in'      => $request->date_in,
-            'expiry_date'  => $request->expiry_date ?: null,
-            'qty_total'    => $request->qty_total,
-            'note'         => $request->note,
-            'last_updated' => now(),
-        ]);
+        $userId = Auth::id();
+
+        try {
+            DB::transaction(function () use ($request, $stock, $userId) {
+                /** @var Stock $locked */
+                $locked   = Stock::lockForUpdate()->findOrFail($stock->id);
+                $oldTotal = (float) $locked->qty_total;
+                $newTotal = (float) $request->qty_total;
+                $reserved = (float) $locked->qty_reserved;
+
+                if ($newTotal < $reserved) {
+                    throw new \Exception('Qty Total tidak boleh lebih kecil dari Qty Reserved (' . fmt_qty($reserved) . ').');
+                }
+
+                $delta = $newTotal - $oldTotal;
+
+                $locked->warehouse_id = $request->warehouse_id;
+                $locked->uom_id       = $request->uom_id;
+                $locked->date_in      = $request->date_in;
+                $locked->expiry_date  = $request->expiry_date ?: null;
+                $locked->qty_total    = $newTotal;
+                // Qty Tersedia selalu = Qty Total - Qty Reserved (stok fisik saat ini)
+                $locked->qty_available = $newTotal - $reserved;
+                if ($delta != 0) {
+                    $locked->original_qty  = (float) $locked->original_qty + $delta;
+                    $locked->converted_qty = (float) $locked->converted_qty + $delta;
+                }
+                $locked->note         = $request->note;
+                $locked->last_updated = now();
+                $locked->save();
+
+                // Catat movement penyesuaian agar total movement tetap = qty_total
+                if ($delta != 0) {
+                    StockMovement::create([
+                        'stock_id'         => $locked->id,
+                        'transaction_date' => now()->toDateString(),
+                        'batch_number'     => $locked->batch_number,
+                        'movement_type'    => 'Penyesuaian',
+                        'qty_change'       => $delta,
+                        'original_uom_id'  => $locked->original_uom_id ?? $locked->uom_id,
+                        'converted_uom_id' => $locked->converted_uom_id ?? $locked->uom_id,
+                        'original_qty'     => $delta,
+                        'converted_qty'    => $delta,
+                        'reference_no'     => null,
+                        'notes'            => 'Penyesuaian manual qty total: ' . fmt_qty($oldTotal) . ' → ' . fmt_qty($newTotal),
+                        'created_by'       => $userId,
+                    ]);
+                }
+            });
+        } catch (\Exception $e) {
+            return back()->withInput()->with('error', 'Gagal menyimpan: ' . $e->getMessage());
+        }
 
         return redirect()->route('warehouse.gudang-pj.show', $stock)
             ->with('success', 'Data stok berhasil diperbarui.');
@@ -246,7 +400,7 @@ class GudangPJController extends Controller
         if (request()->expectsJson() || request()->ajax()) {
             return response()->json([
                 'success' => true,
-                'message' => "Stok batch {$batchNumber} berhasil dihapus (soft delete).",
+                'message' => "Stok batch {$batchNumber} berhasil dihapus.",
             ]);
         }
 
@@ -254,20 +408,77 @@ class GudangPJController extends Controller
             ->with('success', "Stok batch {$batchNumber} berhasil dihapus.");
     }
 
-    public function receiving()
+    public function receiving(Request $request)
     {
-        $items = ProductionItem::with([
-            'production.product.brand',
-            'production.uom',
-            'sekunderJob.boxes' => fn($q) => $q->where('status_gudang', 'dikirim'),
-            'sekunderJob.boxes.creator',
-        ])
-            ->whereHas('sekunderJob.boxes', fn($q) => $q->where('status_gudang', 'dikirim'))
-            ->orderBy('batch_no')
-            ->get();
+        if ($request->ajax() || $request->expectsJson() || $request->input('draw')) {
+            return $this->receivingData($request);
+        }
+
+        $hasItems = ProductionItem::whereHas('sekunderJob.boxes', fn ($q) => $q->where('status_gudang', 'dikirim'))->exists();
 
         $page = 'Gudang Produk Jadi - Penerimaan';
-        return view('pages.admin.warehouse.gudang_pj.receiving', compact('items', 'page'));
+        return view('pages.admin.warehouse.gudang_pj.receiving', compact('hasItems', 'page'));
+    }
+
+    /**
+     * Data serverSide untuk Yajra DataTables (daftar penerimaan Gudang Produk Jadi).
+     */
+    protected function receivingData(Request $request)
+    {
+        $fmtQty = function ($v) {
+            $v = (float) $v;
+            if ($v == (int) $v) {
+                return number_format($v, 0, ',', '.');
+            }
+            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        };
+
+        $query = ProductionItem::with([
+            'production.product.brand',
+            'production.uom',
+            'sekunderJob.boxes' => fn ($q) => $q->where('status_gudang', 'dikirim')->orderBy('no_dus'),
+        ])
+            ->whereHas('sekunderJob.boxes', fn ($q) => $q->where('status_gudang', 'dikirim'))
+            ->orderBy('batch_no');
+
+        // Search token-based: setiap kata harus cocok di batch / nama produk / brand.
+        $search = trim((string) $request->input('search.value'));
+        if ($search !== '') {
+            $tokens = array_filter(preg_split('/\s+/', $search), fn ($t) => $t !== '');
+            foreach ($tokens as $token) {
+                $like = "%{$token}%";
+                $query->where(function ($q) use ($like) {
+                    $q->where('batch_no', 'like', $like)
+                        ->orWhereHas('production.product', fn ($pq) => $pq->where('name', 'like', $like))
+                        ->orWhereHas('production.product.brand', fn ($bq) => $bq->where('brand_name', 'like', $like));
+                });
+            }
+        }
+
+        return DataTables::of($query)
+            ->addIndexColumn()
+            ->addColumn('batch_no_display', fn ($row) => '<strong>' . e($row->batch_no) . '</strong>')
+            ->addColumn('produk_display', function ($row) use ($fmtQty) {
+                $prod = $row->production;
+                $namaProduk = trim(($prod?->product?->brand?->brand_name ?? '') . ' ' . ($prod?->product?->name ?? '-'));
+                $nettoVal = $prod?->netto;
+                $nettoFmt = ($nettoVal === null || $nettoVal === '') ? '' : $fmtQty($nettoVal);
+                return '<strong>' . e($namaProduk) . '</strong>' . ($nettoFmt ? ' ' . $nettoFmt . ' ' . e($prod?->uom?->symbol ?? '') : '');
+            })
+            ->addColumn('jumlah_dus_display', function ($row) {
+                $boxes = $row->sekunderJob ? $row->sekunderJob->boxes : collect();
+                return '<strong>' . $boxes->count() . '</strong> dus';
+            })
+            ->addColumn('total_qty_display', function ($row) {
+                $boxes = $row->sekunderJob ? $row->sekunderJob->boxes : collect();
+                return number_format((float) $boxes->sum('qty_dus'), 0, ',', '.') . ' pcs';
+            })
+            ->addColumn('action', function ($row) {
+                $url = route('warehouse.gudang-pj.receiving.detail', $row);
+                return '<a href="' . $url . '" class="btn btn-xs btn-info"><i class="fa fa-eye"></i> Detail</a>';
+            })
+            ->rawColumns(['batch_no_display', 'produk_display', 'jumlah_dus_display', 'total_qty_display', 'action'])
+            ->make(true);
     }
 
     public function receivingDetail(ProductionItem $item)
@@ -299,7 +510,7 @@ class GudangPJController extends Controller
         }
 
         DB::transaction(function () use ($box) {
-            $this->createStockFromBox($box);
+            $this->sekunderStock->createStockFromBox($box);
             $box->update(['status_gudang' => 'diterima', 'updated_by' => Auth::id()]);
         });
 
@@ -327,7 +538,7 @@ class GudangPJController extends Controller
 
         DB::transaction(function () use ($boxes) {
             foreach ($boxes as $box) {
-                $this->createStockFromBox($box);
+                $this->sekunderStock->createStockFromBox($box);
                 $box->update(['status_gudang' => 'diterima', 'updated_by' => Auth::id()]);
             }
         });
@@ -338,76 +549,6 @@ class GudangPJController extends Controller
 
         return redirect()->route('warehouse.gudang-pj.receiving')
             ->with('success', count($boxes) . ' dus berhasil diterima.');
-    }
-
-    private function createStockFromBox(SekunderBox $box)
-    {
-        $warehouse = Warehouse::where('type', 'Finished Goods')->first();
-        if (!$warehouse) {
-            throw new \Exception('Warehouse Gudang Produk Jadi belum dikonfigurasi.');
-        }
-
-        $uomPcs = Uom::where('symbol', 'pcs')->orWhere('name', 'PCS')->first();
-        if (!$uomPcs) {
-            throw new \Exception('Satuan pcs belum dikonfigurasi.');
-        }
-
-        $item = $box->productionItem;
-
-        $existing = Stock::where('item_type', 'FinishGoodItem')
-            ->where('item_id', $item->id)
-            ->where('warehouses_category', 'Gudang Produk Jadi')
-            ->where('warehouse_id', $warehouse->id)
-            ->where('uom_id', $uomPcs->id)
-            ->first();
-
-        $qty = (float) $box->qty_dus;
-
-        if ($existing) {
-            $existing->increment('qty_total', $qty);
-            $existing->increment('qty_available', $qty);
-            $existing->increment('original_qty', $qty);
-            $existing->increment('converted_qty', $qty);
-            $existing->update(['updated_by' => Auth::id()]);
-            $stock = $existing;
-        } else {
-            $stock = Stock::create([
-                'batch_number'        => $item->batch_no,
-                'item_type'           => 'FinishGoodItem',
-                'item_id'             => $item->id,
-                'warehouse_id'        => $warehouse->id,
-                'warehouses_category' => 'Gudang Produk Jadi',
-                'uom_id'              => $uomPcs->id,
-                'original_uom_id'     => $uomPcs->id,
-                'original_qty'        => $qty,
-                'converted_uom_id'    => $uomPcs->id,
-                'converted_qty'       => $qty,
-                'date_in'             => now()->toDateString(),
-                'expiry_date'         => $item->expired_date,
-                'qty_total'           => $qty,
-                'qty_available'       => $qty,
-                'qty_reserved'        => 0,
-                // Finish good langsung release (tanpa QC gudang).
-                'status_qc'           => 'Release',
-                'note'                => $item->batch_no,
-                'created_by'          => Auth::id(),
-            ]);
-        }
-
-        StockMovement::create([
-            'stock_id'         => $stock->id,
-            'transaction_date' => now()->toDateString(),
-            'batch_number'     => $item->batch_no,
-            'movement_type'    => 'Masuk',
-            'qty_change'       => $qty,
-            'original_uom_id'  => $uomPcs->id,
-            'converted_uom_id' => $uomPcs->id,
-            'original_qty'     => $qty,
-            'converted_qty'    => $qty,
-            'reference_no'     => 'SEKUNDER-' . $item->id,
-            'notes'            => 'Box: ' . ($box->id_dus ?? $box->no_dus) . ' | ' . $item->batch_no,
-            'created_by'       => Auth::id(),
-        ]);
     }
 
     /**
@@ -583,6 +724,20 @@ class GudangPJController extends Controller
 
         $boxes = $query->orderBy('no_dus')->get(['id', 'id_dus', 'no_dus', 'qty_dus', 'qty_keluar']);
 
+        // Info tambahan agar pesan "tidak ada dus cocok" di halaman pengeluaran jelas:
+        // daftar no dus yang masih tersedia, dan no dus yang diminta tapi tidak ketemu.
+        $availableNos = SekunderBox::where('production_item_id', $stock->item_id)
+            ->where('status_gudang', 'diterima')
+            ->whereRaw('qty_dus > qty_keluar')
+            ->orderBy('no_dus')
+            ->pluck('no_dus')
+            ->map(fn ($v) => (int) $v)
+            ->values()
+            ->all();
+
+        $matchedNos = $boxes->pluck('no_dus')->map(fn ($v) => (int) $v)->all();
+        $notFound   = $isAll ? [] : array_values(array_diff(array_unique($noDusList), $matchedNos));
+
         return response()->json([
             'success' => true,
             'boxes'   => $boxes->map(fn ($b) => [
@@ -592,6 +747,8 @@ class GudangPJController extends Controller
                 'qty_dus' => (float) $b->qty_dus,
                 'qty_sisa' => $b->qty_sisa,
             ]),
+            'available_no_dus' => $availableNos,
+            'not_found'        => $notFound,
         ]);
     }
 

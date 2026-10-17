@@ -903,10 +903,10 @@
                 @endcanany
 
                 <!-- Produksi -->
-                @canany(['ppic.produksi.view', 'ppic.produksi.create', 'ppic.penimbangan.view', 'ppic.mixing.view', 'ppic.filling.view', 'ppic.sekunder.view', 'ppic.sekunder.receiving', 'ppic.scan.view', 'qc.view', 'gudang-pj.view'])
+                @canany(['ppic.produksi.view', 'ppic.produksi.create', 'ppic.penimbangan.view', 'ppic.mixing.view', 'ppic.filling.view', 'ppic.sekunder.view', 'ppic.sekunder.receiving', 'qc.view', 'gudang-pj.view'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                    class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi', 'PPIC - Penimbangan', 'Penimbangan - Proses', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'PPIC - Filling', 'PPIC - Sekunder', 'PPIC - Sekunder Label', 'PPIC - Penerimaan Sekunder', 'PPIC - Scan QR']) }}">
+                    class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi', 'PPIC - Penimbangan', 'Penimbangan - Proses', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'PPIC - Filling', 'PPIC - Sekunder', 'PPIC - Sekunder Label', 'PPIC - Penerimaan Sekunder']) }}">
                         <i class="fa fa-industry"></i> <span>Produksi</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -956,13 +956,6 @@
                         <li>
                             <a class="{{ isActive($page, ['PPIC - Penerimaan Sekunder']) }}" href="{{ route('ppic.sekunder.receiving') }}">
                                 <i class="mdi mdi-circle-small"></i> Penerimaan Sekunder
-                            </a>
-                        </li>
-                        @endcan
-                        @can('ppic.scan.view')
-                        <li>
-                            <a class="{{ isActive($page, ['PPIC - Scan QR']) }}" href="{{ route('ppic.scan.page') }}">
-                                <i class="mdi mdi-circle-small"></i> Scan QR
                             </a>
                         </li>
                         @endcan

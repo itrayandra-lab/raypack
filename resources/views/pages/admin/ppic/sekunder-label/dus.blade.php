@@ -1,5 +1,5 @@
 @extends('layouts.admin.app')
-@section('title', $page)
+@section('title', 'Detail Box ' . ($box->id_dus ?? 'Dus'))
 @section('content')
 @php
     $pi = $box->productionItem;
@@ -34,7 +34,7 @@
             <div class="panel-heading">
                 <h3 class="panel-title"><i class="fa fa-qrcode"></i> Detail Box - {{ $box->id_dus }}</h3>
                 <div style="float:right;margin-top:-22px;">
-                    <a href="{{ route('ppic.scan.page') }}" class="btn btn-default btn-xs"><i class="fa fa-arrow-left"></i> Kembali</a>
+                    <a href="{{ route('ppic.sekunder-label.index') }}" class="btn btn-default btn-xs"><i class="fa fa-arrow-left"></i> Kembali</a>
                 </div>
             </div>
             <div class="panel-body">
@@ -55,7 +55,25 @@
                     <div class="col-md-6">
                         <table class="table table-bordered table-striped">
                             <tr><th style="width:150px;">Status QC</th><td><span class="label {{ $sql['class'] }}">{{ $sql['label'] }}</span></td></tr>
-                            <tr><th>Status Gudang</th><td><span class="label {{ $sgl['class'] }}" id="current-status-gudang">{{ $sgl['label'] }}</span></td></tr>
+                            <tr>
+                                <th>Status Gudang</th>
+                                <td>
+                                    <span class="label {{ $sgl['class'] }}" id="current-status-gudang">{{ $sgl['label'] }}</span>
+                                    @if($box->updated_at)
+                                    <div><small class="text-muted">terakhir berubah: {{ $box->updated_at->format('d/m/Y H:i') }}</small></div>
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Posisi Batch</th>
+                                <td>
+                                    Dus <strong>{{ $box->no_dus }}</strong> dari <strong>{{ $batchTotal }}</strong>
+                                    <div style="margin-top:3px;">
+                                        <span class="label label-success">Terkirim: {{ $batchTerkirim }} dus</span>
+                                        <span class="label label-warning">Belum: {{ $batchDraft }} dus</span>
+                                    </div>
+                                </td>
+                            </tr>
                             @if($stocks->isNotEmpty())
                             <tr><th>Stok Gudang PJ</th><td>
                                 @foreach($stocks as $st)
@@ -63,6 +81,7 @@
                                 @endforeach
                             </td></tr>
                             @endif
+                            <tr><th>Dibuat oleh</th><td>{{ $box->creator?->name ?? '-' }}</td></tr>
                             <tr><th>Keterangan</th><td style="white-space:pre-wrap;">{{ $box->keterangan ?? '-' }}</td></tr>
                         </table>
                     </div>
@@ -85,16 +104,22 @@
                 @if($canGudang)
                 <hr>
                 <h4><i class="fa fa-archive"></i> Aksi Gudang Produk Jadi</h4>
-                @if($box->status_gudang === 'dikirim')
+                @if($box->status_gudang === 'draft')
+                <div class="alert alert-info" style="margin-bottom:0;">
+                    <i class="fa fa-info-circle"></i> Dus ini <strong>belum dikirim</strong> oleh PPIC ke Gudang Produk Jadi. Tombol aksi akan muncul setelah dus dikirim.
+                </div>
+                @elseif($box->status_gudang === 'dikirim')
+                <p class="text-muted" style="margin-bottom:8px;"><i class="fa fa-paper-plane"></i> Dikirim PPIC pada <strong>{{ $box->updated_at ? $box->updated_at->format('d/m/Y H:i') : '-' }}</strong> — menunggu diterima Gudang Produk Jadi.</p>
                 <p>
                     <button type="button" class="btn btn-success" id="btn-terima"><i class="fa fa-check-circle"></i> Diterima</button>
                 </p>
                 @elseif($box->status_gudang === 'diterima')
+                <p class="text-muted" style="margin-bottom:8px;"><i class="fa fa-check-circle"></i> Diterima Gudang Produk Jadi pada <strong>{{ $box->updated_at ? $box->updated_at->format('d/m/Y H:i') : '-' }}</strong>.</p>
                 <div class="row">
                     <div class="col-sm-4">
                         <div class="form-group">
                             <label>Qty Keluar (pcs)</label>
-                            <input type="number" id="keluar-qty" class="form-control" min="0.001" step="any" value="{{ $box->qty_dus }}">
+                            <input type="number" id="keluar-qty" class="form-control" min="0.001" step="any" value="{{ rtrim(rtrim(number_format((float) $box->qty_dus, 3, '.', ''), '0'), '.') }}">
                             <small class="text-muted">Terisi otomatis sesuai qty dus, bisa diubah.</small>
                         </div>
                     </div>
@@ -108,6 +133,10 @@
                 <p>
                     <button type="button" class="btn btn-danger" id="btn-keluarkan"><i class="fa fa-sign-out"></i> Keluarkan Stok</button>
                 </p>
+                @elseif($box->status_gudang === 'dikeluarkan')
+                <div class="alert alert-success" style="margin-bottom:0;">
+                    <i class="fa fa-check-circle"></i> Dus ini <strong>sudah dikeluarkan</strong> dari stok Gudang Produk Jadi{{ $box->updated_at ? ' pada ' . $box->updated_at->format('d/m/Y H:i') : '' }}. Tidak ada aksi lanjutan.
+                </div>
                 @endif
                 @endif
             </div>
