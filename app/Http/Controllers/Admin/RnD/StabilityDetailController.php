@@ -23,7 +23,7 @@ class StabilityDetailController extends Controller
             'temperature' => 'nullable|string|max:255',
             'visual_observation_status' => 'nullable|string|max:255',
             'homogeneity' => 'nullable|string|max:255',
-            'remarks_status' => 'nullable|string|max:255',
+            'remarks_status' => 'nullable|string',
             'remarks' => 'nullable|string',
         ]);
 
@@ -82,7 +82,7 @@ class StabilityDetailController extends Controller
             'temperature' => 'nullable|string|max:255',
             'visual_observation_status' => 'nullable|string|max:255',
             'homogeneity' => 'nullable|string|max:255',
-            'remarks_status' => 'nullable|string|max:255',
+            'remarks_status' => 'nullable|string',
             'remarks' => 'nullable|string',
         ]);
 
