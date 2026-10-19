@@ -24,6 +24,7 @@ class SekunderBox extends Model
         'uuid',
         'sekunder_job_id',
         'production_item_id',
+        'stock_id',
         'id_dus',
         'no_batch',
         'nama_produk',
@@ -49,6 +50,12 @@ class SekunderBox extends Model
     public function productionItem()
     {
         return $this->belongsTo(ProductionItem::class, 'production_item_id');
+    }
+
+    // Stok GPJ tempat dus masuk (terisi saat diterima).
+    public function stock()
+    {
+        return $this->belongsTo(Stock::class, 'stock_id');
     }
 
     public function creator()
