@@ -32,8 +32,20 @@ class SekunderBoxStockService
 
         $item = $box->productionItem;
 
+        $productId = optional(optional($item)->production)->product_id;
+        if (!$productId) {
+            throw new \Exception('Produk untuk batch ' . ($item->batch_no ?? '-') . ' tidak ditemukan.');
+        }
+
+        // Ambil no PO dari production (lewat t_production_po_items; bisa NULL)
+        $poNumber = null;
+        if ($item && $item->production) {
+            $poNumber = optional(optional($item->production->poItems->first())->purchaseOrder)->po_number;
+        }
+
         $existing = Stock::where('item_type', 'FinishGoodItem')
-            ->where('item_id', $item->id)
+            ->where('item_id', $productId)
+            ->where('batch_number', $item->batch_no)
             ->where('warehouses_category', 'Gudang Produk Jadi')
             ->where('warehouse_id', $warehouse->id)
             ->where('uom_id', $uomPcs->id)
@@ -46,13 +58,17 @@ class SekunderBoxStockService
             $existing->increment('qty_available', $qty);
             $existing->increment('original_qty', $qty);
             $existing->increment('converted_qty', $qty);
-            $existing->update(['updated_by' => $userId]);
+            $existing->update([
+                'updated_by' => $userId,
+                'po_reference' => $existing->po_reference ?: $poNumber,
+            ]);
             $stock = $existing;
         } else {
             $stock = Stock::create([
                 'batch_number'        => $item->batch_no,
                 'item_type'           => 'FinishGoodItem',
-                'item_id'             => $item->id,
+                'item_id'             => $productId,
+                'po_reference'        => $poNumber,
                 'warehouse_id'        => $warehouse->id,
                 'warehouses_category' => 'Gudang Produk Jadi',
                 'uom_id'              => $uomPcs->id,
@@ -85,6 +101,9 @@ class SekunderBoxStockService
             'notes'            => 'Box: ' . ($box->id_dus ?? $box->no_dus) . ' | ' . $item->batch_no,
             'created_by'       => $userId,
         ]);
+
+        // Tautkan dus ke stok GPJ tempat masuknya
+        $box->update(['stock_id' => $stock->id]);
 
         return $stock;
     }

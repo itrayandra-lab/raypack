@@ -173,10 +173,10 @@ class StockService
             $locked->last_updated = now();
             $locked->save();
 
-            // Jika tidak ada tracking konversi, gunakan nilai default
+            // Jika tidak ada tracking konversi, gunakan satuan stok sebagai default.
             $originalQty = $qtyOriginal ?? $qtyConverted;
-            $originalUom = $originalUomId ?? $locked->converted_uom_id;
-            $convertedUom = $locked->converted_uom_id;
+            $originalUom = $originalUomId ?? $locked->original_uom_id ?? $locked->uom_id;
+            $convertedUom = $locked->converted_uom_id ?? $locked->uom_id;
 
             StockMovement::create([
                 'stock_id' => $locked->id,

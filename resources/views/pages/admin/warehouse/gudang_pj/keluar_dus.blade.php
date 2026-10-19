@@ -1,12 +1,12 @@
 @extends('layouts.admin.app')
-@section('title', 'Pengeluaran Manual (Dus)')
+@section('title', 'Pengeluaran Manual' . ($hasBoxes ? ' (Dus)' : ' (Tanpa Dus)'))
 @section('content')
 <div class="row">
     <div class="col-md-12">
 
         <div class="panel panel-primary">
             <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
-                <h3 class="panel-title" style="margin:0">Pengeluaran Manual (Dus)</h3>
+                <h3 class="panel-title" style="margin:0">Pengeluaran Manual {{ $hasBoxes ? '(Dus)' : '(Tanpa Dus)' }}</h3>
                 <div class="panel-options" style="margin:0">
                     <a href="{{ route('warehouse.gudang-pj.show', $stock) }}" class="btn btn-sm btn-default">
                         <i class="fa fa-arrow-left"></i> Kembali
@@ -66,19 +66,25 @@
 
                 <hr>
 
-                {{-- Input No Dus --}}
+                @if($hasBoxes)
+                {{-- Pilih Dus (select2 multiple) --}}
                 <div class="form-group">
-                    <label for="dus_input">No Dus <span class="text-danger">*</span></label>
-                    <div class="input-group">
-                        <input type="text" id="dus_input" class="form-control"
-                               placeholder="Contoh: all, 1-5, 1,3,5, atau 1-3,5,7-9">
-                        <span class="input-group-btn">
-                            <button type="button" class="btn btn-info" id="btn-tampilkan-dus">
-                                <i class="fa fa-search"></i> Tampilkan Dus
-                            </button>
-                        </span>
+                    <label for="dus_input">Pilih No Dus</label>
+                    <select id="dus_input" class="form-control" multiple="multiple" style="width:100%;">
+                        <option value="all">all (semua dus)</option>
+                        @foreach($availableDus as $dus)
+                            <option value="{{ $dus['no_dus'] }}">
+                                Dus {{ $dus['no_dus'] }} (sisa {{ fmt_qty($dus['qty_sisa']) }} pcs)
+                            </option>
+                        @endforeach
+                    </select>
+                    <div style="margin-top:8px;">
+                        <button type="button" class="btn btn-info btn-sm" id="btn-tampilkan-dus">
+                            <i class="fa fa-search"></i> Tampilkan Dus
+                        </button>
+                        <a href="javascript:void(0)" id="btn-tampilkan-semua-dus" style="margin-left:8px;">Tampilkan semua dus</a>
                     </div>
-                    <span style="font-size:11px;color:#888;">Gunakan format: <b>all</b> (semua), <b>1-5</b> (range), <b>1,3,5</b> (spesifik), atau kombinasi <b>1-3,5,7-9</b></span>
+                    <span style="font-size:11px;color:#888;">Pilih <b>all</b> untuk semua dus, atau pilih satu/beberapa no dus.</span>
                 </div>
 
                 {{-- Daftar Dus --}}
@@ -92,8 +98,7 @@
                     {{-- Initial (belum ada input) --}}
                     <div id="dus-result-empty" class="text-center" style="padding:28px 10px;color:#999;">
                         <i class="fa fa-search" style="font-size:34px;display:block;margin-bottom:10px;opacity:.45;"></i>
-                        <div style="font-size:13px;">Masukkan no dus lalu klik <b>Tampilkan Dus</b>.</div>
-                        <div class="text-muted" style="font-size:11px;margin-top:4px;">Format: <b>all</b> &middot; <b>1-5</b> &middot; <b>1,3,5</b> &middot; <b>1-3,5,7-9</b></div>
+                        <div style="font-size:13px;">Masukkan no dus lalu klik <b>Tampilkan Dus</b>, atau klik <b>Tampilkan semua dus</b>.</div>
                     </div>
 
                     {{-- Tidak ada dus cocok / tersedia --}}
@@ -112,13 +117,13 @@
                         </div>
                     </div>
 
-                    <div class="alert alert-info" id="dus-repack-hint" style="margin-bottom:10px;display:none;">
-                        <i class="fa fa-info-circle"></i>
-                        Qty keluar boleh <b>sebagian</b> dari isi dus. Jika qty keluar lebih kecil dari sisa dus,
-                        sistem otomatis membuat <b>Dus Baru (repacking)</b> sebesar qty yang keluar,
-                        sedangkan sisa qty tetap tersimpan di dus lama.
-                    </div>
                     <div id="dus-result-table" style="display:none;">
+                        <div style="margin-bottom:8px;">
+                            <label style="font-weight:normal;margin:0;cursor:pointer;">
+                                <input type="checkbox" id="isi-semua-sisa" style="margin-right:4px;">
+                                Isi Semua Sisa
+                            </label>
+                        </div>
                         <table class="table table-bordered table-striped">
                             <thead>
                                 <tr>
@@ -136,6 +141,20 @@
                         </div>
                     </div>
                 </div>
+                @else
+                {{-- Stok tanpa dus: pengeluaran berbasis qty --}}
+                <div class="alert alert-info">
+                    <i class="fa fa-info-circle"></i>
+                    Stok ini <b>tidak memiliki dus</b> (input manual). Pengeluaran dilakukan berdasarkan qty.
+                </div>
+                <div class="form-group">
+                    <label for="keluar_tanpa_dus_qty">Qty Keluar <span class="text-danger">*</span></label>
+                    <input type="number" id="keluar_tanpa_dus_qty" class="form-control"
+                           min="0.001" step="0.001" max="{{ (float) $stock->qty_available }}"
+                           placeholder="Contoh: 10">
+                    <span style="font-size:11px;color:#888;">Maks: {{ fmt_qty($stock->qty_available) }} pcs</span>
+                </div>
+                @endif
 
                 {{-- Surat Jalan & Referensi --}}
                 <div class="form-group">
@@ -162,9 +181,15 @@
                 </div>
 
                 <div class="form-group">
+                    @if($hasBoxes)
                     <button type="button" class="btn btn-danger" id="btn-proses-keluar-dus">
                         <i class="fa fa-sign-out"></i> Proses Pengeluaran
                     </button>
+                    @else
+                    <button type="button" class="btn btn-danger" id="btn-proses-keluar-tanpa-dus">
+                        <i class="fa fa-sign-out"></i> Proses Pengeluaran
+                    </button>
+                    @endif
                     <a href="{{ route('warehouse.gudang-pj.show', $stock) }}" class="btn btn-default">Batal</a>
                 </div>
 
@@ -181,7 +206,7 @@ $(document).ready(function () {
     var stockId = {{ $stock->id }};
 
     function hideDusStates() {
-        $('#dus-loading, #dus-result-empty, #dus-result-noresult, #dus-result-invalid, #dus-repack-hint, #dus-result-table').hide();
+        $('#dus-loading, #dus-result-empty, #dus-result-noresult, #dus-result-invalid, #dus-result-table').hide();
     }
 
     function showInitialState() {
@@ -258,6 +283,7 @@ $(document).ready(function () {
     function renderDusTable(boxes) {
         var $tbody = $('#dus-result-tbody');
         $tbody.empty();
+        $('#isi-semua-sisa').prop('checked', true);
 
         boxes.sort(function (a, b) { return (a.no_dus || 0) - (b.no_dus || 0); });
         $.each(boxes, function (i, box) {
@@ -274,7 +300,6 @@ $(document).ready(function () {
         });
 
         hideDusStates();
-        $('#dus-repack-hint').show();
         $('#dus-result-table').show();
         refreshRepackInfo();
         updateDusTotal();
@@ -305,27 +330,8 @@ $(document).ready(function () {
         $('#dus-total-qty').text(fmtNum(total));
     }
 
-    $('#dus_sj').on('change', function () {
-        var $sel = $('#dus_sj option:selected');
-        var sisa = parseFloat($sel.data('qty-sisa'));
-        if (isNaN(sisa)) {
-            $('#dus_sj_hint').text('');
-            $('#dus_reference').prop('disabled', false);
-            return;
-        }
-        $('#dus_sj_hint').text('Sisa qty untuk produk ini di SJ tersebut: ' + fmtNum(sisa) + ' pcs.');
-        $('#dus_reference').prop('disabled', true).val('');
-    });
-
-    $('#btn-tampilkan-dus').on('click', function () {
-        var $btn = $(this);
-        var input = $('#dus_input').val();
-
-        if (!input.trim()) {
-            showInitialState();
-            return;
-        }
-
+    function loadDus(input) {
+        var $btn = $('#btn-tampilkan-dus');
         var v = validateDusInput(input);
         if (!v.ok) {
             showInvalidState(v.reason);
@@ -369,6 +375,65 @@ $(document).ready(function () {
                 $btn.prop('disabled', false).html('<i class="fa fa-search"></i> Tampilkan Dus');
             }
         });
+    }
+
+    $('#dus_sj').on('change', function () {
+        var $sel = $('#dus_sj option:selected');
+        var sisa = parseFloat($sel.data('qty-sisa'));
+        if (isNaN(sisa)) {
+            $('#dus_sj_hint').text('');
+            $('#dus_reference').prop('disabled', false);
+            return;
+        }
+        $('#dus_sj_hint').text('Sisa qty untuk produk ini di SJ tersebut: ' + fmtNum(sisa) + ' pcs.');
+        $('#dus_reference').prop('disabled', true).val('');
+    });
+
+    var prevDusVals = [];
+
+    $('#dus_input').select2({
+        placeholder: '-- Pilih all / no dus --',
+        allowClear: true,
+        width: '100%'
+    });
+
+    $('#dus_input').on('change', function () {
+        var vals = $(this).val() || [];
+
+        if (vals.indexOf('all') !== -1 && prevDusVals.indexOf('all') === -1) {
+            vals = ['all'];
+        } else if (vals.indexOf('all') !== -1 && vals.length > 1) {
+            vals = vals.filter(function (v) { return v !== 'all'; });
+        }
+
+        if (vals.length !== ($(this).val() || []).length) {
+            $(this).val(vals).trigger('change.select2');
+        }
+        prevDusVals = vals;
+    });
+
+    $('#btn-tampilkan-dus').on('click', function () {
+        var vals = $('#dus_input').val() || [];
+        if (vals.length === 0) {
+            showInitialState();
+            return;
+        }
+        loadDus(vals.indexOf('all') !== -1 ? 'all' : vals.join(','));
+    });
+
+    $('#btn-tampilkan-semua-dus').on('click', function () {
+        $('#dus_input').val(['all']).trigger('change.select2');
+        prevDusVals = ['all'];
+        loadDus('all');
+    });
+
+    $('#isi-semua-sisa').on('change', function () {
+        var checked = $(this).prop('checked');
+        $('.dus-qty-input').each(function () {
+            $(this).val(checked ? $(this).data('max') : 0);
+        });
+        refreshRepackInfo();
+        updateDusTotal();
     });
 
     $(document).on('input', '.dus-qty-input', function () {
@@ -427,6 +492,65 @@ $(document).ready(function () {
             success: function (res) {
                 if (res.success) {
                     window.location.href = '{{ route("warehouse.gudang-pj.show", $stock) }}';
+                } else {
+                    alert(res.message || 'Gagal');
+                    btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Pengeluaran');
+                }
+            },
+            error: function (xhr) {
+                var msg = 'Gagal memproses pengeluaran';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                    msg = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                }
+                alert(msg);
+                btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Pengeluaran');
+            }
+        });
+    });
+
+    $('#btn-proses-keluar-tanpa-dus').on('click', function () {
+        var btn = $(this);
+        var qty = parseFloat($('#keluar_tanpa_dus_qty').val());
+        var max = parseFloat($('#keluar_tanpa_dus_qty').attr('max'));
+
+        if (isNaN(qty) || qty <= 0) {
+            alert('Qty keluar harus lebih dari 0.');
+            return;
+        }
+        if (!isNaN(max) && qty > max) {
+            alert('Qty keluar melebihi stok tersedia (' + fmtNum(max) + ' pcs).');
+            return;
+        }
+
+        var suratJalanId = $('#dus_sj').val() || null;
+        var referenceNo = $('#dus_reference').val().trim();
+
+        if (suratJalanId) {
+            var sisa = parseFloat($('#dus_sj option:selected').data('qty-sisa'));
+            if (!isNaN(sisa) && qty > sisa) {
+                alert('Qty keluar melebihi sisa Surat Jalan terpilih (' + fmtNum(sisa) + ' pcs).');
+                return;
+            }
+            referenceNo = '';
+        }
+
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+
+        $.ajax({
+            url: '{{ route("warehouse.gudang-pj.keluar-tanpa-dus") }}',
+            type: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}',
+                stock_id: stockId,
+                surat_jalan_id: suratJalanId,
+                reference_no: referenceNo,
+                qty: qty
+            },
+            success: function (res) {
+                if (res.success) {
+                    window.location.href = res.redirect || '{{ route("warehouse.gudang-pj.show", $stock) }}';
                 } else {
                     alert(res.message || 'Gagal');
                     btn.prop('disabled', false).html('<i class="fa fa-sign-out"></i> Proses Pengeluaran');

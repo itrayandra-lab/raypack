@@ -1181,12 +1181,18 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     ], function () {
         Route::get('/',                              'index')->name('index');
         Route::get('/create',                        'create')->name('create');
+        Route::get('/api/search-products',           'searchProducts')->name('search-products');
+        Route::post('/api/preview-batch',            'previewBatch')->name('preview-batch');
         Route::post('/',                             'store')->name('store');
         Route::get('/pengeluaran',                   'pengeluaran')->name('pengeluaran');
+        Route::get('/pengeluaran/{movement}/edit',  'editPengeluaran')->name('pengeluaran.edit');
+        Route::put('/pengeluaran/{movement}',       'updatePengeluaran')->name('pengeluaran.update');
+        Route::delete('/pengeluaran/{movement}',    'destroyPengeluaran')->name('pengeluaran.destroy');
         Route::post('/keluar',                       'prosesKeluar')->name('keluar');
         Route::get('/{stock}/boxes-dus',             'getBoxesDus')->name('boxes-dus');
         Route::get('/keluar-dus/{stock}',            'pengeluaranDus')->name('keluar-dus.page');
         Route::post('/keluar-dus',                   'prosesKeluarDus')->name('keluar-dus');
+        Route::post('/keluar-tanpa-dus',             'prosesKeluarTanpaDus')->name('keluar-tanpa-dus');
         Route::get('/receiving',                     'receiving')->name('receiving');
         Route::get('/receiving/{item}',              'receivingDetail')->name('receiving.detail');
         Route::post('/receiving/terima-box/{box}',   'terimaBox')->name('receiving.terima-box');

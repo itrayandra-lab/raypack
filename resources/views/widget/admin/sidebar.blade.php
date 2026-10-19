@@ -746,13 +746,13 @@
                     </a>
                     <ul class="list-unstyled">
                         <li>
-                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Stok') }}" href="{{ route('warehouse.gudang-pj.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Stok
+                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Penerimaan') }}" href="{{ route('warehouse.gudang-pj.receiving') }}">
+                                <i class="mdi mdi-circle-small"></i> Penerimaan
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Penerimaan') }}" href="{{ route('warehouse.gudang-pj.receiving') }}">
-                                <i class="mdi mdi-circle-small"></i> Penerimaan
+                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Stok') }}" href="{{ route('warehouse.gudang-pj.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Stok
                             </a>
                         </li>
                         <li>

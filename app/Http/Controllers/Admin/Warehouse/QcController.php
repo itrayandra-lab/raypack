@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Http\Controllers\Controller;
+use App\Models\Product;
 use App\Models\Stock;
 use App\Models\StockCoa;
 use App\Services\StockService;
@@ -73,9 +74,14 @@ class QcController extends Controller
             }
 
             // Filter custom dari input search atas
-            if ($request->filled('search')) {
-                $search = $request->search;
-                $query->where(function ($q) use ($search) {
+            $search = $request->input('search');
+            if (is_array($search)) {
+                $search = $search['value'] ?? '';
+            }
+            $search = trim((string) $search);
+
+            if ($search !== '') {
+                $query->where(function ($q) use ($search, $isProdukJadi) {
                     $q->where('batch_number', 'like', "%{$search}%")
                       ->orWhere('warehouses_category', 'like', "%{$search}%")
                       ->orWhereHas('ingredientTechnical', function ($iq) use ($search) {
@@ -88,6 +94,20 @@ class QcController extends Controller
                           $sq->where('supplier_name', 'like', "%{$search}%")
                              ->orWhere('prefix', 'like', "%{$search}%");
                       });
+
+                    // Produk jadi: cari langsung dari tabel produk (item_id = m_products.id).
+                    if ($isProdukJadi) {
+                        $q->orWhere(function ($sq) use ($search) {
+                            $sq->where('item_type', 'FinishGoodItem')
+                               ->whereIn('item_id', Product::query()
+                                   ->where(function ($pq) use ($search) {
+                                       $pq->where('name', 'like', "%{$search}%")
+                                          ->orWhere('sku_code', 'like', "%{$search}%")
+                                          ->orWhereHas('brand', fn($bq) => $bq->where('brand_name', 'like', "%{$search}%"));
+                                   })
+                                   ->select('id'));
+                        });
+                    }
                 });
             }
 
@@ -95,6 +115,13 @@ class QcController extends Controller
                 ->addIndexColumn()
                 ->addColumn('item_name', function ($stock) use ($isProdukJadi) {
                     if ($isProdukJadi) {
+                        $product = $stock->item_type === 'FinishGoodItem' ? $stock->item : null;
+
+                        if ($product) {
+                            $brand = optional($product->brand)->brand_name;
+                            return trim(($brand ? $brand . ' ' : '') . $product->name);
+                        }
+
                         return $stock->produk_label;
                     }
                     if ($stock->item_type === 'PackagingType') {
@@ -149,8 +176,15 @@ class QcController extends Controller
                         });
 
                         if ($isProdukJadi) {
-                            $q->orWhereHas('productionItem.production.product', function ($pq) use ($keyword) {
-                                $pq->where('name', 'like', "%{$keyword}%");
+                            $q->orWhere(function ($sq) use ($keyword) {
+                                $sq->where('item_type', 'FinishGoodItem')
+                                   ->whereIn('item_id', Product::query()
+                                       ->where(function ($pq) use ($keyword) {
+                                           $pq->where('name', 'like', "%{$keyword}%")
+                                              ->orWhere('sku_code', 'like', "%{$keyword}%")
+                                              ->orWhereHas('brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"));
+                                       })
+                                       ->select('id'));
                             });
                         }
                     });
@@ -246,11 +280,11 @@ class QcController extends Controller
 
                 // Get original qty and uom from request
                 $qtyOriginal = $request->filled('qty_sampling') ? (float) $request->qty_sampling : $qtyConverted;
-                $uomSymbol = $request->input('uom_sampling', $stock->convertedUom?->symbol ?? 'gr');
+                $uomSymbol = $request->input('uom_sampling', $stock->convertedUom?->symbol ?? $stock->uom?->symbol ?? 'gr');
                 
                 // Find UOM ID by symbol
                 $originalUom = \App\Models\Uom::where('symbol', $uomSymbol)->first();
-                $originalUomId = $originalUom ? $originalUom->id : $stock->converted_uom_id;
+                $originalUomId = $originalUom ? $originalUom->id : ($stock->converted_uom_id ?? $stock->uom_id);
 
                 $this->stockService->processSampling(
                     $stock,
@@ -281,15 +315,20 @@ class QcController extends Controller
             }
 
             // Notify Product Development (PRD) about QC result
-            $itemName = $stock->item_type === 'PackagingType'
-                ? ($stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-')
-                : ($stock->ingredientTechnical?->ingredient_name ?? '-');
+            $itemName = match ($stock->item_type) {
+                'PackagingType' => $stock->packagingType
+                    ? \App\Models\PackagingType::formatDisplayName($stock->packagingType)
+                    : '-',
+                'FinishGoodItem' => optional($stock->item)->name ?? '-',
+                default => $stock->ingredientTechnical?->ingredient_name ?? '-',
+            };
+            $itemTypeLabel = $stock->item_type === 'FinishGoodItem' ? 'Produk Jadi' : 'Bahan Baku';
             $prdDiv = \App\Models\Division::where('code_div', 'PRD')->first();
             if ($prdDiv) {
                 $statusLabel = $request->status;
                 \App\Models\Notification::create([
                     'title'          => 'Hasil QC — ' . $statusLabel,
-                    'message'        => 'Bahan Baku <strong>' . $itemName . '</strong> (batch: ' . $stock->batch_number . ') telah selesai QC dengan status <strong>' . $statusLabel . '</strong>.',
+                    'message'        => $itemTypeLabel . ' <strong>' . $itemName . '</strong> (batch: ' . $stock->batch_number . ') telah selesai QC dengan status <strong>' . $statusLabel . '</strong>.',
                     'type'           => $request->status === 'Release' ? 'success' : ($request->status === 'Tolak' ? 'danger' : 'warning'),
                     'redirect_url'   => null,
                     'from_user_id'   => $userId,
