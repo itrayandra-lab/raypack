@@ -155,3 +155,19 @@
 100. `edit surat jalan` — edit/update surat jalan, tanda tangan internal Gudang/QC, ubah status manual (Tunda/Batalkan/Aktifkan Lagi)
 101. `delete surat jalan` — menghapus surat jalan (tombol Hapus di daftar)
 102. `print surat jalan` — cetak/print PDF surat jalan
+
+## PPIC — SEKUNDER LABEL
+103. `ppic.sekunder-label.view` — akses halaman daftar (/portal/ppic/sekunder-label) & detail batch (/{item}): lihat tabel label dus + tombol Detail
+104. `ppic.sekunder-label.create` — tombol "Tambah Sekunder Label", halaman create (Tampilkan batch, Generate, Simpan Label/save)
+105. `ppic.sekunder-label.edit` — tombol "Edit / Tambah Qty" (daftar & detail) + halaman edit (Generate tambah qty, Simpan Perubahan/update)
+106. `ppic.sekunder-label.delete` — tombol "Hapus" batch di daftar (hapus semua label 1 batch)
+107. `ppic.sekunder-label.print` — tombol "Print Label" (daftar & detail batch) + cetak PDF label
+108. `ppic.sekunder-label.kirim` — tombol "Kirim ke Gudang Produk Jadi" + proses kirim (draft → dikirim)
+109. `ppic.sekunder-label.dus` — akses halaman detail dus hasil scan QR (/portal/ppic/sekunder-label/dus/{uuid}) — pasang juga untuk role QC & Gudang PJ
+
+Catatan tombol di halaman detail dus (`ppic.sekunder-label.dus`):
+- Aksi QC (QC Release / Dikarantina / Ditolak) — memakai permission lama: `qc.process` (no. 37) atau `ppic.produksi.update` (no. 50)
+- Aksi Gudang (Diterima / Keluarkan Stok) — memakai permission lama: `gudang-pj.view` (no. 110)
+
+## GUDANG PRODUK JADI
+110. `gudang-pj.view` — akses modul Gudang Produk Jadi: lihat stok & detail dus GPJ; tombol "Diterima" (status dikirim → diterima) dan form "Keluarkan Stok" (potong stok FG, status → dikeluarkan), termasuk di halaman detail dus hasil scan QR (/portal/ppic/sekunder-label/dus/{uuid})

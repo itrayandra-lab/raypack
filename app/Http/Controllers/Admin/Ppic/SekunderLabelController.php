@@ -10,6 +10,7 @@ use App\Models\Stock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Yajra\DataTables\Facades\DataTables;
 
 /**
  * Halaman ringkas "Sekunder Label" untuk operator sekunder.
@@ -21,43 +22,129 @@ class SekunderLabelController extends Controller
     /**
      * List data label yang sudah dibuat, dikelompokkan per batch produk.
      * Satu baris = satu batch (production item) yang sudah punya label dus.
+     * Non-AJAX: tampilkan view kosong (data di-load via Yajra DataTables).
+     * AJAX: balas respons serverSide DataTables.
      */
     public function index(Request $request)
     {
-        $search = trim((string) $request->get('search', ''));
-
-        $query = ProductionItem::with([
-                'production.product.brand',
-                'production.uom',
-                'sekunderJob',
-            ])
-            ->whereHas('sekunderJob.boxes')
-            ->orderByDesc('id');
-
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('batch_no', 'like', "%{$search}%")
-                  ->orWhereHas('production.product', fn($pq) => $pq->where('name', 'like', "%{$search}%"))
-                  ->orWhereHas('production.product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$search}%"));
-            });
+        if ($request->ajax() || $request->expectsJson() || $request->input('draw')) {
+            return $this->indexData($request);
         }
-
-        $rows = $query->paginate(20)->withQueryString();
-
-        // Hitung ringkasan qty per baris tanpa N+1 berlebih.
-        $itemIds = $rows->pluck('id')->all();
-        $boxAgg = SekunderBox::whereIn('production_item_id', $itemIds)
-            ->selectRaw('production_item_id, COUNT(*) as dus, COALESCE(SUM(qty_dus),0) as qty, SUM(CASE WHEN status_gudang = ? THEN 1 ELSE 0 END) as draft_dus, SUM(CASE WHEN status_gudang = ? THEN qty_dus ELSE 0 END) as draft_qty, SUM(CASE WHEN status_gudang = ? THEN 1 ELSE 0 END) as dikirim_dus', ['draft', 'draft', 'dikirim'])
-            ->groupBy('production_item_id')
-            ->get()
-            ->keyBy('production_item_id');
 
         $page = 'PPIC - Sekunder Label';
         $pageTitle = 'Sekunder Label';
 
-        return view('pages.admin.ppic.sekunder-label.index', compact(
-            'page', 'pageTitle', 'rows', 'boxAgg', 'search'
-        ));
+        return view('pages.admin.ppic.sekunder-label.index', compact('page', 'pageTitle'));
+    }
+
+    /**
+     * Data serverSide untuk Yajra DataTables (halaman index sekunder label).
+     */
+    protected function indexData(Request $request)
+    {
+        $fmtQty = function ($v) {
+            $v = (float) $v;
+            if ($v == (int) $v) {
+                return number_format($v, 0, ',', '.');
+            }
+            return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
+        };
+
+        $query = ProductionItem::with([
+            'production.product.brand',
+            'production.uom',
+            'sekunderJob.boxes' => fn($q) => $q->orderBy('no_dus'),
+        ])
+            ->whereHas('sekunderJob.boxes')
+            ->orderByRaw("(
+                SELECT COUNT(*)
+                FROM t_sekunder_boxes b
+                JOIN t_sekunder j ON j.id = b.sekunder_job_id
+                WHERE j.production_item_id = t_production_items.id
+                  AND b.status_gudang IN ('draft', 'dikirim')
+            ) = 0 ASC")
+            ->orderByDesc('id');
+
+        if ($request->filled('search.value')) {
+            $keyword = $request->input('search.value');
+            $query->where(function ($q) use ($keyword) {
+                $q->where('batch_no', 'like', "%{$keyword}%")
+                    ->orWhereHas('production.product', fn($pq) => $pq->where('name', 'like', "%{$keyword}%"))
+                    ->orWhereHas('production.product.brand', fn($bq) => $bq->where('brand_name', 'like', "%{$keyword}%"));
+            });
+        }
+
+        return DataTables::of($query)
+            ->addIndexColumn()
+            ->addColumn('batch_no', function ($row) {
+                return '<strong>' . e($row->batch_no) . '</strong>';
+            })
+            ->addColumn('produk', function ($row) use ($fmtQty) {
+                $prod = $row->production;
+                $namaProduk = trim(($prod?->product?->brand?->brand_name ?? '') . ' ' . ($prod?->product?->name ?? '-'));
+                $nettoVal = $prod?->netto;
+                $nettoFmt = ($nettoVal === null || $nettoVal === '') ? '' : $fmtQty($nettoVal);
+                return '<div style="line-height:1.6">' .
+                    '<strong>' . e($namaProduk) . ($nettoFmt ? ' ' . $nettoFmt . ' ' . e($prod?->uom?->symbol ?? '') : '') . '</strong>' .
+                    '</div>';
+            })
+            ->addColumn('qty_dikerjakan', function ($row) {
+                return number_format((float) ($row->sekunderJob?->qty_dikerjakan ?? 0), 0, ',', '.') . ' pcs';
+            })
+            ->addColumn('label_dus', function ($row) {
+                $boxes = $row->sekunderJob ? $row->sekunderJob->boxes : collect();
+                $dus = $boxes->count();
+                $qty = (float) $boxes->sum('qty_dus');
+                return '<strong>' . $dus . '</strong> dus / ' . number_format($qty, 0, ',', '.') . ' pcs';
+            })
+            ->addColumn('status_gudang', function ($row) {
+                $boxes = $row->sekunderJob ? $row->sekunderJob->boxes : collect();
+                $total = $boxes->count();
+                $draftDus = $boxes->where('status_gudang', 'draft')->count();
+                $dikirimDus = $boxes->where('status_gudang', 'dikirim')->count();
+                $diterimaDus = $boxes->whereIn('status_gudang', ['diterima', 'dikeluarkan'])->count();
+
+                // Semua dus sudah selesai (tidak ada draft / dikirim): tandai diterima gudang.
+                if ($total > 0 && $draftDus === 0 && $dikirimDus === 0) {
+                    return '<span class="label label-success"><i class="fa fa-check"></i> Diterima Gudang</span>' .
+                        '<div class="text-muted" style="font-size:11px;margin-top:4px;">' . $diterimaDus . ' dus sudah diterima</div>';
+                }
+
+                $html = '<span class="label label-default">' . $draftDus . ' draft</span> ' .
+                    '<span class="label label-primary">' . $dikirimDus . ' dikirim</span>';
+
+                if ($diterimaDus > 0) {
+                    $html .= ' <span class="label label-success">' . $diterimaDus . ' diterima</span>';
+                }
+
+                return $html;
+            })
+            ->addColumn('action', function ($row) {
+                $dus = $row->sekunderJob ? $row->sekunderJob->boxes->count() : 0;
+                $canEdit = auth()->user()->can('ppic.sekunder-label.edit');
+                $canDelete = auth()->user()->can('ppic.sekunder-label.delete');
+                $canPrint = auth()->user()->can('ppic.sekunder-label.print');
+
+                $html = '<div class="btn-group">';
+                $html .= '<button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
+                $html .= '<i class="fa fa-gear"></i> Aksi <span class="caret"></span></button>';
+                $html .= '<ul class="dropdown-menu dropdown-menu-right">';
+                $html .= '<li><a href="' . route('ppic.sekunder-label.show', $row->id) . '"><i class="fa fa-eye"></i> Detail</a></li>';
+                if ($canPrint) {
+                    $html .= '<li><a href="' . route('ppic.sekunder-label.print-label', $row->id) . '" target="_blank"><i class="fa fa-print"></i> Print Label</a></li>';
+                }
+                if ($canEdit) {
+                    $html .= '<li><a href="' . route('ppic.sekunder-label.edit', $row->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
+                }
+                if ($canDelete) {
+                    $html .= '<li class="divider"></li>';
+                    $html .= '<li><a href="#" class="btn-delete-label" data-delete-url="' . route('ppic.sekunder-label.destroy', $row->id) . '" data-batch="' . e($row->batch_no) . '" data-dus="' . $dus . '"><i class="fa fa-trash text-danger"></i> <span class="text-danger">Hapus</span></a></li>';
+                }
+                $html .= '</ul></div>';
+                return $html;
+            })
+            ->rawColumns(['batch_no', 'produk', 'qty_dikerjakan', 'label_dus', 'status_gudang', 'action'])
+            ->make(true);
     }
 
     /**
@@ -66,39 +153,25 @@ class SekunderLabelController extends Controller
     public function create(Request $request)
     {
         $batchNo = trim((string) $request->get('batch_no', ''));
-        $item = null;
-        $sekunder = null;
-        $boxes = collect();
-        $stats = [
-            'labeled_dus' => 0,
-            'labeled_qty' => 0,
-            'terkirim_qty' => 0,
-            'remaining_label' => 0,
-            'sisa_kirim' => 0,
-        ];
-
-        if ($batchNo !== '') {
-            $item = $this->findItem($batchNo);
-            if ($item) {
-                $sekunder = $item->sekunderJob;
-                $boxes = $sekunder ? $sekunder->boxes->sortBy('no_dus')->values() : collect();
-                $stats = $this->buildStats($item, $sekunder, $boxes);
-            }
-        }
 
         $page = 'PPIC - Sekunder Label';
         $pageTitle = 'Buat Label Sekunder';
 
         return view('pages.admin.ppic.sekunder-label.create', compact(
-            'page', 'pageTitle', 'batchNo', 'item', 'sekunder', 'boxes', 'stats'
+            'page', 'pageTitle', 'batchNo'
         ));
     }
 
     /**
      * Detail label per batch: daftar dus + kirim ke GPJ + print.
+     * Non-AJAX: tampilkan view. AJAX (DataTables): balas data tabel Label Dus.
      */
-    public function show($itemId)
+    public function show(Request $request, $itemId)
     {
+        if ($request->ajax() || $request->expectsJson() || $request->input('draw')) {
+            return $this->showData($request, $itemId);
+        }
+
         $item = ProductionItem::with([
             'production.product.brand',
             'production.uom',
@@ -116,6 +189,93 @@ class SekunderLabelController extends Controller
 
         return view('pages.admin.ppic.sekunder-label.show', compact(
             'page', 'pageTitle', 'item', 'sekunder', 'boxes', 'stats'
+        ));
+    }
+
+    /**
+     * Data serverSide Yajra DataTables untuk tabel Label Dus (halaman detail).
+     */
+    protected function showData(Request $request, $itemId)
+    {
+        $item = ProductionItem::with('sekunderJob')->findOrFail($itemId);
+        $sekunder = $item->sekunderJob;
+        abort_if(!$sekunder, 404, 'Belum ada label untuk batch ini.');
+
+        $query = SekunderBox::where('sekunder_job_id', $sekunder->id);
+
+        if ($request->filled('search.value')) {
+            $keyword = $request->input('search.value');
+            $query->where(function ($q) use ($keyword) {
+                $q->where('id_dus', 'like', "%{$keyword}%")
+                    ->orWhere('no_dus', 'like', "%{$keyword}%")
+                    ->orWhere('status_gudang', 'like', "%{$keyword}%");
+            });
+        }
+
+        return DataTables::of($query)
+            ->addColumn('check', function ($row) {
+                $status = e($row->status_gudang);
+                if ($row->status_gudang === 'draft') {
+                    return '<div class="dus-check"><input type="checkbox" class="box-check" value="' . $row->id . '" data-status="' . $status . '"><label></label></div>';
+                }
+                return '<div class="dus-check" title="Sudah dikirim ke Gudang Produk Jadi — tidak bisa dicentang"><input type="checkbox" class="box-check" value="' . $row->id . '" data-status="' . $status . '" disabled><label></label></div>';
+            })
+            ->setRowClass(function ($row) {
+                return $row->status_gudang === 'draft' ? '' : 'row-sent';
+            })
+            ->editColumn('id_dus', function ($row) {
+                return '<strong>' . e($row->id_dus) . '</strong>';
+            })
+            ->editColumn('qty_dus', function ($row) {
+                return number_format((float) $row->qty_dus, 0, ',', '.') . ' pcs';
+            })
+            ->editColumn('status_gudang', function ($row) {
+                if ($row->status_gudang === 'draft') {
+                    return '<span class="label label-default">Draft</span>';
+                }
+                if ($row->status_gudang === 'dikirim') {
+                    return '<span class="label label-primary">Dikirim</span>';
+                }
+                return '<span class="label label-info">' . e($row->status_gudang) . '</span>';
+            })
+            ->rawColumns(['check', 'id_dus', 'qty_dus', 'status_gudang'])
+            ->make(true);
+    }
+
+    /**
+     * Detail dus hasil scan QR (portal): /portal/ppic/sekunder-label/dus/{uuid}.
+     * Isi sama dengan halaman lama scan/detail — info box, stok GPJ, aksi QC & Gudang.
+     */
+    public function showDus($uuid)
+    {
+        $box = SekunderBox::with([
+            'productionItem.production.product.brand',
+            'productionItem.production.uom',
+            'sekunderJob',
+            'creator',
+        ])->where('uuid', $uuid)->firstOrFail();
+
+        $user = auth()->user();
+        $canQc = $user && ($user->can('qc.process') || $user->can('ppic.produksi.update'));
+        $canGudang = $user && $user->can('gudang-pj.view');
+
+        $stocks = Stock::where('item_type', 'FinishGoodItem')
+            ->where('item_id', $box->production_item_id)
+            ->where('warehouses_category', 'Gudang Produk Jadi')
+            ->get(['id', 'batch_number', 'qty_available', 'qty_total', 'status_qc']);
+
+        $batchBoxes = SekunderBox::where('production_item_id', $box->production_item_id)
+            ->get(['id', 'status_gudang']);
+        $batchTotal = $batchBoxes->count();
+        $batchTerkirim = $batchBoxes->where('status_gudang', '!=', 'draft')->count();
+        $batchDraft = $batchBoxes->where('status_gudang', 'draft')->count();
+
+        $page = 'PPIC - Sekunder Label';
+        $pageTitle = 'Detail Dus - ' . ($box->id_dus ?? 'Dus');
+
+        return view('pages.admin.ppic.sekunder-label.dus', compact(
+            'box', 'canQc', 'canGudang', 'stocks', 'page', 'pageTitle',
+            'batchTotal', 'batchTerkirim', 'batchDraft'
         ));
     }
 
@@ -253,6 +413,7 @@ class SekunderLabelController extends Controller
                 'id' => $item->id,
                 'batch_no' => $item->batch_no,
                 'produk' => $this->produkLabel($item),
+            'brand_product' => trim(($item->production?->product?->brand?->brand_name ?? '') . ' ' . ($item->production?->product?->name ?? '-')),
                 'netto' => $item->production?->netto,
                 'netto_formatted' => $nettoFmt,
                 'uom' => $item->production?->uom?->symbol,
@@ -446,10 +607,11 @@ class SekunderLabelController extends Controller
         $selectedQty = (float) $boxes->sum('qty_dus');
         $sampleValue = (int) preg_replace('/[^0-9]/', '', $sekunder->sample_pertinggal ?? '0');
         $maxTotal = (float) $sekunder->qty_dikerjakan - $sampleValue;
-        $alreadySent = (float) Stock::where('item_type', 'FinishGoodItem')
-            ->where('item_id', $item->id)
-            ->where('warehouses_category', 'Gudang Produk Jadi')
-            ->sum('qty_total');
+        // Sisa kirim dihitung dari label dus (bukan stok GPJ) agar penyesuaian
+        // stok manual di gudang tidak mengubah kuota kirim PPIC.
+        $alreadySent = (float) SekunderBox::where('production_item_id', $item->id)
+            ->whereIn('status_gudang', ['dikirim', 'diterima', 'dikeluarkan'])
+            ->sum('qty_dus');
         $remaining = $maxTotal - $alreadySent;
 
         if ($selectedQty > $remaining) {
@@ -471,7 +633,7 @@ class SekunderLabelController extends Controller
      * Hapus seluruh label dus satu batch. Hanya boleh jika semua dus
      * masih Draft (yang sudah dikirim/diterima/dikeluarkan dikunci).
      */
-    public function destroy($itemId)
+    public function destroy(Request $request, $itemId)
     {
         abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
 
@@ -491,9 +653,17 @@ class SekunderLabelController extends Controller
                 return SekunderBox::where('sekunder_job_id', $sekunder->id)->delete();
             });
 
+            if ($request->ajax() || $request->expectsJson()) {
+                return response()->json(['success' => true, 'message' => "Label batch {$item->batch_no} berhasil dihapus ({$deleted} dus)."]);
+            }
+
             return redirect()->route('ppic.sekunder-label.index')
                 ->with('success', "Label batch {$item->batch_no} berhasil dihapus ({$deleted} dus).");
         } catch (\Exception $e) {
+            if ($request->ajax() || $request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+
             return back()->with('error', $e->getMessage());
         }
     }
@@ -541,17 +711,20 @@ class SekunderLabelController extends Controller
     private function buildStats($item, $sekunder, $boxes): array
     {
         $labeledQty = (float) $boxes->sum('qty_dus');
-        $terkirimQty = (float) Stock::where('item_type', 'FinishGoodItem')
-            ->where('item_id', $item->id)
-            ->where('warehouses_category', 'Gudang Produk Jadi')
-            ->sum('qty_total');
+        $terkirimBoxes = $boxes->where('status_gudang', '!=', 'draft');
+        $terkirimDus = $terkirimBoxes->count();
+        $terkirimQty = (float) $terkirimBoxes->sum('qty_dus');
+        $draftBoxes = $boxes->where('status_gudang', 'draft');
         $qtyDikerjakan = (float) ($sekunder?->qty_dikerjakan ?? 0);
         $sampleValue = (int) preg_replace('/[^0-9]/', '', $sekunder?->sample_pertinggal ?? '0');
 
         return [
             'labeled_dus' => $boxes->count(),
             'labeled_qty' => $labeledQty,
+            'terkirim_dus' => $terkirimDus,
             'terkirim_qty' => $terkirimQty,
+            'draft_dus' => $draftBoxes->count(),
+            'draft_qty' => (float) $draftBoxes->sum('qty_dus'),
             'remaining_label' => max(0, $qtyDikerjakan - $labeledQty),
             'sisa_kirim' => max(0, $qtyDikerjakan - $sampleValue - $terkirimQty),
         ];

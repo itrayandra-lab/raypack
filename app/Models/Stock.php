@@ -78,6 +78,11 @@ class Stock extends Model
             return $this->belongsTo(Product::class, 'item_id');
         }
 
+        // Produk jadi: item_id = id produk (m_products).
+        if ($this->item_type === 'FinishGoodItem') {
+            return $this->belongsTo(Product::class, 'item_id');
+        }
+
         if ($this->isProdukJadi()) {
             return $this->belongsTo(ProductionItem::class, 'item_id');
         }
@@ -147,6 +152,9 @@ class Stock extends Model
 
         if ($this->item_type === 'Product') {
             $product = $this->item;
+        } elseif ($this->item_type === 'FinishGoodItem') {
+            // item_id sudah menunjuk ke m_products
+            $product = $this->item;
         } elseif ($this->isProdukJadi()) {
             $product = optional($this->item->production ?? null)->product;
         }
@@ -172,6 +180,10 @@ class Stock extends Model
 
         if ($this->item_type === 'Product') {
             $product = $this->item;
+        } elseif ($this->item_type === 'FinishGoodItem') {
+            // Nama dari produk, netto dari production item via dus
+            $product = $this->item;
+            $production = optional($this->productionItem)->production;
         } elseif ($this->isProdukJadi()) {
             $prodItem = $this->item;
             $production = optional($prodItem)->production;
@@ -219,10 +231,29 @@ class Stock extends Model
         return $this->belongsTo(PackagingType::class, 'item_id');
     }
 
-    // Relasi spesifik untuk produk jadi (item_type = ProductionItem)
+    // Relasi produk jadi via dus sekunder (t_sekunder_boxes.stock_id)
+    public function sekunderBoxes()
+    {
+        return $this->hasMany(SekunderBox::class, 'stock_id');
+    }
+
+    // Production item sumber stok (null untuk stok manual tanpa dus)
     public function productionItem()
     {
-        return $this->belongsTo(ProductionItem::class, 'item_id');
+        return $this->hasOneThrough(
+            ProductionItem::class,
+            SekunderBox::class,
+            'stock_id',
+            'id',
+            'id',
+            'production_item_id'
+        );
+    }
+
+    // Stok berasal dari sekunder (punya dus), bukan input manual
+    public function isFromSekunder(): bool
+    {
+        return $this->sekunderBoxes()->exists();
     }
 
     // Hasil QC sekunder untuk produk jadi (t_qc_finish_goods)

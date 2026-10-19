@@ -1,27 +1,25 @@
 @extends('layouts.admin.app')
 @section('title', 'Stok Gudang Produk Jadi')
+
 @section('content')
-<style>
-    .table-responsive { overflow-x: visible; }
-    .table-responsive .dropdown-menu { position: absolute !important; }
-    .dt-toolbar { margin-bottom: 12px; }
-    #table-search { max-width: 320px; }
-</style>
 <div class="row">
     <div class="col-md-12">
 
         {{-- Filter Card --}}
         <div class="panel panel-default">
-            <div class="panel-heading" style="cursor:pointer;" data-toggle="collapse" data-target="#filter-collapse">
-                <h3 class="panel-title"><i class="fa fa-filter"></i> Filter Pencarian <span class="caret"></span></h3>
+            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="togglePanel(this, '#filter-body')">
+                <h3 class="panel-title" style="margin:0"><i class="fa fa-filter"></i> Filter Pencarian</h3>
+                <button type="button" class="btn btn-sm btn-default toggle-btn" style="padding:1px 8px;font-size:11px;pointer-events:none">
+                    <i class="fa fa-chevron-down"></i> Buka Filter
+                </button>
             </div>
-            <div class="panel-body collapse" id="filter-collapse">
+            <div id="filter-body" class="panel-body" style="display:none">
                 <div class="row">
                     <div class="col-md-3">
                         <div class="form-group">
                             <label>Status QC</label>
                             <select id="filter-status-qc" class="form-control">
-                                <option value="">Semua Status QC</option>
+                                <option value="">Semua Status</option>
                                 @foreach(['Check QC', 'Release', 'Tolak', 'Karantina'] as $s)
                                     <option value="{{ $s }}">{{ $s }}</option>
                                 @endforeach
@@ -43,9 +41,17 @@
                     <div class="col-md-3">
                         <div class="form-group">
                             <label>&nbsp;</label>
-                            <div>
-                                <button type="button" id="btn-filter" class="btn btn-primary"><i class="fa fa-search"></i> Cari</button>
-                                <button type="button" id="btn-reset" class="btn btn-default"><i class="fa fa-times"></i> Reset</button>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <button type="button" id="btn-filter" class="btn btn-primary btn-block">
+                                        <i class="fa fa-search"></i> Cari
+                                    </button>
+                                </div>
+                                <div class="col-md-6">
+                                    <button type="button" id="btn-reset" class="btn btn-default btn-block">
+                                        <i class="fa fa-times"></i> Reset
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -57,6 +63,11 @@
         <div class="panel panel-primary">
             <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
                 <h3 class="panel-title" style="margin:0">Stok Gudang Produk Jadi</h3>
+                <label class="toggle-switch" style="margin:0;">
+                    <input type="checkbox" id="filter-show-habis">
+                    <span class="toggle-track"></span>
+                    <span class="toggle-label">Tampilkan stok habis</span>
+                </label>
             </div>
             <div class="panel-body">
 
@@ -73,35 +84,17 @@
                     </div>
                 @endif
 
-                {{-- Toolbar: button kiri, search kanan --}}
-                <div class="row dt-toolbar">
-                    <div class="col-sm-6">
-                        <a href="{{ route('warehouse.gudang-pj.create') }}" class="btn btn-success btn-sm">
-                            <i class="fa fa-plus"></i> Tambah Produk Jadi
-                        </a>
-                        <a href="{{ route('warehouse.gudang-pj.receiving') }}" class="btn btn-info btn-sm">
-                            <i class="fa fa-inbox"></i> Penerimaan
-                        </a>
-                        <a href="{{ route('warehouse.gudang-pj.pengeluaran') }}" class="btn btn-warning btn-sm">
-                            <i class="fa fa-sign-out"></i> Pengeluaran
-                        </a>
-                    </div>
-                    <div class="col-sm-6">
-                        <div class="input-group pull-right" style="max-width:320px;">
-                            <input type="text" id="table-search" class="form-control input-sm" placeholder="Cari batch / produk...">
-                            <span class="input-group-btn">
-                                <button type="button" id="btn-search" class="btn btn-primary btn-sm"><i class="fa fa-search"></i></button>
-                                <button type="button" id="btn-clear-search" class="btn btn-default btn-sm"><i class="fa fa-times"></i></button>
-                            </span>
-                        </div>
-                    </div>
+                <div style="margin-bottom: 15px;">
+                    <a href="{{ route('warehouse.gudang-pj.create') }}" class="btn btn-success">
+                        <i class="fa fa-plus"></i> Tambah Produk Jadi
+                    </a>
                 </div>
 
                 <div class="table-responsive">
-                    <table id="finishgood-table" class="table table-bordered table-hover table-striped" style="width:100%">
+                    <table id="stock-table" class="table table-bordered table-hover table-striped" style="width:100%">
                         <thead>
                             <tr>
-                                <th width="4%">#</th>
+                                <th width="5%">#</th>
                                 <th>Batch Number</th>
                                 <th>Nama Produk</th>
                                 <th>Tanggal Masuk</th>
@@ -110,7 +103,7 @@
                                 <th>Qty Tersedia</th>
                                 <th>Qty Reserved</th>
                                 <th>Status QC</th>
-                                <th width="8%">Aksi</th>
+                                <th width="15%">Aksi</th>
                             </tr>
                         </thead>
                     </table>
@@ -120,74 +113,124 @@
         </div>
     </div>
 </div>
-
 @endsection
+
+@push('styles')
+<style>
+.toggle-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    font-size: 13px;
+    color: #555;
+    background: #f0f0f0;
+    border: 1px solid #d2d6de;
+    border-radius: 20px;
+    padding: 5px 14px 5px 8px;
+    transition: all .2s;
+}
+.toggle-switch:hover {
+    border-color: #3c8dbc;
+    background: #eef6fc;
+}
+.toggle-switch input { display: none; }
+.toggle-track {
+    width: 36px; height: 20px;
+    background: #ccc;
+    border-radius: 20px;
+    position: relative;
+    transition: background .25s;
+    flex-shrink: 0;
+}
+.toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 16px; height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    transition: transform .25s;
+}
+.toggle-switch input:checked + .toggle-track {
+    background: #00a65a;
+}
+.toggle-switch input:checked + .toggle-track::after {
+    transform: translateX(16px);
+}
+.toggle-switch .toggle-label { font-weight: 500; }
+</style>
+@endpush
 
 @push('scripts')
 <script>
 $(document).ready(function () {
-    $.ajaxSetup({
-        headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') }
-    });
+    // Toggle collapsible panels
+    window.togglePanel = function (header, bodySelector) {
+        var $body = $(bodySelector);
+        var $btn = $(header).find('.toggle-btn');
+        $body.slideToggle();
+        $btn.find('i').toggleClass('fa-chevron-down fa-chevron-up');
+        var txt = $btn.text().trim();
+        $btn.text(txt.indexOf('Buka') === 0 ? 'Tutup Filter' : 'Buka Filter');
+    };
 
-    const table = $('#finishgood-table').DataTable({
+    let filterStatusQc = '';
+    let filterDateFrom = '';
+    let filterDateTo = '';
+    let filterShowHabis = '0';
+
+    const table = $('#stock-table').DataTable({
         processing: true,
         serverSide: true,
-        searching: true,
-        // Hilangkan search bawaan, pakai #table-search di toolbar atas kanan
-        dom: 'rt<"row"<"col-sm-5"i><"col-sm-7"p>>',
         ajax: {
             url: "{{ route('warehouse.gudang-pj.index') }}",
             data: function (d) {
-                d.status_qc = $('#filter-status-qc').val();
-                d.date_from = $('#filter-date-from').val();
-                d.date_to   = $('#filter-date-to').val();
-                // DataTables sudah mengirim d.search.value dari table.search()
+                d.status_qc = filterStatusQc;
+                d.date_from = filterDateFrom;
+                d.date_to   = filterDateTo;
+                d.show_habis = filterShowHabis;
             }
         },
         columns: [
-            { data: 'DT_RowIndex',          orderable: false, searchable: false, className: 'text-center' },
-            { data: 'batch_number_display', name: 'batch_number' },
-            { data: 'produk_label',         orderable: false, searchable: false },
-            { data: 'tanggal_masuk',        name: 'date_in' },
-            { data: 'expiry_display',       name: 'expiry_date' },
-            { data: 'qty_total_display',    orderable: false, searchable: false },
+            { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'batch_number_display', name: 'batch_number', searchable: false },
+            { data: 'produk_display', orderable: false, searchable: false },
+            { data: 'date_in_display', name: 'date_in', searchable: false },
+            { data: 'expiry_date_display', orderable: false, searchable: false },
+            { data: 'qty_total_display', orderable: false, searchable: false },
             { data: 'qty_available_display', orderable: false, searchable: false },
             { data: 'qty_reserved_display', orderable: false, searchable: false },
-            { data: 'status_qc_display',   name: 'status_qc' },
-            { data: 'action',               orderable: false, searchable: false },
+            { data: 'status_qc_display', orderable: false, searchable: false },
+            { data: 'action', orderable: false, searchable: false },
         ],
-        order: [[3, 'desc']],
+        order: [], // Order handled server-side
+        pageLength: 15,
+        lengthMenu: [[10, 15, 25, 50, -1], [10, 15, 25, 50, "Semua"]],
         language: {
-            processing:   "Memproses...",
-            lengthMenu:   "Tampilkan _MENU_ data",
-            zeroRecords:  "Belum ada data stok produk jadi.",
-            info:         "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
-            infoEmpty:    "Menampilkan 0 sampai 0 dari 0 data",
+            processing: "Memproses...",
+            lengthMenu: "Tampilkan _MENU_ data",
+            zeroRecords: "Belum ada data stok produk jadi",
+            info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+            infoEmpty: "Menampilkan 0 sampai 0 dari 0 data",
             infoFiltered: "(disaring dari _MAX_ total data)",
-            search:       "Cari:",
-            paginate: { first: "Pertama", last: "Terakhir", next: "Selanjutnya", previous: "Sebelumnya" }
+            search: "Cari:",
+            paginate: {
+                first: "Pertama",
+                last: "Terakhir",
+                next: "Selanjutnya",
+                previous: "Sebelumnya"
+            }
         }
     });
 
-    // Search toolbar kanan atas -> DataTables global search (debounce 400ms)
-    let searchTimer = null;
-    $('#table-search').on('keyup', function () {
-        clearTimeout(searchTimer);
-        const val = this.value;
-        searchTimer = setTimeout(function () {
-            table.search(val).draw();
-        }, 400);
-    });
-    $('#btn-search').on('click', function () {
-        table.search($('#table-search').val()).draw();
-    });
-    $('#btn-clear-search').on('click', function () {
-        $('#table-search').val('');
-        table.search('').draw();
-    });
-
     $('#btn-filter').on('click', function () {
+        filterStatusQc = $('#filter-status-qc').val();
+        filterDateFrom = $('#filter-date-from').val();
+        filterDateTo   = $('#filter-date-to').val();
         table.ajax.reload();
     });
 
@@ -195,33 +238,18 @@ $(document).ready(function () {
         $('#filter-status-qc').val('');
         $('#filter-date-from').val('');
         $('#filter-date-to').val('');
-        $('#table-search').val('');
-        table.search('').ajax.reload();
+        $('#filter-show-habis').prop('checked', false);
+        filterStatusQc = '';
+        filterDateFrom = '';
+        filterDateTo   = '';
+        filterShowHabis = '0';
+        table.ajax.reload();
     });
 
-    // Hapus via AJAX DELETE (soft delete), lalu reload tanpa reset paging
-    $(document).on('click', '.btn-delete-pj', function (e) {
-        e.preventDefault();
-        const url = $(this).data('url');
-        const batch = $(this).data('batch');
-        if (!confirm('Yakin hapus batch ' + batch + '? Data dihapus sementara (soft delete) dan riwayat tetap tersimpan.')) {
-            return;
-        }
-        $.ajax({
-            url: url,
-            type: 'POST',
-            data: { _method: 'DELETE' },
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-            success: function (res) {
-                alert(res.message || 'Data berhasil dihapus.');
-                table.ajax.reload(null, false);
-            },
-            error: function (xhr) {
-                let msg = 'Gagal menghapus data.';
-                if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
-                alert(msg);
-            }
-        });
+    // Auto-reload saat toggle "Tampilkan stok habis" diubah
+    $('#filter-show-habis').on('change', function () {
+        filterShowHabis = $(this).is(':checked') ? '1' : '0';
+        table.ajax.reload();
     });
 });
 </script>

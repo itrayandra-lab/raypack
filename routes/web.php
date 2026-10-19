@@ -163,7 +163,7 @@ Route::post('/s/stab/{token}/upload', [StabilityShareController::class, 'upload'
 Route::post('/s/stab/{token}/compress', [StabilityShareController::class, 'compress'])->name('public.stability.share.compress')->middleware('throttle:40,1');
 
 # Public Dus Sekunder: scan QR label dus tanpa login (1 URL untuk internal & eksternal).
-# Login → detail + aksi role; tanpa login → halaman verifikasi publik (live dari ERP).
+# Login → redirect ke portal (/portal/ppic/sekunder-label/dus/{uuid}); tanpa login → halaman verifikasi publik (live dari ERP).
 Route::get('/s/dus/{uuid}', [\App\Http\Controllers\Admin\Ppic\ScanController::class, 'showByUuid'])->name('public.dus.show');
 
 # Language Switcher
@@ -1487,18 +1487,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         });
 
         # Sekunder Label (halaman ringkas operator: input batch -> label terisi -> kirim GPJ)
-        Route::prefix('sekunder-label')->name('sekunder-label.')->controller(SekunderLabelController::class)->middleware('permission:ppic.produksi.view')->group(function () {
-            Route::get('/', 'index')->name('index');
-            Route::get('/lookup', 'lookup')->name('lookup');
-            Route::get('/batches', 'batches')->name('batches');
-            Route::get('/create', 'create')->name('create');
-            Route::post('/save', 'save')->name('save')->middleware('permission:ppic.produksi.update');
-            Route::post('/kirim', 'kirim')->name('kirim')->middleware('permission:ppic.produksi.update');
-            Route::get('/{item}/edit', 'edit')->name('edit');
-            Route::put('/{item}', 'update')->name('update')->middleware('permission:ppic.produksi.update');
-            Route::delete('/{item}', 'destroy')->name('destroy')->middleware('permission:ppic.produksi.update');
-            Route::get('/{item}', 'show')->name('show');
-            Route::get('/{item}/print-label', 'print')->name('print-label');
+        # Permission spesifik modul (lihat permission.md no. 103-109); role dipasang manual.
+        Route::prefix('sekunder-label')->name('sekunder-label.')->controller(SekunderLabelController::class)->group(function () {
+            # Detail dus via scan QR (portal) — boleh dipasang juga untuk role QC / Gudang PJ
+            Route::get('/dus/{uuid}', 'showDus')->name('dus')->middleware('permission:ppic.sekunder-label.dus');
+            Route::get('/', 'index')->name('index')->middleware('permission:ppic.sekunder-label.view');
+            Route::get('/lookup', 'lookup')->name('lookup')->middleware('permission:ppic.sekunder-label.view|ppic.sekunder-label.create');
+            Route::get('/batches', 'batches')->name('batches')->middleware('permission:ppic.sekunder-label.view|ppic.sekunder-label.create');
+            Route::get('/create', 'create')->name('create')->middleware('permission:ppic.sekunder-label.create');
+            Route::post('/save', 'save')->name('save')->middleware('permission:ppic.sekunder-label.create|ppic.sekunder-label.edit');
+            Route::post('/kirim', 'kirim')->name('kirim')->middleware('permission:ppic.sekunder-label.kirim');
+            Route::get('/{item}/edit', 'edit')->name('edit')->middleware('permission:ppic.sekunder-label.edit');
+            Route::put('/{item}', 'update')->name('update')->middleware('permission:ppic.sekunder-label.edit');
+            Route::delete('/{item}', 'destroy')->name('destroy')->middleware('permission:ppic.sekunder-label.delete');
+            Route::get('/{item}', 'show')->name('show')->middleware('permission:ppic.sekunder-label.view');
+            Route::get('/{item}/print-label', 'print')->name('print-label')->middleware('permission:ppic.sekunder-label.print');
         });
 
         # QC Sekunder
@@ -1510,7 +1513,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         # Scan QR
         Route::prefix('scan')->name('scan.')->controller(\App\Http\Controllers\Admin\Ppic\ScanController::class)->group(function () {
-            Route::get('/', 'scanPage')->name('page')->middleware('auth');
             Route::get('/{uuid}', 'showByUuid')->name('show');
             Route::post('/{uuid}/qc', 'qcAction')->name('qc')->middleware('auth');
             Route::post('/{uuid}/gudang/terima', 'gudangTerima')->name('gudang.terima')->middleware('auth');

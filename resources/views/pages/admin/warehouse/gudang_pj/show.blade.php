@@ -268,16 +268,66 @@
                 <i class="fa fa-sign-out"></i> Pengeluaran
             </a>
             @endif
-            <form action="{{ route('warehouse.gudang-pj.destroy', $stock) }}" method="POST" style="display:inline;"
-                  onsubmit="return confirm('Yakin hapus batch {{ $stock->batch_number }}? Data hanya dihapus sementara (soft delete).')">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="btn btn-danger">
-                    <i class="fa fa-trash"></i> Hapus
-                </button>
-            </form>
+            <button type="button" class="btn btn-danger" id="btn-delete">
+                <i class="fa fa-trash"></i> Hapus
+            </button>
         </div>
 
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+$(document).ready(function () {
+    $('#btn-delete').on('click', function () {
+        Swal.fire({
+            title: 'Yakin Hapus Stok?',
+            html: 'Batch: <strong>{{ $stock->batch_number }}</strong><br><br>' +
+                  'Semua riwayat movement akan ikut terhapus.<br>' +
+                  '<span class="text-danger">Tindakan ini TIDAK DAPAT DIBATALKAN!</span>',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+
+            $.ajax({
+                url: '{{ route("warehouse.gudang-pj.destroy", $stock) }}',
+                type: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    _method: 'DELETE'
+                },
+                success: function (response) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Terhapus!',
+                        text: response.message || 'Stok berhasil dihapus',
+                        showConfirmButton: false,
+                        timer: 1500
+                    }).then(function () {
+                        window.location.href = '{{ route("warehouse.gudang-pj.index") }}';
+                    });
+                },
+                error: function (xhr) {
+                    var errorMsg = 'Gagal menghapus stok';
+                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                        errorMsg = xhr.responseJSON.message;
+                    }
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal!',
+                        text: errorMsg
+                    });
+                }
+            });
+        });
+    });
+});
+</script>
+@endpush

@@ -4,18 +4,18 @@
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
-            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+            <div class="panel-heading">
                 <h4 class="panel-title" style="margin:0;"><i class="fa fa-edit"></i> Edit Label — Batch {{ $item->batch_no }}</h4>
-                <div>
-                    <a href="{{ route('ppic.sekunder-label.show', $item->id) }}" class="btn btn-sm btn-white"><i class="fa fa-eye"></i> Detail</a>
-                    <a href="{{ route('ppic.sekunder-label.index') }}" class="btn btn-sm btn-white"><i class="fa fa-arrow-left"></i> List</a>
-                </div>
             </div>
             <div class="panel-body">
                 @php
                     $prod = $item->production;
                     $namaProduk = trim(($prod?->product?->brand?->brand_name ?? '') . ' ' . ($prod?->product?->name ?? '-'));
                 @endphp
+                <div class="d-flex justify-content-between" style="margin-bottom:12px;">
+                    <a href="{{ route('ppic.sekunder-label.index') }}" class="btn btn-sm btn-default"><i class="fa fa-arrow-left"></i> List</a>
+                    <a href="{{ route('ppic.sekunder-label.show', $item->id) }}" class="btn btn-sm btn-primary"><i class="fa fa-eye"></i> Detail</a>
+                </div>
                 <table class="table table-bordered" style="margin-bottom:0;">
                     <tr>
                         <th style="width:20%;">Produk</th>

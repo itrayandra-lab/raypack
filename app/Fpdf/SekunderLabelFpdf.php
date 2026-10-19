@@ -138,15 +138,14 @@ class SekunderLabelFpdf extends Fpdf
         $this->SetXY($x0 + $cw, $row7y);
         $this->Cell($cw, $rh, (string)($box->no_dus ?? '-'), 0, 0, 'L');
 
-        // QR Code di col 3, rowspan 2 (rows 6-7), dicetak 22mm agar logo company terbaca jelas.
+        // QR Code di col 3, rowspan 2 (rows 6-7), dicetak 22mm.
         // Isi: 1 URL untuk internal & publik (/s/dus/{uuid}).
         $qrSize = 22;
         $qrX = $x0 + 2 * $cw + ($cw - $qrSize) / 2;
         $qrY = $row6y + ($rh * 2 - $qrSize) / 2;
         $qrUrl = $this->qrDataUrl($box);
 
-        $logoPath = $this->resolveCompanyLogo($box);
-        $qrFile = $this->generateQrTempFile($qrUrl, $logoPath);
+        $qrFile = $this->generateQrTempFile($qrUrl);
         if ($qrFile) {
             $this->Image($qrFile, $qrX, $qrY, $qrSize, $qrSize);
         }
@@ -183,38 +182,9 @@ class SekunderLabelFpdf extends Fpdf
         return implode(' ', $parts) ?: $namaProduk;
     }
 
-    protected function resolveCompanyLogo($box): ?string
+    protected function generateQrTempFile(string $url): ?string
     {
-        try {
-            $pi = $box->productionItem ?? null;
-            $production = $pi?->production ?? null;
-            if (!$production) return null;
-
-            $poItem = $production->poItems->first() ?? null;
-            $supplier = $poItem?->purchaseOrder?->supplier ?? null;
-            if (!$supplier || !$supplier->supplier_code) return null;
-
-            $company = \App\Models\Company::where('code', $supplier->supplier_code)->first();
-            if (!$company || !$company->logo_path) return null;
-
-            $path = storage_path('app/public/' . ltrim(str_replace('storage/', '', $company->logo_path), '/'));
-            return file_exists($path) ? $path : null;
-        } catch (\Exception $e) {
-            return null;
-        }
-    }
-
-    protected function generateQrTempFile(string $url, ?string $logoPath = null): ?string
-    {
-        // Generate lokal (QRGenerateHelper, ECC-H): ~25ms/dus.
-        // Remote qrserver tidak dipakai lagi karena tiap dus butuh 1 request
-        // HTTPS sequential (~2 detik/dus → 20 dus ≈ 40 detik loading).
-        // Isi scan & logo identik dengan versi remote.
-        return qr_generate_temp_file($url, [
-            'size'       => 600,
-            'ecc'        => 'H',
-            'logo_ratio' => 0.30,
-            'logo'       => ($logoPath && file_exists($logoPath)) ? $logoPath : false,
-        ]);
+        // Sama persis seperti QR Surat Jalan (logo default assets/logo.png dari QRGenerateHelper).
+        return qr_generate_temp_file($url, ['size' => 500, 'ecc' => 'M']);
     }
 }
