@@ -859,7 +859,7 @@ $(document).ready(function() {
         });
     });
 
-    const lastDetailDate = '{{ $lastDetailDate }}';
+    const firstDetailDate = '{{ $firstDetailDate }}';
     const devDate = '{{ $header->dev_date ? $header->dev_date->format("Y-m-d") : "" }}';
     const pointTypeDays = {
         '0 minggu': 0, '1 minggu': 0, '2 minggu': 7, '3 minggu': 14, '4 minggu': 21, '5 minggu': 28, '6 minggu': 35, '7 minggu': 42, '8 minggu': 49,
@@ -884,24 +884,24 @@ $(document).ready(function() {
         return Math.floor((new Date(a) - new Date(b)) / 86400000);
     }
 
-    // Auto hitung tanggal observasi berdasarkan tanggal terakhir + point_type (form Tambah)
+    // Auto hitung tanggal observasi dari tanggal minggu awal + point_type (form Tambah)
     $('#add_point_type').on('change', function() {
         var pointType = $(this).val();
         $('#add_actual_date').val('');
-        if (!pointType || !lastDetailDate) return;
+        if (!pointType || !firstDetailDate) return;
 
         var days = pointTypeDays[pointType] || 0;
-        var nextDate = addDays(lastDetailDate, days);
+        var nextDate = addDays(firstDetailDate, days);
         $('#add_actual_date').val(nextDate);
     });
 
     // Auto hitung tanggal observasi saat point_type berubah di form Edit
     $('#edit_point_type').on('change', function() {
         var pointType = $(this).val();
-        if (!pointType || !lastDetailDate) return;
+        if (!pointType || !firstDetailDate) return;
 
         var days = pointTypeDays[pointType] || 0;
-        var nextDate = addDays(lastDetailDate, days);
+        var nextDate = addDays(firstDetailDate, days);
         $('#edit_actual_date').val(nextDate);
     });
 
@@ -1515,7 +1515,7 @@ $(document).ready(function() {
         }
         uploadDetailId = Object.prototype.hasOwnProperty.call(pointTypeWeeksMap, label) ? pointTypeWeeksMap[label] : null;
         $('#upload_point_type_weeks').val(uploadDetailId);
-        $('#upload_actual_date').val(pointDateMap[label] || addDays(lastDetailDate, pointTypeDays[label] || 0));
+        $('#upload_actual_date').val(pointDateMap[label] || addDays(firstDetailDate, pointTypeDays[label] || 0));
         $('#uploadModalSubtitle').text('(' + label + ')');
         renderExistingFiles(uploadDetailId);
         refreshUploadButton();
