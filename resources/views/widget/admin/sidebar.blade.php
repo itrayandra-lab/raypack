@@ -1065,6 +1065,15 @@
                 </li>
                 @endif
 
+                <!-- Notifikasi -->
+                @can('manage notification events')
+                <li>
+                    <a href="{{ route('notification-events.index') }}" class="waves-effect {{ isActive($page, 'Notifikasi') }}">
+                        <i class="fa fa-bell"></i><span>Notifikasi</span>
+                    </a>
+                </li>
+                @endcan
+
                 <!-- AI ERP -->
                 @can('manage ai prompts')
                 <li>
