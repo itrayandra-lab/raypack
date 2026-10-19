@@ -131,6 +131,7 @@
             placeholder: 'Cari / pilih...',
             allowClear: true,
             width: '100%',
+            dropdownParent: $(document.body),
             ajax: {
                 // Sama persis seperti dropdown Cari / Pilih Produk
                 url: SJRoute.searchItems,
@@ -296,6 +297,8 @@
         var productSelectOptions = {
             placeholder: 'Cari / pilih produk...',
             allowClear: true,
+            width: '100%',
+            dropdownParent: $(document.body),
             ajax: {
                 url: SJRoute.searchItems,
                 dataType: 'json',
@@ -901,5 +904,13 @@
         syncFgColumn();
         syncAddressMode();
         refreshNumber();
+
+        // Tekan Enter di dalam input tabel item tidak boleh submit form
+        $('#items-table').on('keypress', 'input, select', function (e) {
+            if (e.which === 13) {
+                e.preventDefault();
+                return false;
+            }
+        });
     });
 </script>

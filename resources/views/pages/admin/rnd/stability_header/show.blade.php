@@ -96,15 +96,190 @@
                     </table>
                 </div>
 
+                @php $spec = $header->formula ? $header->formula->specification : null; @endphp
+                @if($spec)
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;margin-top:30px;">
                     <h4 class="panel-title" style="margin:0;">
-                        <i class="fa fa-image"></i> Lampiran Gambar
+                        <i class="fa fa-flask"></i> Spesifikasi
                     </h4>
-                    <button type="button" class="btn btn-success btn-sm" id="btnTambahLampiranBaru">
-                        <i class="fa fa-plus"></i> Tambah Lampiran Baru
-                    </button>
                 </div>
-                <div class="well well-sm" style="margin-bottom:0;">
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-bordered table-condensed" style="margin-bottom:15px;">
+                            <thead>
+                                <tr><th colspan="2" style="background:#f8f9fa;">Spesifikasi Fisik</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td width="40%" style="background:#f8f9fa;"><strong>Warna</strong></td>
+                                    <td>{{ $spec->color ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Bentuk</strong></td>
+                                    <td>{{ $spec->form_types ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Bau</strong></td>
+                                    <td>{{ $spec->odor ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Kemasan</strong></td>
+                                    <td>{{ $spec->packagingType ? $spec->packagingType->package_name : '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Homogenitas</strong></td>
+                                    <td>{{ $spec->homogeneity ?: '-' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-bordered table-condensed" style="margin-bottom:15px;">
+                            <thead>
+                                <tr>
+                                    <th>Parameter Uji</th>
+                                    <th width="30%">Standar</th>
+                                    <th width="30%">Hasil</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>pH</strong></td>
+                                    <td>{{ $spec->ph_standard ?: '-' }}</td>
+                                    <td>{{ $spec->ph_result ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Viskositas - Rotor</strong></td>
+                                    <td>{{ $spec->viscosity_standard_rotor ?: '-' }}</td>
+                                    <td>{{ $spec->viscosity_result_rotor ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Viskositas - Revs</strong></td>
+                                    <td>{{ $spec->revs_standard ?: '-' }}</td>
+                                    <td>{{ $spec->revs_result ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Viskositas - Time</strong></td>
+                                    <td>{{ $spec->viscosity_time_standard ?: '-' }}</td>
+                                    <td>{{ $spec->viscosity_time_result ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Viskositas - Angel</strong></td>
+                                    <td>{{ $spec->angle_standard ?: '-' }}</td>
+                                    <td>{{ $spec->angle_result ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Viskositas - Range</strong></td>
+                                    <td>{{ $spec->range_standard ?: '-' }}</td>
+                                    <td>{{ $spec->range_result ?: '-' }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="background:#f8f9fa;"><strong>Berat Jenis</strong></td>
+                                    <td>{{ $spec->density_standard ?: '-' }}</td>
+                                    <td>{{ $spec->density_result ?: '-' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                @if($spec->note)
+                <div class="well well-sm" style="margin-bottom:15px;">
+                    <strong>Catatan Spesifikasi:</strong> {{ $spec->note }}
+                </div>
+                @endif
+                @endif
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; margin-top: 30px;">
+                    <h4 class="panel-title" style="margin:0;">
+                        <i class="fa fa-calendar-check-o"></i> Progress Mingguan
+                        <small class="text-muted">(urutan dari Minggu 1)</small>
+                    </h4>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#addDetailModal">
+                            <i class="fa fa-plus"></i> Tambah Proses
+                        </button>
+                    </div>
+                </div>
+                <div class="well well-sm" style="margin-bottom:15px;">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped table-condensed detail-table" style="margin:0;">
+                            <thead>
+                                <tr>
+                                    <th>Titik Stabtest</th>
+                                    <th>Tanggal</th>
+                                    <th>Warna</th>
+                                    <th>Bau/Bocor (Kemasan)</th>
+                                    <th>Bentuk</th>
+                                    <th>Suhu</th>
+                                    <th>PH/Fungsi (Kemasan)</th>
+                                    <th>Viscositas</th>
+                                    <th>Hasil yang Terlihat</th>
+                                    <th>Homogenitas</th>
+                                    <th>Kesimpulan</th>
+                                    <th>Keterangan</th>
+                                    <th width="8%">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($header->details as $d)
+                                <tr data-id="{{ $d->id }}">
+                                    <td><span class="badge badge-primary">{{ $d->point_type ?: '-' }}</span></td>
+                                    <td>{{ $d->actual_date ? $d->actual_date->translatedFormat('d M Y') : '-' }}</td>
+                                    <td>{{ $d->color ?: '-' }}</td>
+                                    <td>{{ $d->odor ?: '-' }}</td>
+                                    <td>{{ $d->texture ?: '-' }}</td>
+                                    <td>{{ $d->temperature ?: '-' }}</td>
+                                    <td>{{ $d->ph_result ?: '-' }}</td>
+                                    <td>{{ $d->physical_test_result ?: '-' }}</td>
+                                    <td>{{ $d->visual_observation_status ?: '-' }}</td>
+                                    <td>{{ $d->homogeneity ?: '-' }}</td>
+                                    <td>{{ $d->remarks_status ?: '-' }}</td>
+                                    <td>{{ $d->remarks ?: '-' }}</td>
+                                    <td>
+                                        <div style="display:flex;gap:4px;">
+                                            <button type="button" class="btn btn-warning btn-xs btn-edit-detail" title="Edit"
+                                                data-id="{{ $d->id }}">
+                                                <i class="fa fa-pencil"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-danger btn-xs btn-delete-detail" title="Hapus"
+                                                data-id="{{ $d->id }}">
+                                                <i class="fa fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="13" class="text-center">Belum ada data observasi.</td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    </div>
+
+                    <div class="text-muted" style="margin-top:25px;padding-top:12px;border-top:1px solid #e7eaef;font-size:12px;display:flex;justify-content:flex-end;gap:24px;flex-wrap:wrap;">
+                        <div>
+                            <i class="fa fa-user-plus"></i> Dibuat oleh
+                            <strong>{{ $header->creator ? $header->creator->name : '-' }}</strong>
+                            <span>&middot; {{ $header->created_at ? $header->created_at->translatedFormat('d M Y H:i') : '-' }}</span>
+                        </div>
+                        <div>
+                            <i class="fa fa-user-edit"></i> Diubah oleh
+                            <strong>{{ $header->updater ? $header->updater->name : '-' }}</strong>
+                            <span>&middot; {{ $header->updated_at ? $header->updated_at->translatedFormat('d M Y H:i') : '-' }}</span>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;margin-top:30px;">
+                        <h4 class="panel-title" style="margin:0;">
+                            <i class="fa fa-image"></i> Lampiran Gambar
+                        </h4>
+                        <button type="button" class="btn btn-success btn-sm" id="btnTambahLampiranBaru">
+                            <i class="fa fa-plus"></i> Tambah Lampiran Baru
+                        </button>
+                    </div>
+                    <div class="well well-sm" style="margin-bottom:0;">
                         <div class="table-responsive">
                             <table class="table table-bordered table-striped table-condensed" id="lampiranTable" style="margin:0;">
                                 <thead>
@@ -206,88 +381,6 @@
                                     @endforelse
                                 </tbody>
                             </table>
-                        </div>
-                    </div>
-
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; margin-top: 30px;">
-                    <h4 class="panel-title" style="margin:0;">
-                        <i class="fa fa-calendar-check-o"></i> Progress Mingguan
-                        <small class="text-muted">(urutan dari Minggu 1)</small>
-                    </h4>
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#addDetailModal">
-                            <i class="fa fa-plus"></i> Tambah Proses
-                        </button>
-                    </div>
-                </div>
-                <div class="well well-sm" style="margin-bottom:15px;">
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-striped table-condensed detail-table" style="margin:0;">
-                            <thead>
-                                <tr>
-                                    <th>Titik Stabtest</th>
-                                    <th>Tanggal</th>
-                                    <th>Warna</th>
-                                    <th>Bau/Bocor (Kemasan)</th>
-                                    <th>Bentuk</th>
-                                    <th>Suhu</th>
-                                    <th>PH/Fungsi (Kemasan)</th>
-                                    <th>Viscositas</th>
-                                    <th>Hasil yang Terlihat</th>
-                                    <th>Homogenitas</th>
-                                    <th>Kesimpulan</th>
-                                    <th>Keterangan</th>
-                                    <th width="8%">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($header->details as $d)
-                                <tr data-id="{{ $d->id }}">
-                                    <td><span class="badge badge-primary">{{ $d->point_type ?: '-' }}</span></td>
-                                    <td>{{ $d->actual_date ? $d->actual_date->translatedFormat('d M Y') : '-' }}</td>
-                                    <td>{{ $d->color ?: '-' }}</td>
-                                    <td>{{ $d->odor ?: '-' }}</td>
-                                    <td>{{ $d->texture ?: '-' }}</td>
-                                    <td>{{ $d->temperature ?: '-' }}</td>
-                                    <td>{{ $d->ph_result ?: '-' }}</td>
-                                    <td>{{ $d->physical_test_result ?: '-' }}</td>
-                                    <td>{{ $d->visual_observation_status ?: '-' }}</td>
-                                    <td>{{ $d->homogeneity ?: '-' }}</td>
-                                    <td>{{ $d->remarks_status ?: '-' }}</td>
-                                    <td>{{ $d->remarks ?: '-' }}</td>
-                                    <td>
-                                        <div style="display:flex;gap:4px;">
-                                            <button type="button" class="btn btn-warning btn-xs btn-edit-detail" title="Edit"
-                                                data-id="{{ $d->id }}">
-                                                <i class="fa fa-pencil"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-danger btn-xs btn-delete-detail" title="Hapus"
-                                                data-id="{{ $d->id }}">
-                                                <i class="fa fa-trash"></i>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                @empty
-                                <tr>
-                                    <td colspan="13" class="text-center">Belum ada data observasi.</td>
-                                </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                    </div>
-
-                    <div class="text-muted" style="margin-top:25px;padding-top:12px;border-top:1px solid #e7eaef;font-size:12px;display:flex;justify-content:flex-end;gap:24px;flex-wrap:wrap;">
-                        <div>
-                            <i class="fa fa-user-plus"></i> Dibuat oleh
-                            <strong>{{ $header->creator ? $header->creator->name : '-' }}</strong>
-                            <span>&middot; {{ $header->created_at ? $header->created_at->translatedFormat('d M Y H:i') : '-' }}</span>
-                        </div>
-                        <div>
-                            <i class="fa fa-user-edit"></i> Diubah oleh
-                            <strong>{{ $header->updater ? $header->updater->name : '-' }}</strong>
-                            <span>&middot; {{ $header->updated_at ? $header->updated_at->translatedFormat('d M Y H:i') : '-' }}</span>
                         </div>
                     </div>
                    
@@ -766,7 +859,7 @@ $(document).ready(function() {
         });
     });
 
-    const lastDetailDate = '{{ $lastDetailDate }}';
+    const firstDetailDate = '{{ $firstDetailDate }}';
     const devDate = '{{ $header->dev_date ? $header->dev_date->format("Y-m-d") : "" }}';
     const pointTypeDays = {
         '0 minggu': 0, '1 minggu': 0, '2 minggu': 7, '3 minggu': 14, '4 minggu': 21, '5 minggu': 28, '6 minggu': 35, '7 minggu': 42, '8 minggu': 49,
@@ -791,24 +884,24 @@ $(document).ready(function() {
         return Math.floor((new Date(a) - new Date(b)) / 86400000);
     }
 
-    // Auto hitung tanggal observasi berdasarkan tanggal terakhir + point_type (form Tambah)
+    // Auto hitung tanggal observasi dari tanggal minggu awal + point_type (form Tambah)
     $('#add_point_type').on('change', function() {
         var pointType = $(this).val();
         $('#add_actual_date').val('');
-        if (!pointType || !lastDetailDate) return;
+        if (!pointType || !firstDetailDate) return;
 
         var days = pointTypeDays[pointType] || 0;
-        var nextDate = addDays(lastDetailDate, days);
+        var nextDate = addDays(firstDetailDate, days);
         $('#add_actual_date').val(nextDate);
     });
 
     // Auto hitung tanggal observasi saat point_type berubah di form Edit
     $('#edit_point_type').on('change', function() {
         var pointType = $(this).val();
-        if (!pointType || !lastDetailDate) return;
+        if (!pointType || !firstDetailDate) return;
 
         var days = pointTypeDays[pointType] || 0;
-        var nextDate = addDays(lastDetailDate, days);
+        var nextDate = addDays(firstDetailDate, days);
         $('#edit_actual_date').val(nextDate);
     });
 
@@ -1422,7 +1515,7 @@ $(document).ready(function() {
         }
         uploadDetailId = Object.prototype.hasOwnProperty.call(pointTypeWeeksMap, label) ? pointTypeWeeksMap[label] : null;
         $('#upload_point_type_weeks').val(uploadDetailId);
-        $('#upload_actual_date').val(pointDateMap[label] || addDays(lastDetailDate, pointTypeDays[label] || 0));
+        $('#upload_actual_date').val(pointDateMap[label] || addDays(firstDetailDate, pointTypeDays[label] || 0));
         $('#uploadModalSubtitle').text('(' + label + ')');
         renderExistingFiles(uploadDetailId);
         refreshUploadButton();

@@ -511,11 +511,13 @@ class StabilityHeaderController extends Controller
             ->values();
 
         $lastDetail = $header->details->last();
-        $lastDetailDate = $lastDetail && $lastDetail->actual_date ? $lastDetail->actual_date->format('Y-m-d') : ($header->dev_date ? $header->dev_date->format('Y-m-d') : '');
         $lastDetailTipePoint = $lastDetail ? $lastDetail->point_type : '';
 
+        $firstDetail = $header->details->first();
+        $firstDetailDate = $firstDetail && $firstDetail->actual_date ? $firstDetail->actual_date->format('Y-m-d') : ($header->dev_date ? $header->dev_date->format('Y-m-d') : '');
+
         $page = 'Detail Stability Test - ' . ($header->formula ? $header->formula->formula_no : '#'.$header->id);
-        return view('pages.admin.rnd.stability_header.show', compact('page', 'header', 'lastDetailDate', 'lastDetailTipePoint', 'detailFiles', 'fileWeeks'));
+        return view('pages.admin.rnd.stability_header.show', compact('page', 'header', 'lastDetailTipePoint', 'firstDetailDate', 'detailFiles', 'fileWeeks'));
     }
 
     public function printPdf(Request $request, $id)
@@ -535,7 +537,7 @@ class StabilityHeaderController extends Controller
             )
             ->with([
                 'formula.customer', 'formula.product.brand', 'formula.sampleRequest',
-                'formula.specification', 'request', 'details',
+                'formula.specification.packagingType', 'request', 'details',
                 'signoffs.employee',
             ])
             ->orderBy('np.id')

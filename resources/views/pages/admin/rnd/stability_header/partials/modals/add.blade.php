@@ -11,7 +11,7 @@
                 <input type="hidden" name="stability_id" value="{{ $header->id }}">
                 <div class="modal-body">
                     <div class="well well-sm" style="margin-bottom:15px;">
-                        <small class="text-muted"><i class="fa fa-info-circle"></i> Tanggal observasi dihitung otomatis berdasarkan tanggal data terakhir (<strong>{{ $lastDetailDate ? \Carbon\Carbon::parse($lastDetailDate)->translatedFormat('d M Y') : '-' }}</strong>) + jumlah hari dari titik stabtest yang dipilih.</small>
+                        <small class="text-muted"><i class="fa fa-info-circle"></i> Tanggal observasi dihitung otomatis dari tanggal observasi minggu awal (<strong>{{ $firstDetailDate ? \Carbon\Carbon::parse($firstDetailDate)->translatedFormat('d M Y') : '-' }}</strong>) + selisih hari titik stabtest yang dipilih.</small>
                     </div>
                     <div class="row">
                         <div class="col-md-4">
@@ -118,6 +118,8 @@
                             </div>
                         </div>
                     </div>
+
+                    @include('pages.admin.rnd.stability_header.partials.modals.spec_accordion', ['accId' => 'addSpecAccordion'])
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>

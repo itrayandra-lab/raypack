@@ -7,6 +7,33 @@
     };
 @endphp
 
+@push('styles')
+<style>
+    .sj-items-wrap { position: relative; }
+    .sj-items-wrap .table-responsive { overflow-x: auto; }
+    .sj-items-wrap .table-responsive .dropdown-menu { position: absolute !important; z-index: 1055; }
+    .sj-items-wrap #items-table { width: 100%; min-width: 950px; }
+    .sj-items-wrap #items-table th { white-space: nowrap; }
+    .sj-items-wrap #items-table th:nth-child(1) { width: 35px; }    /* No */
+    .sj-items-wrap #items-table th:nth-child(2) { width: 210px; }   /* Nama Produk lebar */
+    .sj-items-wrap #items-table th.na-th { width: 85px; }           /* No NA */
+    .sj-items-wrap #items-table th.qtypo-th { width: 70px; }         /* Qty PO */
+    .sj-items-wrap #items-table th:nth-child(5) { width: 65px; }    /* Qty */
+    .sj-items-wrap #items-table th:nth-child(6) { width: 65px; }    /* Satuan */
+    .sj-items-wrap #items-table th:nth-child(7) { width: 100px; }   /* No Batch */
+    .sj-items-wrap #items-table th:nth-child(8) { width: 160px; }   /* Keterangan */
+    .sj-items-wrap #items-table th:nth-child(9) { width: 85px; }    /* Aksi */
+    .sj-items-wrap #product_select, .sj-items-wrap .manual-item-select { min-width: 200px; }
+
+    /* Select2 selection tetap lebar kolom, tidak melebar mengikuti teks terpilih */
+    .sj-items-wrap .select2-container { width: 100% !important; max-width: 100% !important; box-sizing: border-box; }
+    .sj-items-wrap .select2-container--default .select2-selection--single { width: 100% !important; max-width: 100% !important; box-sizing: border-box; }
+    .sj-items-wrap .select2-selection { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; }
+    .sj-items-wrap .select2-selection__rendered { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 25px; display: block; box-sizing: border-box; }
+    .sj-items-wrap .select2-dropdown { width: 100% !important; }
+</style>
+@endpush
+
 <div class="panel panel-primary">
     <div class="panel-heading">
         <h3 class="panel-title"><i class="fa fa-cubes"></i> Daftar Barang</h3>
@@ -30,19 +57,20 @@
             </div>
         </div>
 
+        <div class="sj-items-wrap">
         <div class="table-responsive">
-            <table class="table table-bordered table-hover" id="items-table" style="table-layout:fixed; width:100%;">
+            <table class="table table-bordered table-hover" id="items-table" style="width:100%;">
                 <thead>
                     <tr>
-                        <th style="width:40px;">No</th>
+                        <th class="text-center">No</th>
                         <th>Nama Produk</th>
-                        <th class="na-th" style="width:130px;">No. NA</th>
-                        <th class="qtypo-th" style="width:90px;">Qty PO</th>
-                        <th style="width:90px;">Qty</th>
-                        <th style="width:90px;">Satuan</th>
-                        <th style="width:130px;">No Batch</th>
+                        <th class="na-th">No. NA</th>
+                        <th class="qtypo-th">Qty PO</th>
+                        <th>Qty</th>
+                        <th>Satuan</th>
+                        <th>No Batch</th>
                         <th>Keterangan</th>
-                        <th style="width:120px;">Aksi</th>
+                        <th>Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -80,6 +108,7 @@
                     @endif
                 </tbody>
             </table>
+        </div>
         </div>
     </div>
 </div>
