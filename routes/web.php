@@ -80,7 +80,6 @@ use App\Http\Controllers\Admin\RnD\ProductCategoryController;
 use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
 use App\Http\Controllers\Admin\RnD\ExpiredProductController;
 use App\Http\Controllers\Admin\RolePermissionController;
-use App\Http\Controllers\Admin\NotificationEventController;
 use App\Http\Controllers\Admin\TestingNotificationController;
 use App\Http\Controllers\Admin\UploadImageEditor;
 use App\Http\Controllers\Admin\UserController;
@@ -237,15 +236,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::delete('/{role}', 'destroyRole')->name('roles.destroy');
         Route::get('/{role}/ai', 'editAi')->name('roles.ai');
         Route::post('/{role}/ai', 'updateAi')->name('roles.ai.update');
-    });
-
-    # Notification event settings
-    Route::group(['prefix' => 'notification-events', 'controller' => NotificationEventController::class, 'middleware' => ['auth', 'permission:manage notification events']], function () {
-        Route::get('/', 'index')->name('notification-events.index');
-        Route::post('/', 'store')->name('notification-events.store');
-        Route::get('/{notificationEvent}', 'show')->name('notification-events.show');
-        Route::put('/{notificationEvent}', 'update')->name('notification-events.update');
-        Route::delete('/{notificationEvent}', 'destroy')->name('notification-events.destroy');
     });
 
     # Permission management
