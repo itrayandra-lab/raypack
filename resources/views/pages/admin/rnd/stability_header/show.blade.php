@@ -11,25 +11,23 @@
                 </h3>
             </div>
             <div class="panel-body">
-                <div class="panel-action mb-4">
-                    <div style="display:flex;gap:6px;justify-content:space-between;align-items:center;">
-                        <a href="{{ route('stability-headers.index') }}" class="btn btn-default btn-sm">
-                            <i class="fa fa-arrow-left"></i> Kembali ke Daftar
-                        </a>
-                        <div style="display:flex;gap:6px;">
-                            <div class="btn-group">
-                                <button type="button" class="btn btn-danger btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <i class="fa fa-print"></i> Print <span class="caret"></span>
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-right">
-                                    <li><a href="{{ route('stability-headers.print', ['stabilityHeader' => $header->id, 'kop' => 'lca']) }}" target="_blank">KOP Surat LCA</a></li>
-                                    <li><a href="{{ route('stability-headers.print', ['stabilityHeader' => $header->id, 'kop' => 'dia']) }}" target="_blank">KOP Surat DIA</a></li>
-                                </ul>
-                            </div>
-                            <a href="{{ route('stability-headers.edit', $header->id) }}" class="btn btn-warning btn-sm">
-                                <i class="fa fa-pencil"></i> Edit Info
-                            </a>
+                <div class="panel-action" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid #e7eaef;">
+                    <a href="{{ route('stability-headers.index') }}" class="btn btn-default btn-sm">
+                        <i class="fa fa-arrow-left"></i> Kembali ke Daftar
+                    </a>
+                    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-danger btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                <i class="fa fa-print"></i> Print <span class="caret"></span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-right">
+                                <li><a href="{{ route('stability-headers.print', ['stabilityHeader' => $header->id, 'kop' => 'lca']) }}" target="_blank">KOP Surat LCA</a></li>
+                                <li><a href="{{ route('stability-headers.print', ['stabilityHeader' => $header->id, 'kop' => 'dia']) }}" target="_blank">KOP Surat DIA</a></li>
+                            </ul>
                         </div>
+                        <a href="{{ route('stability-headers.edit', $header->id) }}" class="btn btn-warning btn-sm">
+                            <i class="fa fa-pencil"></i> Edit Info
+                        </a>
                     </div>
                 </div>
 
