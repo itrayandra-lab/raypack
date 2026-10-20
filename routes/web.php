@@ -44,6 +44,7 @@ use App\Http\Controllers\Admin\MasterData\BankController;
 use App\Http\Controllers\Admin\MasterData\CompanyController;
 use App\Http\Controllers\Admin\MasterData\DivisionController;
 use App\Http\Controllers\Admin\MasterData\EmployeeController;
+use App\Http\Controllers\Admin\MasterData\EmployeeInventoryController;
 use App\Http\Controllers\Admin\MasterData\PackagingMasterController;
 use App\Http\Controllers\Admin\MasterData\ProductController;
 use App\Http\Controllers\Admin\Messaging\ContextualMessageController;
@@ -56,12 +57,14 @@ use App\Http\Controllers\Admin\Ppic\PpicMaterialCheckController;
 use App\Http\Controllers\Admin\Ppic\PpicPackagingCheckController;
 use App\Http\Controllers\Admin\Ppic\PenimbanganController;
 use App\Http\Controllers\Admin\Ppic\ProduksiController;
+use App\Http\Controllers\Admin\Ppic\RuahanQcController;
 use App\Http\Controllers\Admin\PreDevelopment\PrototypeRequestController;
 use App\Http\Controllers\Admin\PreDevelopment\SampleRequestController as AdminSampleRequestController;
 use App\Http\Controllers\Admin\Purchasing\ProcurementOrderController;
 use App\Http\Controllers\Admin\Purchasing\ProcurementOrderPdfController;
 use App\Http\Controllers\Admin\Purchasing\PurchaseRequestController;
 use App\Http\Controllers\Admin\Registration\FormulationIncinameController;
+use App\Http\Controllers\Admin\Registration\HkiController;
 use App\Http\Controllers\Admin\Registration\TrackingNotificationController;
 use App\Http\Controllers\Admin\Report\SampleRequestReportController;
 use App\Http\Controllers\Admin\RnD\FormulaController;
@@ -95,12 +98,14 @@ use App\Http\Controllers\Admin\Warehouse\ReturBarangKemasanController;
 use App\Http\Controllers\Admin\Warehouse\StockMovementController;
 use App\Http\Controllers\Admin\Warehouse\StokAwalController;
 use App\Http\Controllers\Admin\Ppic\BulkStockController;
+use App\Http\Controllers\Admin\Qc\CoaProdukJadiController;
 use App\Http\Controllers\Admin\Ppic\SekunderController;
 use App\Http\Controllers\Admin\Ppic\SekunderLabelController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Public\EmployeeInventoryController as PublicEmployeeInventoryController;
 use App\Http\Controllers\Public\GuidancePublicController;
 use App\Http\Controllers\Public\InvoiceUploadController;
 use App\Http\Controllers\Public\StabilityShareController;
@@ -174,6 +179,10 @@ Route::prefix('guidance')->name('public.guidance.')->group(function () {
     Route::post('{token}/upload-image',                 [GuidancePublicController::class, 'uploadImage'])->name('upload-image');
     Route::get('{token}/pdf',                           [GuidancePublicController::class, 'printPdf'])->name('pdf');
 });
+
+# Public Employee Inventory (tanpa login)
+Route::get('/inventaris-karyawan', [PublicEmployeeInventoryController::class, 'create'])->name('public.employee-inventory.create');
+Route::post('/inventaris-karyawan', [PublicEmployeeInventoryController::class, 'store'])->name('public.employee-inventory.store')->middleware('throttle:20,1');
 
 # Auth
 Route::group(['prefix' => 'portal', 'controller' => LoginController::class], function () {
@@ -282,6 +291,11 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('employees/template/download', [EmployeeController::class , 'downloadTemplate'])->name('employees.template.download');
     Route::post('employees/import', [EmployeeController::class , 'import'])->name('employees.import');
     Route::get('employees/import/instructions', [EmployeeController::class , 'getImportInstructions'])->name('employees.import.instructions');
+
+    # Employee inventory management
+    Route::get('employee-inventories', [EmployeeInventoryController::class, 'index'])->name('employee-inventories.index')->middleware('permission:view employees');
+    Route::get('employee-inventories/{employeeInventory}', [EmployeeInventoryController::class, 'show'])->name('employee-inventories.show')->middleware('permission:view employees');
+    Route::delete('employee-inventories/{employeeInventory}', [EmployeeInventoryController::class, 'destroy'])->name('employee-inventories.destroy')->middleware('permission:delete employees');
 
     # Product management
     Route::resource('products', ProductController::class)->middleware('permission:view products');
@@ -531,6 +545,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('stability-headers', [StabilityHeaderController::class , 'index'])->name('stability-headers.index')->middleware('permission:view stability');
     Route::get('stability-headers/create', [StabilityHeaderController::class , 'create'])->name('stability-headers.create');
     Route::get('stability-headers/search-employees', [StabilityHeaderController::class , 'searchEmployees'])->name('stability-headers.search-employees');
+    Route::get('stability-headers/template', [StabilityHeaderController::class , 'template'])->name('stability-headers.template')->middleware('permission:view stability');
+    Route::get('stability-headers/export', [StabilityHeaderController::class , 'export'])->name('stability-headers.export')->middleware('permission:view stability');
+    Route::post('stability-headers/import', [StabilityHeaderController::class , 'import'])->name('stability-headers.import')->middleware('permission:create stability');
     Route::get('stability-headers/{stabilityHeader}/print', [StabilityHeaderController::class , 'printPdf'])->name('stability-headers.print')->middleware('permission:view stability');
     Route::get('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'show'])->name('stability-headers.show')->middleware('permission:view stability');
     Route::get('stability-headers/{stabilityHeader}/edit', [StabilityHeaderController::class , 'edit'])->name('stability-headers.edit')->middleware('permission:edit stability');
@@ -918,6 +935,39 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('formulation-inciname/{id}',                 [FormulationIncinameController::class , 'show'])->name('formulation-inciname.show');
             Route::get('formulation-inciname/{id}/print',           [FormulationIncinameController::class , 'print'])->name('formulation-inciname.print');
         });
+
+        # Registrasi HKI
+        Route::get('hki/brands-by-customer', [HkiController::class, 'brandsByCustomer'])
+            ->name('hki.brands-by-customer')
+            ->middleware('permission:create hki');
+
+        Route::get('hki/create', [HkiController::class, 'create'])
+            ->name('hki.create')
+            ->middleware('permission:create hki');
+
+        Route::get('hki', [HkiController::class, 'index'])
+            ->name('hki.index')
+            ->middleware('permission:view hki');
+
+        Route::post('hki', [HkiController::class, 'store'])
+            ->name('hki.store')
+            ->middleware('permission:create hki');
+
+        Route::get('hki/{id}/edit', [HkiController::class, 'edit'])
+            ->name('hki.edit')
+            ->middleware('permission:edit hki');
+
+        Route::put('hki/{id}', [HkiController::class, 'update'])
+            ->name('hki.update')
+            ->middleware('permission:edit hki');
+
+        Route::delete('hki/{id}', [HkiController::class, 'destroy'])
+            ->name('hki.destroy')
+            ->middleware('permission:delete hki');
+
+        Route::get('hki/{id}', [HkiController::class, 'show'])
+            ->name('hki.show')
+            ->middleware('permission:view hki');
     });
 
     # Formulation Verification (RnD)
@@ -1419,6 +1469,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/{item}', 'qcShow')->name('show');
         });
 
+        Route::prefix('ruahan-qc')->name('ruahan-qc.')->controller(RuahanQcController::class)->middleware('permission:ppic.produksi.view')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/api/specification', 'specification')->name('api.specification');
+            Route::get('/export', 'export')->name('export');
+            Route::get('/template', 'template')->name('template')->middleware('permission:ppic.produksi.update');
+            Route::post('/import', 'import')->name('import')->middleware('permission:ppic.produksi.update');
+            Route::get('/create', 'create')->name('create')->middleware('permission:ppic.produksi.update');
+            Route::post('/', 'store')->name('store')->middleware('permission:ppic.produksi.update');
+            Route::get('/{ruahanQc}/edit', 'edit')->name('edit')->middleware('permission:ppic.produksi.update');
+            Route::put('/{ruahanQc}', 'update')->name('update')->middleware('permission:ppic.produksi.update');
+            Route::get('/{ruahanQc}/recheck', 'recheck')->name('recheck')->middleware('permission:ppic.produksi.update');
+            Route::put('/{ruahanQc}/recheck', 'storeRecheck')->name('recheck-store')->middleware('permission:ppic.produksi.update');
+            Route::get('/{ruahanQc}', 'show')->name('show');
+        });
+
         # Filling
         Route::prefix('filling')->name('filling.')->controller(FillingController::class)->middleware('permission:ppic.produksi.view')->group(function () {
             Route::get('/', 'index')->name('index');
@@ -1527,6 +1592,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Quality Control
     Route::prefix('qc')->name('qc.')->group(function () {
+        Route::prefix('coa-finished-goods')->name('coa-finished-goods.')->controller(CoaProdukJadiController::class)->group(function () {
+            Route::get('/', 'index')->name('index')->middleware('permission:qc.view');
+            Route::get('/create', 'create')->name('create')->middleware('permission:qc.process');
+            Route::post('/', 'store')->name('store')->middleware('permission:qc.process');
+            Route::get('/batch/{item}', 'batchData')->name('batch-data')->middleware('permission:qc.view');
+            Route::get('/{coaProdukJadi}', 'show')->name('show')->middleware('permission:qc.view');
+            Route::get('/{coaProdukJadi}/print', 'print')->name('print')->middleware('permission:qc.view');
+            Route::get('/{coaProdukJadi}/edit', 'edit')->name('edit')->middleware('permission:qc.process');
+            Route::put('/{coaProdukJadi}', 'update')->name('update')->middleware('permission:qc.process');
+        });
+
+        # Redirect URL lama (Indonesia) ke URL baru (Inggris)
+        Route::redirect('coa-produk-jadi', '/portal/qc/coa-finished-goods', 301);
+        Route::redirect('coa-produk-jadi/{any}', '/portal/qc/coa-finished-goods/{any}', 301)->where('any', '.*');
+
         Route::resource('kop-batch-records', KopBatchRecordController::class)
             ->only(['index', 'store', 'update', 'destroy'])
             ->middleware('permission:view kop-batch-record');

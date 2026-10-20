@@ -10,6 +10,8 @@ class MixingQcVisco extends Model
 
     protected $fillable = [
         'mixing_qc_item_id',
+        'mixing_qc_id',
+        'qc_round',
         'rotor',
         'revs',
         'angle',
@@ -19,5 +21,10 @@ class MixingQcVisco extends Model
     public function item()
     {
         return $this->belongsTo(MixingQcItem::class, 'mixing_qc_item_id');
+    }
+
+    public function qc()
+    {
+        return $this->belongsTo(MixingQc::class, 'mixing_qc_id');
     }
 }

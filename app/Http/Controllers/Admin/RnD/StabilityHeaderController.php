@@ -6,14 +6,25 @@ use App\Fpdf\StabilityPrintFpdf;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\Formula;
+use App\Models\SampleRequest;
 use App\Models\StabilityDetail;
 use App\Models\StabilityDetailFile;
 use App\Models\StabilityHeader;
 use App\Models\StabilitySignoff;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Yajra\DataTables\Facades\DataTables;
 
 class StabilityHeaderController extends Controller
@@ -394,7 +405,7 @@ class StabilityHeaderController extends Controller
             'detail_temperature' => 'nullable|string|max:255',
             'detail_visual_observation_status' => 'nullable|string|max:255',
             'detail_homogeneity' => 'nullable|string|max:255',
-            'detail_remarks_status' => 'nullable|string|max:255',
+            'detail_remarks_status' => 'nullable|string',
             'detail_remarks' => 'nullable|string',
             'signoffs' => 'nullable|array',
             'signoffs.*.employee_id' => 'nullable|integer|exists:m_employee,id',
@@ -665,6 +676,898 @@ class StabilityHeaderController extends Controller
             return response()->json([
                 'message' => 'Terjadi kesalahan: ' . $e->getMessage()
             ], 500);
+        }
+    }
+
+    /**
+     * Kolom template/export/import. Sheet memakai nama tabel,
+     * relasi antar sheet memakai No Stabtest (data_no), bukan id.
+     */
+    const IMPORT_HEADER_COLUMNS = [
+        'No Stabtest', 'Formula No', 'No Request', 'Dev Date',
+        'Day', 'Overall Status', 'Final Conclusion', 'RND Note', 'Completion Date',
+    ];
+
+    const IMPORT_DETAIL_COLUMNS = [
+        'No Stabtest', 'Actual Date', 'Point Type', 'Week', 'Color', 'Odor',
+        'Texture', 'pH Result', 'Physical Test Result', 'Temperature',
+        'Visual Observation Status', 'Homogeneity', 'Remarks Status', 'Remarks',
+    ];
+
+    const IMPORT_SIGNOFF_COLUMNS = [
+        'No Stabtest', 'Role', 'Title', 'Employee Name', 'Sign Status', 'Signed At', 'Note',
+    ];
+
+    const IMPORT_FILE_COLUMNS = [
+        'No Stabtest', 'Point Type', 'Actual Date', 'Week', 'File Path', 'File Name',
+        'Mime Type', 'Size', 'Order', 'Uploaded Name', 'Print Visible', 'Share Token',
+    ];
+
+    const SIGNOFF_ROLE_ALIASES = [
+        'prepared' => 'prepared',
+        'disusun' => 'prepared',
+        'reviewed' => 'reviewed',
+        'diperiksa' => 'reviewed',
+        'acknowledged' => 'acknowledged',
+        'diketahui' => 'acknowledged',
+    ];
+
+    public function template()
+    {
+        abort_unless(auth()->user()->can('view stability'), 403);
+
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->removeSheetByIndex(0);
+
+        $headerSheet = $spreadsheet->createSheet();
+        $headerSheet->setTitle('t_stability_headers');
+        $headerSheet->fromArray([self::IMPORT_HEADER_COLUMNS], null, 'A1');
+        $headerSheet->fromArray([
+            ['LCA24-9001', '', '', '2024-05-09', 'Kamis', 'Proses', '', '', ''],
+            ['LCA24-9002', '', '', '2024-06-01', 'Sabtu', 'Stabil', 'Produk stabil pada seluruh titik.', '', '2024-12-01'],
+        ], null, 'A2');
+        $this->styleImportSheet($headerSheet, count(self::IMPORT_HEADER_COLUMNS));
+        $this->applyDropdown($headerSheet, 'E', ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']);
+        $this->applyDropdown($headerSheet, 'F', array_keys(self::OVERALL_STATUSES));
+
+        $detailSheet = $spreadsheet->createSheet();
+        $detailSheet->setTitle('t_stability_details');
+        $detailSheet->fromArray([self::IMPORT_DETAIL_COLUMNS], null, 'A1');
+        $detailSheet->fromArray([
+            ['LCA24-9001', '2024-05-09', '1 minggu', 1, 'pink', 'khas', 'krim', '', '', 'Suhu Ruangan', 'Stabil', 'homogen', '', ''],
+            ['LCA24-9001', '2024-05-16', '2 minggu', 2, 'pink', 'khas', 'krim', '', '', 'Suhu Ruangan', 'Stabil', 'homogen', '', ''],
+        ], null, 'A2');
+        $this->styleImportSheet($detailSheet, count(self::IMPORT_DETAIL_COLUMNS));
+
+        $signoffSheet = $spreadsheet->createSheet();
+        $signoffSheet->setTitle('t_stability_signoffs');
+        $signoffSheet->fromArray([self::IMPORT_SIGNOFF_COLUMNS], null, 'A1');
+        $signoffSheet->fromArray([
+            ['LCA24-9001', 'prepared', 'Analis RnD Stabilitas', '', 'pending', '', ''],
+            ['LCA24-9001', 'reviewed', 'Head RnD', '', 'pending', '', ''],
+            ['LCA24-9001', 'acknowledged', 'Penanggung Jawab Teknis', '', 'pending', '', ''],
+        ], null, 'A2');
+        $this->styleImportSheet($signoffSheet, count(self::IMPORT_SIGNOFF_COLUMNS));
+        $this->applyDropdown($signoffSheet, 'B', ['prepared', 'reviewed', 'acknowledged']);
+        $this->applyDropdown($signoffSheet, 'E', ['pending', 'approved', 'rejected']);
+
+        $fileSheet = $spreadsheet->createSheet();
+        $fileSheet->setTitle('t_stability_detail_files');
+        $fileSheet->fromArray([self::IMPORT_FILE_COLUMNS], null, 'A1');
+        $fileSheet->fromArray([
+            ['LCA24-9001', '1 minggu', '2024-05-09', 1, 'stability/1/week-1/foto-atas.jpg', 'foto-atas.jpg', 'image/jpeg', 245000, 1, 'Budi', 'Ya', ''],
+            ['LCA24-9001', '2 minggu', '2024-05-16', 2, 'stability/1/week-2/hasil-uji.pdf', 'hasil-uji.pdf', 'application/pdf', 512000, 1, 'Budi', 'Tidak', ''],
+        ], null, 'A2');
+        $this->styleImportSheet($fileSheet, count(self::IMPORT_FILE_COLUMNS));
+        $this->applyDropdown($fileSheet, 'K', ['Ya', 'Tidak']);
+
+        $help = $spreadsheet->createSheet();
+        $help->setTitle('Petunjuk');
+        $lines = [
+            ['PETUNJUK IMPORT STABILITY TEST'],
+            [''],
+            ['1. Sheet memakai nama tabel: t_stability_headers, t_stability_details, t_stability_signoffs, t_stability_detail_files. Jangan rename sheet.'],
+            ['2. Relasi antar sheet memakai No Stabtest (kolom data_no), BUKAN id.'],
+            ['3. Sheet t_stability_headers: satu baris = satu No Stabtest. Kolom No Stabtest wajib & unik.'],
+            ['   - Formula No: diisi nomor formula (t_formula.formula_no). Harus sudah ada di master, jika tidak ditemukan baris dilewati.'],
+            ['   - No Request: opsional, diisi nomor request (t_sample_request.no_request). Jika tidak ditemukan baris dilewati.'],
+            ['   - Dev Date / Completion Date: format YYYY-MM-DD (contoh: 2024-05-09). Tanggal Excel juga terbaca.'],
+            ['   - Day: Senin/Selasa/Rabu/Kamis/Jumat/Sabtu/Minggu. Overall Status: ' . implode(', ', array_keys(self::OVERALL_STATUSES)) . '.'],
+            ['   - Jika No Stabtest sudah ada di sistem, datanya akan DIUPDATE (bukan duplikat).'],
+            ['4. Sheet t_stability_details: No Stabtest harus sudah ada di sheet header / di sistem.'],
+            ['   - Point Type contoh: 1 minggu, 2 minggu, 4 minggu, 6 minggu, 8 minggu, 3 bulan, 6 bulan, 9 bulan, 12 bulan, 18 bulan, 24 bulan, 36 bulan.'],
+            ['   - Week boleh kosong (otomatis dari Point Type). Actual Date format YYYY-MM-DD.'],
+            ['   - Baris dengan kombinasi No Stabtest + Point Type + Actual Date + Temperature yang sama akan DIUPDATE.'],
+            ['5. Sheet t_stability_signoffs: Role = prepared / reviewed / acknowledged.'],
+            ['   - Employee Name diisi NAMA karyawan (m_employee.name), bukan id. Jika nama tidak ditemukan, employee dikosongkan tapi nama tersimpan.'],
+            ['   - Sign Status = pending / approved / rejected. Signed At format YYYY-MM-DD atau YYYY-MM-DD HH:MM.'],
+            ['   - Satu No Stabtest + Role hanya satu baris (diupdate jika sudah ada).'],
+            ['6. Sheet t_stability_detail_files: metadata lampiran/foto per titik. No Stabtest harus sudah ada di sheet header / di sistem.'],
+            ['   - File Path = path relatif file di disk public (contoh: stability/1/week-1/foto.jpg). Satu No Stabtest + File Path hanya satu baris (diupdate jika sudah ada).'],
+            ['   - Baris tanpa File Path tapi ada Share Token = baris penampung link share, dicocokkan via Share Token.'],
+            ['   - Print Visible = Ya / Tidak. Size = ukuran bytes (angka). Share Token boleh dikosongkan (otomatis jika bentrok).'],
+            ['   - PENTING: hanya metadata yang ikut import. File fisiknya TIDAK ikut — copy manual folder file lama ke storage/app/public/ dengan path yang sama.'],
+            ['7. Hapus baris contoh sebelum mengisi data sebenarnya. Maksimal 5000 baris per sheet.'],
+        ];
+        $row = 1;
+        foreach ($lines as $line) {
+            $help->setCellValue('A' . $row, $line[0]);
+            if ($row === 1) {
+                $help->getStyle('A' . $row)->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 14],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E7E6E6']],
+                ]);
+            }
+            $row++;
+        }
+        $help->getColumnDimension('A')->setWidth(140);
+
+        $spreadsheet->setActiveSheetIndexByName('t_stability_headers');
+
+        $filename = 'template_import_stabtest_' . date('Y-m-d_H-i-s') . '.xlsx';
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    public function export()
+    {
+        abort_unless(auth()->user()->can('view stability'), 403);
+
+        $headers = StabilityHeader::with(['formula', 'request', 'details' => fn($q) => $q->orderBy('point_type_weeks')->orderBy('actual_date'), 'signoffs.employee'])
+            ->orderBy('data_no')
+            ->get();
+
+        if ($headers->isEmpty()) {
+            return redirect()->route('stability-headers.index')->with('error', 'Tidak ada data untuk diexport.');
+        }
+
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->removeSheetByIndex(0);
+
+        $headerSheet = $spreadsheet->createSheet();
+        $headerSheet->setTitle('t_stability_headers');
+        $headerSheet->fromArray([self::IMPORT_HEADER_COLUMNS], null, 'A1');
+        $r = 2;
+        foreach ($headers as $h) {
+            $headerSheet->fromArray([[
+                $h->data_no,
+                $h->formula ? $h->formula->formula_no : '',
+                $h->request ? $h->request->no_request : '',
+                $h->dev_date ? $h->dev_date->format('Y-m-d') : '',
+                $h->day,
+                $h->overall_status,
+                $h->final_conclusion,
+                $h->rnd_note,
+                $h->completion_date ? $h->completion_date->format('Y-m-d') : '',
+            ]], null, 'A' . $r);
+            $r++;
+        }
+        $this->styleImportSheet($headerSheet, count(self::IMPORT_HEADER_COLUMNS), false);
+
+        $detailSheet = $spreadsheet->createSheet();
+        $detailSheet->setTitle('t_stability_details');
+        $detailSheet->fromArray([self::IMPORT_DETAIL_COLUMNS], null, 'A1');
+        $r = 2;
+        foreach ($headers as $h) {
+            foreach ($h->details as $d) {
+                $detailSheet->fromArray([[
+                    $h->data_no,
+                    $d->actual_date ? $d->actual_date->format('Y-m-d') : '',
+                    $d->point_type,
+                    $d->week,
+                    $d->color,
+                    $d->odor,
+                    $d->texture,
+                    $d->ph_result,
+                    $d->physical_test_result,
+                    $d->temperature,
+                    $d->visual_observation_status,
+                    $d->homogeneity,
+                    $d->remarks_status,
+                    $d->remarks,
+                ]], null, 'A' . $r);
+                $r++;
+            }
+        }
+        $this->styleImportSheet($detailSheet, count(self::IMPORT_DETAIL_COLUMNS), false);
+
+        $signoffSheet = $spreadsheet->createSheet();
+        $signoffSheet->setTitle('t_stability_signoffs');
+        $signoffSheet->fromArray([self::IMPORT_SIGNOFF_COLUMNS], null, 'A1');
+        $r = 2;
+        foreach ($headers as $h) {
+            foreach ($h->signoffs as $s) {
+                $signoffSheet->fromArray([[
+                    $h->data_no,
+                    $s->role,
+                    $s->title,
+                    $s->employee ? $s->employee->name : $s->signed_name,
+                    $s->sign_status,
+                    $s->signed_at ? $s->signed_at->format('Y-m-d H:i') : '',
+                    $s->note,
+                ]], null, 'A' . $r);
+                $r++;
+            }
+        }
+        $this->styleImportSheet($signoffSheet, count(self::IMPORT_SIGNOFF_COLUMNS), false);
+
+        $allFiles = StabilityDetailFile::whereIn('stability_header_id', $headers->pluck('id'))
+            ->orderBy('point_type_weeks')
+            ->orderBy('order')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('stability_header_id');
+
+        $fileSheet = $spreadsheet->createSheet();
+        $fileSheet->setTitle('t_stability_detail_files');
+        $fileSheet->fromArray([self::IMPORT_FILE_COLUMNS], null, 'A1');
+        $r = 2;
+        foreach ($headers as $h) {
+            foreach ($allFiles->get($h->id, collect()) as $f) {
+                $fileSheet->fromArray([[
+                    $h->data_no,
+                    $f->point_type,
+                    $f->actual_date ? $f->actual_date->format('Y-m-d') : '',
+                    $f->week,
+                    $f->file_path,
+                    $f->file_name,
+                    $f->mime_type,
+                    $f->size,
+                    $f->order,
+                    $f->uploaded_name,
+                    $f->print_visible ? 'Ya' : 'Tidak',
+                    $f->share_token,
+                ]], null, 'A' . $r);
+                $r++;
+            }
+        }
+        $this->styleImportSheet($fileSheet, count(self::IMPORT_FILE_COLUMNS), false);
+
+        $spreadsheet->setActiveSheetIndexByName('t_stability_headers');
+
+        $filename = 'stabtest_export_' . date('Ymd_His') . '.xlsx';
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    public function import(Request $request)
+    {
+        abort_unless(auth()->user()->can('create stability'), 403);
+
+        $request->validate(['file' => 'required|file|mimes:xlsx,xls|max:10240']);
+
+        try {
+            $spreadsheet = IOFactory::load($request->file('file')->getRealPath());
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => 'Gagal membaca file: ' . $e->getMessage()], 422);
+        }
+
+        $headerRows = $this->readSheetAssoc($spreadsheet, 't_stability_headers', 0);
+        $detailRows = $this->readSheetAssoc($spreadsheet, 't_stability_details', 1);
+        $signoffRows = $this->readSheetAssoc($spreadsheet, 't_stability_signoffs', 2);
+        $fileRows = $this->readSheetAssoc($spreadsheet, 't_stability_detail_files', 3);
+
+        if ($headerRows === null) {
+            return response()->json(['success' => false, 'message' => 'Sheet t_stability_headers tidak ditemukan. Gunakan file template.'], 422);
+        }
+
+        $createdHeaders = 0;
+        $updatedHeaders = 0;
+        $detailCount = 0;
+        $signoffCount = 0;
+        $fileCount = 0;
+        $skipped = 0;
+        $errors = [];
+        $headerMap = []; // data_no => id
+
+        DB::beginTransaction();
+        try {
+            foreach ($headerRows as $idx => $row) {
+                $rowNo = $idx + 2;
+                if ($this->isEmptyRow($row)) {
+                    continue;
+                }
+
+                $dataNo = trim((string) ($row['no stabtest'] ?? ''));
+                $formulaNo = trim((string) ($row['formula no'] ?? ''));
+                $requestNo = trim((string) ($row['no request'] ?? ''));
+                $devDate = $this->parseImportDate($row['dev date'] ?? null);
+                $day = trim((string) ($row['day'] ?? ''));
+                $overallStatus = trim((string) ($row['overall status'] ?? ''));
+                $completionDate = $this->parseImportDate($row['completion date'] ?? null);
+
+                if ($dataNo === '' && $formulaNo === '' && $overallStatus === '') {
+                    continue;
+                }
+
+                if ($overallStatus === '' || !isset(self::OVERALL_STATUSES[$overallStatus])) {
+                    $skipped++;
+                    $errors[] = "Header baris {$rowNo}: Overall Status '{$overallStatus}' tidak valid.";
+                    continue;
+                }
+
+                if ($day !== '' && !in_array($day, self::DAYS, true)) {
+                    $skipped++;
+                    $errors[] = "Header baris {$rowNo}: Day '{$day}' tidak valid.";
+                    continue;
+                }
+
+                if (($row['dev date'] ?? '') !== '' && $row['dev date'] !== null && $devDate === null) {
+                    $skipped++;
+                    $errors[] = "Header baris {$rowNo}: Dev Date tidak valid.";
+                    continue;
+                }
+
+                if (($row['completion date'] ?? '') !== '' && $row['completion date'] !== null && $completionDate === null) {
+                    $skipped++;
+                    $errors[] = "Header baris {$rowNo}: Completion Date tidak valid.";
+                    continue;
+                }
+
+                $formulaId = null;
+                if ($formulaNo !== '') {
+                    $formulaId = Formula::where('formula_no', $formulaNo)->value('id');
+                    if (!$formulaId) {
+                        $skipped++;
+                        $errors[] = "Header baris {$rowNo} ({$dataNo}): Formula No '{$formulaNo}' tidak ditemukan di master.";
+                        continue;
+                    }
+                }
+
+                $requestId = null;
+                if ($requestNo !== '') {
+                    $requestId = SampleRequest::where('no_request', $requestNo)->value('id');
+                    if (!$requestId) {
+                        $skipped++;
+                        $errors[] = "Header baris {$rowNo} ({$dataNo}): No Request '{$requestNo}' tidak ditemukan di master.";
+                        continue;
+                    }
+                }
+
+                if ($dataNo === '') {
+                    $dataNo = StabilityHeader::generateDataNo();
+                }
+
+                $payload = [
+                    'dev_date' => $devDate,
+                    'day' => $day ?: null,
+                    'overall_status' => $overallStatus,
+                    'final_conclusion' => trim((string) ($row['final conclusion'] ?? '')) ?: null,
+                    'rnd_note' => trim((string) ($row['rnd note'] ?? '')) ?: null,
+                    'completion_date' => $completionDate,
+                    'updated_by' => Auth::id(),
+                ];
+                if ($formulaId) {
+                    $payload['formula_id'] = $formulaId;
+                }
+                if ($requestNo !== '') {
+                    $payload['request_id'] = $requestId;
+                }
+
+                $existing = StabilityHeader::where('data_no', $dataNo)->first();
+                if ($existing) {
+                    if (!isset($payload['formula_id'])) {
+                        unset($payload['formula_id']);
+                    }
+                    $existing->update($payload);
+                    $headerMap[$dataNo] = $existing->id;
+                    $updatedHeaders++;
+                } else {
+                    if (!$formulaId) {
+                        $skipped++;
+                        $errors[] = "Header baris {$rowNo} ({$dataNo}): Formula No wajib diisi untuk data baru.";
+                        continue;
+                    }
+                    $payload['data_no'] = $dataNo;
+                    $payload['formula_id'] = $formulaId;
+                    $payload['request_id'] = $requestId;
+                    $payload['created_by'] = Auth::id();
+                    $header = StabilityHeader::create($payload);
+                    StabilitySignoff::ensureFor($header->id);
+                    $headerMap[$dataNo] = $header->id;
+                    $createdHeaders++;
+                }
+            }
+
+            foreach ($detailRows as $idx => $row) {
+                $rowNo = $idx + 2;
+                if ($this->isEmptyRow($row)) {
+                    continue;
+                }
+
+                $dataNo = trim((string) ($row['no stabtest'] ?? ''));
+                $pointType = trim((string) ($row['point type'] ?? ''));
+
+                if ($dataNo === '' && $pointType === '') {
+                    continue;
+                }
+
+                if ($dataNo === '') {
+                    $skipped++;
+                    $errors[] = "Detail baris {$rowNo}: No Stabtest kosong.";
+                    continue;
+                }
+
+                $headerId = $headerMap[$dataNo] ?? StabilityHeader::where('data_no', $dataNo)->value('id');
+                if (!$headerId) {
+                    $skipped++;
+                    $errors[] = "Detail baris {$rowNo}: No Stabtest '{$dataNo}' tidak ditemukan.";
+                    continue;
+                }
+                $headerMap[$dataNo] = $headerId;
+
+                if ($pointType === '') {
+                    $skipped++;
+                    $errors[] = "Detail baris {$rowNo} ({$dataNo}): Point Type wajib diisi.";
+                    continue;
+                }
+
+                $actualRaw = $row['actual date'] ?? null;
+                $actualDate = $this->parseImportDate($actualRaw);
+                if ($actualRaw !== '' && $actualRaw !== null && $actualDate === null) {
+                    $skipped++;
+                    $errors[] = "Detail baris {$rowNo} ({$dataNo}): Actual Date tidak valid.";
+                    continue;
+                }
+
+                $weeks = StabilityDetail::pointTypeWeeks($pointType);
+                $weekRaw = trim((string) ($row['week'] ?? ''));
+                $week = $weekRaw !== '' && is_numeric($weekRaw) ? (int) $weekRaw : ($weeks ?: null);
+
+                $temperature = trim((string) ($row['temperature'] ?? ''));
+
+                $query = StabilityDetail::where('stability_id', $headerId)->where('point_type', $pointType);
+                if ($actualDate) {
+                    $query->where('actual_date', $actualDate);
+                } else {
+                    $query->whereNull('actual_date');
+                }
+                if ($temperature !== '') {
+                    $query->where('temperature', $temperature);
+                } else {
+                    $query->where(function ($q) {
+                        $q->whereNull('temperature')->orWhere('temperature', '');
+                    });
+                }
+
+                $payload = [
+                    'actual_date' => $actualDate,
+                    'point_type' => $pointType,
+                    'point_type_weeks' => $weeks,
+                    'week' => $week,
+                    'color' => trim((string) ($row['color'] ?? '')) ?: null,
+                    'odor' => trim((string) ($row['odor'] ?? '')) ?: null,
+                    'texture' => trim((string) ($row['texture'] ?? '')) ?: null,
+                    'ph_result' => trim((string) ($row['ph result'] ?? '')) ?: null,
+                    'physical_test_result' => trim((string) ($row['physical test result'] ?? '')) ?: null,
+                    'temperature' => $temperature ?: null,
+                    'visual_observation_status' => trim((string) ($row['visual observation status'] ?? '')) ?: null,
+                    'homogeneity' => trim((string) ($row['homogeneity'] ?? '')) ?: null,
+                    'remarks_status' => trim((string) ($row['remarks status'] ?? '')) ?: null,
+                    'remarks' => trim((string) ($row['remarks'] ?? '')) ?: null,
+                    'updated_by' => Auth::id(),
+                ];
+
+                $found = $query->first();
+                if ($found) {
+                    $found->update($payload);
+                } else {
+                    $payload['stability_id'] = $headerId;
+                    $payload['created_by'] = Auth::id();
+                    StabilityDetail::create($payload);
+                }
+                $detailCount++;
+            }
+
+            foreach (StabilityHeader::whereIn('data_no', array_keys($headerMap))->pluck('id', 'data_no') as $dn => $hid) {
+                $headerMap[$dn] = $hid;
+            }
+
+            foreach ($signoffRows as $idx => $row) {
+                $rowNo = $idx + 2;
+                if ($this->isEmptyRow($row)) {
+                    continue;
+                }
+
+                $dataNo = trim((string) ($row['no stabtest'] ?? ''));
+                $roleRaw = strtolower(trim((string) ($row['role'] ?? '')));
+                $role = self::SIGNOFF_ROLE_ALIASES[$roleRaw] ?? null;
+
+                if ($dataNo === '' && $roleRaw === '') {
+                    continue;
+                }
+
+                if ($dataNo === '') {
+                    $skipped++;
+                    $errors[] = "Signoff baris {$rowNo}: No Stabtest kosong.";
+                    continue;
+                }
+
+                if (!$role) {
+                    $skipped++;
+                    $errors[] = "Signoff baris {$rowNo} ({$dataNo}): Role '{$row['role']}' tidak valid (prepared/reviewed/acknowledged).";
+                    continue;
+                }
+
+                $headerId = $headerMap[$dataNo] ?? StabilityHeader::where('data_no', $dataNo)->value('id');
+                if (!$headerId) {
+                    $skipped++;
+                    $errors[] = "Signoff baris {$rowNo}: No Stabtest '{$dataNo}' tidak ditemukan.";
+                    continue;
+                }
+                $headerMap[$dataNo] = $headerId;
+
+                $employeeName = trim((string) ($row['employee name'] ?? ''));
+                $employeeId = null;
+                if ($employeeName !== '') {
+                    $employeeId = Employee::where('name', $employeeName)->value('id')
+                        ?? Employee::where('name', 'like', '%' . $employeeName . '%')->value('id');
+                }
+
+                $signStatus = strtolower(trim((string) ($row['sign status'] ?? 'pending')));
+                if (!in_array($signStatus, ['pending', 'approved', 'rejected'], true)) {
+                    $signStatus = $employeeId ? 'approved' : 'pending';
+                }
+
+                $signedAt = $this->parseImportDateTime($row['signed at'] ?? null);
+
+                $signoff = StabilitySignoff::firstOrNew(['stability_header_id' => $headerId, 'role' => $role]);
+                if (!$signoff->exists || !$signoff->verification_code) {
+                    $signoff->verification_code = (string) Str::uuid();
+                }
+                $signoff->title = trim((string) ($row['title'] ?? '')) ?: (StabilitySignoff::TITLES[$role] ?? $role);
+                $signoff->employee_id = $employeeId;
+                $signoff->signed_name = $employeeId ? Employee::where('id', $employeeId)->value('name') : ($employeeName ?: $signoff->signed_name);
+                $signoff->sign_status = $signStatus;
+                $signoff->signed_at = $signedAt ?? ($employeeId && !$signoff->signed_at ? now() : $signoff->signed_at);
+                if (!$employeeId && $signStatus === 'pending') {
+                    $signoff->signed_at = null;
+                }
+                $signoff->note = trim((string) ($row['note'] ?? '')) ?: $signoff->note;
+                $signoff->order = StabilitySignoff::ROLES[$role] ?? $signoff->order ?? 0;
+                $signoff->save();
+                $signoffCount++;
+            }
+
+            foreach ($fileRows as $idx => $row) {
+                $rowNo = $idx + 2;
+                if ($this->isEmptyRow($row)) {
+                    continue;
+                }
+
+                $dataNo = trim((string) ($row['no stabtest'] ?? ''));
+                $filePath = trim((string) ($row['file path'] ?? ''));
+                $shareToken = trim((string) ($row['share token'] ?? ''));
+
+                if ($dataNo === '' && $filePath === '' && $shareToken === '') {
+                    continue;
+                }
+
+                if ($dataNo === '') {
+                    $skipped++;
+                    $errors[] = "File baris {$rowNo}: No Stabtest kosong.";
+                    continue;
+                }
+
+                if ($filePath === '' && $shareToken === '') {
+                    $skipped++;
+                    $errors[] = "File baris {$rowNo} ({$dataNo}): File Path & Share Token kosong, minimal isi salah satu.";
+                    continue;
+                }
+
+                $headerId = $headerMap[$dataNo] ?? StabilityHeader::where('data_no', $dataNo)->value('id');
+                if (!$headerId) {
+                    $skipped++;
+                    $errors[] = "File baris {$rowNo}: No Stabtest '{$dataNo}' tidak ditemukan.";
+                    continue;
+                }
+                $headerMap[$dataNo] = $headerId;
+
+                $pointType = trim((string) ($row['point type'] ?? ''));
+                $actualRaw = $row['actual date'] ?? null;
+                $actualDate = $this->parseImportDate($actualRaw);
+                if ($actualRaw !== '' && $actualRaw !== null && $actualDate === null) {
+                    $skipped++;
+                    $errors[] = "File baris {$rowNo} ({$dataNo}): Actual Date tidak valid.";
+                    continue;
+                }
+
+                $weeks = $pointType !== '' ? StabilityDetail::pointTypeWeeks($pointType) : null;
+                $weekRaw = trim((string) ($row['week'] ?? ''));
+                $week = $weekRaw !== '' && is_numeric($weekRaw) ? (int) $weekRaw : $weeks;
+
+                $sizeRaw = trim((string) ($row['size'] ?? ''));
+                $size = $sizeRaw !== '' && is_numeric($sizeRaw) ? (int) $sizeRaw : null;
+
+                $orderRaw = trim((string) ($row['order'] ?? ''));
+                $order = $orderRaw !== '' && is_numeric($orderRaw) ? (int) $orderRaw : 0;
+
+                $printVisible = in_array(strtolower(trim((string) ($row['print visible'] ?? ''))), ['ya', 'y', '1', 'true'], true);
+
+                if ($shareToken !== '' && StabilityDetailFile::where('share_token', $shareToken)->where('stability_header_id', '!=', $headerId)->exists()) {
+                    $shareToken = (string) Str::uuid();
+                }
+
+                if ($filePath !== '') {
+                    $found = StabilityDetailFile::where('stability_header_id', $headerId)->where('file_path', $filePath)->first();
+                } else {
+                    $found = StabilityDetailFile::where('stability_header_id', $headerId)->where('share_token', $shareToken)->first();
+                }
+
+                $payload = [
+                    'point_type' => $pointType ?: null,
+                    'actual_date' => $actualDate,
+                    'point_type_weeks' => $weeks,
+                    'week' => $week,
+                    'file_path' => $filePath ?: null,
+                    'file_name' => trim((string) ($row['file name'] ?? '')) ?: null,
+                    'mime_type' => trim((string) ($row['mime type'] ?? '')) ?: null,
+                    'size' => $size,
+                    'order' => $order,
+                    'uploaded_name' => trim((string) ($row['uploaded name'] ?? '')) ?: null,
+                    'print_visible' => $printVisible,
+                ];
+
+                if ($found) {
+                    if ($shareToken !== '') {
+                        $payload['share_token'] = $shareToken;
+                    }
+                    $found->update($payload);
+                } else {
+                    $payload['stability_header_id'] = $headerId;
+                    $payload['share_token'] = $shareToken !== '' ? $shareToken : null;
+                    StabilityDetailFile::create($payload);
+                }
+                $fileCount++;
+            }
+
+            // Sinkron final conclusion dari detail terakhir per header yang diimport
+            foreach (array_unique(array_values($headerMap)) as $hid) {
+                if ($hid && ($h = StabilityHeader::find($hid))) {
+                    $h->syncFinalConclusionFromLatestDetail();
+                }
+            }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json(['success' => false, 'message' => 'Gagal import: ' . $e->getMessage()], 500);
+        }
+
+        $message = "Import selesai: {$createdHeaders} stabtest baru, {$updatedHeaders} diupdate, {$detailCount} detail, {$signoffCount} signoff, {$fileCount} file diproses"
+            . ($skipped > 0 ? ", {$skipped} baris dilewati." : ".");
+        if (!empty($errors)) {
+            $message .= ' ' . implode(' ', array_slice($errors, 0, 10));
+            if (count($errors) > 10) {
+                $message .= ' ... dan ' . (count($errors) - 10) . ' baris lainnya.';
+            }
+        }
+
+        return response()->json([
+            'success' => ($createdHeaders + $updatedHeaders + $detailCount + $signoffCount + $fileCount) > 0,
+            'message' => $message,
+            'created_headers' => $createdHeaders,
+            'updated_headers' => $updatedHeaders,
+            'details' => $detailCount,
+            'signoffs' => $signoffCount,
+            'files' => $fileCount,
+            'skipped' => $skipped,
+            'errors' => array_slice($errors, 0, 50),
+        ]);
+    }
+
+    private function readSheetAssoc(Spreadsheet $spreadsheet, string $name, int $fallbackIndex): ?array
+    {
+        $sheet = null;
+        try {
+            $sheet = $spreadsheet->getSheetByName($name);
+        } catch (\Throwable $e) {
+            $sheet = null;
+        }
+        if (!$sheet && $spreadsheet->getSheetCount() > $fallbackIndex) {
+            $sheet = $spreadsheet->getSheet($fallbackIndex);
+        }
+        if (!$sheet && $name === 't_stability_headers') {
+            return null;
+        }
+        if (!$sheet) {
+            return [];
+        }
+
+        // Baca nilai asli sel. Untuk sel tanggal Excel, nilai numerik (serial date)
+        // lebih aman daripada string hasil format tampilan yang bisa ambigu
+        // (mis. "08/07/2026 00:00:00" bisa terbaca sebagai 7 Agustus).
+        $rows = $sheet->toArray(null, true, false, false);
+        if (count($rows) < 1) {
+            return $name === 't_stability_headers' ? [] : [];
+        }
+
+        $headers = array_map(fn($h) => strtolower(trim((string) $h)), array_shift($rows));
+        if (empty(array_filter($headers)) || !in_array('no stabtest', $headers, true)) {
+            return $name === 't_stability_headers' ? null : [];
+        }
+
+        $result = [];
+        $count = 0;
+        foreach ($rows as $row) {
+            if ($count >= 5000) {
+                break;
+            }
+            $assoc = [];
+            foreach ($headers as $i => $h) {
+                if ($h === '') {
+                    continue;
+                }
+                $assoc[$h] = $row[$i] ?? null;
+            }
+            $result[] = $assoc;
+            $count++;
+        }
+
+        return $result;
+    }
+
+    private function isEmptyRow(array $row): bool
+    {
+        foreach ($row as $v) {
+            if (trim((string) $v) !== '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function parseImportDate($value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value)->format('Y-m-d');
+        }
+        if (is_numeric($value)) {
+            try {
+                return Carbon::instance(ExcelDate::excelToDateTimeObject((float) $value))->format('Y-m-d');
+            } catch (\Throwable $e) {
+                return null;
+            }
+        }
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $formats = [
+            'Y-m-d',
+            'd/m/Y',
+            'd-m-Y',
+            'Y/m/d',
+            'm/d/Y',
+            'd/m/Y H:i:s',
+            'd/m/Y H:i',
+            'Y-m-d H:i:s',
+            'Y-m-d H:i',
+            'Y-m-d\TH:i:s',
+            'd M Y',
+            'd-M-Y',
+        ];
+
+        foreach ($formats as $fmt) {
+            try {
+                $dt = Carbon::createFromFormat($fmt, $value);
+                $errors = Carbon::getLastErrors();
+
+                if ($dt && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
+                    return $dt->format('Y-m-d');
+                }
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        return null;
+    }
+
+    private function parseImportDateTime($value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value)->format('Y-m-d H:i:s');
+        }
+        if (is_numeric($value)) {
+            try {
+                return Carbon::instance(ExcelDate::excelToDateTimeObject((float) $value))->format('Y-m-d H:i:s');
+            } catch (\Throwable $e) {
+                return null;
+            }
+        }
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $formats = [
+            'Y-m-d H:i:s',
+            'Y-m-d H:i',
+            'Y-m-d',
+            'd/m/Y H:i:s',
+            'd/m/Y H:i',
+            'd/m/Y',
+            'd-m-Y H:i:s',
+            'd-m-Y H:i',
+            'd-m-Y',
+            'Y-m-d\TH:i:s',
+            'd M Y H:i:s',
+            'd M Y',
+        ];
+
+        foreach ($formats as $fmt) {
+            try {
+                $dt = Carbon::createFromFormat($fmt, $value);
+                $errors = Carbon::getLastErrors();
+
+                if ($dt && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
+                    return $dt->format('Y-m-d H:i:s');
+                }
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        return null;
+    }
+
+    private function styleImportSheet($sheet, int $colCount, bool $sample = true): void
+    {
+        $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colCount);
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '337AB7']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+        ];
+        $sheet->getStyle('A1:' . $lastCol . '1')->applyFromArray($headerStyle);
+        if ($sample) {
+            $sheet->getStyle('A2:' . $lastCol . '4')->applyFromArray([
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D9EDF7']],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ]);
+        } else {
+            $maxRow = max(2, $sheet->getHighestRow());
+            $sheet->getStyle('A1:' . $lastCol . $maxRow)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        }
+        for ($i = 1; $i <= $colCount; $i++) {
+            $sheet->getColumnDimension(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i))->setAutoSize(true);
+        }
+        $sheet->setAutoFilter('A1:' . $lastCol . '1');
+        $sheet->freezePane('A2');
+    }
+
+    private function applyDropdown($sheet, string $col, array $options, int $maxRow = 5000): void
+    {
+        if (empty($options)) {
+            return;
+        }
+        $validation = $sheet->getCell($col . '2')->getDataValidation();
+        $validation->setType(DataValidation::TYPE_LIST);
+        $validation->setErrorStyle(DataValidation::STYLE_INFORMATION);
+        $validation->setAllowBlank(true);
+        $validation->setShowInputMessage(true);
+        $validation->setShowErrorMessage(true);
+        $validation->setShowDropDown(true);
+        $validation->setFormula1('"' . implode(',', $options) . '"');
+        for ($r = 2; $r <= $maxRow; $r++) {
+            $sheet->getCell($col . $r)->setDataValidation(clone $validation);
         }
     }
 

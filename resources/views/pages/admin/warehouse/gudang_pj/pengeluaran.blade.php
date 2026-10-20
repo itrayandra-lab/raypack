@@ -74,8 +74,13 @@
 
         {{-- Main Card --}}
         <div class="panel panel-primary">
-            <div class="panel-heading">
-                <h3 class="panel-title">Riwayat Pengeluaran Produk Jadi</h3>
+            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 class="panel-title" style="margin:0">Riwayat Pengeluaran Produk Jadi</h3>
+                <div class="panel-options" style="margin:0">
+                    <a href="{{ route('warehouse.gudang-pj.index') }}" class="btn btn-sm btn-default">
+                        <i class="fa fa-arrow-left"></i> Kembali ke Stok
+                    </a>
+                </div>
             </div>
             <div class="panel-body">
 
@@ -94,7 +99,7 @@
 
                 <div class="alert alert-info">
                     <i class="fa fa-info-circle"></i>
-                    Halaman ini menampilkan riwayat semua pengeluaran produk jadi yang telah diproses.
+                    Halaman ini menampilkan riwayat semua pengeluaran produk jadi yang telah diproses (termasuk pengeluaran per dus).
                 </div>
 
                 <div class="table-responsive">
