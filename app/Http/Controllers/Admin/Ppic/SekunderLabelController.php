@@ -222,10 +222,11 @@ class SekunderLabelController extends Controller
         return DataTables::of($query)
             ->addColumn('check', function ($row) {
                 $status = e($row->status_gudang);
-                if ($row->status_gudang === 'draft') {
-                    return '<div class="dus-check"><input type="checkbox" class="box-check" value="' . $row->id . '" data-status="' . $status . '"><label></label></div>';
-                }
-                return '<div class="dus-check" title="Sudah dikirim ke Gudang Produk Jadi — tidak bisa dicentang"><input type="checkbox" class="box-check" value="' . $row->id . '" data-status="' . $status . '" disabled><label></label></div>';
+                $title = $row->status_gudang === 'draft'
+                    ? 'Pilih dus'
+                    : 'Sudah dikirim ke Gudang Produk Jadi — tetap bisa dipilih untuk print';
+
+                return '<div class="dus-check" title="' . $title . '"><input type="checkbox" class="box-check" value="' . $row->id . '" data-status="' . $status . '"><label></label></div>';
             })
             ->setRowClass(function ($row) {
                 return $row->status_gudang === 'draft' ? '' : 'row-sent';

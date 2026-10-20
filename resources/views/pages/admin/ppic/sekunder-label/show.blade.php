@@ -73,7 +73,7 @@
                     @can('ppic.sekunder-label.send')
                     <button type="button" class="btn btn-success" id="btnKirim" disabled><i class="fa fa-archive"></i> Kirim ke Gudang Produk Jadi</button>
                     @endcan
-                    <p class="text-muted" style="margin:6px 0 0;font-size:11px;">Centang dus yang mau di-print / dikirim ke Gudang Produk Jadi. Dus yang sudah dikirim ditandai dan terkunci (tidak bisa dicentang).</p>
+                    <p class="text-muted" style="margin:6px 0 0;font-size:11px;">Centang dus yang mau di-print. Print bisa untuk semua dus (termasuk yang sudah dikirim); Kirim ke Gudang Produk Jadi hanya memproses dus berstatus Draft — dus yang sudah dikirim otomatis diabaikan.</p>
                 </div>
                 <div class="panel panel-default" style="margin-bottom:0;">
                     <div class="panel-body" style="padding:12px 15px;">
@@ -179,22 +179,9 @@
     display: block;
 }
 
-/* Dus yang sudah dikirim: baris ditandai + checkbox terkunci */
+/* Dus yang sudah dikirim: baris ditandai, checkbox tetap bisa dipilih untuk print */
 #label-dus-table tbody tr.row-sent > td {
     background-color: #eef9f4 !important;
-}
-#label-dus-table .dus-check input[type="checkbox"]:disabled,
-#label-dus-table .dus-check input[type="checkbox"]:disabled + label {
-    cursor: not-allowed;
-}
-#label-dus-table .dus-check input[type="checkbox"]:disabled + label::before {
-    background-color: #f2f4f7;
-    border-color: #cfd6dd;
-}
-#label-dus-table .dus-check input[type="checkbox"]:disabled + label::after {
-    content: "\f023";
-    display: block;
-    color: #98a2b3;
 }
 
 /* Badge indikator jumlah ceklis di tombol aksi */
@@ -241,12 +228,12 @@ $(function () {
         },
         rowCallback: function (row, data) {
             if (Object.prototype.hasOwnProperty.call(selected, String(data.id))) {
-                $(row).find('.box-check:not(:disabled)').prop('checked', true);
+                $(row).find('.box-check').prop('checked', true);
             }
         },
         drawCallback: function () {
             var enabled = table.rows({ page: 'current' }).nodes().toArray().map(function (node) {
-                return $(node).find('.box-check:not(:disabled)')[0];
+                return $(node).find('.box-check')[0];
             }).filter(Boolean);
             if (!enabled.length) {
                 $('#checkAll').prop({ checked: false, disabled: true });
@@ -278,7 +265,7 @@ $(function () {
     $('#checkAll').on('change', function () {
         var checked = $(this).prop('checked');
         table.rows({ page: 'current' }).every(function () {
-            var $cb = $(this.node()).find('.box-check:not(:disabled)');
+            var $cb = $(this.node()).find('.box-check');
             if (!$cb.length) return;
             $cb.prop('checked', checked);
             var id = $cb.val();
