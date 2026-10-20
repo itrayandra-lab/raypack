@@ -63,6 +63,7 @@ use App\Http\Controllers\Admin\Purchasing\ProcurementOrderController;
 use App\Http\Controllers\Admin\Purchasing\ProcurementOrderPdfController;
 use App\Http\Controllers\Admin\Purchasing\PurchaseRequestController;
 use App\Http\Controllers\Admin\Registration\FormulationIncinameController;
+use App\Http\Controllers\Admin\Registration\HkiController;
 use App\Http\Controllers\Admin\Registration\TrackingNotificationController;
 use App\Http\Controllers\Admin\Report\SampleRequestReportController;
 use App\Http\Controllers\Admin\RnD\FormulaController;
@@ -939,6 +940,39 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('formulation-inciname/{id}',                 [FormulationIncinameController::class , 'show'])->name('formulation-inciname.show');
             Route::get('formulation-inciname/{id}/print',           [FormulationIncinameController::class , 'print'])->name('formulation-inciname.print');
         });
+
+        # Registrasi HKI
+        Route::get('hki/brands-by-customer', [HkiController::class, 'brandsByCustomer'])
+            ->name('hki.brands-by-customer')
+            ->middleware('permission:create hki');
+
+        Route::get('hki/create', [HkiController::class, 'create'])
+            ->name('hki.create')
+            ->middleware('permission:create hki');
+
+        Route::get('hki', [HkiController::class, 'index'])
+            ->name('hki.index')
+            ->middleware('permission:view hki');
+
+        Route::post('hki', [HkiController::class, 'store'])
+            ->name('hki.store')
+            ->middleware('permission:create hki');
+
+        Route::get('hki/{id}/edit', [HkiController::class, 'edit'])
+            ->name('hki.edit')
+            ->middleware('permission:edit hki');
+
+        Route::put('hki/{id}', [HkiController::class, 'update'])
+            ->name('hki.update')
+            ->middleware('permission:edit hki');
+
+        Route::delete('hki/{id}', [HkiController::class, 'destroy'])
+            ->name('hki.destroy')
+            ->middleware('permission:delete hki');
+
+        Route::get('hki/{id}', [HkiController::class, 'show'])
+            ->name('hki.show')
+            ->middleware('permission:view hki');
     });
 
     # Formulation Verification (RnD)
