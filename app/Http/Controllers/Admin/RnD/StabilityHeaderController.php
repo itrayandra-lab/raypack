@@ -1381,7 +1381,10 @@ class StabilityHeaderController extends Controller
             return [];
         }
 
-        $rows = $sheet->toArray(null, true, true, false);
+        // Baca nilai asli sel. Untuk sel tanggal Excel, nilai numerik (serial date)
+        // lebih aman daripada string hasil format tampilan yang bisa ambigu
+        // (mis. "08/07/2026 00:00:00" bisa terbaca sebagai 7 Agustus).
+        $rows = $sheet->toArray(null, true, false, false);
         if (count($rows) < 1) {
             return $name === 't_stability_headers' ? [] : [];
         }
@@ -1441,21 +1444,36 @@ class StabilityHeaderController extends Controller
         if ($value === '') {
             return null;
         }
-        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'Y/m/d', 'm/d/Y'] as $fmt) {
+
+        $formats = [
+            'Y-m-d',
+            'd/m/Y',
+            'd-m-Y',
+            'Y/m/d',
+            'm/d/Y',
+            'd/m/Y H:i:s',
+            'd/m/Y H:i',
+            'Y-m-d H:i:s',
+            'Y-m-d H:i',
+            'Y-m-d\TH:i:s',
+            'd M Y',
+            'd-M-Y',
+        ];
+
+        foreach ($formats as $fmt) {
             try {
                 $dt = Carbon::createFromFormat($fmt, $value);
-                if ($dt) {
+                $errors = Carbon::getLastErrors();
+
+                if ($dt && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
                     return $dt->format('Y-m-d');
                 }
             } catch (\Throwable $e) {
                 continue;
             }
         }
-        try {
-            return Carbon::parse($value)->format('Y-m-d');
-        } catch (\Throwable $e) {
-            return null;
-        }
+
+        return null;
     }
 
     private function parseImportDateTime($value): ?string
@@ -1477,21 +1495,36 @@ class StabilityHeaderController extends Controller
         if ($value === '') {
             return null;
         }
-        foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'd/m/Y H:i', 'd/m/Y', 'd-m-Y'] as $fmt) {
+
+        $formats = [
+            'Y-m-d H:i:s',
+            'Y-m-d H:i',
+            'Y-m-d',
+            'd/m/Y H:i:s',
+            'd/m/Y H:i',
+            'd/m/Y',
+            'd-m-Y H:i:s',
+            'd-m-Y H:i',
+            'd-m-Y',
+            'Y-m-d\TH:i:s',
+            'd M Y H:i:s',
+            'd M Y',
+        ];
+
+        foreach ($formats as $fmt) {
             try {
                 $dt = Carbon::createFromFormat($fmt, $value);
-                if ($dt) {
+                $errors = Carbon::getLastErrors();
+
+                if ($dt && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
                     return $dt->format('Y-m-d H:i:s');
                 }
             } catch (\Throwable $e) {
                 continue;
             }
         }
-        try {
-            return Carbon::parse($value)->format('Y-m-d H:i:s');
-        } catch (\Throwable $e) {
-            return null;
-        }
+
+        return null;
     }
 
     private function styleImportSheet($sheet, int $colCount, bool $sample = true): void
