@@ -33,11 +33,11 @@
                                 <label>Customer <span class="text-danger">*</span></label>
                                 <select name="customer_id" id="customer_id" class="form-control" required>
                                     <option value="">Pilih Customer</option>
-                                    @foreach($customers as $customer)
-                                    <option value="{{ $customer->id }}" {{ old('customer_id') == $customer->id ? 'selected' : '' }}>
-                                        {{ $customer->nama_customer }}
+                                    @if($selectedCustomer)
+                                    <option value="{{ $selectedCustomer->id }}" selected>
+                                        {{ $selectedCustomer->nama_customer }}
                                     </option>
-                                    @endforeach
+                                    @endif
                                 </select>
                             </div>
                         </div>
@@ -49,11 +49,7 @@
                                 </select>
                                 <small id="brandInfo" class="text-warning" style="display: none;">
                                     <i class="fa fa-exclamation-triangle"></i> Customer ini belum memiliki brand.
-                                    @can('create brands')
-                                    <a href="{{ route('brands.create') }}" target="_blank">Buat Brand</a> terlebih dahulu.
-                                    @else
-                                    Silakan buat Brand terlebih dahulu.
-                                    @endcan
+                                    <a href="javascript:void(0)" id="btnCreateBrand">Buat Brand</a> sekarang.
                                 </small>
                             </div>
                         </div>
@@ -150,6 +146,41 @@
         </form>
     </div>
 </div>
+
+<div class="modal fade" id="hkiBrandModal" tabindex="-1" role="dialog" aria-labelledby="hkiBrandModalLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <form id="hki-brand-form" action="{{ route('registration.hki.brands.store') }}" method="POST">
+                @csrf
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title" id="hkiBrandModalLabel">Tambah Brand</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Customer</label>
+                        <input type="text" id="hki_brand_customer_name" class="form-control" readonly>
+                        <input type="hidden" name="customer_id" id="hki_brand_customer_id">
+                    </div>
+                    <div class="form-group">
+                        <label>Nama Brand <span class="text-danger">*</span></label>
+                        <input type="text" name="brand_name" id="hki_brand_name" class="form-control" maxlength="255" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Kode Brand <span class="text-danger">*</span></label>
+                        <input type="text" name="brand_code" id="hki_brand_code" class="form-control" maxlength="255" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="hki-brand-submit">
+                        <i class="fa fa-save"></i> Simpan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -157,7 +188,16 @@
 $(document).ready(function() {
     $('#customer_id').select2({
         placeholder: 'Pilih Customer',
-        allowClear: true
+        allowClear: true,
+        width: '100%',
+        ajax: {
+            url: "{{ route('registration.hki.search-customers') }}",
+            dataType: 'json',
+            delay: 300,
+            data: params => ({ q: params.term || '', page: params.page || 1 }),
+            processResults: data => data,
+            cache: true
+        }
     });
 
     $('#brand_id').select2({
@@ -174,7 +214,7 @@ $(document).ready(function() {
             return;
         }
 
-        $.get("{{ route('registration.hki.brands-by-customer') }}", { customer_id: customerId })
+        $.get("{{ route('registration.hki.brands-by-customer') }}", { customer_id: customerId, _: Date.now() })
             .done(function(response) {
                 const brands = response.brands || [];
                 let options = '<option value="">Pilih Brand</option>';
@@ -204,6 +244,77 @@ $(document).ready(function() {
         loadBrands($('#customer_id').val(), @json(old('brand_id')));
     }
 
+    $('#btnCreateBrand').on('click', function() {
+        const customerId = $('#customer_id').val();
+
+        if (!customerId) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Customer belum dipilih',
+                text: 'Pilih customer terlebih dahulu.'
+            });
+            return;
+        }
+
+        const customerName = $('#customer_id option:selected').text();
+        $('#hki-brand-form')[0].reset();
+        $('#hki_brand_customer_id').val(customerId);
+        $('#hki_brand_customer_name').val(customerName);
+        $('#hkiBrandModal').modal('show');
+    });
+
+    $('#hkiBrandModal').on('shown.bs.modal', function() {
+        $('#hki_brand_name').focus();
+    });
+
+    $('#hki-brand-form').on('submit', function(e) {
+        e.preventDefault();
+
+        const form = this;
+        const submitBtn = $('#hki-brand-submit');
+        const originalHtml = submitBtn.html();
+
+        submitBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        $.ajax({
+            url: $(form).attr('action'),
+            method: 'POST',
+            data: $(form).serialize(),
+            success: function(response) {
+                submitBtn.prop('disabled', false).html(originalHtml);
+
+                const customerId = $('#hki_brand_customer_id').val();
+                const newBrand = response.brand || null;
+
+                $('#hkiBrandModal').modal('hide');
+                loadBrands(customerId, newBrand ? newBrand.id : null);
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    text: response.message,
+                    timer: 2000
+                });
+            },
+            error: function(xhr) {
+                submitBtn.prop('disabled', false).html(originalHtml);
+
+                const response = xhr.responseJSON || {};
+                let message = response.message || 'Terjadi kesalahan saat menyimpan brand.';
+
+                if (response.errors) {
+                    message = Object.values(response.errors).flat().join('<br>');
+                }
+
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal',
+                    html: message
+                });
+            }
+        });
+    });
+
     let classIndex = 0;
 
     function buildClassOptions(selected) {
@@ -215,6 +326,22 @@ $(document).ready(function() {
         }
 
         return options;
+    }
+
+    function initClassSelects() {
+        $('.class-select').each(function() {
+            const $select = $(this);
+
+            if ($select.hasClass('select2-hidden-accessible')) {
+                $select.select2('destroy');
+            }
+
+            $select.select2({
+                placeholder: 'Pilih Kelas',
+                allowClear: true,
+                width: '100%'
+            });
+        });
     }
 
     function refreshClassOptions() {
@@ -234,6 +361,8 @@ $(document).ready(function() {
                 $(this).prop('disabled', selectedValues.includes(optionValue) && optionValue !== currentValue);
             });
         });
+
+        initClassSelects();
     }
 
     function toggleRemoveButtons() {
@@ -272,7 +401,7 @@ $(document).ready(function() {
             }).length;
 
             if (duplicateCount > 1) {
-                $(this).val('');
+                $(this).val('').trigger('change.select2');
                 Swal.fire({
                     icon: 'warning',
                     title: 'Kelas sudah dipilih',
@@ -373,6 +502,50 @@ $(document).ready(function() {
             preview.show();
         };
         image.src = URL.createObjectURL(file);
+    });
+
+    $('#hkiForm').on('submit', function(e) {
+        e.preventDefault();
+
+        const form = this;
+        const submitBtn = $(form).find('button[type="submit"]');
+        const originalHtml = submitBtn.html();
+
+        submitBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        $.ajax({
+            url: $(form).attr('action'),
+            method: 'POST',
+            data: new FormData(form),
+            processData: false,
+            contentType: false,
+            success: function(response) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    text: response.message,
+                    confirmButtonText: 'OK'
+                }).then(function() {
+                    window.location.href = response.redirect;
+                });
+            },
+            error: function(xhr) {
+                submitBtn.prop('disabled', false).html(originalHtml);
+
+                const response = xhr.responseJSON || {};
+                let message = response.message || 'Terjadi kesalahan saat menyimpan pengajuan HKI.';
+
+                if (response.errors) {
+                    message = Object.values(response.errors).flat().join('<br>');
+                }
+
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal',
+                    html: message
+                });
+            }
+        });
     });
 });
 </script>

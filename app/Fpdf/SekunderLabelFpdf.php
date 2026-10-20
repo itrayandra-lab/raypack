@@ -7,6 +7,7 @@ use Codedge\Fpdf\Fpdf\Fpdf;
 class SekunderLabelFpdf extends Fpdf
 {
     protected $boxes;
+    protected array $companyLogos = [];
     protected $margin = 5;
     protected $pageW = 100;
     protected $pageH = 100;
@@ -15,7 +16,7 @@ class SekunderLabelFpdf extends Fpdf
     protected $colW;
     protected $rowH;
 
-    public function __construct($boxes)
+    public function __construct($boxes, array $companyLogos = [])
     {
         parent::__construct('P', 'mm', [$this->pageW, $this->pageH]);
         $this->boxes = $boxes;
@@ -24,6 +25,13 @@ class SekunderLabelFpdf extends Fpdf
         $this->colW = $this->usableW / 3;
         $this->rowH = $this->usableH / 7;
         $this->SetAutoPageBreak(false);
+
+        foreach ($companyLogos as $code => $logoPath) {
+            $code = strtoupper(trim((string) $code));
+            if ($code !== '' && $logoPath) {
+                $this->companyLogos[$code] = $logoPath;
+            }
+        }
     }
 
     public function build()
@@ -63,6 +71,7 @@ class SekunderLabelFpdf extends Fpdf
         $product = $production && $production->relationLoaded('product') ? $production->product : null;
         $brand = $product && $product->relationLoaded('brand') ? $product->brand : null;
         $prodUom = $production && $production->relationLoaded('uom') ? $production->uom : null;
+        $companyLogo = $this->companyLogoPath($production);
 
         $brandName = $brand?->brand_name ?? $this->extractBrandFromNamaProduk($box->nama_produk ?? '');
         $productName = $product?->name ?? $this->extractProductFromNamaProduk($box->nama_produk ?? '');
@@ -145,7 +154,7 @@ class SekunderLabelFpdf extends Fpdf
         $qrY = $row6y + ($rh * 2 - $qrSize) / 2;
         $qrUrl = $this->qrDataUrl($box);
 
-        $qrFile = $this->generateQrTempFile($qrUrl);
+        $qrFile = $this->generateQrTempFile($qrUrl, $companyLogo);
         if ($qrFile) {
             $this->Image($qrFile, $qrX, $qrY, $qrSize, $qrSize);
         }
@@ -182,9 +191,42 @@ class SekunderLabelFpdf extends Fpdf
         return implode(' ', $parts) ?: $namaProduk;
     }
 
-    protected function generateQrTempFile(string $url): ?string
+    protected function companyLogoPath($production): ?string
     {
-        // Sama persis seperti QR Surat Jalan (logo default assets/logo.png dari QRGenerateHelper).
-        return qr_generate_temp_file($url, ['size' => 500, 'ecc' => 'M']);
+        if (!$production || !$production->relationLoaded('poItems')) {
+            return null;
+        }
+
+        $supplierCodes = $production->poItems
+            ->map(fn($poItem) => strtoupper(trim((string) ($poItem->purchaseOrder?->supplier?->supplier_code ?? ''))))
+            ->values();
+
+        if ($supplierCodes->isEmpty() || $supplierCodes->contains('')) {
+            return null;
+        }
+
+        $uniqueCodes = $supplierCodes->unique();
+        if ($uniqueCodes->count() !== 1) {
+            return null;
+        }
+
+        $logoPath = $this->companyLogos[$uniqueCodes->first()] ?? null;
+        if (!$logoPath) {
+            return null;
+        }
+
+        $fullPath = storage_path('app/public/' . ltrim(str_replace('storage/', '', $logoPath), '/'));
+
+        return (is_file($fullPath) && is_readable($fullPath)) ? $fullPath : null;
+    }
+
+    protected function generateQrTempFile(string $url, ?string $companyLogoPath = null): ?string
+    {
+        $options = ['size' => 500, 'ecc' => 'M', 'logo_ratio' => 0.30];
+        if ($companyLogoPath) {
+            $options['logo'] = $companyLogoPath;
+        }
+
+        return qr_generate_temp_file($url, $options);
     }
 }

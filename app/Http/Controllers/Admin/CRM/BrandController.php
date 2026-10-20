@@ -17,6 +17,11 @@ class BrandController extends Controller
     {
         $this->importService = $importService;
     }
+    public function create()
+    {
+        abort(404);
+    }
+
     public function index(Request $request)
     {
         if ($request->ajax()) {
@@ -171,9 +176,12 @@ class BrandController extends Controller
         $data['brand_name'] = mb_strtoupper(trim($request->brand_name), 'UTF-8');
         $data['brand_code'] = mb_strtoupper(trim($request->brand_code), 'UTF-8');
 
-        Brand::create($data);
+        $brand = Brand::create($data);
 
-        return response()->json(['message' => 'Brand berhasil ditambahkan']);
+        return response()->json([
+            'message' => 'Brand berhasil ditambahkan',
+            'brand' => $brand->only('id', 'brand_name'),
+        ]);
     }
 
     public function update(Request $request, Brand $brand)

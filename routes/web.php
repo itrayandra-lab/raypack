@@ -546,8 +546,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('stability-headers/create', [StabilityHeaderController::class , 'create'])->name('stability-headers.create');
     Route::get('stability-headers/search-employees', [StabilityHeaderController::class , 'searchEmployees'])->name('stability-headers.search-employees');
     Route::get('stability-headers/template', [StabilityHeaderController::class , 'template'])->name('stability-headers.template')->middleware('permission:view stability');
-    Route::get('stability-headers/export', [StabilityHeaderController::class , 'export'])->name('stability-headers.export')->middleware('permission:view stability');
-    Route::post('stability-headers/import', [StabilityHeaderController::class , 'import'])->name('stability-headers.import')->middleware('permission:create stability');
+    Route::get('stability-headers/export', [StabilityHeaderController::class , 'export'])->name('stability-headers.export')->middleware('permission:export stability');
+    Route::post('stability-headers/import', [StabilityHeaderController::class , 'import'])->name('stability-headers.import')->middleware('permission:import stability');
     Route::get('stability-headers/{stabilityHeader}/print', [StabilityHeaderController::class , 'printPdf'])->name('stability-headers.print')->middleware('permission:view stability');
     Route::get('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'show'])->name('stability-headers.show')->middleware('permission:view stability');
     Route::get('stability-headers/{stabilityHeader}/edit', [StabilityHeaderController::class , 'edit'])->name('stability-headers.edit')->middleware('permission:edit stability');
@@ -558,6 +558,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Stability Detail management (RnD)
     Route::post('stability-details', [StabilityDetailController::class , 'store'])->name('stability-details.store');
+    Route::post('stability-details/duplicate', [StabilityDetailController::class , 'duplicate'])->name('stability-details.duplicate');
+    Route::post('stability-details/delete-selected', [StabilityDetailController::class , 'destroySelected'])->name('stability-details.destroy-selected');
     Route::get('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'show'])->name('stability-details.show');
 
     # Stability Detail AJAX endpoints (POST only to avoid method override issues)
@@ -940,6 +942,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('hki/brands-by-customer', [HkiController::class, 'brandsByCustomer'])
             ->name('hki.brands-by-customer')
             ->middleware('permission:create hki');
+
+        Route::post('hki/brands', [BrandController::class, 'store'])
+            ->name('hki.brands.store')
+            ->middleware('permission:create hki');
+
+        Route::get('hki/search-customers', [HkiController::class, 'searchCustomers'])
+            ->name('hki.search-customers')
+            ->middleware('permission:create hki|edit hki');
 
         Route::get('hki/create', [HkiController::class, 'create'])
             ->name('hki.create')

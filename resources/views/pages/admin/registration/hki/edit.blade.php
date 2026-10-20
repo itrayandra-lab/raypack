@@ -39,11 +39,11 @@
                                 <label>Customer <span class="text-danger">*</span></label>
                                 <select name="customer_id" id="customer_id" class="form-control" required>
                                     <option value="">Pilih Customer</option>
-                                    @foreach($customers as $customer)
-                                    <option value="{{ $customer->id }}" {{ old('customer_id', $hki->customer_id) == $customer->id ? 'selected' : '' }}>
-                                        {{ $customer->nama_customer }}
+                                    @if($selectedCustomer)
+                                    <option value="{{ $selectedCustomer->id }}" selected>
+                                        {{ $selectedCustomer->nama_customer }}
                                     </option>
-                                    @endforeach
+                                    @endif
                                 </select>
                             </div>
                         </div>
@@ -185,7 +185,16 @@
 $(document).ready(function() {
     $('#customer_id').select2({
         placeholder: 'Pilih Customer',
-        allowClear: true
+        allowClear: true,
+        width: '100%',
+        ajax: {
+            url: "{{ route('registration.hki.search-customers') }}",
+            dataType: 'json',
+            delay: 300,
+            data: params => ({ q: params.term || '', page: params.page || 1 }),
+            processResults: data => data,
+            cache: true
+        }
     });
 
     $('#brand_id').select2({
@@ -245,6 +254,22 @@ $(document).ready(function() {
         return options;
     }
 
+    function initClassSelects() {
+        $('.class-select').each(function() {
+            const $select = $(this);
+
+            if ($select.hasClass('select2-hidden-accessible')) {
+                $select.select2('destroy');
+            }
+
+            $select.select2({
+                placeholder: 'Pilih Kelas',
+                allowClear: true,
+                width: '100%'
+            });
+        });
+    }
+
     function refreshClassOptions() {
         const selectedValues = $('.class-select').map(function() {
             return $(this).val();
@@ -262,6 +287,8 @@ $(document).ready(function() {
                 $(this).prop('disabled', selectedValues.includes(optionValue) && optionValue !== currentValue);
             });
         });
+
+        initClassSelects();
     }
 
     function toggleRemoveButtons() {
@@ -300,7 +327,7 @@ $(document).ready(function() {
             }).length;
 
             if (duplicateCount > 1) {
-                $(this).val('');
+                $(this).val('').trigger('change.select2');
                 Swal.fire({
                     icon: 'warning',
                     title: 'Kelas sudah dipilih',
@@ -401,6 +428,50 @@ $(document).ready(function() {
             preview.show();
         };
         image.src = URL.createObjectURL(file);
+    });
+
+    $('#hkiForm').on('submit', function(e) {
+        e.preventDefault();
+
+        const form = this;
+        const submitBtn = $(form).find('button[type="submit"]');
+        const originalHtml = submitBtn.html();
+
+        submitBtn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        $.ajax({
+            url: $(form).attr('action'),
+            method: 'POST',
+            data: new FormData(form),
+            processData: false,
+            contentType: false,
+            success: function(response) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil',
+                    text: response.message,
+                    confirmButtonText: 'OK'
+                }).then(function() {
+                    window.location.href = response.redirect;
+                });
+            },
+            error: function(xhr) {
+                submitBtn.prop('disabled', false).html(originalHtml);
+
+                const response = xhr.responseJSON || {};
+                let message = response.message || 'Terjadi kesalahan saat menyimpan pengajuan HKI.';
+
+                if (response.errors) {
+                    message = Object.values(response.errors).flat().join('<br>');
+                }
+
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal',
+                    html: message
+                });
+            }
+        });
     });
 });
 </script>

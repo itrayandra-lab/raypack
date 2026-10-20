@@ -193,6 +193,12 @@
                         <small class="text-muted">(urutan dari Minggu 1)</small>
                     </h4>
                     <div style="display:flex;align-items:center;gap:8px;">
+                        <button type="button" class="btn btn-primary btn-sm" id="btnDuplicateDetail" style="display:none;">
+                            <i class="fa fa-copy"></i> Duplicate (<span id="duplicateCount">0</span>)
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm" id="btnDeleteDetail" style="display:none;">
+                            <i class="fa fa-trash"></i> Hapus (<span id="deleteCount">0</span>)
+                        </button>
                         <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#addDetailModal">
                             <i class="fa fa-plus"></i> Tambah Proses
                         </button>
@@ -203,6 +209,12 @@
                         <table class="table table-bordered table-striped table-condensed detail-table" style="margin:0;">
                             <thead>
                                 <tr>
+                                    <th width="40" style="text-align:center;">
+                                        <label class="stab-print-check" title="Pilih semua">
+                                            <input type="checkbox" id="checkAllDetails" class="detail-check">
+                                            <span class="stab-print-box"><i class="fa fa-check"></i></span>
+                                        </label>
+                                    </th>
                                     <th>Titik Stabtest</th>
                                     <th>Tanggal</th>
                                     <th>Warna</th>
@@ -221,6 +233,12 @@
                             <tbody>
                                 @forelse($header->details as $d)
                                 <tr data-id="{{ $d->id }}">
+                                    <td style="text-align:center;vertical-align:middle;">
+                                        <label class="stab-print-check" title="Pilih">
+                                            <input type="checkbox" class="detail-row-check detail-check" data-id="{{ $d->id }}">
+                                            <span class="stab-print-box"><i class="fa fa-check"></i></span>
+                                        </label>
+                                    </td>
                                     <td><span class="badge badge-primary">{{ $d->point_type ?: '-' }}</span></td>
                                     <td>{{ $d->actual_date ? $d->actual_date->translatedFormat('d M Y') : '-' }}</td>
                                     <td>{{ $d->color ?: '-' }}</td>
@@ -248,7 +266,7 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="13" class="text-center">Belum ada data observasi.</td>
+                                    <td colspan="14" class="text-center">Belum ada data observasi.</td>
                                 </tr>
                                 @endforelse
                             </tbody>
@@ -413,6 +431,9 @@
         font-size: 12px;
         vertical-align: middle !important;
     }
+    .detail-table tbody tr.row-duplicated > td {
+        background-color: #fff3cd !important;
+    }
     .stab-dropzone {
         border: 2px dashed #c3d4e0;
         border-radius: 8px;
@@ -540,7 +561,8 @@
         cursor: pointer;
         position: relative;
     }
-    .stab-print-check input.chk-print-visible {
+    .stab-print-check input.chk-print-visible,
+    .stab-print-check input.detail-check {
         position: absolute;
         opacity: 0;
         width: 0;
@@ -568,6 +590,7 @@
     }
     .stab-print-check .stab-print-box .fa { transform: scale(.4); transition: transform .16s ease; }
     .stab-print-check input.chk-print-visible:checked + .stab-print-box,
+    .stab-print-check input.detail-check:checked + .stab-print-box,
     .stab-print-check.is-checked .stab-print-box {
         background: linear-gradient(135deg, #34c759, #1f9d55);
         border-color: #1f9d55;
@@ -575,8 +598,18 @@
         box-shadow: 0 0 0 3px rgba(40,167,69,.18);
     }
     .stab-print-check input.chk-print-visible:checked + .stab-print-box .fa,
+    .stab-print-check input.detail-check:checked + .stab-print-box .fa,
     .stab-print-check.is-checked .stab-print-box .fa { transform: scale(1); }
-    .stab-print-check input.chk-print-visible:focus + .stab-print-box {
+    .stab-print-check.is-partial .stab-print-box {
+        background: linear-gradient(135deg, #f7b733, #f0a21b);
+        border-color: #e09a12;
+        color: #fff;
+        box-shadow: 0 0 0 3px rgba(240,162,27,.18);
+    }
+    .stab-print-check.is-partial .stab-print-box .fa { transform: scale(1); }
+    .stab-print-check.is-partial .stab-print-box .fa:before { content: "\f068"; }
+    .stab-print-check input.chk-print-visible:focus + .stab-print-box,
+    .stab-print-check input.detail-check:focus + .stab-print-box {
         box-shadow: 0 0 0 3px rgba(60,141,188,.3);
     }
     .stab-print-check input.chk-print-visible:disabled + .stab-print-box {
@@ -688,10 +721,168 @@ $(document).ready(function() {
     // Route URLs - generated server-side
     const routes = {
         stabilityDetailsIndex: '{{ route("stability-details.store") }}',
+        stabilityDetailsDuplicate: '{{ route("stability-details.duplicate") }}',
+        stabilityDetailsDestroySelected: '{{ route("stability-details.destroy-selected") }}',
         stabilityDetailsShow: (id) => '{{ route("stability-details.show", ["stabilityDetail" => ":id"]) }}'.replace(':id', id),
         stabilityDetailsUpdate: (id) => '{{ route("stability-details.update-ajax", ["stabilityDetail" => ":id"]) }}'.replace(':id', id),
         stabilityDetailsDestroy: (id) => '{{ route("stability-details.destroy-ajax", ["stabilityDetail" => ":id"]) }}'.replace(':id', id),
     };
+
+    function selectedDetailIds() {
+        return $('.detail-row-check:checked').map(function() {
+            return $(this).data('id');
+        }).get();
+    }
+
+    function refreshDuplicateButton() {
+        const selected = selectedDetailIds().length;
+        const total = $('.detail-row-check').length;
+
+        const partial = selected > 0 && selected < total;
+
+        $('#duplicateCount').text(selected);
+        $('#deleteCount').text(selected);
+        $('#btnDuplicateDetail').toggle(selected > 0);
+        $('#btnDeleteDetail').toggle(selected > 0);
+        $('#checkAllDetails')
+            .prop('checked', total > 0 && selected === total)
+            .prop('indeterminate', partial)
+            .closest('.stab-print-check')
+            .toggleClass('is-partial', partial);
+    }
+
+    $(document).on('change', '.detail-row-check', refreshDuplicateButton);
+
+    $('#checkAllDetails').on('change', function() {
+        $('.detail-row-check').prop('checked', this.checked);
+        refreshDuplicateButton();
+    });
+
+    $('#btnDuplicateDetail').on('click', function() {
+        const ids = selectedDetailIds();
+        if (!ids.length) return;
+
+        const $btn = $(this);
+        const originalHtml = $btn.html();
+
+        Swal.fire({
+            title: 'Duplicate Observasi?',
+            text: ids.length + ' observasi terpilih akan diduplikasi. Hasil duplicate bisa diedit manual setelahnya.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Duplicate',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menduplikasi...');
+
+            $.ajax({
+                url: routes.stabilityDetailsDuplicate,
+                method: 'POST',
+                data: {
+                    _token: csrfToken,
+                    ids: ids
+                },
+                dataType: 'json',
+                success: function(response) {
+                    if (response.success) {
+                        (response.data || []).forEach(function(d) {
+                            upsertDetailRow(d);
+                            $('.detail-table tbody tr[data-id="' + d.id + '"]').addClass('row-duplicated');
+                        });
+
+                        updateFinalConclusion(response.final_conclusion);
+
+                        $('.detail-row-check').prop('checked', false);
+                        refreshDuplicateButton();
+
+                        Swal.fire({
+                            title: 'Berhasil',
+                            text: response.message,
+                            icon: 'success',
+                            timer: 1500,
+                            showConfirmButton: false,
+                        });
+                    } else {
+                        Swal.fire('Error', response.message, 'error');
+                    }
+                },
+                error: function(xhr) {
+                    Swal.fire('Gagal', xhr.responseJSON?.message || 'Gagal menduplikasi observasi', 'error');
+                },
+                complete: function() {
+                    $btn.prop('disabled', false).html(originalHtml);
+                }
+            });
+        });
+    });
+
+    $('#btnDeleteDetail').on('click', function() {
+        const ids = selectedDetailIds();
+        if (!ids.length) return;
+
+        const $btn = $(this);
+        const originalHtml = $btn.html();
+
+        Swal.fire({
+            title: 'Hapus Observasi Terpilih?',
+            text: ids.length + ' observasi terpilih akan dihapus dan tidak dapat dikembalikan!',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+
+            $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menghapus...');
+
+            $.ajax({
+                url: routes.stabilityDetailsDestroySelected,
+                method: 'POST',
+                data: {
+                    _token: csrfToken,
+                    ids: ids
+                },
+                dataType: 'json',
+                success: function(response) {
+                    if (response.success) {
+                        (response.deleted_ids || []).forEach(function(id) {
+                            $('.detail-table tbody tr[data-id="' + id + '"]').remove();
+                        });
+
+                        updateFinalConclusion(response.final_conclusion);
+
+                        const $tbody = $('.detail-table tbody');
+                        if ($tbody.find('tr').length === 0) {
+                            $tbody.append('<tr><td colspan="14" class="text-center">Belum ada data observasi.</td></tr>');
+                        }
+
+                        $('.detail-row-check').prop('checked', false);
+                        refreshDuplicateButton();
+
+                        Swal.fire({
+                            title: 'Terhapus!',
+                            text: response.message,
+                            icon: 'success',
+                            timer: 1500,
+                            showConfirmButton: false,
+                        });
+                    } else {
+                        Swal.fire('Error', response.message, 'error');
+                    }
+                },
+                error: function(xhr) {
+                    Swal.fire('Gagal', xhr.responseJSON?.message || 'Gagal menghapus observasi', 'error');
+                },
+                complete: function() {
+                    $btn.prop('disabled', false).html(originalHtml);
+                }
+            });
+        });
+    });
 
     // Edit detail → fetch data dari server, lalu isi modal static
     $(document).on('click', '.btn-edit-detail', function() {
@@ -774,6 +965,7 @@ $(document).ready(function() {
                     // Update row with returned data
                     if (response.data) {
                     upsertDetailRow(response.data);
+                    $('.detail-table tbody tr[data-id="' + response.data.id + '"]').removeClass('row-duplicated');
 
                     updateFinalConclusion(response.final_conclusion);
 
@@ -832,13 +1024,14 @@ $(document).ready(function() {
                     data: { _token: csrfToken },
                     success: function(response) {
                         $row.remove();
+                        refreshDuplicateButton();
 
                         updateFinalConclusion(response.final_conclusion);
 
                         // Kalau tidak ada row lagi, tampilkan pesan kosong
                         const $tbody = $('.detail-table tbody');
                         if ($tbody.find('tr').length === 0) {
-                            $tbody.append('<tr><td colspan="13" class="text-center">Belum ada data observasi.</td></tr>');
+                            $tbody.append('<tr><td colspan="14" class="text-center">Belum ada data observasi.</td></tr>');
                         }
 
                         Swal.fire({
@@ -987,6 +1180,12 @@ $(document).ready(function() {
 
         return `
             <tr data-id="${d.id}">
+                <td style="text-align:center;vertical-align:middle;">
+                    <label class="stab-print-check" title="Pilih">
+                        <input type="checkbox" class="detail-row-check detail-check" data-id="${d.id}">
+                        <span class="stab-print-box"><i class="fa fa-check"></i></span>
+                    </label>
+                </td>
                 <td><span class="badge ${badgeClass}">${d.point_type || '-'}</span></td>
                 <td>${formatDate(d.actual_date)}</td>
                 <td>${d.color || '-'}</td>
@@ -1018,17 +1217,22 @@ $(document).ready(function() {
     // Update tabel: hapus row "Belum ada data observasi" kalau ada, lalu tambah/update row
     function upsertDetailRow(d) {
         const $tbody = $('.detail-table tbody');
-        const $emptyRow = $tbody.find('td[colspan="13"]').closest('tr');
+        const $emptyRow = $tbody.find('td[colspan="14"]').closest('tr');
         if ($emptyRow.length) $emptyRow.remove();
 
         const $existing = $tbody.find(`tr[data-id="${d.id}"]`);
+        const wasChecked = $existing.find('.detail-row-check').prop('checked');
         const rowHtml = renderDetailRow(d);
 
         if ($existing.length) {
-            $existing.replaceWith(rowHtml);
+            const $newRow = $(rowHtml);
+            $newRow.find('.detail-row-check').prop('checked', !!wasChecked);
+            $existing.replaceWith($newRow);
         } else {
             $tbody.append(rowHtml);
         }
+
+        refreshDuplicateButton();
     }
 
     // ===== Upload file stabtest =====

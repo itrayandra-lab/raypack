@@ -11,23 +11,30 @@
         <div class="panel panel-primary">
             <div class="panel-heading">
                 <h3 class="panel-title"><i class="fa fa-certificate"></i> {{ $page }}</h3>
-                <div class="pull-right">
-                    @can('edit hki')
-                    <a href="{{ route('registration.hki.edit', $hki->id) }}" class="btn btn-warning btn-xs">
-                        <i class="fa fa-edit"></i> Edit
-                    </a>
-                    @endcan
-                    @can('delete hki')
-                    <button type="button" id="deleteHki" class="btn btn-danger btn-xs" data-id="{{ $hki->id }}">
-                        <i class="fa fa-trash"></i> Hapus
-                    </button>
-                    @endcan
-                    <a href="{{ route('registration.hki.index') }}" class="btn btn-default btn-xs">
-                        <i class="fa fa-arrow-left"></i> Kembali
-                    </a>
-                </div>
             </div>
             <div class="panel-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="pull-right">
+                            @can('edit hki')
+                            <a href="{{ route('registration.hki.edit', $hki->id) }}" class="btn btn-warning btn-sm">
+                                <i class="fa fa-edit"></i> Edit
+                            </a>
+                            @endcan
+                            @can('delete hki')
+                            <button type="button" id="deleteHki" class="btn btn-danger btn-sm" data-id="{{ $hki->id }}">
+                                <i class="fa fa-trash"></i> Hapus
+                            </button>
+                            @endcan
+                            <a href="{{ route('registration.hki.index') }}" class="btn btn-default btn-sm">
+                                <i class="fa fa-arrow-left"></i> Kembali
+                            </a>
+                        </div>
+                        <div class="clearfix"></div>
+                        <hr>
+                    </div>
+                </div>
+
                 <div class="row">
                     <div class="col-md-6">
                         <table class="table table-condensed">

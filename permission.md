@@ -186,3 +186,13 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 116. `gudang-pj.release` — menu & halaman Pengeluaran Gudang Produk Jadi (sidebar "Gudang Produk Jadi → Pengeluaran") + tombol "Pengeluaran" (ikon keluar) di tabel stok & halaman detail + tombol "Keluarkan Stok" di halaman detail dus hasil scan QR + proses keluar (prosesKeluar, keluar-dus, keluar-tanpa-dus, scan gudang keluarkan)
 117. `gudang-pj.release.edit` — aksi "Edit" pada tabel riwayat pengeluaran + halaman edit & simpan perubahan (update)
 118. `gudang-pj.release.delete` — aksi "Hapus" pada tabel riwayat pengeluaran + proses hapus (destroy, stok dikembalikan)
+
+## REGISTRASI HKI
+119. `view hki` — akses menu Registrasi HKI (sidebar Registrasi → HKI), halaman daftar (index) & detail pengajuan (show)
+120. `create hki` — tombol "Tambah Pengajuan" di daftar + halaman create & simpan (store) + pencarian customer (`search-customers`) & brand (`brands-by-customer`)
+121. `edit hki` — tombol "Edit" (daftar & detail) + halaman edit & simpan perubahan (update) + pencarian customer (`search-customers`)
+122. `delete hki` — tombol "Hapus" (daftar & detail) + proses hapus (destroy)
+
+## R&D — STABILITY TEST IMPORT & EXPORT
+123. `export stability` — tombol "Export Excel" di daftar stability test + proses export
+124. `import stability` — dropdown "Import" (Download Template & Import Excel) + modal import + proses import via Excel

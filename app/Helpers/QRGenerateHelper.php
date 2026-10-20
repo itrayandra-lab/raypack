@@ -168,7 +168,8 @@ class QRGenerateHelper
         }
 
         $image = @imagecreatefromstring($png);
-        $logo  = @imagecreatefrompng($logoPath);
+        $logoContents = @file_get_contents($logoPath);
+        $logo = $logoContents !== false ? @imagecreatefromstring($logoContents) : false;
         if (!$image || !$logo) {
             if ($image) imagedestroy($image);
             if ($logo) imagedestroy($logo);

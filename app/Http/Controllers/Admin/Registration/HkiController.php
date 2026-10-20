@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Registration;
 
+use App\Helpers\FileHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Customer;
@@ -107,13 +108,12 @@ class HkiController extends Controller
 
     public function create()
     {
-        $customers = $this->applyCustomerCompanyFilter(Customer::query())
-            ->orderBy('m_customer.nama_customer', 'asc')
-            ->get();
+        $selectedCustomer = $this->applyCustomerCompanyFilter(Customer::query())
+            ->find(old('customer_id'));
 
         $page = 'Pengajuan HKI';
 
-        return view('pages.admin.registration.hki.create', compact('page', 'customers'));
+        return view('pages.admin.registration.hki.create', compact('page', 'selectedCustomer'));
     }
 
     public function store(Request $request)
@@ -126,7 +126,7 @@ class HkiController extends Controller
 
         $filePaths = [];
         foreach ($this->fileFields() as $field => $folder) {
-            $filePaths[$field] = $request->file($field)->store($folder, 'public');
+            $filePaths[$field] = FileHelper::saveFile($request->file($field), $folder, $field);
         }
 
         DB::beginTransaction();
@@ -147,12 +147,27 @@ class HkiController extends Controller
 
             DB::commit();
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Pengajuan HKI berhasil disimpan.',
+                    'redirect' => route('registration.hki.index'),
+                ]);
+            }
+
             return redirect()
                 ->route('registration.hki.index')
                 ->with('success', 'Pengajuan HKI berhasil disimpan.');
         } catch (\Throwable $e) {
             DB::rollBack();
             Storage::disk('public')->delete(array_values($filePaths));
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal menyimpan pengajuan HKI: ' . $e->getMessage(),
+                ], 500);
+            }
 
             return back()
                 ->with('error', 'Gagal menyimpan pengajuan HKI: ' . $e->getMessage())
@@ -169,13 +184,12 @@ class HkiController extends Controller
 
         $hki = $this->applyCompanyFilter($query)->findOrFail($id);
 
-        $customers = $this->applyCustomerCompanyFilter(Customer::query())
-            ->orderBy('m_customer.nama_customer', 'asc')
-            ->get();
+        $selectedCustomer = $this->applyCustomerCompanyFilter(Customer::query())
+            ->find(old('customer_id', $hki->customer_id));
 
         $page = 'Edit Registrasi HKI';
 
-        return view('pages.admin.registration.hki.edit', compact('page', 'hki', 'customers'));
+        return view('pages.admin.registration.hki.edit', compact('page', 'hki', 'selectedCustomer'));
     }
 
     public function update(Request $request, $id)
@@ -219,6 +233,13 @@ class HkiController extends Controller
             DB::rollBack();
             Storage::disk('public')->delete(array_values($newFilePaths));
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal memperbarui pengajuan HKI: ' . $e->getMessage(),
+                ], 500);
+            }
+
             return back()
                 ->with('error', 'Gagal memperbarui pengajuan HKI: ' . $e->getMessage())
                 ->withInput();
@@ -226,6 +247,14 @@ class HkiController extends Controller
 
         if (!empty($oldFilePathsToDelete)) {
             Storage::disk('public')->delete($oldFilePathsToDelete);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Pengajuan HKI berhasil diperbarui.',
+                'redirect' => route('registration.hki.index'),
+            ]);
         }
 
         return redirect()
@@ -331,6 +360,33 @@ class HkiController extends Controller
         return response()->json(['brands' => $brands]);
     }
 
+    public function searchCustomers(Request $request)
+    {
+        $q = trim((string) $request->get('q', ''));
+
+        $query = $this->applyCustomerCompanyFilter(Customer::query());
+
+        if ($q !== '') {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('m_customer.nama_customer', 'like', "%{$q}%")
+                    ->orWhere('m_customer.code_cust', 'like', "%{$q}%");
+            });
+        }
+
+        $customers = $query->orderBy('m_customer.nama_customer')
+            ->paginate(20, ['m_customer.id', 'm_customer.nama_customer', 'm_customer.code_cust']);
+
+        return response()->json([
+            'results' => $customers->getCollection()->map(fn ($customer) => [
+                'id' => $customer->id,
+                'text' => $customer->nama_customer . ($customer->code_cust ? ' [' . $customer->code_cust . ']' : ''),
+            ]),
+            'pagination' => [
+                'more' => $customers->hasMorePages(),
+            ],
+        ]);
+    }
+
     private function validationRules(bool $isUpdate = false): array
     {
         $fileRule = $isUpdate ? 'nullable' : 'required';
@@ -392,8 +448,17 @@ class HkiController extends Controller
             ->exists();
 
         if (!$customerAllowed) {
+            $message = 'Customer tidak ditemukan atau tidak dapat diakses.';
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $message,
+                    'errors' => ['customer_id' => [$message]],
+                ], 422);
+            }
+
             return back()
-                ->withErrors(['customer_id' => 'Customer tidak ditemukan atau tidak dapat diakses.'])
+                ->withErrors(['customer_id' => $message])
                 ->withInput();
         }
 
@@ -408,8 +473,17 @@ class HkiController extends Controller
             ->exists();
 
         if (!$brandMatchesCustomer) {
+            $message = 'Brand tidak sesuai dengan customer yang dipilih.';
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $message,
+                    'errors' => ['brand_id' => [$message]],
+                ], 422);
+            }
+
             return back()
-                ->withErrors(['brand_id' => 'Brand tidak sesuai dengan customer yang dipilih.'])
+                ->withErrors(['brand_id' => $message])
                 ->withInput();
         }
 

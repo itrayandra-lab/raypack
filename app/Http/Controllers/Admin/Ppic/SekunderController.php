@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Ppic;
 
 use App\Http\Controllers\Controller;
+use App\Models\Company;
 use App\Models\FillingHandover;
 use App\Models\OperationActivity;
 use App\Models\ProductionItem;
@@ -1075,7 +1076,12 @@ class SekunderController extends Controller
             return redirect()->back()->with('error', 'Tidak ada label dus yang dipilih.');
         }
 
-        $pdf = new \App\Fpdf\SekunderLabelFpdf($boxes);
+        $companyLogos = Company::query()
+            ->whereNotNull('logo_path')
+            ->pluck('logo_path', 'code')
+            ->all();
+
+        $pdf = new \App\Fpdf\SekunderLabelFpdf($boxes, $companyLogos);
         $pdfContent = $pdf->build();
 
         return response($pdfContent, 200, [
