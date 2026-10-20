@@ -738,31 +738,37 @@
                 @endcanany
 
                 <!-- Gudang Produk Jadi -->
-                @if(auth()->user()->can('gudang-pj.view'))
+                @canany(['gudang-pj.receiving.view', 'gudang-pj.stock.view', 'gudang-pj.release'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Gudang Produk Jadi - Stok', 'Gudang Produk Jadi - Pengeluaran', 'Gudang Produk Jadi - Penerimaan', 'Gudang Produk Jadi - Detail Penerimaan']) }}">
                         <i class="fa fa-archive"></i> <span>Gudang Produk Jadi</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('gudang-pj.receiving.view')
                         <li>
                             <a class="{{ isActive($page, 'Gudang Produk Jadi - Penerimaan') }}" href="{{ route('warehouse.gudang-pj.receiving') }}">
                                 <i class="mdi mdi-circle-small"></i> Penerimaan
                             </a>
                         </li>
+                        @endcan
+                        @can('gudang-pj.stock.view')
                         <li>
                             <a class="{{ isActive($page, 'Gudang Produk Jadi - Stok') }}" href="{{ route('warehouse.gudang-pj.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Stok
                             </a>
                         </li>
+                        @endcan
+                        @can('gudang-pj.release')
                         <li>
                             <a class="{{ isActive($page, 'Gudang Produk Jadi - Pengeluaran') }}" href="{{ route('warehouse.gudang-pj.pengeluaran') }}">
                                 <i class="mdi mdi-circle-small"></i> Pengeluaran
                             </a>
                         </li>
+                        @endcan
                     </ul>
                 </li>
-                @endif
+                @endcanany
 
                 <!-- Gudang Ruahan -->
                 @if(auth()->user()->can('gudang-ruahan.view'))
@@ -903,7 +909,7 @@
                 @endcanany
 
                 <!-- Produksi -->
-                @canany(['ppic.produksi.view', 'ppic.produksi.create', 'ppic.penimbangan.view', 'ppic.mixing.view', 'ppic.filling.view', 'ppic.sekunder.view', 'ppic.sekunder.receiving', 'qc.view', 'gudang-pj.view'])
+                @canany(['ppic.produksi.view', 'ppic.produksi.create', 'ppic.penimbangan.view', 'ppic.mixing.view', 'ppic.filling.view', 'ppic.sekunder.view', 'ppic.sekunder.receiving', 'qc.view', 'gudang-pj.receiving.receive', 'gudang-pj.release'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                     class="waves-effect {{ isActive($page, ['PPIC - Produksi', 'PPIC - Rencana Produksi', 'PPIC - Detail Produksi', 'PPIC - Penimbangan', 'Penimbangan - Proses', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'PPIC - Filling', 'PPIC - Sekunder', 'PPIC - Sekunder Label', 'PPIC - Penerimaan Sekunder']) }}">

@@ -110,11 +110,14 @@
                 </div>
                 @elseif($box->status_gudang === 'dikirim')
                 <p class="text-muted" style="margin-bottom:8px;"><i class="fa fa-paper-plane"></i> Dikirim PPIC pada <strong>{{ $box->updated_at ? $box->updated_at->format('d/m/Y H:i') : '-' }}</strong> — menunggu diterima Gudang Produk Jadi.</p>
+                @if($canGudangTerima)
                 <p>
                     <button type="button" class="btn btn-success" id="btn-terima"><i class="fa fa-check-circle"></i> Diterima</button>
                 </p>
+                @endif
                 @elseif($box->status_gudang === 'diterima')
                 <p class="text-muted" style="margin-bottom:8px;"><i class="fa fa-check-circle"></i> Diterima Gudang Produk Jadi pada <strong>{{ $box->updated_at ? $box->updated_at->format('d/m/Y H:i') : '-' }}</strong>.</p>
+                @if($canGudangKeluar)
                 <div class="row">
                     <div class="col-sm-4">
                         <div class="form-group">
@@ -133,6 +136,7 @@
                 <p>
                     <button type="button" class="btn btn-danger" id="btn-keluarkan"><i class="fa fa-sign-out"></i> Keluarkan Stok</button>
                 </p>
+                @endif
                 @elseif($box->status_gudang === 'dikeluarkan')
                 <div class="alert alert-success" style="margin-bottom:0;">
                     <i class="fa fa-check-circle"></i> Dus ini <strong>sudah dikeluarkan</strong> dari stok Gudang Produk Jadi{{ $box->updated_at ? ' pada ' . $box->updated_at->format('d/m/Y H:i') : '' }}. Tidak ada aksi lanjutan.

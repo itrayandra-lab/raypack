@@ -170,13 +170,19 @@ class GudangPJController extends Controller
                         return '<span class="label label-' . $badge . '">' . e($qcStatus) . '</span>';
                     })
                     ->addColumn('action', function ($stock) {
-                        $btn = '<a href="' . route('warehouse.gudang-pj.show', $stock) . '" class="btn btn-xs btn-info" title="Detail">';
-                        $btn .= '<i class="fa fa-eye"></i></a> ';
+                        $btn = '';
 
-                        $btn .= '<a href="' . route('warehouse.gudang-pj.edit', $stock) . '" class="btn btn-xs btn-warning" title="Edit">';
-                        $btn .= '<i class="fa fa-pencil"></i></a> ';
+                        if (auth()->user()->can('gudang-pj.stock.view')) {
+                            $btn .= '<a href="' . route('warehouse.gudang-pj.show', $stock) . '" class="btn btn-xs btn-info" title="Detail">';
+                            $btn .= '<i class="fa fa-eye"></i></a> ';
+                        }
 
-                        if ($stock->item_type === 'FinishGoodItem') {
+                        if (auth()->user()->can('gudang-pj.stock.edit')) {
+                            $btn .= '<a href="' . route('warehouse.gudang-pj.edit', $stock) . '" class="btn btn-xs btn-warning" title="Edit">';
+                            $btn .= '<i class="fa fa-pencil"></i></a> ';
+                        }
+
+                        if ($stock->item_type === 'FinishGoodItem' && auth()->user()->can('gudang-pj.release')) {
                             $btn .= '<a href="' . route('warehouse.gudang-pj.keluar-dus.page', $stock) . '" class="btn btn-xs btn-danger" title="Pengeluaran">';
                             $btn .= '<i class="fa fa-sign-out"></i></a>';
                         }
@@ -765,14 +771,27 @@ class GudangPJController extends Controller
                 ->addColumn('notes_display', fn($movement) => $movement->notes ?? '-')
                 ->addColumn('action', function ($movement) {
                     $editUrl = route('warehouse.gudang-pj.pengeluaran.edit', $movement);
+                    $canEdit = auth()->user()->can('gudang-pj.release.edit');
+                    $canDelete = auth()->user()->can('gudang-pj.release.delete');
+
+                    if (!$canEdit && !$canDelete) {
+                        return '-';
+                    }
+
                     $btn = '<div class="btn-group">';
                     $btn .= '<button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                     $btn .= '<i class="fa fa-cog"></i> Aksi <span class="caret"></span></button>';
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
-                    $btn .= '<li><a href="' . $editUrl . '"><i class="fa fa-edit text-warning"></i> Edit</a></li>';
-                    $btn .= '<li role="separator" class="divider"></li>';
-                    $btn .= '<li><a href="#" class="text-danger btn-delete-pengeluaran" data-id="' . $movement->id . '" data-batch="' . e($movement->batch_number ?? '-') . '">';
-                    $btn .= '<i class="fa fa-trash text-danger"></i> Hapus</a></li>';
+                    if ($canEdit) {
+                        $btn .= '<li><a href="' . $editUrl . '"><i class="fa fa-edit text-warning"></i> Edit</a></li>';
+                    }
+                    if ($canDelete) {
+                        if ($canEdit) {
+                            $btn .= '<li role="separator" class="divider"></li>';
+                        }
+                        $btn .= '<li><a href="#" class="text-danger btn-delete-pengeluaran" data-id="' . $movement->id . '" data-batch="' . e($movement->batch_number ?? '-') . '">';
+                        $btn .= '<i class="fa fa-trash text-danger"></i> Hapus</a></li>';
+                    }
                     $btn .= '</ul></div>';
                     return $btn;
                 })

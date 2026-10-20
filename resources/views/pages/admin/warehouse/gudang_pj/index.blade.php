@@ -84,11 +84,13 @@
                     </div>
                 @endif
 
+                @can('gudang-pj.stock.create')
                 <div style="margin-bottom: 15px;">
                     <a href="{{ route('warehouse.gudang-pj.create') }}" class="btn btn-success">
                         <i class="fa fa-plus"></i> Tambah Produk Jadi
                     </a>
                 </div>
+                @endcan
 
                 <div class="table-responsive">
                     <table id="stock-table" class="table table-bordered table-hover table-striped" style="width:100%">

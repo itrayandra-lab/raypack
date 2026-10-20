@@ -1169,28 +1169,28 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         'as'     => 'warehouse.gudang-pj.',
         'controller' => GudangPJController::class,
     ], function () {
-        Route::get('/',                              'index')->name('index');
-        Route::get('/create',                        'create')->name('create');
-        Route::get('/api/search-products',           'searchProducts')->name('search-products');
-        Route::post('/api/preview-batch',            'previewBatch')->name('preview-batch');
-        Route::post('/',                             'store')->name('store');
-        Route::get('/pengeluaran',                   'pengeluaran')->name('pengeluaran');
-        Route::get('/pengeluaran/{movement}/edit',  'editPengeluaran')->name('pengeluaran.edit');
-        Route::put('/pengeluaran/{movement}',       'updatePengeluaran')->name('pengeluaran.update');
-        Route::delete('/pengeluaran/{movement}',    'destroyPengeluaran')->name('pengeluaran.destroy');
-        Route::post('/keluar',                       'prosesKeluar')->name('keluar');
-        Route::get('/{stock}/boxes-dus',             'getBoxesDus')->name('boxes-dus');
-        Route::get('/keluar-dus/{stock}',            'pengeluaranDus')->name('keluar-dus.page');
-        Route::post('/keluar-dus',                   'prosesKeluarDus')->name('keluar-dus');
-        Route::post('/keluar-tanpa-dus',             'prosesKeluarTanpaDus')->name('keluar-tanpa-dus');
-        Route::get('/receiving',                     'receiving')->name('receiving');
-        Route::get('/receiving/{item}',              'receivingDetail')->name('receiving.detail');
-        Route::post('/receiving/terima-box/{box}',   'terimaBox')->name('receiving.terima-box');
-        Route::post('/receiving/terima-batch',       'terimaBatch')->name('receiving.terima-batch');
-        Route::get('/{stock}',                       'show')->name('show');
-        Route::get('/{stock}/edit',                  'edit')->name('edit');
-        Route::put('/{stock}',                       'update')->name('update');
-        Route::delete('/{stock}',                    'destroy')->name('destroy');
+        Route::get('/',                              'index')->name('index')->middleware('permission:gudang-pj.stock.view');
+        Route::get('/create',                        'create')->name('create')->middleware('permission:gudang-pj.stock.create');
+        Route::get('/api/search-products',           'searchProducts')->name('search-products')->middleware('permission:gudang-pj.stock.create');
+        Route::post('/api/preview-batch',            'previewBatch')->name('preview-batch')->middleware('permission:gudang-pj.stock.create');
+        Route::post('/',                             'store')->name('store')->middleware('permission:gudang-pj.stock.create');
+        Route::get('/pengeluaran',                   'pengeluaran')->name('pengeluaran')->middleware('permission:gudang-pj.release');
+        Route::get('/pengeluaran/{movement}/edit',  'editPengeluaran')->name('pengeluaran.edit')->middleware('permission:gudang-pj.release.edit');
+        Route::put('/pengeluaran/{movement}',       'updatePengeluaran')->name('pengeluaran.update')->middleware('permission:gudang-pj.release.edit');
+        Route::delete('/pengeluaran/{movement}',    'destroyPengeluaran')->name('pengeluaran.destroy')->middleware('permission:gudang-pj.release.delete');
+        Route::post('/keluar',                       'prosesKeluar')->name('keluar')->middleware('permission:gudang-pj.release');
+        Route::get('/{stock}/boxes-dus',             'getBoxesDus')->name('boxes-dus')->middleware('permission:gudang-pj.release');
+        Route::get('/keluar-dus/{stock}',            'pengeluaranDus')->name('keluar-dus.page')->middleware('permission:gudang-pj.release');
+        Route::post('/keluar-dus',                   'prosesKeluarDus')->name('keluar-dus')->middleware('permission:gudang-pj.release');
+        Route::post('/keluar-tanpa-dus',             'prosesKeluarTanpaDus')->name('keluar-tanpa-dus')->middleware('permission:gudang-pj.release');
+        Route::get('/receiving',                     'receiving')->name('receiving')->middleware('permission:gudang-pj.receiving.view');
+        Route::get('/receiving/{item}',              'receivingDetail')->name('receiving.detail')->middleware('permission:gudang-pj.receiving.view');
+        Route::post('/receiving/terima-box/{box}',   'terimaBox')->name('receiving.terima-box')->middleware('permission:gudang-pj.receiving.receive');
+        Route::post('/receiving/terima-batch',       'terimaBatch')->name('receiving.terima-batch')->middleware('permission:gudang-pj.receiving.receive');
+        Route::get('/{stock}',                       'show')->name('show')->middleware('permission:gudang-pj.stock.view');
+        Route::get('/{stock}/edit',                  'edit')->name('edit')->middleware('permission:gudang-pj.stock.edit');
+        Route::put('/{stock}',                       'update')->name('update')->middleware('permission:gudang-pj.stock.edit');
+        Route::delete('/{stock}',                    'destroy')->name('destroy')->middleware('permission:gudang-pj.stock.delete');
     });
 
     # Warehouse Management — Gudang Ruahan
@@ -1476,13 +1476,13 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         # Permission spesifik modul (lihat permission.md no. 103-109); role dipasang manual.
         Route::prefix('sekunder-label')->name('sekunder-label.')->controller(SekunderLabelController::class)->group(function () {
             # Detail dus via scan QR (portal) — boleh dipasang juga untuk role QC / Gudang PJ
-            Route::get('/dus/{uuid}', 'showDus')->name('dus')->middleware('permission:ppic.sekunder-label.dus');
+            Route::get('/dus/{uuid}', 'showDus')->name('dus')->middleware('permission:ppic.sekunder-label.box-detail');
             Route::get('/', 'index')->name('index')->middleware('permission:ppic.sekunder-label.view');
             Route::get('/lookup', 'lookup')->name('lookup')->middleware('permission:ppic.sekunder-label.view|ppic.sekunder-label.create');
             Route::get('/batches', 'batches')->name('batches')->middleware('permission:ppic.sekunder-label.view|ppic.sekunder-label.create');
             Route::get('/create', 'create')->name('create')->middleware('permission:ppic.sekunder-label.create');
             Route::post('/save', 'save')->name('save')->middleware('permission:ppic.sekunder-label.create|ppic.sekunder-label.edit');
-            Route::post('/kirim', 'kirim')->name('kirim')->middleware('permission:ppic.sekunder-label.kirim');
+            Route::post('/kirim', 'kirim')->name('kirim')->middleware('permission:ppic.sekunder-label.send');
             Route::get('/{item}/edit', 'edit')->name('edit')->middleware('permission:ppic.sekunder-label.edit');
             Route::put('/{item}', 'update')->name('update')->middleware('permission:ppic.sekunder-label.edit');
             Route::delete('/{item}', 'destroy')->name('destroy')->middleware('permission:ppic.sekunder-label.delete');
@@ -1501,8 +1501,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::prefix('scan')->name('scan.')->controller(\App\Http\Controllers\Admin\Ppic\ScanController::class)->group(function () {
             Route::get('/{uuid}', 'showByUuid')->name('show');
             Route::post('/{uuid}/qc', 'qcAction')->name('qc')->middleware('auth');
-            Route::post('/{uuid}/gudang/terima', 'gudangTerima')->name('gudang.terima')->middleware('auth');
-            Route::post('/{uuid}/gudang/keluarkan', 'gudangKeluarkan')->name('gudang.keluarkan')->middleware('auth');
+            Route::post('/{uuid}/gudang/terima', 'gudangTerima')->name('gudang.terima')->middleware('permission:gudang-pj.receiving.receive');
+            Route::post('/{uuid}/gudang/keluarkan', 'gudangKeluarkan')->name('gudang.keluarkan')->middleware('permission:gudang-pj.release');
         });
         Route::prefix('qc-filling')->name('filling.qc-check.')->controller(FillingQcCheckController::class)->middleware('permission:ppic.produksi.view')->group(function () {
             Route::get('/', 'index')->name('index');

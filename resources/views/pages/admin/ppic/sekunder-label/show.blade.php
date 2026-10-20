@@ -70,7 +70,7 @@
                     @can('ppic.sekunder-label.print')
                     <button type="button" class="btn btn-info" id="btnPrint" disabled><i class="fa fa-print"></i> Print Label</button>
                     @endcan
-                    @can('ppic.sekunder-label.kirim')
+                    @can('ppic.sekunder-label.send')
                     <button type="button" class="btn btn-success" id="btnKirim" disabled><i class="fa fa-archive"></i> Kirim ke Gudang Produk Jadi</button>
                     @endcan
                     <p class="text-muted" style="margin:6px 0 0;font-size:11px;">Centang dus yang mau di-print / dikirim ke Gudang Produk Jadi. Dus yang sudah dikirim ditandai dan terkunci (tidak bisa dicentang).</p>

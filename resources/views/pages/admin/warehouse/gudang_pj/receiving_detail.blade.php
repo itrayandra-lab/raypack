@@ -55,9 +55,11 @@
                                     <td>{{ number_format((float) $box->qty_dus, 0, ',', '.') }}</td>
                                     <td>{{ $box->keterangan ?? '-' }}</td>
                                     <td>
+                                        @can('gudang-pj.receiving.receive')
                                         <button type="button" class="btn btn-xs btn-success btn-terima-box" data-form="form-terima-box-{{ $box->id }}" data-dus="{{ $box->no_dus }}">
                                             <i class="fa fa-check"></i> Terima
                                         </button>
+                                        @endcan
                                     </td>
                                 </tr>
                                 @empty
@@ -70,6 +72,7 @@
                     </div>
 
                     @if($boxes->isNotEmpty())
+                    @can('gudang-pj.receiving.receive')
                     <div class="row" style="margin-top:15px;">
                         <div class="col-md-12">
                             <button type="submit" class="btn btn-success" id="btn-terima-selected" disabled>
@@ -77,6 +80,7 @@
                             </button>
                         </div>
                     </div>
+                    @endcan
                     @endif
                 </form>
 

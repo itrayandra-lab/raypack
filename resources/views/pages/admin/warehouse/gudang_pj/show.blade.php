@@ -260,17 +260,23 @@
             <a href="{{ route('warehouse.gudang-pj.index') }}" class="btn btn-default">
                 <i class="fa fa-arrow-left"></i> Kembali
             </a>
+            @can('gudang-pj.stock.edit')
             <a href="{{ route('warehouse.gudang-pj.edit', $stock) }}" class="btn btn-warning">
                 <i class="fa fa-edit"></i> Edit
             </a>
+            @endcan
+            @can('gudang-pj.release')
             @if($stock->item_type === 'FinishGoodItem')
             <a href="{{ route('warehouse.gudang-pj.keluar-dus.page', $stock) }}" class="btn btn-primary">
                 <i class="fa fa-sign-out"></i> Pengeluaran
             </a>
             @endif
+            @endcan
+            @can('gudang-pj.stock.delete')
             <button type="button" class="btn btn-danger" id="btn-delete">
                 <i class="fa fa-trash"></i> Hapus
             </button>
+            @endcan
         </div>
 
     </div>

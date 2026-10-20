@@ -121,15 +121,22 @@ class SekunderLabelController extends Controller
             })
             ->addColumn('action', function ($row) {
                 $dus = $row->sekunderJob ? $row->sekunderJob->boxes->count() : 0;
+                $canView = auth()->user()->can('ppic.sekunder-label.view');
                 $canEdit = auth()->user()->can('ppic.sekunder-label.edit');
                 $canDelete = auth()->user()->can('ppic.sekunder-label.delete');
                 $canPrint = auth()->user()->can('ppic.sekunder-label.print');
+
+                if (!$canView && !$canEdit && !$canDelete && !$canPrint) {
+                    return '-';
+                }
 
                 $html = '<div class="btn-group">';
                 $html .= '<button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">';
                 $html .= '<i class="fa fa-gear"></i> Aksi <span class="caret"></span></button>';
                 $html .= '<ul class="dropdown-menu dropdown-menu-right">';
-                $html .= '<li><a href="' . route('ppic.sekunder-label.show', $row->id) . '"><i class="fa fa-eye"></i> Detail</a></li>';
+                if ($canView) {
+                    $html .= '<li><a href="' . route('ppic.sekunder-label.show', $row->id) . '"><i class="fa fa-eye"></i> Detail</a></li>';
+                }
                 if ($canPrint) {
                     $html .= '<li><a href="' . route('ppic.sekunder-label.print-label', $row->id) . '" target="_blank"><i class="fa fa-print"></i> Print Label</a></li>';
                 }
@@ -257,7 +264,9 @@ class SekunderLabelController extends Controller
 
         $user = auth()->user();
         $canQc = $user && ($user->can('qc.process') || $user->can('ppic.produksi.update'));
-        $canGudang = $user && $user->can('gudang-pj.view');
+        $canGudangTerima = $user && $user->can('gudang-pj.receiving.receive');
+        $canGudangKeluar = $user && $user->can('gudang-pj.release');
+        $canGudang = $canGudangTerima || $canGudangKeluar;
 
         $stocks = Stock::where('item_type', 'FinishGoodItem')
             ->where('item_id', $box->production_item_id)
@@ -274,7 +283,7 @@ class SekunderLabelController extends Controller
         $pageTitle = 'Detail Dus - ' . ($box->id_dus ?? 'Dus');
 
         return view('pages.admin.ppic.sekunder-label.dus', compact(
-            'box', 'canQc', 'canGudang', 'stocks', 'page', 'pageTitle',
+            'box', 'canQc', 'canGudang', 'canGudangTerima', 'canGudangKeluar', 'stocks', 'page', 'pageTitle',
             'batchTotal', 'batchTerkirim', 'batchDraft'
         ));
     }

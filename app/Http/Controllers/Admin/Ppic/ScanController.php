@@ -56,7 +56,7 @@ class ScanController extends Controller
 
     public function gudangTerima($uuid)
     {
-        abort_unless(auth()->user()->can('gudang-pj.view'), 403);
+        abort_unless(auth()->user()->can('gudang-pj.receiving.receive'), 403);
 
         $box = SekunderBox::with('productionItem')
             ->where('uuid', $uuid)
@@ -80,7 +80,7 @@ class ScanController extends Controller
 
     public function gudangKeluarkan(Request $request, $uuid)
     {
-        abort_unless(auth()->user()->can('gudang-pj.view'), 403);
+        abort_unless(auth()->user()->can('gudang-pj.release'), 403);
 
         $request->validate([
             'qty' => 'nullable|numeric|min:0.001',
