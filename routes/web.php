@@ -44,6 +44,7 @@ use App\Http\Controllers\Admin\MasterData\BankController;
 use App\Http\Controllers\Admin\MasterData\CompanyController;
 use App\Http\Controllers\Admin\MasterData\DivisionController;
 use App\Http\Controllers\Admin\MasterData\EmployeeController;
+use App\Http\Controllers\Admin\MasterData\EmployeeInventoryController;
 use App\Http\Controllers\Admin\MasterData\PackagingMasterController;
 use App\Http\Controllers\Admin\MasterData\ProductController;
 use App\Http\Controllers\Admin\Messaging\ContextualMessageController;
@@ -102,6 +103,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Public\EmployeeInventoryController as PublicEmployeeInventoryController;
 use App\Http\Controllers\Public\GuidancePublicController;
 use App\Http\Controllers\Public\InvoiceUploadController;
 use App\Http\Controllers\Public\StabilityShareController;
@@ -175,6 +177,10 @@ Route::prefix('guidance')->name('public.guidance.')->group(function () {
     Route::post('{token}/upload-image',                 [GuidancePublicController::class, 'uploadImage'])->name('upload-image');
     Route::get('{token}/pdf',                           [GuidancePublicController::class, 'printPdf'])->name('pdf');
 });
+
+# Public Employee Inventory (tanpa login)
+Route::get('/inventaris-karyawan', [PublicEmployeeInventoryController::class, 'create'])->name('public.employee-inventory.create');
+Route::post('/inventaris-karyawan', [PublicEmployeeInventoryController::class, 'store'])->name('public.employee-inventory.store')->middleware('throttle:20,1');
 
 # Auth
 Route::group(['prefix' => 'portal', 'controller' => LoginController::class], function () {
@@ -292,6 +298,11 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('employees/template/download', [EmployeeController::class , 'downloadTemplate'])->name('employees.template.download');
     Route::post('employees/import', [EmployeeController::class , 'import'])->name('employees.import');
     Route::get('employees/import/instructions', [EmployeeController::class , 'getImportInstructions'])->name('employees.import.instructions');
+
+    # Employee inventory management
+    Route::get('employee-inventories', [EmployeeInventoryController::class, 'index'])->name('employee-inventories.index')->middleware('permission:view employees');
+    Route::get('employee-inventories/{employeeInventory}', [EmployeeInventoryController::class, 'show'])->name('employee-inventories.show')->middleware('permission:view employees');
+    Route::delete('employee-inventories/{employeeInventory}', [EmployeeInventoryController::class, 'destroy'])->name('employee-inventories.destroy')->middleware('permission:delete employees');
 
     # Product management
     Route::resource('products', ProductController::class)->middleware('permission:view products');

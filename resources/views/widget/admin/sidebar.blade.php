@@ -32,7 +32,7 @@
                 @if(auth()->user()->can('view companies') || auth()->user()->can('view divisions') || auth()->user()->can('view employees'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['companies', 'divisions', 'employees']) }}">
+                        class="waves-effect {{ isActive($page, ['companies', 'divisions', 'employees', 'Inventaris Karyawan']) }}">
                         <i class="fa fa-building"></i> <span>HR &amp; Struktur</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -55,6 +55,11 @@
                         <li>
                             <a class="{{ isActive($page, 'employees') }}" href="{{ route('employees.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Karyawan
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Inventaris Karyawan') }}" href="{{ route('employee-inventories.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Inventaris Karyawan
                             </a>
                         </li>
                         @endcan
