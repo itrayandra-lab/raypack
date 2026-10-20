@@ -54,4 +54,9 @@ class Employee extends Model
     {
         return $this->hasOne(User::class);
     }
+
+    public function inventories()
+    {
+        return $this->hasMany(EmployeeInventory::class, 'employee_id');
+    }
 }

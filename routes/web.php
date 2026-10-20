@@ -44,6 +44,7 @@ use App\Http\Controllers\Admin\MasterData\BankController;
 use App\Http\Controllers\Admin\MasterData\CompanyController;
 use App\Http\Controllers\Admin\MasterData\DivisionController;
 use App\Http\Controllers\Admin\MasterData\EmployeeController;
+use App\Http\Controllers\Admin\MasterData\EmployeeInventoryController;
 use App\Http\Controllers\Admin\MasterData\PackagingMasterController;
 use App\Http\Controllers\Admin\MasterData\ProductController;
 use App\Http\Controllers\Admin\Messaging\ContextualMessageController;
@@ -63,6 +64,7 @@ use App\Http\Controllers\Admin\Purchasing\ProcurementOrderController;
 use App\Http\Controllers\Admin\Purchasing\ProcurementOrderPdfController;
 use App\Http\Controllers\Admin\Purchasing\PurchaseRequestController;
 use App\Http\Controllers\Admin\Registration\FormulationIncinameController;
+use App\Http\Controllers\Admin\Registration\HkiController;
 use App\Http\Controllers\Admin\Registration\TrackingNotificationController;
 use App\Http\Controllers\Admin\Report\SampleRequestReportController;
 use App\Http\Controllers\Admin\RnD\FormulaController;
@@ -81,6 +83,7 @@ use App\Http\Controllers\Admin\RnD\ProductCategoryController;
 use App\Http\Controllers\Admin\RnD\SampleRequestController as RndSampleRequestController;
 use App\Http\Controllers\Admin\RnD\ExpiredProductController;
 use App\Http\Controllers\Admin\RolePermissionController;
+use App\Http\Controllers\Admin\NotificationEventController;
 use App\Http\Controllers\Admin\TestingNotificationController;
 use App\Http\Controllers\Admin\UploadImageEditor;
 use App\Http\Controllers\Admin\UserController;
@@ -103,6 +106,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Client\InterfaceController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Public\EmployeeInventoryController as PublicEmployeeInventoryController;
 use App\Http\Controllers\Public\GuidancePublicController;
 use App\Http\Controllers\Public\InvoiceUploadController;
 use App\Http\Controllers\Public\StabilityShareController;
@@ -177,6 +181,10 @@ Route::prefix('guidance')->name('public.guidance.')->group(function () {
     Route::get('{token}/pdf',                           [GuidancePublicController::class, 'printPdf'])->name('pdf');
 });
 
+# Public Employee Inventory (tanpa login)
+Route::get('/inventaris-karyawan', [PublicEmployeeInventoryController::class, 'create'])->name('public.employee-inventory.create');
+Route::post('/inventaris-karyawan', [PublicEmployeeInventoryController::class, 'store'])->name('public.employee-inventory.store')->middleware('throttle:20,1');
+
 # Auth
 Route::group(['prefix' => 'portal', 'controller' => LoginController::class], function () {
     Route::get('/login', 'showLoginForm')->name('login');
@@ -240,6 +248,15 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('/{role}/ai', 'updateAi')->name('roles.ai.update');
     });
 
+    # Notification event settings
+    Route::group(['prefix' => 'notification-events', 'controller' => NotificationEventController::class, 'middleware' => ['auth', 'permission:manage notification events']], function () {
+        Route::get('/', 'index')->name('notification-events.index');
+        Route::post('/', 'store')->name('notification-events.store');
+        Route::get('/{notificationEvent}', 'show')->name('notification-events.show');
+        Route::put('/{notificationEvent}', 'update')->name('notification-events.update');
+        Route::delete('/{notificationEvent}', 'destroy')->name('notification-events.destroy');
+    });
+
     # Permission management
     Route::group(['prefix' => 'permissions', 'controller' => RolePermissionController::class , 'middleware' => ['auth', 'permission:manage permissions']], function () {
         Route::get('/', 'indexPermissions')->name('permissions.index');
@@ -284,6 +301,11 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('employees/template/download', [EmployeeController::class , 'downloadTemplate'])->name('employees.template.download');
     Route::post('employees/import', [EmployeeController::class , 'import'])->name('employees.import');
     Route::get('employees/import/instructions', [EmployeeController::class , 'getImportInstructions'])->name('employees.import.instructions');
+
+    # Employee inventory management
+    Route::get('employee-inventories', [EmployeeInventoryController::class, 'index'])->name('employee-inventories.index')->middleware('permission:view employees');
+    Route::get('employee-inventories/{employeeInventory}', [EmployeeInventoryController::class, 'show'])->name('employee-inventories.show')->middleware('permission:view employees');
+    Route::delete('employee-inventories/{employeeInventory}', [EmployeeInventoryController::class, 'destroy'])->name('employee-inventories.destroy')->middleware('permission:delete employees');
 
     # Product management
     Route::resource('products', ProductController::class)->middleware('permission:view products');
@@ -923,6 +945,39 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('formulation-inciname/{id}',                 [FormulationIncinameController::class , 'show'])->name('formulation-inciname.show');
             Route::get('formulation-inciname/{id}/print',           [FormulationIncinameController::class , 'print'])->name('formulation-inciname.print');
         });
+
+        # Registrasi HKI
+        Route::get('hki/brands-by-customer', [HkiController::class, 'brandsByCustomer'])
+            ->name('hki.brands-by-customer')
+            ->middleware('permission:create hki');
+
+        Route::get('hki/create', [HkiController::class, 'create'])
+            ->name('hki.create')
+            ->middleware('permission:create hki');
+
+        Route::get('hki', [HkiController::class, 'index'])
+            ->name('hki.index')
+            ->middleware('permission:view hki');
+
+        Route::post('hki', [HkiController::class, 'store'])
+            ->name('hki.store')
+            ->middleware('permission:create hki');
+
+        Route::get('hki/{id}/edit', [HkiController::class, 'edit'])
+            ->name('hki.edit')
+            ->middleware('permission:edit hki');
+
+        Route::put('hki/{id}', [HkiController::class, 'update'])
+            ->name('hki.update')
+            ->middleware('permission:edit hki');
+
+        Route::delete('hki/{id}', [HkiController::class, 'destroy'])
+            ->name('hki.destroy')
+            ->middleware('permission:delete hki');
+
+        Route::get('hki/{id}', [HkiController::class, 'show'])
+            ->name('hki.show')
+            ->middleware('permission:view hki');
     });
 
     # Formulation Verification (RnD)
@@ -1176,12 +1231,18 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     ], function () {
         Route::get('/',                              'index')->name('index');
         Route::get('/create',                        'create')->name('create');
+        Route::get('/api/search-products',           'searchProducts')->name('search-products');
+        Route::post('/api/preview-batch',            'previewBatch')->name('preview-batch');
         Route::post('/',                             'store')->name('store');
         Route::get('/pengeluaran',                   'pengeluaran')->name('pengeluaran');
+        Route::get('/pengeluaran/{movement}/edit',  'editPengeluaran')->name('pengeluaran.edit');
+        Route::put('/pengeluaran/{movement}',       'updatePengeluaran')->name('pengeluaran.update');
+        Route::delete('/pengeluaran/{movement}',    'destroyPengeluaran')->name('pengeluaran.destroy');
         Route::post('/keluar',                       'prosesKeluar')->name('keluar');
         Route::get('/{stock}/boxes-dus',             'getBoxesDus')->name('boxes-dus');
         Route::get('/keluar-dus/{stock}',            'pengeluaranDus')->name('keluar-dus.page');
         Route::post('/keluar-dus',                   'prosesKeluarDus')->name('keluar-dus');
+        Route::post('/keluar-tanpa-dus',             'prosesKeluarTanpaDus')->name('keluar-tanpa-dus');
         Route::get('/receiving',                     'receiving')->name('receiving');
         Route::get('/receiving/{item}',              'receivingDetail')->name('receiving.detail');
         Route::post('/receiving/terima-box/{box}',   'terimaBox')->name('receiving.terima-box');

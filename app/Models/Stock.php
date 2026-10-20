@@ -121,7 +121,8 @@ class Stock extends Model
     public function getQcStatusDisplayAttribute(): string
     {
         if ($this->item_type === 'FinishGoodItem') {
-            return 'Release';
+            // Stok dari sekunder selalu Release; stok manual ikuti status_qc.
+            return $this->productionItem ? 'Release' : ($this->status_qc ?? 'Check QC');
         }
 
         if (!$this->isProdukJadi()) {
@@ -160,13 +161,10 @@ class Stock extends Model
         }
 
         if (!$product) {
-            $prodItem = ProductionItem::where('batch_no', $this->batch_number)
-                ->with('production.product.category')
-                ->first();
-            $product = optional($prodItem->production ?? null)->product;
+            return $this->isProdukJadi() ? 'Produk tidak ditemukan' : $this->item_category;
         }
 
-        if (!$product || !$product->category) {
+        if (!$product->category) {
             return $this->item_category;
         }
 
@@ -193,16 +191,7 @@ class Stock extends Model
         }
 
         if (!$product) {
-            $prodItem = ProductionItem::where('batch_no', $this->batch_number)
-                ->with(['production.product.brand', 'production.uom'])
-                ->first();
-
-            $production = optional($prodItem)->production;
-            $product = optional($production)->product;
-        }
-
-        if (!$product) {
-            return '-';
+            return 'Produk tidak ditemukan';
         }
 
         $brandName = optional($product->brand)->brand_name;

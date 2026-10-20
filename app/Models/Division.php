@@ -17,4 +17,14 @@ class Division extends Model
     {
         return $this->hasMany(Employee::class);
     }
+
+    public function notificationEventsAsSource()
+    {
+        return $this->hasMany(NotificationEvent::class, 'source_division_id');
+    }
+
+    public function notificationEventTargets()
+    {
+        return $this->hasMany(NotificationEventTarget::class, 'division_id');
+    }
 }

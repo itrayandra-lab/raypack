@@ -56,6 +56,12 @@
                                 <span>
                                     @if($stock->item_type === 'PackagingType')
                                         {{ $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : '-' }}
+                                    @elseif($stock->item_type === 'FinishGoodItem')
+                                        @php
+                                            $product = $stock->item;
+                                            $brand = optional(optional($product)->brand)->brand_name;
+                                        @endphp
+                                        {{ $product ? trim(($brand ? $brand . ' ' : '') . $product->name) : $stock->produk_label }}
                                     @else
                                         {{ $stock->produk_label }}
                                     @endif
@@ -69,7 +75,7 @@
                                     @php
                                         $qty = rtrim(rtrim(number_format($stock->qty_total, 3, '.', ','), '0'), '.');
                                     @endphp
-                                    {{ $qty }} {{ $stock->convertedUom?->symbol ?? '-' }}
+                                    {{ $qty }} {{ $stock->convertedUom?->symbol ?? $stock->uom?->symbol ?? '-' }}
                                 </span>
                                 @if($stock->original_uom_id && $stock->converted_uom_id && $stock->original_uom_id != $stock->converted_uom_id)
                                     <br>

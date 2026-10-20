@@ -505,6 +505,28 @@
       ]
     },
     {
+      "group": "Registrasi HKI",
+      "tabel": "hki",
+      "permissions": [
+        {
+          "name": "view hki",
+          "tabel": "hki"
+        },
+        {
+          "name": "create hki",
+          "tabel": "hki"
+        },
+        {
+          "name": "edit hki",
+          "tabel": "hki"
+        },
+        {
+          "name": "delete hki",
+          "tabel": "hki"
+        }
+      ]
+    },
+    {
       "group": "Master Bahan Global",
       "tabel": "ingredient_master",
       "permissions": [
@@ -845,7 +867,11 @@
         "edit tracking notifications",
         "view formulation inciname",
         "create formulation inciname",
-        "edit formulation inciname"
+        "edit formulation inciname",
+        "view hki",
+        "create hki",
+        "edit hki",
+        "delete hki"
       ]
     },
     "rnd": {

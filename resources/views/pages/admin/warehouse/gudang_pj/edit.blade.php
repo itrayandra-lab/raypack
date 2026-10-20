@@ -4,52 +4,38 @@
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
-            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
-                <h3 class="panel-title" style="margin:0"><i class="fa fa-edit"></i> Edit Stok Produk Jadi</h3>
-                <span class="label label-default" style="font-size:12px;">{{ $stock->batch_number }}</span>
+            <div class="panel-heading">
+                <h3 class="panel-title">Edit Stok Produk Jadi</h3>
             </div>
             <div class="panel-body">
 
                 @if(session('error'))
-                    <div class="alert alert-danger">
-                        <button type="button" class="close" data-dismiss="alert">&times;</button>
-                        {{ session('error') }}
-                    </div>
+                    <div class="alert alert-danger">{{ session('error') }}</div>
                 @endif
                 @if($errors->any())
                     <div class="alert alert-danger">
-                        <button type="button" class="close" data-dismiss="alert">&times;</button>
                         <ul class="mb-0">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
                     </div>
                 @endif
 
-                <form action="{{ route('warehouse.gudang-pj.update', $stock) }}" method="POST">
+                <div id="pj-form-errors"></div>
+
+                <form id="form-edit-pj" action="{{ route('warehouse.gudang-pj.update', $stock) }}" method="POST">
                     @csrf
                     @method('PUT')
 
+                    {{-- Row 1: Produk | Lokasi Gudang | Tanggal Masuk --}}
                     <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Nomor Batch</label>
-                                <input type="text" class="form-control" value="{{ $stock->batch_number }}" disabled>
-                            </div>
-                        </div>
-                        <div class="col-md-8">
+                        <div class="col-md-5">
                             <div class="form-group">
                                 <label>Nama Produk</label>
                                 <input type="text" class="form-control" value="{{ $stock->produk_label }}" disabled>
                             </div>
                         </div>
-                    </div>
-                    <span class="help-block" style="margin-top:-10px;">
-                        Nomor batch dan nama produk mengikuti data produksi dan tidak dapat diubah.
-                    </span>
-
-                    <div class="row">
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('warehouse_id') ? 'has-error' : '' }}">
                                 <label>Lokasi Gudang <span class="text-danger">*</span></label>
-                                <select name="warehouse_id" class="form-control select2" style="width:100%" required>
+                                <select name="warehouse_id" class="form-control select2" required>
                                     <option value="">-- Pilih Gudang --</option>
                                     @foreach($warehouses as $wh)
                                         <option value="{{ $wh->id }}"
@@ -61,10 +47,41 @@
                                 @error('warehouse_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
+                        <div class="col-md-3">
+                            <div class="form-group {{ $errors->has('date_in') ? 'has-error' : '' }}">
+                                <label>Tanggal Masuk <span class="text-danger">*</span></label>
+                                <input type="date" name="date_in" class="form-control"
+                                       value="{{ old('date_in', $stock->date_in?->format('Y-m-d')) }}" required>
+                                @error('date_in')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Row 2: Nomor Batch | Qty Total | Satuan --}}
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group {{ $errors->has('batch_number') ? 'has-error' : '' }}">
+                                <label>Nomor Batch <span class="text-danger">*</span></label>
+                                <input type="text" name="batch_number" class="form-control"
+                                       value="{{ old('batch_number', $stock->batch_number) }}" required>
+                                @error('batch_number')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group {{ $errors->has('qty_total') ? 'has-error' : '' }}">
+                                <label>Qty Total <span class="text-danger">*</span></label>
+                                <input type="hidden" name="qty_total" id="qty_total_raw"
+                                       value="{{ old('qty_total', (float) $stock->qty_total) }}">
+                                <input type="text" id="qty_total_display" class="form-control"
+                                       value="{{ old('qty_total', fmt_qty_input($stock->qty_total)) }}"
+                                       autocomplete="off">
+                                @error('qty_total')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('uom_id') ? 'has-error' : '' }}">
-                                <label>Satuan (UOM) <span class="text-danger">*</span></label>
-                                <select name="uom_id" class="form-control select2" style="width:100%" required>
+                                <label>Satuan <span class="text-danger">*</span></label>
+                                <select name="uom_id" class="form-control select2" required>
                                     <option value="">-- Pilih Satuan --</option>
                                     @foreach($uoms as $uom)
                                         <option value="{{ $uom->id }}"
@@ -76,34 +93,10 @@
                                 @error('uom_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="form-group {{ $errors->has('qty_total') ? 'has-error' : '' }}">
-                                <label>Qty Total <span class="text-danger">*</span></label>
-                                <input type="hidden" name="qty_total" id="qty_total_raw"
-                                       value="{{ old('qty_total', (float) $stock->qty_total) }}">
-                                <input type="text" id="qty_total_display" class="form-control"
-                                       value="{{ old('qty_total', fmt_qty_input($stock->qty_total)) }}"
-                                       placeholder="Contoh: 1.000 atau 2,5"
-                                       autocomplete="off">
-                                @error('qty_total')<span class="help-block text-danger">{{ $message }}</span>@enderror
-                                <span class="help-block text-muted">
-                                    Satuan terendah (gr/ml/pcs). Titik untuk ribuan, koma untuk desimal. Maks 4 desimal.<br>
-                                    Tersedia saat ini: <strong>{{ fmt_qty($stock->qty_available) }}</strong> · Reserved: <strong>{{ fmt_qty($stock->qty_reserved) }}</strong>.<br>
-                                    Saat disimpan: Qty Tersedia = Qty Total − Reserved.
-                                </span>
-                            </div>
-                        </div>
                     </div>
 
+                    {{-- Row 3: Kedaluwarsa | Kategori Gudang | Status QC --}}
                     <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group {{ $errors->has('date_in') ? 'has-error' : '' }}">
-                                <label>Tanggal Masuk <span class="text-danger">*</span></label>
-                                <input type="date" name="date_in" class="form-control"
-                                       value="{{ old('date_in', $stock->date_in?->format('Y-m-d')) }}" required>
-                                @error('date_in')<span class="help-block text-danger">{{ $message }}</span>@enderror
-                            </div>
-                        </div>
                         <div class="col-md-4">
                             <div class="form-group {{ $errors->has('expiry_date') ? 'has-error' : '' }}">
                                 <label>Tanggal Kedaluwarsa</label>
@@ -113,21 +106,46 @@
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <div class="form-group {{ $errors->has('note') ? 'has-error' : '' }}">
-                                <label>Catatan</label>
-                                <textarea name="note" class="form-control" rows="3" placeholder="Opsional">{{ old('note', $stock->note) }}</textarea>
-                                @error('note')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            <div class="form-group">
+                                <label>Kategori Gudang</label>
+                                <input type="text" class="form-control" value="Gudang Produk Jadi" disabled>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group {{ $errors->has('status_qc') ? 'has-error' : '' }}">
+                                <label>Status QC <span class="text-danger">*</span></label>
+                                <div>
+                                    <div class="radio radio-inline">
+                                        <input type="radio" name="status_qc" value="Check QC" id="status_qc_check"
+                                            {{ old('status_qc', $stock->status_qc ?: 'Check QC') === 'Check QC' ? 'checked' : '' }}>
+                                        <label for="status_qc_check">
+                                            <i class="fa fa-flask text-warning"></i> Check QC
+                                        </label>
+                                    </div>
+                                    <div class="radio radio-inline">
+                                        <input type="radio" name="status_qc" value="Release" id="status_qc_release"
+                                            {{ old('status_qc', $stock->status_qc ?: 'Check QC') === 'Release' ? 'checked' : '' }}>
+                                        <label for="status_qc_release">
+                                            <i class="fa fa-check-circle text-success"></i> Release (Langsung Lolos QC)
+                                        </label>
+                                    </div>
+                                </div>
+                                @error('status_qc')<span class="help-block text-danger">{{ $message }}</span>@enderror
                             </div>
                         </div>
                     </div>
 
+                    <div class="form-group {{ $errors->has('note') ? 'has-error' : '' }}">
+                        <label>Catatan</label>
+                        <textarea name="note" class="form-control" rows="3">{{ old('note', $stock->note) }}</textarea>
+                        @error('note')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                    </div>
+
                     <hr>
                     <div class="text-right">
-                        <a href="{{ route('warehouse.gudang-pj.show', $stock) }}" class="btn btn-default">
-                            <i class="fa fa-times"></i> Batal
-                        </a>
+                        <a href="{{ route('warehouse.gudang-pj.show', $stock) }}" class="btn btn-default mr-2">Batal</a>
                         <button type="submit" class="btn btn-primary">
-                            <i class="fa fa-save"></i> Simpan Perubahan
+                            <i class="fa fa-save"></i> Simpan
                         </button>
                     </div>
                 </form>
@@ -204,6 +222,59 @@ $(document).ready(function(){
             }
         }
         if (!$raw.val()) { alert('Qty Total harus diisi.'); return false; }
+    });
+
+    function showFormErrors(res) {
+        var html = '<div class="alert alert-danger"><ul class="mb-0">';
+
+        if (res.errors) {
+            $.each(res.errors, function (key, messages) {
+                $.each(messages, function (i, message) {
+                    html += '<li>' + $('<div>').text(message).html() + '</li>';
+                });
+            });
+        } else {
+            html += '<li>' + $('<div>').text(res.message || 'Gagal menyimpan.').html() + '</li>';
+        }
+
+        html += '</ul></div>';
+        $('#pj-form-errors').html(html);
+        $('html, body').animate({ scrollTop: 0 }, 200);
+    }
+
+    $('#form-edit-pj').on('submit', function (e) {
+        e.preventDefault();
+
+        var $form = $(this);
+        var $btn = $form.find('button[type="submit"]').prop('disabled', true);
+        $('#pj-form-errors').empty();
+
+        $.ajax({
+            url: $form.attr('action'),
+            type: 'POST',
+            data: $form.serialize(),
+            dataType: 'json',
+            headers: { 'Accept': 'application/json' }
+        }).done(function (res) {
+            if (res.redirect) {
+                if (res.message) {
+                    $('#pj-form-errors').html('<div class="alert alert-success">' + $('<div>').text(res.message).html() + '</div>');
+                    $('html, body').animate({ scrollTop: 0 }, 200);
+                    setTimeout(function () {
+                        window.location.href = res.redirect;
+                    }, 800);
+                } else {
+                    window.location.href = res.redirect;
+                }
+                return;
+            }
+
+            $btn.prop('disabled', false);
+        }).fail(function (xhr) {
+            var res = xhr.responseJSON || {};
+            $btn.prop('disabled', false);
+            showFormErrors(res);
+        });
     });
 
     $('#btn-delete').on('click', function () {

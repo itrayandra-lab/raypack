@@ -32,7 +32,7 @@
                 @if(auth()->user()->can('view companies') || auth()->user()->can('view divisions') || auth()->user()->can('view employees'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['companies', 'divisions', 'employees']) }}">
+                        class="waves-effect {{ isActive($page, ['companies', 'divisions', 'employees', 'Inventaris Karyawan']) }}">
                         <i class="fa fa-building"></i> <span>HR &amp; Struktur</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -55,6 +55,11 @@
                         <li>
                             <a class="{{ isActive($page, 'employees') }}" href="{{ route('employees.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Karyawan
+                            </a>
+                        </li>
+                        <li>
+                            <a class="{{ isActive($page, 'Inventaris Karyawan') }}" href="{{ route('employee-inventories.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Inventaris Karyawan
                             </a>
                         </li>
                         @endcan
@@ -399,10 +404,10 @@
                 @endif
 
                 <!-- Acuan Regulasi -->
-                @if(auth()->user()->can('view prototype requests') || auth()->user()->can('view product approvals') || auth()->user()->can('view bpom') || auth()->user()->can('view guidance') || auth()->user()->can('view halal'))
+                @if(auth()->user()->can('view prototype requests') || auth()->user()->can('view product approvals') || auth()->user()->can('view guidance') || auth()->user()->can('view halal'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Permintaan Prototype', 'Product Approval', 'ACC Sampel & BPOM', 'Guidance Kemasan', 'Halal Produk & BB']) }}">
+                        class="waves-effect {{ isActive($page, ['Permintaan Prototype', 'Product Approval', 'Guidance Kemasan', 'Halal Produk & BB']) }}">
                         <i class="fa fa-gavel"></i> <span>Acuan Regulasi</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -418,13 +423,6 @@
                         <li>
                             <a class="{{ isActive($page, 'Product Approval') }}" href="{{ route('product-approvals.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Product Approval
-                            </a>
-                        </li>
-                        @endcan
-                        @can('view bpom')
-                        <li>
-                            <a class="{{ isActive($page, 'ACC Sampel & BPOM') }}" href="{{ route('marketing.bpom.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Perizinan BPOM
                             </a>
                         </li>
                         @endcan
@@ -549,12 +547,12 @@
                 </li>
                 @endcan --}}
 
-                <!-- Registration -->
-                @if(auth()->user()->can('view tracking notifications') || auth()->user()->can('view formulation inciname'))
+                <!-- Registrasi -->
+                @if(auth()->user()->can('view tracking notifications') || auth()->user()->can('view formulation inciname') || auth()->user()->can('view bpom') || auth()->user()->can('view hki'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Tracking/Notif', 'Formulasi Inciname', 'Cek Inciname Manual']) }}">
-                        <i class="fa fa-file-text"></i> <span>Registration</span> <span class="pull-right"><i
+                        class="waves-effect {{ isActive($page, ['Tracking/Notif', 'Formulasi Inciname', 'Cek Inciname Manual', 'BPOM', 'Registrasi HKI', 'Pengajuan HKI', 'Detail Registrasi HKI']) }}">
+                        <i class="fa fa-file-text"></i> <span>Registrasi</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -569,6 +567,20 @@
                         <li>
                             <a class="{{ isActive($page, 'Formulasi Inciname') }}" href="{{ route('registration.formulation-inciname.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Formulasi Inciname
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view bpom')
+                        <li>
+                            <a class="{{ isActive($page, 'BPOM') }}" href="{{ route('marketing.bpom.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Perizinan BPOM
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view hki')
+                        <li>
+                            <a class="{{ isActive($page, ['Registrasi HKI', 'Pengajuan HKI', 'Detail Registrasi HKI']) }}" href="{{ route('registration.hki.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Registrasi HKI
                             </a>
                         </li>
                         @endcan
@@ -746,13 +758,13 @@
                     </a>
                     <ul class="list-unstyled">
                         <li>
-                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Stok') }}" href="{{ route('warehouse.gudang-pj.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Stok
+                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Penerimaan') }}" href="{{ route('warehouse.gudang-pj.receiving') }}">
+                                <i class="mdi mdi-circle-small"></i> Penerimaan
                             </a>
                         </li>
                         <li>
-                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Penerimaan') }}" href="{{ route('warehouse.gudang-pj.receiving') }}">
-                                <i class="mdi mdi-circle-small"></i> Penerimaan
+                            <a class="{{ isActive($page, 'Gudang Produk Jadi - Stok') }}" href="{{ route('warehouse.gudang-pj.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Stok
                             </a>
                         </li>
                         <li>
@@ -1078,6 +1090,15 @@
                     </ul>
                 </li>
                 @endif
+
+                <!-- Notifikasi -->
+                @can('manage notification events')
+                <li>
+                    <a href="{{ route('notification-events.index') }}" class="waves-effect {{ isActive($page, 'Notifikasi') }}">
+                        <i class="fa fa-bell"></i><span>Notifikasi</span>
+                    </a>
+                </li>
+                @endcan
 
                 <!-- AI ERP -->
                 @can('manage ai prompts')

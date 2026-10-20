@@ -14,6 +14,7 @@ class Notification extends Model
         'title',
         'message',
         'type',
+        'event_key',
         'redirect_url',
         'from_user_id',
         'to_user_id',
