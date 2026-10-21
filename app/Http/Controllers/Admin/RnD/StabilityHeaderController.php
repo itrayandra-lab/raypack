@@ -181,6 +181,19 @@ class StabilityHeaderController extends Controller
                 })
                 ->with(['formula.product.brand', 'request', 'details']);
 
+            $importStatus = $request->input('is_import');
+
+            if ($importStatus !== null && $importStatus !== '') {
+                if ((string) $importStatus === '1') {
+                    $query->where('t_stability_headers.is_import', 1);
+                } else {
+                    $query->where(function ($q) {
+                        $q->where('t_stability_headers.is_import', 0)
+                            ->orWhereNull('t_stability_headers.is_import');
+                    });
+                }
+            }
+
             $lastWeeks = 'ld.last_weeks';
             $lastDate = 'ld.last_date';
 
@@ -242,13 +255,16 @@ class StabilityHeaderController extends Controller
                         : null;
                     $productName = $row->formula ? $row->formula->product_name : '-';
                     $productDisplay = $brandName ? $brandName . ' ' . $productName : $productName;
+                    $importBadge = (int) $row->is_import === 1
+                        ? '<br><span class="badge badge-warning" style="font-size:10px; margin-top:4px;" title="Data hasil import"><i class="fa fa-upload"></i> Import</span>'
+                        : '';
 
                     return '
                         <div>
                             <a href="' . route('stability-headers.show', $row->id) . '" class="text-primary" style="text-decoration: none;">
                                 <strong>' . ($row->formula ? $row->formula->formula_no : '-') . '</strong>
                             </a><br>
-                            <span class="text-muted">' . $productDisplay . '</span>
+                            <span class="text-muted">' . $productDisplay . '</span>' . $importBadge . '
                         </div>
                     ';
                 })
