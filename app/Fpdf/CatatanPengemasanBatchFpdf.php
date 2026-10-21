@@ -227,6 +227,11 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $batchSize = '';
         $formType = $item?->production?->formula?->specification?->form_types ?? '';
         $packaging = $item?->production?->formula?->specification?->packagingType?->package_name ?? '';
+        $netto = (float) ($item?->production?->netto ?? 0);
+        $nettoUom = $item?->production?->uom?->symbol ?? '';
+        if ($netto > 0) {
+            $packaging = trim($packaging . ' ' . $this->fmt($netto) . ($nettoUom !== '' ? ' ' . $nettoUom : ''));
+        }
         $productionDate = $item?->production_date ? \Carbon\Carbon::parse($item->production_date)->locale('id')->isoFormat('D MMMM YYYY') : '';
         $formulaNo = $item?->production?->formula?->formula_no ?? '';
         $productCodePrefix = $productName ? ucfirst(substr(explode(' ', trim($productName))[0], 0, 3)) : '';
@@ -1007,14 +1012,14 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $this->Rect($xPck, $yPenyerahan, $mutuCols[1], $rowPenyerahanH);
         $this->SetFont('Arial', 'I', 7);
         $this->SetXY($xPck + 1, $yPenyerahan + ($rowPenyerahanH - 4) / 2);
-        $this->Cell($mutuCols[1] - 2, 4, '- Diluluskan, diserahkan ke produk jadi', 0, 0, 'L');
+        $this->Cell($mutuCols[1] - 2, 4, '- Diluluskan, diserahkan ke gudang produk jadi', 0, 0, 'L');
 
         // Kolom Standar — "Penyerahan ke produk jadi"
         $xStd = $xPck + $mutuCols[1];
         $this->Rect($xStd, $yPenyerahan, $mutuCols[2], $rowPenyerahanH);
         $this->SetFont('Arial', '', 8);
         $this->SetXY($xStd + 1, $yPenyerahan + ($rowPenyerahanH - 5) / 2);
-        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke produk jadi', 0, 0, 'L');
+        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke gudang produk jadi', 0, 0, 'L');
 
         // Kolom Hasil — kosong
         $xHasil = $xStd + $mutuCols[2];
