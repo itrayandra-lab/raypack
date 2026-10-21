@@ -67,6 +67,26 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
     }
 
+    protected function countLines($text, $width): int
+    {
+        $words = preg_split('/\s+/', trim((string) ($text ?? ''))) ?: [];
+        if (!$words) return 1;
+
+        $lines = 1;
+        $line = '';
+        foreach ($words as $word) {
+            $candidate = $line === '' ? $word : $line . ' ' . $word;
+            if ($this->GetStringWidth($candidate) <= $width) {
+                $line = $candidate;
+            } else {
+                $lines++;
+                $line = $word;
+            }
+        }
+
+        return $lines;
+    }
+
     protected function drawKopTable()
     {
         $kop = $this->kop;
@@ -254,8 +274,8 @@ class CatatanPengemasanBatchFpdf extends Fpdf
 
         $this->SetFont('Arial', '', 7);
         $nameW = $colP[1] - 2;
-        $nbLines = max(1, ceil($this->GetStringWidth($displayProductName) / $nameW));
-        $dataH = max(7, $nbLines * 2.5 + 1);
+        $nbLines = $this->countLines($displayProductName, $nameW);
+        $dataH = max(7, $nbLines * 2.5 + 2);
 
         $x0 = $m;
         $y0 = $this->GetY();
