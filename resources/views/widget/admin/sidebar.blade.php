@@ -572,8 +572,8 @@
                         @endcan
                         @can('view bpom')
                         <li>
-                            <a class="{{ isActive($page, 'BPOM') }}" href="{{ route('marketing.bpom.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Perizinan BPOM
+                            <a class="{{ isActive($page, ['Registrasi BPOM', 'Pengajuan BPOM', 'Detail BPOM', 'Edit BPOM']) }}" href="{{ route('marketing.bpom.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Registrasi BPOM
                             </a>
                         </li>
                         @endcan
