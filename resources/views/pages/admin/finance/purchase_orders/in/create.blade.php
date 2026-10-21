@@ -112,23 +112,32 @@
                     <table class="table table-bordered" id="items-table" style="table-layout:fixed;word-wrap:break-word;">
                         <thead>
                             <tr>
-                                <th width="15%" class="col-deskripsi">Deskripsi</th>
-                                <th width="18%"><span class="product-header-label">Product</span> <span class="text-danger product-required">*</span></th>
-                                <th width="8%" class="col-netto">Netto</th>
-                                <th width="8%" class="col-satuan">Satuan</th>
-                                <th width="17%" class="col-formulasi">Formulasi</th>
-                                <th width="7%">Qty</th>
-                                <th width="10%">Price</th>
-                                <th width="10%">Total</th>
+                                <th width="12%" class="col-deskripsi">Deskripsi</th>
+                                <th width="12%" class="col-brand">Brand</th>
+                                <th width="18%" class="col-product"><span class="product-header-label">Product</span> <span class="text-danger product-required">*</span></th>
+                                <th width="7%" class="col-netto">Netto</th>
+                                <th width="7%" class="col-satuan">Satuan</th>
+                                <th width="14%" class="col-formulasi">Formulasi</th>
+                                <th width="6%" class="col-qty"><span class="qty-header-label">Qty</span></th>
+                                <th width="8%">Price</th>
+                                <th width="9%">Total</th>
                                 <th width="7%"><button type="button" class="btn btn-success btn-sm add-row"><i class="fa fa-plus"></i></button></th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr class="item-row">
                                 <td class="col-deskripsi">
-                                    <input type="text" name="items[0][description]" class="form-control description-input" placeholder="HKI">
+                                    <input type="text" name="items[0][description]" class="form-control description-input" placeholder="Deskripsi">
                                 </td>
-                                <td>
+                                <td class="col-brand">
+                                    <select name="items[0][brand_id]" class="form-control brand-select">
+                                        <option value="">Pilih Brand</option>
+                                        @foreach($brands as $brand)
+                                            <option value="{{ $brand->id }}">{{ $brand->brand_name }}</option>
+                                        @endforeach
+                                    </select>
+                                </td>
+                                <td class="col-product">
                                     <input type="hidden" name="items[0][item_type]" class="item-type-h">
                                     <input type="hidden" name="items[0][item_id]" class="item-id-h">
                                     <select name="items[0][product_id]" class="form-control select2 product-select">
@@ -156,7 +165,7 @@
                                         <option value="">Pilih Formulasi</option>
                                     </select>
                                 </td>
-                                <td><input type="number" name="items[0][qty]" class="form-control qty-input" value="1" min="1"></td>
+                                <td class="col-qty"><input type="number" name="items[0][qty]" class="form-control qty-input" value="1" min="1"></td>
                                 <td><input type="text" name="items[0][price_per_qty]" class="form-control price-input" value="0"></td>
                                 <td><input type="text" class="form-control subtotal-input" readonly></td>
                                 <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
@@ -305,6 +314,16 @@ $(document).ready(function() {
     }
 
     $('.select2').select2();
+
+    function initBrandSelect(selector) {
+        $(selector).select2({
+            placeholder: 'Pilih Brand',
+            allowClear: true,
+            width: '100%'
+        });
+    }
+
+    initBrandSelect('.brand-select');
 
     function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
@@ -476,9 +495,17 @@ $(document).ready(function() {
         let tr = `
             <tr class="item-row">
                 <td class="col-deskripsi">
-                    <input type="text" name="items[${rowIdx}][description]" class="form-control description-input" placeholder="HKI">
+                    <input type="text" name="items[${rowIdx}][description]" class="form-control description-input" placeholder="Deskripsi">
                 </td>
-                <td>
+                <td class="col-brand">
+                    <select name="items[${rowIdx}][brand_id]" class="form-control brand-select">
+                        <option value="">Pilih Brand</option>
+                        @foreach($brands as $brand)
+                            <option value="{{ $brand->id }}">{{ $brand->brand_name }}</option>
+                        @endforeach
+                    </select>
+                </td>
+                <td class="col-product">
                     <input type="hidden" name="items[${rowIdx}][item_type]" class="item-type-h">
                     <input type="hidden" name="items[${rowIdx}][item_id]" class="item-id-h">
                     <select name="items[${rowIdx}][product_id]" class="form-control product-select">
@@ -506,7 +533,7 @@ $(document).ready(function() {
                         <option value="">Pilih Formulasi</option>
                     </select>
                 </td>
-                <td><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1"></td>
+                <td class="col-qty"><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1"></td>
                 <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0"></td>
                 <td><input type="text" class="form-control subtotal-input" readonly></td>
                 <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
@@ -519,6 +546,12 @@ $(document).ready(function() {
 
         let productSelect = newRow.find('.product-select');
         initProductSelect(productSelect);
+        initBrandSelect(newRow.find('.brand-select'));
+
+        let headerBrandId = $('select[name="brand_id"]').val();
+        if (headerBrandId) {
+            newRow.find('.brand-select').val(headerBrandId).trigger('change');
+        }
 
         initFormulaSelect(newRow.find('.select2-formula'));
 
@@ -536,10 +569,9 @@ $(document).ready(function() {
 
         toggleExtraColumns();
         let catCode = $('select[name="po_category"]').val();
-        if (catCode === 'FG') {
-            newRow.find('.description-input').prop('readonly', true).css('background', '#eee');
-        } else if (catCode) {
-            newRow.find('.description-input').val(catCode);
+        let defaultDescription = getDescriptionDefault(catCode);
+        if (defaultDescription) {
+            newRow.find('.description-input').val(defaultDescription).data('auto-description', defaultDescription);
         }
         rowIdx++;
     });
@@ -719,6 +751,10 @@ $(document).ready(function() {
         var row = $select.closest('tr');
         var nettoSelect = row.find('.netto-select');
 
+        if (data.brand_id) {
+            row.find('.brand-select').val(data.brand_id).trigger('change');
+        }
+
         // Set hidden fields: hanya untuk INGREDIENT/PACKAGING, PRODUCT biarkan kosong
         if (data.item_type === 'INGREDIENT' || data.item_type === 'PACKAGING') {
             row.find('.item-type-h').val(data.item_type);
@@ -785,17 +821,66 @@ $(document).ready(function() {
         fetchPrice(row);
     });
 
+    // Konfigurasi kolom item per kategori PO.
+    // Kolom Deskripsi, Qty, Price, Total, dan Aksi selalu ditampilkan.
+    var categoryColumnConfig = {
+        FG:    { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
+        ADMIN: { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
+        HKI:   { brand: true,  product: false, netto: false, satuan: false, formulasi: false, qtyLabel: 'Qty' },
+        UJI:   { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
+        HALAL: { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
+        REG:   { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
+        CLS:   { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
+        KI:    { brand: false, product: false, netto: false, satuan: false, formulasi: false, qtyLabel: 'Qty' },
+        BB:    { brand: false, product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty (Gr)' },
+        KMS:   { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: false, qtyLabel: 'Qty (Pcs)' },
+        PACK:  { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: false, qtyLabel: 'Qty (Pcs)' },
+        ONG:   { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: false, qtyLabel: 'Qty' }
+    };
+
+    var descriptionDefaults = {
+        HKI: 'Pendaftaran Merek',
+        HALAL: 'Halal',
+        REG: 'Notifikasi',
+        ONG: 'Pengiriman'
+    };
+
+    function getDescriptionDefault(categoryCode) {
+        return descriptionDefaults[categoryCode] || '';
+    }
+
+    function applyDescriptionDefaults(categoryCode) {
+        let defaultText = getDescriptionDefault(categoryCode);
+
+        $('#items-table .description-input').each(function() {
+            let $input = $(this);
+            let autoValue = $input.data('auto-description') || '';
+            let currentValue = $input.val();
+
+            // Hanya isi otomatis jika kolom masih kosong atau masih berisi default sebelumnya,
+            // agar input manual user tidak tertimpa saat kategori diganti.
+            if (currentValue === '' || currentValue === autoValue) {
+                $input.val(defaultText).data('auto-description', defaultText);
+            }
+        });
+    }
+
     function toggleExtraColumns() {
         let categoryCode = $('select[name="po_category"]').val();
-        if (['ADMIN', 'HKI', 'UJI', 'HALAL', 'REG'].includes(categoryCode)) {
-            $('.col-netto, .col-satuan').hide();
-            $('.col-formulasi').show();
-        } else if (['BB', 'KMS', 'PACK'].includes(categoryCode)) {
-            $('.col-netto, .col-satuan').show();
-            $('.col-formulasi').hide();
-        } else {
-            $('.col-netto, .col-satuan, .col-formulasi').show();
-        }
+        let config = categoryColumnConfig[categoryCode] || {
+            brand: true, product: true, netto: true, satuan: true, formulasi: true, qtyLabel: 'Qty'
+        };
+
+        $('#items-table th.col-brand, #items-table td.col-brand').toggle(config.brand);
+        $('#items-table th.col-product, #items-table td.col-product').toggle(config.product);
+        $('#items-table th.col-netto, #items-table td.col-netto').toggle(config.netto);
+        $('#items-table th.col-satuan, #items-table td.col-satuan').toggle(config.satuan);
+        $('#items-table th.col-formulasi, #items-table td.col-formulasi').toggle(config.formulasi);
+
+        $('.qty-header-label').text(config.qtyLabel);
+
+        // Pastikan lebar Select2 menyesuaikan saat kolom ditampilkan kembali
+        $('#items-table .select2-container').css('width', '100%');
     }
 
     function toggleItemFields() {
@@ -809,14 +894,8 @@ $(document).ready(function() {
             'Product'
         );
 
-        if (categoryCode === 'FG') {
-            $('.description-input').prop('readonly', true).css('background', '#eee');
-        } else {
-            $('.description-input').prop('readonly', false).css('background', '');
-            if (categoryCode) {
-                $('.description-input').val(categoryCode);
-            }
-        }
+        $('.description-input').prop('readonly', false).css('background', '');
+        applyDescriptionDefaults(categoryCode);
 
         if (['ADMIN', 'HKI', 'CLS', 'KI', 'BB', 'KMS', 'ONG', 'PACK'].includes(categoryCode)) {
             $('.product-required').hide();
@@ -962,6 +1041,9 @@ $(document).ready(function() {
                 $(this).val(null).trigger('change');
             }
         });
+
+        let headerBrandId = $(this).val();
+        $('#items-table .brand-select').val(headerBrandId).trigger('change');
     });
     $('select[name="po_category"]').on('change', function() {
         composePoNumber();

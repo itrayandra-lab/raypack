@@ -554,6 +554,7 @@ class PurchaseOrderController extends Controller
             'po_category' => 'required|exists:m_attribute,code',
             'currency_id' => 'required|exists:m_attribute,id',
             'items' => 'required|array|min:1',
+            'items.*.brand_id' => 'nullable|exists:m_brand,id',
             'items.*.qty' => 'required|numeric|min:0.01',
             'items.*.price_per_qty' => 'required',
         ]);
@@ -625,6 +626,7 @@ class PurchaseOrderController extends Controller
                 PurchaseOrderItem::create([
                     'purchase_orders_id' => $po->id, 
                     'product_id' => $itemType ? null : ($item['product_id'] ?? null),
+                    'brand_id' => !empty($item['brand_id']) ? (int)$item['brand_id'] : ($request->brand_id ? (int)$request->brand_id : null),
                     'item_type' => $itemType,
                     'item_id' => $itemType ? $itemId : null,
                     'description' => $item['description'] ?? null,
@@ -796,6 +798,7 @@ class PurchaseOrderController extends Controller
             'po_date'     => 'required|date',
             'customer_id' => 'required|exists:m_customer,id',
             'items'       => 'required|array|min:1',
+            'items.*.brand_id' => 'nullable|exists:m_brand,id',
         ]);
 
         DB::beginTransaction();
@@ -864,6 +867,7 @@ class PurchaseOrderController extends Controller
 
                 $newItemData = [
                     'product_id'    => $itemType ? null : ($productId ? (int)$productId : null),
+                    'brand_id'      => !empty($itemInput['brand_id']) ? (int)$itemInput['brand_id'] : null,
                     'item_type'     => $itemType ?: null,
                     'item_id'       => $itemType ? ($itemId ? (int)$itemId : null) : null,
                     'netto'         => ($itemInput['netto'] && (float)$itemInput['netto'] > 0) ? round((float)$itemInput['netto'], 3) : null,
@@ -891,7 +895,7 @@ class PurchaseOrderController extends Controller
                         } elseif ($field === 'price_per_qty') {
                             $oldNorm = round((float)$oldVal, 2);
                             $newNorm = round((float)$newVal, 2);
-                        } elseif (in_array($field, ['product_id', 'item_type', 'item_id', 'uom_id', 'formula_id', 'qty'])) {
+                        } elseif (in_array($field, ['product_id', 'brand_id', 'item_type', 'item_id', 'uom_id', 'formula_id', 'qty'])) {
                             $oldNorm = $oldVal ? (int)$oldVal : null;
                             $newNorm = $newVal ? (int)$newVal : null;
                         } else {
