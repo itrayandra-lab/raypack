@@ -57,13 +57,6 @@ class SekunderLabelController extends Controller
             'sekunderJob.boxes' => fn($q) => $q->orderBy('no_dus'),
         ])
             ->whereHas('sekunderJob.boxes')
-            ->orderByRaw("(
-                SELECT COUNT(*)
-                FROM t_sekunder_boxes b
-                JOIN t_sekunder j ON j.id = b.sekunder_job_id
-                WHERE j.production_item_id = t_production_items.id
-                  AND b.status_gudang IN ('draft', 'dikirim')
-            ) = 0 ASC")
             ->orderByDesc('id');
 
         if ($request->filled('search.value')) {

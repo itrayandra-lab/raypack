@@ -7,7 +7,10 @@ use App\Helpers\ImageCompressionHelper;
 use App\Http\Controllers\Controller;
 use App\Models\StabilityDetail;
 use App\Models\StabilityDetailFile;
+use App\Models\StabilityHeader;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class StabilityFileController extends Controller
@@ -62,6 +65,7 @@ class StabilityFileController extends Controller
             }
 
             $order++;
+            $mimeType = (string) $file->getMimeType();
             $record = StabilityDetailFile::create([
                 'stability_header_id' => $headerId,
                 'point_type'          => $point['point_type'],
@@ -70,9 +74,10 @@ class StabilityFileController extends Controller
                 'week'                => $point['week'],
                 'file_path'           => $path,
                 'file_name'           => $file->getClientOriginalName(),
-                'mime_type'           => $file->getMimeType(),
+                'mime_type'           => $mimeType,
                 'size'                => $file->getSize(),
                 'order'               => $order,
+                'print_visible'       => str_starts_with($mimeType, 'image/'),
                 'uploaded_by'         => auth()->id(),
             ]);
 
@@ -177,6 +182,7 @@ class StabilityFileController extends Controller
             }
 
             $order++;
+            $mimeType = (string) $uploaded->getMimeType();
             $record = StabilityDetailFile::create([
                 'stability_header_id' => $headerId,
                 'point_type'          => $pointType,
@@ -185,10 +191,11 @@ class StabilityFileController extends Controller
                 'week'                => $pointTypeWeeks,
                 'file_path'           => $path,
                 'file_name'           => $uploaded->getClientOriginalName(),
-                'mime_type'           => $uploaded->getMimeType(),
+                'mime_type'           => $mimeType,
                 'size'                => $uploaded->getSize(),
                 'order'               => $order,
                 'share_token'         => ($first && $token) ? $token : null,
+                'print_visible'       => str_starts_with($mimeType, 'image/'),
                 'uploaded_by'         => auth()->id(),
             ]);
 
@@ -220,6 +227,19 @@ class StabilityFileController extends Controller
         ]);
 
         $file = StabilityDetailFile::findOrFail($stabilityFile);
+
+        if (!$file->is_image) {
+            if ($file->print_visible) {
+                $file->update(['print_visible' => false]);
+            }
+
+            return response()->json([
+                'success'       => false,
+                'message'       => 'Hanya file gambar yang dapat ditampilkan di print.',
+                'print_visible' => false,
+            ], 422);
+        }
+
         $file->update(['print_visible' => $request->boolean('print_visible')]);
 
         return response()->json([
@@ -286,6 +306,188 @@ class StabilityFileController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Link share berhasil dicabut.',
+        ]);
+    }
+
+    public function importSources(Request $request)
+    {
+        abort_unless(auth()->user()->can('view stability'), 403);
+
+        $excludeId = (int) $request->input('exclude_id');
+        $keyword = trim((string) $request->input('q'));
+
+        $query = StabilityHeader::query()
+            ->with(['formula.product.brand'])
+            ->withCount('files')
+            ->whereHas('files')
+            ->when($excludeId, fn ($q) => $q->where('t_stability_headers.id', '!=', $excludeId));
+
+        if ($keyword !== '') {
+            $query->where(function ($q) use ($keyword) {
+                $q->where('t_stability_headers.data_no', 'like', "%{$keyword}%")
+                    ->orWhereHas('formula', function ($f) use ($keyword) {
+                        $f->where('formula_no', 'like', "%{$keyword}%")
+                            ->orWhere('product_name', 'like', "%{$keyword}%")
+                            ->orWhereHas('product', function ($p) use ($keyword) {
+                                $p->where('name', 'like', "%{$keyword}%")
+                                    ->orWhereHas('brand', fn ($b) => $b->where('brand_name', 'like', "%{$keyword}%"));
+                            });
+                    });
+            });
+        }
+
+        $results = $query->orderByDesc('t_stability_headers.id')->limit(25)->get();
+
+        return response()->json([
+            'results' => $results->map(function (StabilityHeader $header) {
+                $brand = $header->formula?->product?->brand?->brand_name;
+                $product = trim(($brand ? $brand . ' ' : '') . ($header->formula?->product_name ?: '-'));
+                $formulaNo = $header->formula?->formula_no ?: '-';
+                $dataNo = $header->data_no ?: ('#' . $header->id);
+
+                return [
+                    'id' => $header->id,
+                    'text' => $dataNo . ' — ' . $formulaNo . ' — ' . $product,
+                    'data_no' => $dataNo,
+                    'formula_no' => $formulaNo,
+                    'product' => $product,
+                    'files_count' => $header->files_count,
+                ];
+            })->values(),
+        ]);
+    }
+
+    public function importSourceFiles($id)
+    {
+        abort_unless(auth()->user()->can('view stability'), 403);
+
+        $source = StabilityHeader::with([
+            'files' => fn ($q) => $q->orderBy('point_type_weeks')->orderBy('order')->orderBy('id'),
+        ])->findOrFail($id);
+
+        return response()->json([
+            'files' => $source->files->map(fn (StabilityDetailFile $file) => $this->filePayload($file))->values(),
+        ]);
+    }
+
+    public function importFiles(Request $request)
+    {
+        abort_unless(auth()->user()->can('view stability'), 403);
+
+        $request->validate([
+            'stability_id' => 'required|integer|exists:t_stability_headers,id',
+            'source_stability_id' => 'required|integer|different:stability_id|exists:t_stability_headers,id',
+            'file_ids' => 'required|array|min:1',
+            'file_ids.*' => 'integer|exists:t_stability_detail_files,id',
+        ]);
+
+        $target = StabilityHeader::with([
+            'details' => fn ($q) => $q->orderBy('week')->orderBy('actual_date')->orderBy('id'),
+        ])->findOrFail($request->input('stability_id'));
+
+        $sourceFiles = StabilityDetailFile::where('stability_header_id', $request->input('source_stability_id'))
+            ->whereIn('id', $request->input('file_ids'))
+            ->whereNotNull('file_path')
+            ->orderBy('point_type_weeks')
+            ->orderBy('order')
+            ->orderBy('id')
+            ->get();
+
+        if ($sourceFiles->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tidak ada lampiran yang dipilih.',
+            ], 422);
+        }
+
+        $baseDate = $target->details->first()?->actual_date?->copy()
+            ?: ($target->dev_date?->copy() ?: now()->startOfDay());
+
+        $disk = Storage::disk('public');
+        $orders = [];
+        $created = [];
+        $missing = [];
+        $copiedPaths = [];
+
+        DB::beginTransaction();
+
+        try {
+            foreach ($sourceFiles as $source) {
+                if (!$disk->exists($source->file_path)) {
+                    $missing[] = $source->file_name ?: basename($source->file_path);
+                    continue;
+                }
+
+                $weeks = (int) $source->point_type_weeks;
+                if ($weeks <= 0) {
+                    $weeks = StabilityDetail::pointTypeWeeks((string) $source->point_type);
+                }
+
+                if (!array_key_exists($weeks, $orders)) {
+                    $orders[$weeks] = (int) StabilityDetailFile::where('stability_header_id', $target->id)
+                        ->where('point_type_weeks', $weeks)
+                        ->max('order');
+                }
+                $orders[$weeks]++;
+
+                $extension = pathinfo($source->file_name ?: $source->file_path, PATHINFO_EXTENSION);
+                $folder = "stability/{$target->id}/week-{$weeks}";
+                $newPath = $folder . '/stabtest_' . Str::random(12) . ($extension ? '.' . strtolower($extension) : '');
+
+                $disk->makeDirectory($folder);
+                if (!$disk->copy($source->file_path, $newPath)) {
+                    $missing[] = $source->file_name ?: basename($source->file_path);
+                    continue;
+                }
+                $copiedPaths[] = $newPath;
+
+                $targetPoint = $target->details->firstWhere('point_type_weeks', $weeks);
+                $actualDate = $targetPoint?->actual_date?->copy()
+                    ?: $baseDate->copy()->addDays(max(0, ($weeks - 1) * 7));
+
+                $copy = StabilityDetailFile::create([
+                    'stability_header_id' => $target->id,
+                    'point_type' => $source->point_type,
+                    'actual_date' => $actualDate,
+                    'point_type_weeks' => $weeks,
+                    'week' => $weeks,
+                    'file_path' => $newPath,
+                    'file_name' => $source->file_name,
+                    'mime_type' => $source->mime_type,
+                    'size' => $source->size ?: $disk->size($newPath),
+                    'order' => $orders[$weeks],
+                    'uploaded_by' => null,
+                    'uploaded_name' => $source->uploaded_display_name ?: auth()->user()->name,
+                    'print_visible' => $source->is_image,
+                ]);
+
+                $created[] = $this->filePayload($copy->fresh());
+            }
+
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            foreach ($copiedPaths as $path) {
+                $disk->delete($path);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengimport lampiran: ' . $e->getMessage(),
+            ], 500);
+        }
+
+        $message = count($created) . ' lampiran berhasil diimport';
+        if (!empty($missing)) {
+            $message .= '. ' . count($missing) . ' file tidak ditemukan di storage dan dilewati.';
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'files' => $created,
+            'missing' => $missing,
         ]);
     }
 
