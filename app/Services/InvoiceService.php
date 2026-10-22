@@ -13,10 +13,10 @@ class InvoiceService
 {
     /**
      * Generate Invoice Number
-     * Proforma: PI/{No}/{Supplier}/P/{Month}/{Year}
-     * Final:    INV/{No}/{Supplier}/P/{Month}/{Year}
+     * PPN:     {No}-PI|INV/{Supplier}/P/{Month}/{Year}
+     * Non PPN: {No}-PI|INV/{Supplier}/{Month}/{Year}
      */
-    public function generateNumber($type, $supplierCode)
+    public function generateNumber($type, $supplierCode, $isPpn = false)
     {
         $prefix = $type === 'PROFORMA' ? 'PI' : 'INV';
         $month = Carbon::now()->format('m');
@@ -43,7 +43,8 @@ class InvoiceService
         $attempts = 0;
         do {
             $formattedNo = str_pad($nextNo, 3, '0', STR_PAD_LEFT);
-            $candidate = "{$formattedNo}-{$prefix}/{$supplierCode}/P/{$romanMonth}/{$year}";
+            $taxSegment = $isPpn ? '/P' : '';
+            $candidate = "{$formattedNo}-{$prefix}/{$supplierCode}{$taxSegment}/{$romanMonth}/{$year}";
             $exists = Invoice::where('invoice_no', $candidate)->exists();
             if (!$exists) {
                 return $candidate;
@@ -72,7 +73,7 @@ class InvoiceService
     public function createProformaFromPO(PurchaseOrder $po, array $data)
     {
         return DB::transaction(function () use ($po, $data) {
-            $invoiceNo = $data['invoice_no'] ?? $this->generateNumber('PROFORMA', $po->supplier->supplier_code ?? 'SUPP');
+            $invoiceNo = $data['invoice_no'] ?? $this->generateNumber('PROFORMA', $po->supplier->supplier_code ?? 'SUPP', $data['is_ppn'] ?? false);
 
             // Item subtotals
             $fullSubtotal = 0;
@@ -160,7 +161,7 @@ class InvoiceService
     public function createFinalFromPO(PurchaseOrder $po, array $data)
     {
         return DB::transaction(function () use ($po, $data) {
-            $invoiceNo = $data['invoice_no'] ?? $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP');
+            $invoiceNo = $data['invoice_no'] ?? $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP', $data['is_ppn'] ?? false);
 
             $subtotal = 0;
             foreach ($data['items'] as $itemData) {
@@ -252,7 +253,7 @@ class InvoiceService
 
         return DB::transaction(function () use ($proforma, $data) {
             $po = $proforma->po;
-            $invoiceNo = $data['invoice_no'] ?? $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP');
+            $invoiceNo = $data['invoice_no'] ?? $this->generateNumber('FINAL', $po->supplier->supplier_code ?? 'SUPP', $proforma->is_ppn);
 
             $grandTotal = 0;
             $itemsSource = (isset($data['items']) && !empty($data['items']))
