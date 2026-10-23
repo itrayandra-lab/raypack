@@ -812,7 +812,7 @@ class SuratJalanController extends Controller
             case 'KMS':
                 $stocks = Stock::byWarehouseCategory('Gudang Bahan Pengemas')
                     ->where('item_type', 'PackagingType')
-                    ->where('qty_available', '>', 0)
+                    // ->where('qty_available', '>', 0)
                     ->with(['packagingType.product.brand', 'packagingType.uom'])
                     ->when($q, fn($query) => $query->whereHas('packagingType', function ($pq) use ($q) {
                         $pq->where('package_name', 'like', "%{$q}%")
