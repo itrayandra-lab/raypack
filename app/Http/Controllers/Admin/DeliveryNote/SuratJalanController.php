@@ -783,7 +783,7 @@ class SuratJalanController extends Controller
             case 'BB':
                 $stocks = Stock::byWarehouseCategory('Gudang Bahan Baku')
                     ->where('item_type', 'IngredientsTechnical')
-                    ->where('qty_available', '>', 0)
+                    // ->where('qty_available', '>', 0)
                     ->with('ingredientTechnical')
                     ->when($q, fn($query) => $query->whereHas('ingredientTechnical',
                         fn($iq) => $iq->where('ingredient_name', 'like', "%{$q}%")))
