@@ -73,8 +73,8 @@ class SekunderLabelFpdf extends Fpdf
         $prodUom = $production && $production->relationLoaded('uom') ? $production->uom : null;
         $companyLogo = $this->companyLogoPath($production);
 
-        $brandName = $brand?->brand_name ?? $this->extractBrandFromNamaProduk($box->nama_produk ?? '');
-        $productName = $product?->name ?? $this->extractProductFromNamaProduk($box->nama_produk ?? '');
+        $brandName = $brand?->brand_name ?? $this->extractBrandFromProductName($box->product_name ?? '');
+        $productName = $product?->name ?? $this->extractProductFromProductName($box->product_name ?? '');
         $netto = $production?->netto ?? 0;
         $uomSymbol = $prodUom?->symbol ?? 'gr';
         $expDate = $pi?->expired_date ?? null;
@@ -115,13 +115,11 @@ class SekunderLabelFpdf extends Fpdf
         $fmtNetto = $fmtNettoAngka . ' ' . $uomSymbol;
         $drawRow(2, 'Berat Bersih', $fmtNetto, 2);
 
-        // Row 4: Kuantitas
-        $qty = (float)$box->qty_dus;
-        $qtyFmt = $qty == (int)$qty ? number_format($qty, 0, ',', '.') : rtrim(rtrim(number_format($qty, 2, ',', '.'), '0'), ',');
-        $drawRow(3, 'Kuantitas', $qtyFmt . ' pcs', 2);
+        // Row 4: Kuantitas + rincian inner box
+        $drawRow(3, 'Kuantitas', $this->quantityWithPackaging($box), 2);
 
         // Row 5: No Batch
-        $drawRow(4, 'No Batch', $box->no_batch ?? '-', 2);
+        $drawRow(4, 'No Batch', $box->batch_number ?? '-', 2);
 
         // Row 6: Kadaluarsa (col 1) | Exp Date (col 2) | QR Code (col 3, rowspan 2)
         $row6y = $y0 + 5 * $rh;
@@ -145,7 +143,7 @@ class SekunderLabelFpdf extends Fpdf
         $this->Line($x0 + $cw, $row7y, $x0 + $cw, $row7y + $rh);
         $this->SetFont('Helvetica', 'B', 10);
         $this->SetXY($x0 + $cw, $row7y);
-        $this->Cell($cw, $rh, (string)($box->no_dus ?? '-'), 0, 0, 'L');
+        $this->Cell($cw, $rh, (string)($box->box_number ?? '-'), 0, 0, 'L');
 
         // QR Code di col 3, rowspan 2 (rows 6-7), dicetak 22mm.
         // Isi: 1 URL untuk internal & publik (/s/dus/{uuid}).
@@ -163,6 +161,58 @@ class SekunderLabelFpdf extends Fpdf
     }
 
     /**
+     * Format kuantitas label, termasuk rincian inner box bila ada.
+     *
+     * Contoh:
+     * - 300 pcs (50 Box @ 6 Pcs)
+     * - 100 pcs (16 @ 6 pcs, 1 @ 4 pcs)
+     */
+    protected function quantityWithPackaging($box): string
+    {
+        $qty = (float) ($box->total_units ?? 0);
+        $text = $this->formatQuantity($qty) . ' pcs';
+
+        if (($box->packaging_type ?? 'direct') !== 'inner_box') {
+            return $text;
+        }
+
+        $unitsPerInner = (int) ($box->units_per_inner_box ?? 0);
+        if ($unitsPerInner < 1 || $qty <= 0) {
+            return $text;
+        }
+
+        $fullInner = (int) floor(round($qty / $unitsPerInner, 6));
+        $remainder = round($qty - ($fullInner * $unitsPerInner), 2);
+
+        if ($remainder > 0) {
+            $parts = [];
+            if ($fullInner > 0) {
+                $parts[] = number_format($fullInner, 0, ',', '.') . ' @ ' .
+                    $this->formatQuantity($unitsPerInner) . ' pcs';
+            }
+            $parts[] = '1 @ ' . $this->formatQuantity($remainder) . ' pcs';
+
+            return $text . ' (' . implode(', ', $parts) . ')';
+        }
+
+        if ($fullInner > 0) {
+            return $text . ' (' . number_format($fullInner, 0, ',', '.') .
+                ' Box @ ' . $this->formatQuantity($unitsPerInner) . ' Pcs)';
+        }
+
+        return $text;
+    }
+
+    protected function formatQuantity($value): string
+    {
+        $value = (float) $value;
+
+        return $value == (int) $value
+            ? number_format($value, 0, ',', '.')
+            : rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',');
+    }
+
+    /**
      * Payload QR: URL publik verifikasi dus berbasis UUID.
      * Contoh: https://domain/s/dus/{uuid}
      */
@@ -176,19 +226,19 @@ class SekunderLabelFpdf extends Fpdf
         }
     }
 
-    protected function extractBrandFromNamaProduk(string $namaProduk): string
+    protected function extractBrandFromProductName(string $productName): string
     {
-        $parts = explode(' ', trim($namaProduk));
+        $parts = explode(' ', trim($productName));
         return $parts[0] ?? '';
     }
 
-    protected function extractProductFromNamaProduk(string $namaProduk): string
+    protected function extractProductFromProductName(string $productName): string
     {
-        $parts = explode(' ', trim($namaProduk));
-        if (count($parts) <= 1) return $namaProduk;
+        $parts = explode(' ', trim($productName));
+        if (count($parts) <= 1) return $productName;
         array_shift($parts);
         array_pop($parts);
-        return implode(' ', $parts) ?: $namaProduk;
+        return implode(' ', $parts) ?: $productName;
     }
 
     protected function companyLogoPath($production): ?string

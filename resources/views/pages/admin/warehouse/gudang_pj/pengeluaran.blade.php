@@ -107,12 +107,11 @@
                         <thead>
                             <tr>
                                 <th width="5%">#</th>
-                                <th width="10%">Tanggal Keluar</th>
-                                <th width="10%">Batch Number</th>
-                                <th width="30%">Produk Jadi</th>
+                                <th width="7%">Tanggal</th>
+                                <th width="8%">No Batch</th>
+                                <th width="25%">Produk</th>
                                 <th width="10%">Qty Keluar</th>
-                                <th width="15%">Referensi</th>
-                                <th width="15%">Oprator</th>
+                                <th width="14%">Oprator</th>
                                 <th>Catatan</th>
                                 <th width="8%">Aksi</th>
                             </tr>
@@ -194,7 +193,6 @@ $(document).ready(function () {
             { data: 'batch_number_display', name: 'batch_number' },
             { data: 'produk', orderable: false, searchable: false },
             { data: 'qty_out_display', orderable: false, searchable: false },
-            { data: 'reference_no_display', name: 'reference_no' },
             { data: 'oprator', name: 'creator.name' },
             { data: 'notes_display', name: 'notes' },
             { data: 'action', orderable: false, searchable: false, className: 'text-center' },

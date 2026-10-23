@@ -850,8 +850,8 @@
             var dus = [];
             $('#stk-dus-table tbody tr').each(function () {
                 dus.push({
-                    no_dus: $(this).find('.dus-no').val(),
-                    qty_dus: $(this).find('.dus-qty').val()
+                    box_number: $(this).find('.dus-no').val(),
+                    total_units: $(this).find('.dus-qty').val()
                 });
             });
             if (!dus.length) {
