@@ -560,6 +560,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::post('stability-details', [StabilityDetailController::class , 'store'])->name('stability-details.store');
     Route::post('stability-details/duplicate', [StabilityDetailController::class , 'duplicate'])->name('stability-details.duplicate');
     Route::post('stability-details/delete-selected', [StabilityDetailController::class , 'destroySelected'])->name('stability-details.destroy-selected');
+    Route::get('stability-details/import-sources', [StabilityDetailController::class , 'importSources'])->name('stability-details.import-sources');
+    Route::get('stability-details/import-source/{stabilityHeader}', [StabilityDetailController::class , 'importSourceDetails'])->name('stability-details.import-source');
+    Route::post('stability-details/import', [StabilityDetailController::class , 'importDetails'])->name('stability-details.import');
     Route::get('stability-details/{stabilityDetail}', [StabilityDetailController::class , 'show'])->name('stability-details.show');
 
     # Stability Detail AJAX endpoints (POST only to avoid method override issues)
@@ -569,6 +572,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # Stability Detail files (RnD)
     Route::post('stability-files/upload', [StabilityFileController::class , 'upload'])->name('stability-files.upload')->middleware('permission:view stability');
     Route::post('stability-files/compress-image', [StabilityFileController::class , 'compressImage'])->name('stability-files.compress-image')->middleware('permission:view stability');
+    Route::get('stability-files/import-sources', [StabilityFileController::class , 'importSources'])->name('stability-files.import-sources')->middleware('permission:view stability');
+    Route::get('stability-files/import-source/{stabilityHeader}', [StabilityFileController::class , 'importSourceFiles'])->name('stability-files.import-source')->middleware('permission:view stability');
+    Route::post('stability-files/import', [StabilityFileController::class , 'importFiles'])->name('stability-files.import')->middleware('permission:view stability');
     Route::delete('stability-files/{stabilityFile}', [StabilityFileController::class , 'destroy'])->name('stability-files.destroy')->middleware('permission:view stability');
     Route::post('stability-files/{stabilityFile}/update', [StabilityFileController::class , 'update'])->name('stability-files.update')->middleware('permission:view stability');
     Route::post('stability-files/{stabilityFile}/print-visible', [StabilityFileController::class , 'updatePrintVisible'])->name('stability-files.print-visible')->middleware('permission:view stability');
@@ -751,6 +757,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # Invoices
     Route::group(['prefix' => 'invoices', 'as' => 'invoices.'], function () {
         Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
+        Route::get('purchase-orders',                   [InvoiceController::class, 'purchaseOrderOptions'])->name('purchase-orders');
         Route::get('preview-no',                        [InvoiceController::class, 'previewInvoiceNo'])->name('preview-no');
         Route::get('check-no',                          [InvoiceController::class, 'checkInvoiceNo'])->name('check-no');
         Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');

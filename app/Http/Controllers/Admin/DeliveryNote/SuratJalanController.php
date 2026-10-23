@@ -783,7 +783,7 @@ class SuratJalanController extends Controller
             case 'BB':
                 $stocks = Stock::byWarehouseCategory('Gudang Bahan Baku')
                     ->where('item_type', 'IngredientsTechnical')
-                    ->where('qty_available', '>', 0)
+                    // ->where('qty_available', '>', 0)
                     ->with('ingredientTechnical')
                     ->when($q, fn($query) => $query->whereHas('ingredientTechnical',
                         fn($iq) => $iq->where('ingredient_name', 'like', "%{$q}%")))
@@ -812,7 +812,7 @@ class SuratJalanController extends Controller
             case 'KMS':
                 $stocks = Stock::byWarehouseCategory('Gudang Bahan Pengemas')
                     ->where('item_type', 'PackagingType')
-                    ->where('qty_available', '>', 0)
+                    // ->where('qty_available', '>', 0)
                     ->with(['packagingType.product.brand', 'packagingType.uom'])
                     ->when($q, fn($query) => $query->whereHas('packagingType', function ($pq) use ($q) {
                         $pq->where('package_name', 'like', "%{$q}%")

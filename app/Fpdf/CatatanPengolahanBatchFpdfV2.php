@@ -76,6 +76,26 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
         return trim(preg_replace('/%+$/', '', (string) ($angle ?? '')));
     }
 
+    protected function countLines($text, $width): int
+    {
+        $words = preg_split('/\s+/', trim((string) ($text ?? ''))) ?: [];
+        if (!$words) return 1;
+
+        $lines = 1;
+        $line = '';
+        foreach ($words as $word) {
+            $candidate = $line === '' ? $word : $line . ' ' . $word;
+            if ($this->GetStringWidth($candidate) <= $width) {
+                $line = $candidate;
+            } else {
+                $lines++;
+                $line = $word;
+            }
+        }
+
+        return $lines;
+    }
+
     protected function drawKopTable()
     {
         $kop = $this->kop;
@@ -240,10 +260,16 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
         $brandName = mb_strtoupper($item?->production?->product?->brand?->brand_name ?? '');
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';
+        $expiredDate = $item?->expired_date ? \Carbon\Carbon::parse($item->expired_date)->format('m/y') : '';
         $batchSizeVal = $item?->production?->total_production ?: ($item->qty ?: 0);
-        $batchSize = $batchSizeVal ? $this->fmt($batchSizeVal) . ' gr' : '';
+        $batchSize = $batchSizeVal ? $this->fmt($batchSizeVal) : '';
         $formType = $item?->production?->formula?->specification?->form_types ?? '';
         $packaging = $item?->production?->formula?->specification?->packagingType?->package_name ?? '';
+        $netto = (float) ($item?->production?->netto ?? 0);
+        $nettoUom = $item?->production?->uom?->symbol ?? '';
+        if ($netto > 0) {
+            $packaging = trim($packaging . ' ' . $this->fmt($netto) . ($nettoUom !== '' ? ' ' . $nettoUom : ''));
+        }
         $productionDate = $item?->production_date ? \Carbon\Carbon::parse($item->production_date)->locale('id')->isoFormat('D MMMM YYYY') : '';
         $formulaNo = $item?->production?->formula?->formula_no ?? '';
         $productCodePrefix = $productName ? ucfirst(substr(explode(' ', trim($productName))[0], 0, 3)) : '';
@@ -251,34 +277,68 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
         $productSku = $productCodePrefix . $formulaSeq;
 
         $this->SetY($this->GetY() + 8);
-        $colP = [20, 48, 18, 22, 20, 18, 24, 24];
+        $colP = [12, 53, 16, 14, 19, 23, 17, 20, 20];
 
         $this->SetFont('Arial', 'B', 7);
         $this->SetFillColor(230, 230, 230);
-        $this->SetX($m);
-        $pHeaders = ['Kode Produk', 'Nama produk', 'No. Batch', 'Besar Batch', 'Bentuk sediaan', 'Kemasan'];
+        $headerY = $this->GetY();
+        $headerH = 7;
+        $xH = $m;
+        $this->Rect($xH, $headerY, $colP[0], $headerH, 'FD');
+        $this->SetXY($xH, $headerY + 0.8);
+        $this->Cell($colP[0], 3, 'Kode', 0, 0, 'C');
+        $this->SetXY($xH, $headerY + 3.6);
+        $this->Cell($colP[0], 3, 'Produk', 0, 0, 'C');
+        $xH += $colP[0];
+        $pHeaders = [1 => 'Nama produk', 2 => 'No. Batch', 3 => 'Exp Date'];
         foreach ($pHeaders as $j => $ph) {
-            $this->Cell($colP[$j], 7, $ph, 1, 0, 'C', true);
+            $this->Rect($xH, $headerY, $colP[$j], $headerH, 'FD');
+            $this->SetXY($xH, $headerY + ($headerH - 5) / 2);
+            $this->Cell($colP[$j], 5, $ph, 0, 0, 'C');
+            $xH += $colP[$j];
         }
-        $mergedW = $colP[6] + $colP[7];
-        $this->Cell($mergedW, 7, 'Tgl pengolahan', 1, 0, 'C', true);
-        $this->Ln();
+        $this->Rect($xH, $headerY, $colP[4], $headerH, 'FD');
+        $this->SetXY($xH, $headerY + 0.8);
+        $this->Cell($colP[4], 3, 'Besar Batch', 0, 0, 'C');
+        $this->SetXY($xH, $headerY + 3.6);
+        $this->Cell($colP[4], 3, '(gr)', 0, 0, 'C');
+        $xH += $colP[4];
+        $this->Rect($xH, $headerY, $colP[5], $headerH, 'FD');
+        $this->SetXY($xH, $headerY + 0.8);
+        $this->Cell($colP[5], 3, 'Bentuk', 0, 0, 'C');
+        $this->SetXY($xH, $headerY + 3.6);
+        $this->Cell($colP[5], 3, 'sediaan', 0, 0, 'C');
+        $xH += $colP[5];
+        $this->Rect($xH, $headerY, $colP[6], $headerH, 'FD');
+        $this->SetXY($xH, $headerY + ($headerH - 5) / 2);
+        $this->Cell($colP[6], 5, 'Kemasan', 0, 0, 'C');
+        $xH += $colP[6];
+        $mergedW = $colP[7] + $colP[8];
+        $this->Rect($xH, $headerY, $mergedW, $headerH, 'FD');
+        $this->SetXY($xH, $headerY + ($headerH - 5) / 2);
+        $this->Cell($mergedW, 5, 'Tgl pengolahan', 0, 0, 'C');
+        $this->SetY($headerY + $headerH);
+        $this->SetX($m);
 
         $this->SetFont('Arial', '', 7);
         $nameW = $colP[1] - 2;
-        $nbLines = max(1, ceil($this->GetStringWidth($displayProductName) / $nameW));
-        $dataH = max(7, $nbLines * 2.5 + 1);
+        $nbLines = $this->countLines($displayProductName, $nameW);
+        $formW = $colP[5] - 2;
+        $formLines = $this->countLines($formType, $formW);
+        $dataH = max(7, max($nbLines, $formLines) * 2.5 + 2);
 
         $x0 = $m;
         $y0 = $this->GetY();
-        $pData = [$productSku, $displayProductName, $batchNo, $batchSize, $formType, $packaging, 'Mulai: ..........', 'Selesai: ..........'];
+        $pData = [$productSku, $displayProductName, $batchNo, $expiredDate, $batchSize, $formType, $packaging, 'Mulai: ..........', 'Selesai: ..........'];
 
         foreach ($pData as $j => $pd) {
             $w = $colP[$j];
-            if ($j === 1) {
+            if ($j === 1 || $j === 5) {
+                $cellW = $j === 1 ? $nameW : $formW;
+                $lines = $j === 1 ? $nbLines : $formLines;
                 $this->Rect($x0, $y0, $w, $dataH);
-                $this->SetXY($x0 + 1, $y0 + 1);
-                $this->MultiCell($nameW, 2.5, $pd, 0, 'L');
+                $this->SetXY($x0 + 1, $y0 + ($dataH - $lines * 2.5) / 2);
+                $this->MultiCell($cellW, 2.5, $pd, 0, 'L');
             } else {
                 $a = in_array($j, [0, 2, 3, 4]) ? 'C' : 'L';
                 $this->Rect($x0, $y0, $w, $dataH);
@@ -347,7 +407,12 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
             return QuantityFormatter::formatGoogleSheet($v);
         };
 
-        $uomSymbol = $item?->uom?->symbol ?? 'gr';
+        $clean = function ($v): string {
+            $v = trim((string) ($v ?? ''));
+            return preg_match('/^-+$/', $v) ? '' : $v;
+        };
+
+        $uomSymbol = 'gr';
         $batchQty = (float) ($item->qty ?? 0);
         $kgFactor = in_array($uomSymbol, ['kg', 'L']) ? 1 : 0.001;
         $totalProduksiGram = (float) ($item?->production?->total_production ?? 0) > 0
@@ -392,16 +457,20 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
         $this->Ln(2);
 
         $this->SetFont('Arial', '', 8);
+        $specRotor = $clean($spec?->viscosity_standard_rotor);
+        $specRevs = $clean($spec?->revs_standard);
+        $specRotorRevs = implode(', ', array_filter([$specRotor, $specRevs], fn ($x) => $x !== ''));
+
         $specItems = [
-            ['Bentuk', $spec?->form_types ?? 'krim'],
-            ['Warna', $spec?->color ?? 'putih'],
-            ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
-            ['Viscosity', $spec?->range_standard ?: (($spec?->viscosity_standard_rotor ?? '130000-230000') . ' ' . ($spec?->revs_standard ? '@ ' . $this->fmtRevs($spec->revs_standard) . ' RPM' : ''))],
-            ['pH', $spec?->ph_standard ?? '6-7'],
-            ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
-            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $this->fmtRevs($spec->revs_standard) . ' rpm' : ', 1,5 rpm')],
-            ['Torq/Angle', $spec?->angle_standard ? $this->fmtAngle($spec->angle_standard) . '%' : '10%'],
-            ['Bau', $spec?->odor ?? 'khas bb'],
+            ['Bentuk', $clean($spec?->form_types)],
+            ['Warna', $clean($spec?->color)],
+            ['Homogenitas', $clean($spec?->homogeneity)],
+            ['Viscosity', $clean($spec?->range_standard)],
+            ['pH', $clean($spec?->ph_standard)],
+            ['Berat jenis (g/mL)', $clean($spec?->density_standard)],
+            ['Rotor visco/rpm', $specRotorRevs],
+            ['Torq/Angle', $clean($spec?->angle_standard)],
+            ['Bau', $clean($spec?->odor)],
         ];
 
         $specCols = [60, 80];
@@ -626,16 +695,21 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
         $this->Ln();
 
         $this->SetFont('Arial', '', 8);
+
+        $rotor = $clean($spec?->viscosity_standard_rotor);
+        $revs  = $clean($spec?->revs_standard);
+        $rotorRevs = implode(', ', array_filter([$rotor, $revs], fn ($x) => $x !== ''));
+
         $specData = [
-            ['Bentuk', $spec?->form_types ?? 'krim'],
-            ['Warna', $spec?->color ?? 'putih'],
-            ['Homogenitas', $spec?->homogeneity ?? 'homogen'],
-            ['Viscosity', $spec?->range_standard ?: (($spec?->viscosity_standard_rotor ?? '130000-230000') . ' mPa.s')],
-            ['pH', $spec?->ph_standard ?? '6-7'],
-            ['Berat jenis (g/mL)', $spec?->density_standard ?? ''],
-            ['Rotor visco/rpm', ($spec?->viscosity_standard_rotor ? $spec->viscosity_standard_rotor : 'R4') . ($spec?->revs_standard ? ', ' . $this->fmtRevs($spec->revs_standard) . ' rpm' : '')],
-            ['Torq/Angle', $spec?->angle_standard ? $this->fmtAngle($spec->angle_standard) . '%' : '10%'],
-            ['Bau', $spec?->odor ?? 'khas bb'],
+            ['Bentuk', $clean($spec?->form_types)],
+            ['Warna', $clean($spec?->color)],
+            ['Homogenitas', $clean($spec?->homogeneity)],
+            ['Viscosity', $clean($spec?->range_standard)],
+            ['pH', $clean($spec?->ph_standard)],
+            ['Berat jenis (g/mL)', $clean($spec?->density_standard)],
+            ['Rotor visco/rpm', $rotorRevs],
+            ['Torq/Angle', $clean($spec?->angle_standard)],
+            ['Bau', $clean($spec?->odor)],
         ];
 
         foreach ($specData as $i => $sd) {

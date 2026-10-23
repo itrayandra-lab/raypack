@@ -28,16 +28,16 @@
                     <label><strong>Pilih Purchase Order <span class="text-danger">*</span></strong></label>
                     <select id="select-po" class="form-control" style="width:100%;">
                         <option value="">-- Pilih PO --</option>
-                        @foreach($pos as $p)
+                        @if($po)
                             @php
-                                $supplierLabel = $p->supplier
-                                    ? (($p->supplier->prefix ? $p->supplier->prefix . ' ' : '') . $p->supplier->supplier_name)
+                                $selectedSupplierLabel = $po->supplier
+                                    ? (($po->supplier->prefix ? $po->supplier->prefix . ' ' : '') . $po->supplier->supplier_name)
                                     : '-';
                             @endphp
-                            <option value="{{ $p->id }}" {{ ($po && $po->id == $p->id) ? 'selected' : '' }}>
-                                {{ $p->po_number }} — {{ $supplierLabel }}
+                            <option value="{{ $po->id }}" data-supplier-code="{{ $po->supplier->supplier_code ?? 'SUPP' }}" selected>
+                                {{ $po->po_number }} — {{ $selectedSupplierLabel }}
                             </option>
-                        @endforeach
+                        @endif
                     </select>
                 </div>
 
@@ -379,9 +379,39 @@ $(document).ready(function() {
     var pph23Rate = {{ $pph23Rate }};
     var rowIdx    = {{ $po ? $po->items->count() : 0 }};
     var discountAmt = 0, discountPct = 0, discountMode = 'nominal';
-    var poSupplierMap = {!! json_encode($poSupplierMap, JSON_HEX_APOS | JSON_HEX_QUOT) !!};
 
-    if ($.fn.select2) { $('#select-po').select2({ placeholder: '-- Pilih PO --', width: '100%', theme: 'bootstrap' }); $('.select2-form').select2(); }
+    if ($.fn.select2) {
+        $('#select-po').select2({
+            placeholder: '-- Pilih PO --',
+            width: '100%',
+            theme: 'bootstrap',
+            minimumInputLength: 0,
+            ajax: {
+                url: "{{ route('invoices.purchase-orders') }}",
+                dataType: 'json',
+                delay: 300,
+                data: function(params) {
+                    return { q: params.term, page: params.page || 1 };
+                },
+                processResults: function(data) {
+                    return { results: data.results, pagination: data.pagination };
+                },
+                cache: true
+            }
+        });
+
+        $('#select-po').on('select2:select', function(e) {
+            var code = (e.params.data && e.params.data.supplier_code) ? e.params.data.supplier_code : 'SUPP';
+            $(this).find(':selected').attr('data-supplier-code', code);
+        });
+
+        $('#select-po').on('select2:open', function() {
+            var $search = $(this).data('select2').dropdown.$search;
+            if ($search && !$search.val()) { $search.trigger('input'); }
+        });
+
+        $('.select2-form').select2();
+    }
 
     // Cocokkan supplier name dengan company, lalu fetch bank accounts
     function matchCompanyBySupplier(supplierName) {
@@ -422,8 +452,8 @@ $(document).ready(function() {
         var poId = $('#select-po').val();
         if (!poId) { $('#invoice_no').val(''); return; }
         var type = $('#type').val();
-        var code = poSupplierMap[poId] || 'SUPP';
-        $.get("{{ url('portal/invoices/preview-no') }}", { type: type, supplier_code: code }).done(function(res) {
+        var code = $('#select-po').find(':selected').data('supplier-code') || 'SUPP';
+        $.get("{{ url('portal/invoices/preview-no') }}", { type: type, supplier_code: code, is_ppn: $('#ppn_mode').val() === 'ppn' ? 1 : 0 }).done(function(res) {
             $('#invoice_no').val(res.invoice_no);
             checkInvoiceNoUnique();
         });
@@ -565,7 +595,8 @@ $(document).ready(function() {
         else { $('#dp-pct-group').hide(); $('#dp-nom-group').show(); }
         calculateAll();
     });
-    $('#ppn_mode, #is_pph23').on('change', calculateAll);
+    $('#ppn_mode').on('change', function() { calculateAll(); refreshInvoiceNo(); });
+    $('#is_pph23').on('change', calculateAll);
     $(document).on('input', '.item-qty, .item-price, #dp_percentage, #dp_amount_input', calculateAll);
 
     function toggleSections() {

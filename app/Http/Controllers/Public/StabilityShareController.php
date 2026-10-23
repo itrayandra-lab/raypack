@@ -87,6 +87,7 @@ class StabilityShareController extends Controller
             'file_name'     => $file->getClientOriginalName(),
             'mime_type'     => $file->getMimeType(),
             'size'          => $file->getSize(),
+            'print_visible' => str_starts_with((string) $file->getMimeType(), 'image/'),
             'uploaded_by'   => null,
             'uploaded_name' => $request->input('uploader_name'),
             'uploaded_ip'   => $request->ip(),

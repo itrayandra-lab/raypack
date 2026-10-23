@@ -43,12 +43,25 @@
                             atau mengedit data yang sudah ada.
                         </div>
 
-                        <div class="panel-action mb-3" style="display:flex;gap:8px;flex-wrap:wrap;">
-                            @can('create stability')
-                                <a href="{{ route('stability-headers.create') }}" class="btn btn-success">
-                                    <i class="fa fa-plus"></i> Buat Stability Test Baru
-                                </a>
-                            @endcan
+                        <div class="panel-action mb-3" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;">
+                            <div style="display:flex;flex-direction:column;gap:8px;min-width:210px;">
+                                @can('create stability')
+                                    <a href="{{ route('stability-headers.create') }}" class="btn btn-success">
+                                        <i class="fa fa-plus"></i> Buat Stability Test Baru
+                                    </a>
+                                @endcan
+
+                                <div>
+                                    <label for="filterImportStatus" style="font-size:12px; margin-bottom:4px; font-weight:600;">
+                                        Sumber Data
+                                    </label>
+                                    <select id="filterImportStatus" class="form-control input-sm">
+                                        <option value="">Semua Data</option>
+                                        <option value="1">Data Import</option>
+                                        <option value="0">Data Non-Import</option>
+                                    </select>
+                                </div>
+                            </div>
                             @can('export stability')
                                 <a href="{{ route('stability-headers.export') }}" class="btn btn-primary">
                                     <i class="fa fa-download"></i> Export Excel
@@ -150,6 +163,9 @@
                     searchDelay: 400,
                     ajax: {
                         url: "{{ route('stability-headers.index') }}",
+                        data: function(d) {
+                            d.is_import = $('#filterImportStatus').val();
+                        },
                         error: function(xhr, error, code) {
                             Swal.fire({
                                 icon: 'error',
@@ -212,6 +228,10 @@
                     ],
                     order: [],
                     pageLength: 25
+                });
+
+                $('#filterImportStatus').on('change', function() {
+                    table.ajax.reload();
                 });
 
                 @if (auth()->user()->can('delete stability'))

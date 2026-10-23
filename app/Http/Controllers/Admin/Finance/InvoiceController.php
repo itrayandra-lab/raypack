@@ -909,7 +909,6 @@ class InvoiceController extends Controller
             $totalDpPaid = $this->invoiceService->getTotalDpPaidForPO($po->id);
         }
 
-        $pos         = PurchaseOrder::with('supplier')->orderBy('po_number', 'desc')->get();
         $bankAccounts = BankAccount::with('bank')->get();
         $companies   = \App\Models\Company::all();
 
@@ -923,18 +922,58 @@ class InvoiceController extends Controller
 
         $page = 'Buat Invoice';
         $defaultType = (!$po || $existingProformas->count() == 0) ? 'PROFORMA' : 'FINAL';
-        $defaultInvoiceNo = $po ? $this->invoiceService->generateNumber($defaultType, $po->supplier->supplier_code ?? 'SUPP') : '';
-
-        $poSupplierMap = [];
-        foreach ($pos as $p) {
-            $poSupplierMap[$p->id] = $p->supplier ? ($p->supplier->supplier_code ?? 'SUPP') : 'SUPP';
-        }
+        $defaultInvoiceNo = $po ? $this->invoiceService->generateNumber($defaultType, $po->supplier->supplier_code ?? 'SUPP', (bool) $po->tax_status) : '';
 
         return view('pages.admin.finance.invoices.create', compact(
-            'page', 'po', 'pos', 'bankAccounts', 'companies',
+            'page', 'po', 'bankAccounts', 'companies',
             'ppnRate', 'pph23Rate', 'existingProformas', 'totalDpPaid',
-            'defaultInvoiceNo', 'poSupplierMap'
+            'defaultInvoiceNo'
         ));
+    }
+
+    public function purchaseOrderOptions(Request $request)
+    {
+        abort_unless(auth()->user()->can('create invoices'), 403);
+
+        $request->validate([
+            'q' => 'nullable|string|max:100',
+        ]);
+
+        $pos = PurchaseOrder::query()
+            ->select(['id', 'po_number', 'supplier_id', 'tax_status'])
+            ->with(['supplier:id,supplier_code,supplier_name,prefix'])
+            ->when($request->filled('q'), function ($query) use ($request) {
+                $q = $request->q;
+                $query->where(function ($sub) use ($q) {
+                    $sub->where('po_number', 'like', "%{$q}%")
+                        ->orWhereHas('supplier', function ($supplier) use ($q) {
+                            $supplier->where('supplier_name', 'like', "%{$q}%")
+                                ->orWhere('supplier_code', 'like', "%{$q}%");
+                        });
+                });
+            })
+            ->orderByDesc('po_number')
+            ->paginate(20);
+
+        $results = $pos->getCollection()->map(function ($po) {
+            $supplierLabel = $po->supplier
+                ? (($po->supplier->prefix ? $po->supplier->prefix . ' ' : '') . $po->supplier->supplier_name)
+                : '-';
+
+            return [
+                'id'            => $po->id,
+                'text'          => $po->po_number . ' — ' . $supplierLabel,
+                'po_number'     => $po->po_number,
+                'supplier_code' => $po->supplier->supplier_code ?? 'SUPP',
+                'supplier_name' => $supplierLabel,
+                'tax_status'    => (int) $po->tax_status,
+            ];
+        });
+
+        return response()->json([
+            'results'    => $results,
+            'pagination' => ['more' => $pos->hasMorePages()],
+        ]);
     }
 
     public function previewInvoiceNo(Request $request)
@@ -944,11 +983,13 @@ class InvoiceController extends Controller
         $request->validate([
             'type'          => 'required|in:PROFORMA,FINAL',
             'supplier_code' => 'nullable|string|max:50',
+            'is_ppn'        => 'nullable|boolean',
         ]);
 
         $invoiceNo = $this->invoiceService->generateNumber(
             $request->type,
-            $request->supplier_code ?: 'SUPP'
+            $request->supplier_code ?: 'SUPP',
+            $request->boolean('is_ppn')
         );
 
         return response()->json(['invoice_no' => $invoiceNo]);

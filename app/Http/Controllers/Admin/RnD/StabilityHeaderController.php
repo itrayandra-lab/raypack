@@ -158,53 +158,26 @@ class StabilityHeaderController extends Controller
         abort_unless(auth()->user()->can('view stability'), 403);
 
         if ($request->ajax()) {
-            $lastDetailAgg = DB::table('t_stability_details')
-                ->select('stability_id', DB::raw('MAX(point_type_weeks) as max_weeks'))
-                ->groupBy('stability_id');
-
-            $lastDetailSub = DB::table('t_stability_details as dd')
-                ->joinSub($lastDetailAgg, 'agg', function ($join) {
-                    $join->on('agg.stability_id', '=', 'dd.stability_id')
-                        ->on('agg.max_weeks', '=', 'dd.point_type_weeks');
-                })
-                ->select(
-                    'dd.stability_id',
-                    DB::raw('MAX(dd.point_type_weeks) as last_weeks'),
-                    DB::raw('MAX(dd.actual_date) as last_date')
-                )
-                ->groupBy('dd.stability_id');
-
             $query = StabilityHeader::query()
                 ->select('t_stability_headers.*')
-                ->leftJoinSub($lastDetailSub, 'ld', function ($join) {
-                    $join->on('ld.stability_id', '=', 't_stability_headers.id');
-                })
                 ->with(['formula.product.brand', 'request', 'details']);
 
-            $lastWeeks = 'ld.last_weeks';
-            $lastDate = 'ld.last_date';
+            $importStatus = $request->input('is_import');
 
-            $nextWeeksExpr = "CASE" .
-                " WHEN $lastWeeks IS NULL OR $lastWeeks < 1 THEN 1" .
-                " WHEN $lastWeeks < 2 THEN 2" .
-                " WHEN $lastWeeks < 4 THEN 4" .
-                " WHEN $lastWeeks < 6 THEN 6" .
-                " WHEN $lastWeeks < 8 THEN 8" .
-                " WHEN $lastWeeks < 12 THEN 12" .
-                " WHEN $lastWeeks < 24 THEN 24" .
-                " WHEN $lastWeeks < 36 THEN 36" .
-                " WHEN $lastWeeks < 48 THEN 48" .
-                " WHEN $lastWeeks < 72 THEN 72" .
-                " WHEN $lastWeeks < 96 THEN 96" .
-                " WHEN $lastWeeks < 144 THEN 144" .
-                " ELSE NULL END";
-
-            $nextDueExpr = "DATE_ADD(COALESCE($lastDate, t_stability_headers.dev_date), INTERVAL (($nextWeeksExpr) - 1) * 7 DAY)";
+            if ($importStatus !== null && $importStatus !== '') {
+                if ((string) $importStatus === '1') {
+                    $query->where('t_stability_headers.is_import', 1);
+                } else {
+                    $query->where(function ($q) {
+                        $q->where('t_stability_headers.is_import', 0)
+                            ->orWhereNull('t_stability_headers.is_import');
+                    });
+                }
+            }
 
             if (!$request->filled('order.0.column')) {
-                $query->orderByRaw("(t_stability_headers.overall_status = 'Proses') DESC")
-                    ->orderByRaw("(($nextDueExpr) IS NULL) ASC")
-                    ->orderByRaw("$nextDueExpr ASC");
+                $query->orderByDesc('t_stability_headers.created_at')
+                    ->orderByDesc('t_stability_headers.id');
             }
 
             return DataTables::eloquent($query)
@@ -242,13 +215,16 @@ class StabilityHeaderController extends Controller
                         : null;
                     $productName = $row->formula ? $row->formula->product_name : '-';
                     $productDisplay = $brandName ? $brandName . ' ' . $productName : $productName;
+                    $importBadge = (int) $row->is_import === 1
+                        ? '<br><span class="badge badge-warning" style="font-size:10px; margin-top:4px;" title="Data hasil import"><i class="fa fa-upload"></i> Import</span>'
+                        : '';
 
                     return '
                         <div>
                             <a href="' . route('stability-headers.show', $row->id) . '" class="text-primary" style="text-decoration: none;">
                                 <strong>' . ($row->formula ? $row->formula->formula_no : '-') . '</strong>
                             </a><br>
-                            <span class="text-muted">' . $productDisplay . '</span>
+                            <span class="text-muted">' . $productDisplay . '</span>' . $importBadge . '
                         </div>
                     ';
                 })
@@ -457,11 +433,11 @@ class StabilityHeaderController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => 'Stability test berhasil ditambahkan',
-                    'redirect' => route('stability-headers.index'),
+                    'redirect' => route('stability-headers.show', $header->id),
                 ]);
             }
 
-            return redirect()->route('stability-headers.index')->with('success', 'Stability test berhasil ditambahkan');
+            return redirect()->route('stability-headers.show', $header->id)->with('success', 'Stability test berhasil ditambahkan');
 
         } catch (\Exception $e) {
             DB::rollback();
@@ -551,6 +527,7 @@ class StabilityHeaderController extends Controller
         $lampiranFiles = StabilityDetailFile::query()
             ->where('stability_header_id', $header->id)
             ->whereNotNull('file_path')
+            ->where('mime_type', 'like', 'image/%')
             ->where('print_visible', true)
             ->orderBy('order')
             ->orderBy('id')
@@ -1288,7 +1265,10 @@ class StabilityHeaderController extends Controller
                 $orderRaw = trim((string) ($row['order'] ?? ''));
                 $order = $orderRaw !== '' && is_numeric($orderRaw) ? (int) $orderRaw : 0;
 
-                $printVisible = in_array(strtolower(trim((string) ($row['print visible'] ?? ''))), ['ya', 'y', '1', 'true'], true);
+                $mimeType = trim((string) ($row['mime type'] ?? '')) ?: null;
+                $printVisible = in_array(strtolower(trim((string) ($row['print visible'] ?? ''))), ['ya', 'y', '1', 'true'], true)
+                    && $mimeType !== null
+                    && str_starts_with($mimeType, 'image/');
 
                 if ($shareToken !== '' && StabilityDetailFile::where('share_token', $shareToken)->where('stability_header_id', '!=', $headerId)->exists()) {
                     $shareToken = (string) Str::uuid();
@@ -1307,7 +1287,7 @@ class StabilityHeaderController extends Controller
                     'week' => $week,
                     'file_path' => $filePath ?: null,
                     'file_name' => trim((string) ($row['file name'] ?? '')) ?: null,
-                    'mime_type' => trim((string) ($row['mime type'] ?? '')) ?: null,
+                    'mime_type' => $mimeType,
                     'size' => $size,
                     'order' => $order,
                     'uploaded_name' => trim((string) ($row['uploaded name'] ?? '')) ?: null,

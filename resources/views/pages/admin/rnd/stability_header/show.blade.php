@@ -199,6 +199,9 @@
                         <button type="button" class="btn btn-danger btn-sm" id="btnDeleteDetail" style="display:none;">
                             <i class="fa fa-trash"></i> Hapus (<span id="deleteCount">0</span>)
                         </button>
+                        <button type="button" class="btn btn-warning btn-sm" data-toggle="modal" data-target="#importStabtestModal">
+                            <i class="fa fa-download"></i> Import Stabtest
+                        </button>
                         <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#addDetailModal">
                             <i class="fa fa-plus"></i> Tambah Proses
                         </button>
@@ -291,9 +294,14 @@
                         <h4 class="panel-title" style="margin:0;">
                             <i class="fa fa-image"></i> Lampiran Gambar
                         </h4>
-                        <button type="button" class="btn btn-success btn-sm" id="btnTambahLampiranBaru">
-                            <i class="fa fa-plus"></i> Tambah Lampiran Baru
-                        </button>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-warning btn-sm" data-toggle="modal" data-target="#importLampiranModal">
+                                <i class="fa fa-download"></i> Import Lampiran
+                            </button>
+                            <button type="button" class="btn btn-success btn-sm" id="btnTambahLampiranBaru">
+                                <i class="fa fa-plus"></i> Tambah Lampiran Baru
+                            </button>
+                        </div>
                     </div>
                     <div class="well well-sm" style="margin-bottom:0;">
                         <div class="table-responsive">
@@ -315,16 +323,19 @@
                                         @foreach($files as $f)
                                         <tr>
                                             <td style="text-align:center;vertical-align:middle;">
-                                                @if($f->file_path)
+                                                @if($f->file_path && $f->is_image)
                                                     <label class="stab-print-check{{ $f->print_visible ? ' is-checked' : '' }}" title="Tampilkan di print">
                                                         <input type="checkbox" class="chk-print-visible" data-id="{{ $f->id }}" {{ $f->print_visible ? 'checked' : '' }}>
                                                         <span class="stab-print-box"><i class="fa fa-check"></i></span>
                                                     </label>
+                                                @elseif($f->file_path)
+                                                    <span class="stab-print-lock" title="Hanya file gambar yang dapat ditampilkan di print">
+                                                        <i class="fa fa-lock"></i>
+                                                    </span>
                                                 @else
-                                                    <label class="stab-print-check" title="Belum ada file">
-                                                        <input type="checkbox" disabled>
-                                                        <span class="stab-print-box"><i class="fa fa-check"></i></span>
-                                                    </label>
+                                                    <span class="stab-print-lock" title="Belum ada file">
+                                                        <i class="fa fa-lock"></i>
+                                                    </span>
                                                 @endif
                                             </td>
                                             @if($loop->first)
@@ -407,6 +418,8 @@
 
 @include('pages.admin.rnd.stability_header.partials.modals.edit')
 @include('pages.admin.rnd.stability_header.partials.modals.add')
+@include('pages.admin.rnd.stability_header.partials.modals.import')
+@include('pages.admin.rnd.stability_header.partials.modals.import_lampiran')
 @include('pages.admin.rnd.stability_header.partials.modals.pick_week')
 @include('pages.admin.rnd.stability_header.partials.modals.upload')
 @include('pages.admin.rnd.stability_header.partials.modals.preview')
@@ -620,6 +633,20 @@
         cursor: not-allowed;
     }
     .stab-print-check:has(input.chk-print-visible:disabled) { cursor: not-allowed; }
+    .stab-print-lock {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border: 1px solid #e3e7eb;
+        border-radius: 6px;
+        background: #f2f4f7;
+        color: #9aa7b3;
+        font-size: 11px;
+        line-height: 1;
+        cursor: not-allowed;
+    }
     .stab-print-check.is-loading { cursor: progress; }
     .stab-print-check.is-loading .stab-print-box {
         border-color: #3c8dbc;
@@ -723,6 +750,9 @@ $(document).ready(function() {
         stabilityDetailsIndex: '{{ route("stability-details.store") }}',
         stabilityDetailsDuplicate: '{{ route("stability-details.duplicate") }}',
         stabilityDetailsDestroySelected: '{{ route("stability-details.destroy-selected") }}',
+        stabilityDetailsImportSources: '{{ route("stability-details.import-sources") }}',
+        stabilityDetailsImportSource: (id) => '{{ route("stability-details.import-source", ["stabilityHeader" => ":id"]) }}'.replace(':id', id),
+        stabilityDetailsImport: '{{ route("stability-details.import") }}',
         stabilityDetailsShow: (id) => '{{ route("stability-details.show", ["stabilityDetail" => ":id"]) }}'.replace(':id', id),
         stabilityDetailsUpdate: (id) => '{{ route("stability-details.update-ajax", ["stabilityDetail" => ":id"]) }}'.replace(':id', id),
         stabilityDetailsDestroy: (id) => '{{ route("stability-details.destroy-ajax", ["stabilityDetail" => ":id"]) }}'.replace(':id', id),
@@ -1151,6 +1181,366 @@ $(document).ready(function() {
         });
     });
 
+    // ===== Import stabtest dari stabtest lain =====
+    let importSourceDetails = [];
+
+    function importSelectedIds() {
+        return $('#importPointsBody .import-point-check:checked').map(function() {
+            return $(this).data('id');
+        }).get();
+    }
+
+    function refreshImportSelection() {
+        const total = $('#importPointsBody .import-point-check:not(:disabled)').length;
+        const selected = importSelectedIds().length;
+        const partial = selected > 0 && selected < total;
+
+        $('#importSelectedCount').text(selected);
+        $('#btnSubmitImportStabtest').prop('disabled', selected === 0);
+        $('#importCheckAll')
+            .prop('checked', total > 0 && selected === total)
+            .prop('indeterminate', partial);
+    }
+
+    function resetImportModal() {
+        importSourceDetails = [];
+        $('#importPointsBody').empty();
+        $('#importPointsWrapper').hide();
+        $('#importSourceInfo').hide().text('');
+        $('#importEmpty').show().text('Pilih stabtest sumber untuk melihat titik stabtest.');
+        $('#importCheckAll').prop('checked', false).prop('indeterminate', false);
+        refreshImportSelection();
+    }
+
+    $('#importStabtestModal').on('shown.bs.modal', function() {
+        if (!$('#importSourceHeader').hasClass('select2-hidden-accessible')) {
+            $('#importSourceHeader').select2({
+                dropdownParent: $('#importStabtestModal'),
+                placeholder: 'Cari No Stabtest / Formulasi / Produk...',
+                allowClear: true,
+                width: '100%',
+                minimumInputLength: 0,
+                ajax: {
+                    url: routes.stabilityDetailsImportSources,
+                    dataType: 'json',
+                    delay: 300,
+                    data: function(params) {
+                        return {
+                            q: params.term || '',
+                            exclude_id: stabilityHeaderId
+                        };
+                    },
+                    processResults: function(data) {
+                        return data;
+                    },
+                    cache: true
+                }
+            });
+        }
+    });
+
+    $('#importStabtestModal').on('hidden.bs.modal', function() {
+        $('#importSourceHeader').val(null).trigger('change.select2');
+        resetImportModal();
+    });
+
+    $('#importSourceHeader').on('change', function() {
+        const sourceId = $(this).val();
+        resetImportModal();
+
+        if (!sourceId) return;
+
+        $('#importEmpty').show().text('Memuat titik stabtest...');
+
+        $.ajax({
+            url: routes.stabilityDetailsImportSource(sourceId),
+            data: {
+                target_id: stabilityHeaderId
+            },
+            dataType: 'json',
+            success: function(response) {
+                importSourceDetails = response.details || [];
+
+                if (!importSourceDetails.length) {
+                    $('#importEmpty').show().text('Stabtest sumber belum memiliki titik stabtest.');
+                    return;
+                }
+
+                const rows = importSourceDetails.map(function(d) {
+                    const status = d.already_exists
+                        ? '<span class="label label-default">Sudah ada</span>'
+                        : '<span class="label label-success">Baru</span>';
+
+                    return '<tr class="' + (d.already_exists ? 'text-muted' : '') + '">' +
+                        '<td style="text-align:center;vertical-align:middle;">' +
+                            '<input type="checkbox" class="import-point-check" data-id="' + d.id + '">' +
+                        '</td>' +
+                        '<td><span class="badge badge-primary">' + escapeHtml(d.point_type || '-') + '</span></td>' +
+                        '<td>' + escapeHtml(formatDate(d.actual_date)) + '</td>' +
+                        '<td>' + escapeHtml(d.color || '-') + '</td>' +
+                        '<td>' + escapeHtml(d.odor || '-') + '</td>' +
+                        '<td>' + escapeHtml(d.visual_observation_status || '-') + '</td>' +
+                        '<td style="text-align:center;">' + status + '</td>' +
+                    '</tr>';
+                }).join('');
+
+                $('#importPointsBody').html(rows);
+
+                const existingCount = importSourceDetails.filter(function(d) {
+                    return d.already_exists;
+                }).length;
+
+                $('#importSourceInfo').show().text(
+                    importSourceDetails.length + ' titik ditemukan' +
+                    (existingCount ? ', ' + existingCount + ' sudah ada (tetap bisa diimport).' : '.')
+                );
+                $('#importEmpty').hide();
+                $('#importPointsWrapper').show();
+                refreshImportSelection();
+            },
+            error: function(xhr) {
+                $('#importEmpty').show().text(
+                    xhr.responseJSON?.message || 'Gagal memuat titik stabtest sumber.'
+                );
+            }
+        });
+    });
+
+    $('#importCheckAll').on('change', function() {
+        $('#importPointsBody .import-point-check:not(:disabled)').prop('checked', this.checked);
+        refreshImportSelection();
+    });
+
+    $(document).on('change', '.import-point-check', refreshImportSelection);
+
+    $('#btnSubmitImportStabtest').on('click', function() {
+        const ids = importSelectedIds();
+        if (!ids.length) return;
+
+        const $btn = $(this);
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Mengimport...');
+
+        $.ajax({
+            url: routes.stabilityDetailsImport,
+            method: 'POST',
+            data: {
+                _token: csrfToken,
+                stability_id: stabilityHeaderId,
+                source_stability_id: $('#importSourceHeader').val(),
+                detail_ids: ids
+            },
+            dataType: 'json',
+            success: function(response) {
+                if (response.success) {
+                    $('#importStabtestModal').modal('hide');
+                    Swal.fire({
+                        title: 'Berhasil',
+                        text: response.message,
+                        icon: 'success',
+                        timer: 1800,
+                        showConfirmButton: false
+                    }).then(function() {
+                        window.location.reload();
+                    });
+                } else {
+                    Swal.fire('Error', response.message || 'Gagal mengimport stabtest', 'error');
+                    $btn.prop('disabled', false).html(originalHtml);
+                }
+            },
+            error: function(xhr) {
+                let message = 'Terjadi kesalahan, silakan coba lagi';
+                if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
+                    message = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    message = xhr.responseJSON.message;
+                }
+                Swal.fire('Gagal', message, 'error');
+                $btn.prop('disabled', false).html(originalHtml);
+            }
+        });
+    });
+
+    // ===== Import lampiran dari stabtest lain =====
+    let lampiranImportFiles = [];
+
+    function lampiranImportSelectedIds() {
+        return $('#importLampiranBody .import-file-check:checked').map(function() {
+            return $(this).data('id');
+        }).get();
+    }
+
+    function refreshLampiranImportSelection() {
+        const total = $('#importLampiranBody .import-file-check').length;
+        const selected = lampiranImportSelectedIds().length;
+        const partial = selected > 0 && selected < total;
+
+        $('#importLampiranSelectedCount').text(selected);
+        $('#btnSubmitImportLampiran').prop('disabled', selected === 0);
+        $('#importLampiranCheckAll')
+            .prop('checked', total > 0 && selected === total)
+            .prop('indeterminate', partial);
+    }
+
+    function resetLampiranImportModal() {
+        lampiranImportFiles = [];
+        $('#importLampiranBody').empty();
+        $('#importLampiranWrapper').hide();
+        $('#importLampiranInfo').hide().text('');
+        $('#importLampiranEmpty').show().text('Pilih stabtest sumber untuk melihat lampiran.');
+        $('#importLampiranCheckAll').prop('checked', false).prop('indeterminate', false);
+        refreshLampiranImportSelection();
+    }
+
+    $('#importLampiranModal').on('shown.bs.modal', function() {
+        if (!$('#importLampiranSourceHeader').hasClass('select2-hidden-accessible')) {
+            $('#importLampiranSourceHeader').select2({
+                dropdownParent: $('#importLampiranModal'),
+                placeholder: 'Cari No Stabtest / Formulasi / Produk...',
+                allowClear: true,
+                width: '100%',
+                minimumInputLength: 0,
+                ajax: {
+                    url: fileRoutes.importSources,
+                    dataType: 'json',
+                    delay: 300,
+                    data: function(params) {
+                        return {
+                            q: params.term || '',
+                            exclude_id: stabilityHeaderId
+                        };
+                    },
+                    processResults: function(data) {
+                        return data;
+                    },
+                    cache: true
+                }
+            });
+        }
+    });
+
+    $('#importLampiranModal').on('hidden.bs.modal', function() {
+        $('#importLampiranSourceHeader').val(null).trigger('change.select2');
+        resetLampiranImportModal();
+    });
+
+    $('#importLampiranSourceHeader').on('change', function() {
+        const sourceId = $(this).val();
+        resetLampiranImportModal();
+
+        if (!sourceId) return;
+
+        $('#importLampiranEmpty').show().text('Memuat lampiran...');
+
+        $.ajax({
+            url: fileRoutes.importSource(sourceId),
+            dataType: 'json',
+            success: function(response) {
+                lampiranImportFiles = response.files || [];
+
+                if (!lampiranImportFiles.length) {
+                    $('#importLampiranEmpty').show().text('Stabtest sumber belum memiliki lampiran.');
+                    return;
+                }
+
+                const rows = lampiranImportFiles.map(function(f) {
+                    const typeBadge = f.is_image
+                        ? '<span class="label label-success">Gambar</span>'
+                        : '<span class="label label-default">' + escapeHtml(f.ext || 'FILE') + '</span>';
+
+                    const thumb = f.is_image
+                        ? '<div class="stab-file-thumb" style="width:46px;height:46px;margin:0 auto;">' +
+                              '<img class="stab-file-img" loading="lazy" alt="' + escapeHtml(f.file_name) + '" src="' + f.url + '">' +
+                          '</div>'
+                        : '<div class="stab-file-thumb stab-file-thumb-icon" style="width:46px;height:46px;margin:0 auto;">' +
+                              '<i class="fa fa-file-o"></i><span class="stab-type-badge">' + escapeHtml(f.ext || 'FILE') + '</span>' +
+                          '</div>';
+
+                    return '<tr>' +
+                        '<td style="text-align:center;vertical-align:middle;">' +
+                            '<input type="checkbox" class="import-file-check" data-id="' + f.id + '">' +
+                        '</td>' +
+                        '<td><span class="badge badge-primary">' + escapeHtml(f.point_type || '-') + '</span></td>' +
+                        '<td>' + escapeHtml(f.actual_date || '-') + '</td>' +
+                        '<td style="text-align:center;vertical-align:middle;">' +
+                            '<a href="#" class="file-preview-link" data-name="' + escapeHtml(f.file_name) + '" data-url="' + f.url + '">' + thumb + '</a>' +
+                        '</td>' +
+                        '<td>' + escapeHtml(f.file_name || '-') + '</td>' +
+                        '<td>' + typeBadge + '</td>' +
+                        '<td>' + escapeHtml(f.size_human || fmtSize(f.size)) + '</td>' +
+                    '</tr>';
+                }).join('');
+
+                $('#importLampiranBody').html(rows);
+                revealLampiranImages($('#importLampiranBody'));
+                $('#importLampiranInfo').show().text(lampiranImportFiles.length + ' lampiran ditemukan.');
+                $('#importLampiranEmpty').hide();
+                $('#importLampiranWrapper').show();
+                refreshLampiranImportSelection();
+            },
+            error: function(xhr) {
+                $('#importLampiranEmpty').show().text(
+                    xhr.responseJSON?.message || 'Gagal memuat lampiran sumber.'
+                );
+            }
+        });
+    });
+
+    $('#importLampiranCheckAll').on('change', function() {
+        $('#importLampiranBody .import-file-check').prop('checked', this.checked);
+        refreshLampiranImportSelection();
+    });
+
+    $(document).on('change', '.import-file-check', refreshLampiranImportSelection);
+
+    $('#btnSubmitImportLampiran').on('click', function() {
+        const ids = lampiranImportSelectedIds();
+        if (!ids.length) return;
+
+        const $btn = $(this);
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Mengimport...');
+
+        $.ajax({
+            url: fileRoutes.importFiles,
+            method: 'POST',
+            data: {
+                _token: csrfToken,
+                stability_id: stabilityHeaderId,
+                source_stability_id: $('#importLampiranSourceHeader').val(),
+                file_ids: ids
+            },
+            dataType: 'json',
+            success: function(response) {
+                if (response.success) {
+                    $('#importLampiranModal').modal('hide');
+                    Swal.fire({
+                        title: 'Berhasil',
+                        text: response.message,
+                        icon: 'success',
+                        timer: 1800,
+                        showConfirmButton: false
+                    }).then(function() {
+                        window.location.reload();
+                    });
+                } else {
+                    Swal.fire('Error', response.message || 'Gagal mengimport lampiran', 'error');
+                    $btn.prop('disabled', false).html(originalHtml);
+                }
+            },
+            error: function(xhr) {
+                let message = 'Terjadi kesalahan, silakan coba lagi';
+                if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
+                    message = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    message = xhr.responseJSON.message;
+                }
+                Swal.fire('Gagal', message, 'error');
+                $btn.prop('disabled', false).html(originalHtml);
+            }
+        });
+    });
+
     // Helper: format date Y-m-d -> d M Y (Indonesia)
     function formatDate(dateStr) {
         if (!dateStr || dateStr === '-') return '-';
@@ -1244,6 +1634,9 @@ $(document).ready(function() {
         printVisible: (id) => '{{ route("stability-files.print-visible", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
         share: '{{ route("stability-files.share") }}',
         revoke: '{{ route("stability-files.share-revoke") }}',
+        importSources: '{{ route("stability-files.import-sources") }}',
+        importSource: (id) => '{{ route("stability-files.import-source", ["stabilityHeader" => ":id"]) }}'.replace(':id', id),
+        importFiles: '{{ route("stability-files.import") }}',
     };
 
     const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'];
@@ -1643,9 +2036,11 @@ $(document).ready(function() {
         groups.forEach(function(g) {
             g.list.forEach(function(f, idx) {
                 html += '<tr>';
-                const chk = f.has_file
-                    ? '<label class="stab-print-check' + (f.print_visible ? ' is-checked' : '') + '" title="Tampilkan di print"><input type="checkbox" class="chk-print-visible" data-id="' + f.id + '"' + (f.print_visible ? ' checked' : '') + '><span class="stab-print-box"><i class="fa fa-check"></i></span></label>'
-                    : '<label class="stab-print-check" title="Belum ada file"><input type="checkbox" disabled><span class="stab-print-box"><i class="fa fa-check"></i></span></label>';
+                const chk = !f.has_file
+                    ? '<span class="stab-print-lock" title="Belum ada file"><i class="fa fa-lock"></i></span>'
+                    : (f.is_image
+                        ? '<label class="stab-print-check' + (f.print_visible ? ' is-checked' : '') + '" title="Tampilkan di print"><input type="checkbox" class="chk-print-visible" data-id="' + f.id + '"' + (f.print_visible ? ' checked' : '') + '><span class="stab-print-box"><i class="fa fa-check"></i></span></label>'
+                        : '<span class="stab-print-lock" title="Hanya file gambar yang dapat ditampilkan di print"><i class="fa fa-lock"></i></span>');
                 html += '<td style="text-align:center;vertical-align:middle;">' + chk + '</td>';
                 if (idx === 0) {
                     html += '<td rowspan="' + g.list.length + '" style="vertical-align:middle;"><span class="badge badge-primary">' + escapeHtml(f.point_type || '-') + '</span></td>';
