@@ -386,7 +386,7 @@
         <div class="col-md-12">
             <div class="panel panel-warning">
                 <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-cubes"></i> Label Dus
-                    <span class="pull-right" style="font-weight:normal;font-size:12px;">{{ $sekunder->boxes->count() }} dus · {{ number_format((float) $sekunder->boxes->sum('qty_dus'), 0, ',', '.') }} pcs</span>
+                    <span class="pull-right" style="font-weight:normal;font-size:12px;">{{ $sekunder->boxes->count() }} dus · {{ number_format((float) $sekunder->boxes->sum('total_units'), 0, ',', '.') }} pcs</span>
                 </h4></div>
                 <div class="panel-body">
                     <div class="table-responsive">
@@ -398,6 +398,7 @@
                                     <th>No. Batch</th>
                                     <th>Produk</th>
                                     <th>Qty/Dus</th>
+                                    <th>Packaging</th>
                                     <th>No. Dus</th>
                                     <th>Status QC</th>
                                     <th>Status Gudang</th>
@@ -408,34 +409,42 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach($sekunder->boxes->sortBy('no_dus') as $i => $box)
+                                @foreach($sekunder->boxes->sortBy('box_number') as $i => $box)
                                 <tr>
                                     <td>{{ $i + 1 }}</td>
-                                    <td><strong>{{ $box->id_dus }}</strong></td>
-                                    <td>{{ $box->no_batch }}</td>
-                                    <td>{{ $box->nama_produk }}</td>
+                                    <td><strong>{{ $box->box_code }}</strong></td>
+                                    <td>{{ $box->batch_number }}</td>
+                                    <td>{{ $box->product_name }}</td>
                                     <td>
-                                        @if($canEdit)
-                                        <input type="number" class="form-control input-sm edit-qty-dus" data-box-id="{{ $box->id }}" data-url="{{ route('ppic.sekunder.box.update-qty', [$item->id, $box->id]) }}" value="{{ (float) $box->qty_dus }}" min="0" step="0.01">
+                                        @if($canEdit && $box->packaging_type !== 'inner_box')
+                                        <input type="number" class="form-control input-sm edit-qty-box" data-box-id="{{ $box->id }}" data-url="{{ route('ppic.sekunder.box.update-qty', [$item->id, $box->id]) }}" value="{{ (float) $box->total_units }}" min="1" step="0.01">
                                         @else
-                                        {{ $fmt($box->qty_dus) }}
+                                        {{ $fmt($box->total_units) }}
                                         @endif
                                     </td>
-                                    <td>{{ $box->no_dus }}</td>
                                     <td>
-                                        @if($box->status_qc === 'check_qc')
+                                        @if($box->packaging_type === 'inner_box')
+                                        <span class="label label-info">Inner Box</span>
+                                        <div class="text-muted" style="font-size:11px;">{{ $box->packaging_summary }}</div>
+                                        @else
+                                        <span class="label label-default">Direct</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ $box->box_number }}</td>
+                                    <td>
+                                        @if($box->qc_status === 'check_qc')
                                             <span class="label label-warning">Check QC</span>
-                                        @elseif($box->status_qc === 'qc_pass')
+                                        @elseif($box->qc_status === 'qc_pass')
                                             <span class="label label-success">QC Pass</span>
                                         @else
                                             <span class="label label-danger">QC Fail</span>
                                         @endif
                                     </td>
                                     <td>
-                                        @if($box->status_gudang === 'draft')
+                                        @if($box->warehouse_status === 'draft')
                                             <span class="label label-default">Draft</span>
                                         @else
-                                            <span class="label label-info">Dikirim</span>
+                                            <span class="label label-info">{{ $box->warehouse_status_label }}</span>
                                         @endif
                                     </td>
                                     <td>{{ $box->creator?->name ?? '-' }}</td>
@@ -622,16 +631,16 @@ $(function () {
         $('#sumDiterima').text(diterima.toLocaleString('id-ID'));
     }
 
-    $(document).on('change', '.edit-qty-dus', function () {
+    $(document).on('change', '.edit-qty-box', function () {
         let input = $(this);
         let url = input.data('url');
-        let qtyDus = parseFloat(input.val()) || 0;
+        let totalUnits = parseFloat(input.val()) || 0;
         $.ajax({
             url: url,
             method: 'POST',
             data: {
                 _token: '{{ csrf_token() }}',
-                qty_dus: qtyDus
+                total_units: totalUnits
             },
             dataType: 'json',
             success: function (res) {

@@ -73,8 +73,8 @@
                     <select id="dus_input" class="form-control" multiple="multiple" style="width:100%;">
                         <option value="all">all (semua dus)</option>
                         @foreach($availableDus as $dus)
-                            <option value="{{ $dus['no_dus'] }}">
-                                Dus {{ $dus['no_dus'] }} (sisa {{ fmt_qty($dus['qty_sisa']) }} pcs)
+                            <option value="{{ $dus['box_number'] }}">
+                                Dus {{ $dus['box_number'] }} (sisa {{ fmt_qty($dus['remaining_units']) }} pcs)
                             </option>
                         @endforeach
                     </select>
@@ -285,14 +285,14 @@ $(document).ready(function () {
         $tbody.empty();
         $('#isi-semua-sisa').prop('checked', true);
 
-        boxes.sort(function (a, b) { return (a.no_dus || 0) - (b.no_dus || 0); });
+        boxes.sort(function (a, b) { return (a.box_number || 0) - (b.box_number || 0); });
         $.each(boxes, function (i, box) {
             var tr = '<tr>';
-            tr += '<td>' + box.no_dus + '</td>';
-            tr += '<td><code>' + box.id_dus + '</code></td>';
-            tr += '<td>' + fmtNum(box.qty_sisa) + '</td>';
+            tr += '<td>' + box.box_number + '</td>';
+            tr += '<td><code>' + box.box_code + '</code></td>';
+            tr += '<td>' + fmtNum(box.remaining_units) + '</td>';
             tr += '<td>';
-            tr += '<input type="number" class="form-control input-sm dus-qty-input" data-box-id="' + box.id + '" data-max="' + box.qty_sisa + '" value="' + box.qty_sisa + '" min="0" max="' + box.qty_sisa + '" step="0.001">';
+            tr += '<input type="number" class="form-control input-sm dus-qty-input" data-box-id="' + box.id + '" data-max="' + box.remaining_units + '" value="' + box.remaining_units + '" min="0" max="' + box.remaining_units + '" step="0.001">';
             tr += '</td>';
             tr += '<td><span class="dus-repack-info label"></span></td>';
             tr += '</tr>';
@@ -349,7 +349,7 @@ $(document).ready(function () {
                 var boxes = (res && res.boxes) ? res.boxes : [];
                 if (boxes.length === 0) {
                     var notFound = res.not_found || [];
-                    var avail = res.available_no_dus || [];
+                    var avail = res.available_box_numbers || [];
                     var lines = [];
                     if (notFound.length) {
                         lines.push('No dus tidak ditemukan atau sudah habis: <b>' + notFound.join(', ') + '</b>.');

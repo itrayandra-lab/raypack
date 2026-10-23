@@ -1242,6 +1242,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/{stock}/boxes-dus',             'getBoxesDus')->name('boxes-dus')->middleware('permission:gudang-pj.release');
         Route::get('/keluar-dus/{stock}',            'pengeluaranDus')->name('keluar-dus.page')->middleware('permission:gudang-pj.release');
         Route::post('/keluar-dus',                   'prosesKeluarDus')->name('keluar-dus')->middleware('permission:gudang-pj.release');
+        Route::get('/retur-dus/{stock}',             'returDus')->name('retur-dus.page')->middleware('permission:gudang-pj.release');
+        Route::post('/retur-dus',                    'prosesReturDus')->name('retur-dus')->middleware('permission:gudang-pj.release');
         Route::post('/keluar-tanpa-dus',             'prosesKeluarTanpaDus')->name('keluar-tanpa-dus')->middleware('permission:gudang-pj.release');
         Route::get('/receiving',                     'receiving')->name('receiving')->middleware('permission:gudang-pj.receiving.view');
         Route::get('/receiving/{item}',              'receivingDetail')->name('receiving.detail')->middleware('permission:gudang-pj.receiving.view');
@@ -1558,6 +1560,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/create', 'create')->name('create')->middleware('permission:ppic.sekunder-label.create');
             Route::post('/save', 'save')->name('save')->middleware('permission:ppic.sekunder-label.create|ppic.sekunder-label.edit');
             Route::post('/kirim', 'kirim')->name('kirim')->middleware('permission:ppic.sekunder-label.send');
+            Route::post('/merge-dus', 'mergeDus')->name('merge-dus')->middleware('permission:ppic.sekunder-label.edit');
+            Route::post('/{box}/tarik-kembali', 'tarikKembali')->name('tarik-kembali')->middleware('permission:ppic.sekunder-label.edit');
             Route::get('/{item}/edit', 'edit')->name('edit')->middleware('permission:ppic.sekunder-label.edit');
             Route::put('/{item}', 'update')->name('update')->middleware('permission:ppic.sekunder-label.edit');
             Route::delete('/{item}', 'destroy')->name('destroy')->middleware('permission:ppic.sekunder-label.delete');

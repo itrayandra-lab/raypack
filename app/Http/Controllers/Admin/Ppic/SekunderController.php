@@ -57,8 +57,8 @@ class SekunderController extends Controller
                     \DB::raw('(SELECT COALESCE(SUM(qty), 0) FROM t_filling_handovers WHERE filling_id = fl.id) as handover_total_qty'),
                     \DB::raw('(SELECT COALESCE(SUM(qty), 0) FROM t_filling_handovers WHERE filling_id = fl.id AND status = "diterima") as handover_diterima_qty'),
                     \DB::raw('(SELECT COUNT(*) FROM t_filling_handovers WHERE filling_id = fl.id AND status = "diterima") as handover_box_count'),
-                    \DB::raw('(SELECT COALESCE(SUM(b.qty_dus), 0) FROM t_sekunder_boxes b WHERE b.production_item_id = pi.id AND b.status_gudang IN ("dikirim", "diterima", "dikeluarkan")) as gudang_jadi_qty'),
-                    \DB::raw('(SELECT GROUP_CONCAT(b.qty_dus ORDER BY b.no_dus SEPARATOR \',\') FROM t_sekunder_boxes b WHERE b.sekunder_job_id = sk.id) as box_qty_list'),
+                    \DB::raw('(SELECT COALESCE(SUM(b.total_units), 0) FROM t_sekunder_boxes b WHERE b.production_item_id = pi.id AND b.warehouse_status IN ("dikirim", "diterima", "dikeluarkan")) as gudang_jadi_qty'),
+                    \DB::raw('(SELECT GROUP_CONCAT(b.total_units ORDER BY b.box_number SEPARATOR \',\') FROM t_sekunder_boxes b WHERE b.secondary_job_id = sk.id) as box_qty_list'),
                 ])
                 ->from('t_production_items as pi')
                 ->join('t_production as p', 'pi.production_id', '=', 'p.id')
@@ -378,12 +378,12 @@ class SekunderController extends Controller
         $page = 'PPIC - Sekunder';
 
         $labeledDus = $sekunder->boxes->count();
-        $labeledQty = (float) $sekunder->boxes->sum('qty_dus');
+        $labeledQty = (float) $sekunder->boxes->sum('total_units');
         // Dihitung dari label dus (bukan stok GPJ) agar konsisten walau qty
         // stok gudang disesuaikan manual lewat halaman edit.
         $terkirimGudang = (float) $sekunder->boxes
-            ->whereIn('status_gudang', ['dikirim', 'diterima', 'dikeluarkan'])
-            ->sum('qty_dus');
+            ->whereIn('warehouse_status', ['dikirim', 'diterima', 'dikeluarkan'])
+            ->sum('total_units');
 
         return view('pages.admin.ppic.sekunder.show', compact(
             'pageTitle', 'page', 'item', 'sekunder', 'fmt',
@@ -672,22 +672,22 @@ class SekunderController extends Controller
 
         $boxes = SekunderBox::where('production_item_id', $item->id)
             ->whereIn('id', $request->box_ids)
-            ->where('status_gudang', 'draft')
+            ->where('warehouse_status', 'draft')
             ->get();
 
         if ($boxes->isEmpty()) {
             return response()->json(['message' => 'Tidak ada label yang dapat dikirim.'], 422);
         }
 
-        $selectedQty = $boxes->sum('qty_dus');
+        $selectedQty = $boxes->sum('total_units');
 
         $sampleValue = (int) preg_replace('/[^0-9]/', '', $sekunder->sample_pertinggal ?? '0');
         $maxTotal = $sekunder->qty_dikerjakan - $sampleValue;
         // Sisa kirim dari label dus (bukan stok GPJ) agar penyesuaian stok
         // manual di gudang tidak mengubah kuota kirim PPIC.
         $alreadySent = (float) SekunderBox::where('production_item_id', $item->id)
-            ->whereIn('status_gudang', ['dikirim', 'diterima', 'dikeluarkan'])
-            ->sum('qty_dus');
+            ->whereIn('warehouse_status', ['dikirim', 'diterima', 'dikeluarkan'])
+            ->sum('total_units');
         $remaining = $maxTotal - $alreadySent;
 
         if ($selectedQty > $remaining) {
@@ -697,7 +697,7 @@ class SekunderController extends Controller
         }
 
         SekunderBox::whereIn('id', $boxes->pluck('id'))->update([
-            'status_gudang' => 'dikirim',
+            'warehouse_status' => 'dikirim',
             'updated_by' => Auth::id(),
         ]);
 
@@ -826,33 +826,33 @@ class SekunderController extends Controller
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('produk', function ($box) {
-                    $prod = $box->nama_produk ?? '-';
+                    $prod = $box->product_name ?? '-';
                     return '<strong>' . e($prod) . '</strong>';
                 })
                 ->addColumn('batch', function ($box) {
-                    return $box->no_batch ?? '-';
+                    return $box->batch_number ?? '-';
                 })
-                ->addColumn('id_dus_label', function ($box) {
-                    return $box->id_dus ?? '-';
+                ->addColumn('box_code_label', function ($box) {
+                    return $box->box_code ?? '-';
                 })
-                ->addColumn('no_dus_label', function ($box) {
-                    return $box->no_dus ?? '-';
+                ->addColumn('box_number_label', function ($box) {
+                    return $box->box_number ?? '-';
                 })
                 ->addColumn('qty_label', function ($box) {
-                    $qty = (float) $box->qty_dus;
+                    $qty = (float) $box->total_units;
                     $fmt = $qty == (int)$qty ? number_format($qty, 0, ',', '.') : rtrim(rtrim(number_format($qty, 2, ',', '.'), '0'), ',');
                     return $fmt . ' pcs';
                 })
-                ->addColumn('keterangan_label', function ($box) {
-                    return e($box->keterangan ?? '-');
+                ->addColumn('remarks_label', function ($box) {
+                    return e($box->remarks ?? '-');
                 })
-                ->addColumn('status_qc_label', function ($box) {
+                ->addColumn('qc_status_label', function ($box) {
                     $map = ['check_qc' => '<span class="label label-warning">Check QC</span>', 'qc_pass' => '<span class="label label-success">QC Pass</span>', 'qc_fail' => '<span class="label label-danger">QC Fail</span>'];
-                    return $map[$box->status_qc] ?? '<span class="label label-default">-</span>';
+                    return $map[$box->qc_status] ?? '<span class="label label-default">-</span>';
                 })
-                ->addColumn('status_gudang_label', function ($box) {
+                ->addColumn('warehouse_status_label', function ($box) {
                     $map = ['draft' => '<span class="label label-default">Draft</span>', 'dikirim' => '<span class="label label-primary">Dikirim</span>'];
-                    return $map[$box->status_gudang] ?? '<span class="label label-default">-</span>';
+                    return $map[$box->warehouse_status] ?? '<span class="label label-default">-</span>';
                 })
                 ->addColumn('created_at_label', function ($box) {
                     return $box->created_at ? $box->created_at->format('d/m/Y H:i') : '-';
@@ -868,7 +868,7 @@ class SekunderController extends Controller
                     $btn .= '</div>';
                     return $btn;
                 })
-                ->rawColumns(['produk', 'status_qc_label', 'status_gudang_label', 'action'])
+                ->rawColumns(['produk', 'qc_status_label', 'warehouse_status_label', 'action'])
                 ->make(true);
         }
 
@@ -889,7 +889,7 @@ class SekunderController extends Controller
             'updater',
         ])->findOrFail($boxId);
 
-        $pageTitle = 'Detail Box - ' . $box->id_dus;
+        $pageTitle = 'Detail Box - ' . $box->box_code;
         $page = 'PPIC - Detail Box';
 
         return view('pages.admin.ppic.sekunder.packing-detail', compact('pageTitle', 'page', 'box'));
@@ -900,12 +900,12 @@ class SekunderController extends Controller
         abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
 
         $request->validate([
-            'status_qc' => 'required|in:check_qc,qc_pass,qc_fail,karantina',
+            'qc_status' => 'required|in:check_qc,qc_pass,qc_fail,karantina',
         ]);
 
         $box = SekunderBox::findOrFail($boxId);
         $box->update([
-            'status_qc' => $request->status_qc,
+            'qc_status' => $request->qc_status,
             'updated_by' => Auth::id(),
         ]);
 
@@ -917,9 +917,9 @@ class SekunderController extends Controller
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
         $boxes = SekunderBox::where('production_item_id', $itemId)
-            ->where('status_gudang', 'draft')
-            ->orderBy('no_dus')
-            ->get(['id', 'id_dus', 'no_dus', 'qty_dus']);
+            ->where('warehouse_status', 'draft')
+            ->orderBy('box_number')
+            ->get(['id', 'box_code', 'box_number', 'total_units']);
 
         return response()->json($boxes);
     }
@@ -929,8 +929,8 @@ class SekunderController extends Controller
         abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
 
         $boxes = SekunderBox::where('production_item_id', $itemId)
-            ->orderBy('no_dus')
-            ->get(['id', 'id_dus', 'no_dus', 'qty_dus']);
+            ->orderBy('box_number')
+            ->get(['id', 'box_code', 'box_number', 'total_units']);
 
         return response()->json($boxes);
     }
@@ -970,8 +970,8 @@ class SekunderController extends Controller
         $sekunder = $item->sekunderJob;
         abort_if(!$sekunder, 404, 'Proses sekunder belum dimulai.');
 
-        $lastBox = $sekunder->boxes()->latest('no_dus')->first();
-        $nextNo = $lastBox ? $lastBox->no_dus + 1 : 1;
+        $lastBox = $sekunder->boxes()->latest('box_number')->first();
+        $nextNo = $lastBox ? ((int) $lastBox->box_number + 1) : 1;
 
         $fmt = function ($v) {
             $v = (float) $v;
@@ -984,9 +984,17 @@ class SekunderController extends Controller
 
         $idDusPrefix = preg_replace('/[^A-Za-z0-9]/', '', $item->batch_no ?? '');
 
-        $labeledQty = (float) $sekunder->boxes()->sum('qty_dus');
+        $labeledQty = (float) $sekunder->boxes()->sum('total_units');
         $qtyDikerjakan = (float) ($sekunder->qty_dikerjakan ?? 0);
         $newQty = (float) ($sekunder->qty_per_dus ?? 0);
+
+        if ($newQty <= 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Qty per dus belum diisi.',
+            ], 422);
+        }
+
         if ($labeledQty + $newQty > $qtyDikerjakan) {
             return response()->json([
                 'success' => false,
@@ -995,14 +1003,21 @@ class SekunderController extends Controller
         }
 
         $box = SekunderBox::create([
-            'sekunder_job_id'    => $sekunder->id,
+            'secondary_job_id'   => $sekunder->id,
             'production_item_id' => $item->id,
-            'id_dus'             => $idDusPrefix . '-' . date('dmy') . '-' . str_pad($nextNo, 3, '0', STR_PAD_LEFT),
-            'no_batch'           => $item->batch_no ?? '-',
-            'nama_produk'        => $namaProduk,
-            'qty_dus'            => $sekunder->qty_per_dus ?? 0,
-            'no_dus'             => $nextNo,
+            'box_code'           => $idDusPrefix . '-' . date('dmy') . '-' . str_pad($nextNo, 3, '0', STR_PAD_LEFT),
+            'batch_number'       => $item->batch_no ?? '-',
+            'product_name'       => $namaProduk,
+            'total_units'        => $newQty,
+            'packaging_type'     => 'direct',
+            'units_per_inner_box' => null,
+            'inner_box_quantity' => null,
+            'outgoing_quantity'  => 0,
+            'box_number'         => $nextNo,
+            'qc_status'          => 'check_qc',
+            'warehouse_status'   => 'draft',
             'created_by'         => Auth::id(),
+            'updated_by'         => Auth::id(),
         ]);
 
         return response()->json(['success' => true, 'message' => 'Label dus berhasil dibuat.', 'data' => $box]);
@@ -1013,19 +1028,30 @@ class SekunderController extends Controller
         abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
 
         $request->validate([
-            'qty_dus' => 'required|numeric|min:0',
-            'keterangan' => 'nullable|string|max:255',
+            'total_units' => 'required|numeric|min:1',
+            'remarks' => 'nullable|string|max:255',
         ]);
 
         $box = SekunderBox::where('production_item_id', $itemId)->findOrFail($boxId);
+        $newQty = (float) $request->total_units;
+
+        if ($box->packaging_type === 'inner_box') {
+            $expectedQty = (float) ((int) $box->units_per_inner_box * (int) $box->inner_box_quantity);
+            if (abs($newQty - $expectedQty) > 0.005) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Dus ini menggunakan inner box. Ubah komposisi packaging melalui halaman quick label.',
+                ], 422);
+            }
+        }
 
         $sekunder = \App\Models\SekunderJob::where('production_item_id', $itemId)->first();
         if ($sekunder) {
-            $otherQty = (float) SekunderBox::where('sekunder_job_id', $sekunder->id)
+            $otherQty = (float) SekunderBox::where('secondary_job_id', $sekunder->id)
                 ->where('id', '!=', $box->id)
-                ->sum('qty_dus');
+                ->sum('total_units');
             $qtyDikerjakan = (float) ($sekunder->qty_dikerjakan ?? 0);
-            if ($otherQty + (float) $request->qty_dus > $qtyDikerjakan) {
+            if ($otherQty + $newQty > $qtyDikerjakan) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Qty label melebihi Total Qty Dikerjakan. Sisa yang boleh dilabel: ' . number_format(max(0, $qtyDikerjakan - $otherQty), 0, ',', '.') . ' pcs.',
@@ -1034,11 +1060,11 @@ class SekunderController extends Controller
         }
 
         $data = [
-            'qty_dus' => $request->qty_dus,
+            'total_units' => $newQty,
             'updated_by' => Auth::id(),
         ];
-        if ($request->has('keterangan')) {
-            $data['keterangan'] = $request->keterangan ?: null;
+        if ($request->has('remarks')) {
+            $data['remarks'] = $request->remarks ?: null;
         }
         $box->update($data);
 
@@ -1070,7 +1096,7 @@ class SekunderController extends Controller
             $query->whereIn('id', $boxIds);
         }
 
-        $boxes = $query->orderBy('no_dus')->get();
+        $boxes = $query->orderBy('box_number')->get();
 
         if ($boxes->isEmpty()) {
             return redirect()->back()->with('error', 'Tidak ada label dus yang dipilih.');
@@ -1141,12 +1167,28 @@ class SekunderController extends Controller
             return response()->json(['success' => false, 'message' => 'Tidak ada label untuk disimpan.'], 400);
         }
 
-        $labeledQty = (float) $sekunder->boxes()->sum('qty_dus');
+        $labeledQty = (float) $sekunder->boxes()->sum('total_units');
         $qtyDikerjakan = (float) ($sekunder->qty_dikerjakan ?? 0);
-        $newQty = 0;
+        $newQty = 0.0;
+        $normalized = [];
+
         foreach ($labels as $label) {
-            $newQty += (float) ($label['qty_dus'] ?? 0);
+            if (!is_array($label)) {
+                return response()->json(['success' => false, 'message' => 'Format label tidak valid.'], 422);
+            }
+
+            $qtyDus = (float) ($label['total_units'] ?? $sekunder->qty_per_dus ?? 0);
+            if ($qtyDus <= 0) {
+                return response()->json(['success' => false, 'message' => 'Qty dus harus lebih dari 0.'], 422);
+            }
+
+            $normalized[] = [
+                'total_units' => $qtyDus,
+                'remarks' => $label['remarks'] ?? null,
+            ];
+            $newQty += $qtyDus;
         }
+
         if ($labeledQty + $newQty > $qtyDikerjakan) {
             return response()->json([
                 'success' => false,
@@ -1154,8 +1196,8 @@ class SekunderController extends Controller
             ], 422);
         }
 
-        $lastBox = $sekunder->boxes()->latest('no_dus')->first();
-        $nextNo = $lastBox ? $lastBox->no_dus + 1 : 1;
+        $lastBox = $sekunder->boxes()->latest('box_number')->first();
+        $nextNo = $lastBox ? ((int) $lastBox->box_number + 1) : 1;
 
         $fmt = function ($v) {
             $v = (float) $v;
@@ -1169,18 +1211,24 @@ class SekunderController extends Controller
         $idDusPrefix = preg_replace('/[^A-Za-z0-9]/', '', $item->batch_no ?? '');
 
         $saved = [];
-        foreach ($labels as $label) {
-            $qtyDus = (float) ($label['qty_dus'] ?? $sekunder->qty_per_dus ?? 0);
+        foreach ($normalized as $label) {
             $dus = SekunderBox::create([
-                'sekunder_job_id'    => $sekunder->id,
+                'secondary_job_id'   => $sekunder->id,
                 'production_item_id' => $item->id,
-                'id_dus'             => $idDusPrefix . '-' . date('dmy') . '-' . str_pad($nextNo, 3, '0', STR_PAD_LEFT),
-                'no_batch'           => $item->batch_no ?? '-',
-                'nama_produk'        => $namaProduk,
-                'qty_dus'            => $qtyDus,
-                'no_dus'             => $nextNo,
-                'keterangan'         => $label['keterangan'] ?? null,
+                'box_code'           => $idDusPrefix . '-' . date('dmy') . '-' . str_pad($nextNo, 3, '0', STR_PAD_LEFT),
+                'batch_number'       => $item->batch_no ?? '-',
+                'product_name'       => $namaProduk,
+                'total_units'        => $label['total_units'],
+                'packaging_type'     => 'direct',
+                'units_per_inner_box' => null,
+                'inner_box_quantity' => null,
+                'outgoing_quantity'  => 0,
+                'box_number'         => $nextNo,
+                'remarks'            => $label['remarks'],
+                'qc_status'          => 'check_qc',
+                'warehouse_status'   => 'draft',
                 'created_by'         => Auth::id(),
+                'updated_by'         => Auth::id(),
             ]);
             $saved[] = $dus;
             $nextNo++;

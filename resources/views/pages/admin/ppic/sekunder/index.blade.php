@@ -295,7 +295,7 @@ $(document).ready(function () {
         var selectedNos = new Set();
 
         if (input === 'all') {
-            boxes.forEach(function (b) { selectedNos.add(b.no_dus); });
+            boxes.forEach(function (b) { selectedNos.add(b.box_number); });
             return boxes;
         }
 
@@ -317,7 +317,7 @@ $(document).ready(function () {
             }
         }
 
-        return boxes.filter(function (b) { return selectedNos.has(b.no_dus); });
+        return boxes.filter(function (b) { return selectedNos.has(b.box_number); });
     }
 
     $('#boxInput').on('input', function () {
@@ -332,12 +332,12 @@ $(document).ready(function () {
             return;
         }
 
-        selected.sort(function (a, b) { return (a.no_dus || 0) - (b.no_dus || 0); });
+        selected.sort(function (a, b) { return (a.box_number || 0) - (b.box_number || 0); });
         $.each(selected, function (i, box) {
-            var qty = parseFloat(box.qty_dus) || 0;
+            var qty = parseFloat(box.total_units) || 0;
             var qtyFmt = qty.toLocaleString('id-ID');
             html += '<span style="display:inline-block;padding:2px 8px;margin:2px;border:1px solid #337ab7;border-radius:3px;background:#eef5fb;font-size:12px;">';
-            html += '<strong>' + (box.id_dus || '-') + '</strong> — ' + qtyFmt + ' pcs';
+            html += '<strong>' + (box.box_code || '-') + '</strong> — ' + qtyFmt + ' pcs';
             html += '<input type="hidden" name="box_ids[]" value="' + (box.id || '') + '">';
             html += '</span>';
             total += qty;
@@ -435,12 +435,12 @@ $(document).ready(function () {
             return;
         }
 
-        selected.sort(function (a, b) { return (a.no_dus || 0) - (b.no_dus || 0); });
+        selected.sort(function (a, b) { return (a.box_number || 0) - (b.box_number || 0); });
         $.each(selected, function (i, box) {
-            var qty = parseFloat(box.qty_dus) || 0;
+            var qty = parseFloat(box.total_units) || 0;
             var qtyFmt = qty.toLocaleString('id-ID');
             html += '<span style="display:inline-block;padding:2px 8px;margin:2px;border:1px solid #27ae60;border-radius:3px;background:#eef9ee;font-size:12px;">';
-            html += '<strong>' + (box.id_dus || '-') + '</strong> — ' + qtyFmt + ' pcs';
+            html += '<strong>' + (box.box_code || '-') + '</strong> — ' + qtyFmt + ' pcs';
             html += '<input type="hidden" class="print-box-id" value="' + (box.id || '') + '">';
             html += '</span>';
         });
