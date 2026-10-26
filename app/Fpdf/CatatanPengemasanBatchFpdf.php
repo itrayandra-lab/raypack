@@ -67,6 +67,26 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
     }
 
+    protected function countLines($text, $width): int
+    {
+        $words = preg_split('/\s+/', trim((string) ($text ?? ''))) ?: [];
+        if (!$words) return 1;
+
+        $lines = 1;
+        $line = '';
+        foreach ($words as $word) {
+            $candidate = $line === '' ? $word : $line . ' ' . $word;
+            if ($this->GetStringWidth($candidate) <= $width) {
+                $line = $candidate;
+            } else {
+                $lines++;
+                $line = $word;
+            }
+        }
+
+        return $lines;
+    }
+
     protected function drawKopTable()
     {
         $kop = $this->kop;
@@ -227,6 +247,11 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $batchSize = '';
         $formType = $item?->production?->formula?->specification?->form_types ?? '';
         $packaging = $item?->production?->formula?->specification?->packagingType?->package_name ?? '';
+        $netto = (float) ($item?->production?->netto ?? 0);
+        $nettoUom = $item?->production?->uom?->symbol ?? '';
+        if ($netto > 0) {
+            $packaging = trim($packaging . ' ' . $this->fmt($netto) . ($nettoUom !== '' ? ' ' . $nettoUom : ''));
+        }
         $productionDate = $item?->production_date ? \Carbon\Carbon::parse($item->production_date)->locale('id')->isoFormat('D MMMM YYYY') : '';
         $formulaNo = $item?->production?->formula?->formula_no ?? '';
         $productCodePrefix = $productName ? ucfirst(substr(explode(' ', trim($productName))[0], 0, 3)) : '';
@@ -249,8 +274,8 @@ class CatatanPengemasanBatchFpdf extends Fpdf
 
         $this->SetFont('Arial', '', 7);
         $nameW = $colP[1] - 2;
-        $nbLines = max(1, ceil($this->GetStringWidth($displayProductName) / $nameW));
-        $dataH = max(7, $nbLines * 2.5 + 1);
+        $nbLines = $this->countLines($displayProductName, $nameW);
+        $dataH = max(7, $nbLines * 2.5 + 2);
 
         $x0 = $m;
         $y0 = $this->GetY();
@@ -1007,14 +1032,14 @@ class CatatanPengemasanBatchFpdf extends Fpdf
         $this->Rect($xPck, $yPenyerahan, $mutuCols[1], $rowPenyerahanH);
         $this->SetFont('Arial', 'I', 7);
         $this->SetXY($xPck + 1, $yPenyerahan + ($rowPenyerahanH - 4) / 2);
-        $this->Cell($mutuCols[1] - 2, 4, '- Diluluskan, diserahkan ke produk jadi', 0, 0, 'L');
+        $this->Cell($mutuCols[1] - 2, 4, '- Diluluskan, diserahkan ke gudang produk jadi', 0, 0, 'L');
 
         // Kolom Standar — "Penyerahan ke produk jadi"
         $xStd = $xPck + $mutuCols[1];
         $this->Rect($xStd, $yPenyerahan, $mutuCols[2], $rowPenyerahanH);
         $this->SetFont('Arial', '', 8);
         $this->SetXY($xStd + 1, $yPenyerahan + ($rowPenyerahanH - 5) / 2);
-        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke produk jadi', 0, 0, 'L');
+        $this->Cell($mutuCols[2] - 2, 5, 'Penyerahan ke gudang produk jadi', 0, 0, 'L');
 
         // Kolom Hasil — kosong
         $xHasil = $xStd + $mutuCols[2];

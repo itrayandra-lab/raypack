@@ -1749,6 +1749,7 @@ class ProduksiController extends Controller
         if ($batchNo) {
             $item = ProductionItem::with([
                 'production.product.brand',
+                'production.uom',
                 'production.formula.specification.packagingType',
                 'production.formula.details.ingredientMaster',
                 'production.formula.procedures',

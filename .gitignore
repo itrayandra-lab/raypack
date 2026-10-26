@@ -25,3 +25,6 @@ server.example.config
 
 # Database backup lokal (jangan di-commit)
 /storage/backups
+
+# Data olah / generated output
+/olahdata/output/
