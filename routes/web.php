@@ -759,6 +759,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('create',                            [InvoiceController::class, 'create'])->name('create');
         Route::get('purchase-orders',                   [InvoiceController::class, 'purchaseOrderOptions'])->name('purchase-orders');
         Route::get('preview-no',                        [InvoiceController::class, 'previewInvoiceNo'])->name('preview-no');
+        Route::get('used-numbers',                      [InvoiceController::class, 'usedInvoiceNumbers'])->name('used-numbers');
         Route::get('check-no',                          [InvoiceController::class, 'checkInvoiceNo'])->name('check-no');
         Route::post('generate-from-po/{po}',            [InvoiceController::class, 'generateFromPO'])->name('generate-from-po');
         Route::post('{invoice}/convert',                [InvoiceController::class, 'convertProforma'])->name('convert-proforma');
