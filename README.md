@@ -105,3 +105,9 @@ Sebelum memulai, pastikan sistem Anda telah memenuhi persyaratan berikut:
     ```
 
 ---
+
+## MCP
+
+Panduan koneksi MCP untuk aplikasi eksternal seperti OpenCode: [MCP_CONNECTION.md](MCP_CONNECTION.md)
+
+Setiap aktivitas MCP dicatat ke `storage/logs/laravel.log` dengan prefix `MCP_AUDIT`. Detail event dan cara membaca log ada di [MCP_CONNECTION.md](MCP_CONNECTION.md#9-audit-log).

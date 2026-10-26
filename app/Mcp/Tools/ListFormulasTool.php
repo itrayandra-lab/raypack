@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Mcp\Tools;
+
+use App\Mcp\Rnd\FormulaListQuery;
+use App\Models\Formula;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+
+#[Name('list_formulas')]
+#[Description('Lists ERP RND formulas using the same status visibility, search, and ordering as the Formula Datatable. Access is granted by the formula or Monitoring RND permission. Formula data is not filtered by company.')]
+#[IsReadOnly]
+class ListFormulasTool extends Tool
+{
+    public function __construct(
+        private readonly FormulaListQuery $formulaListQuery,
+    ) {
+        //
+    }
+
+    public function shouldRegister(Request $request): bool
+    {
+        $user = $request->user();
+
+        return $user !== null
+            && $this->formulaListQuery->accessMode($user) !== null
+            && $this->formulaListQuery->allowedStatuses($user) !== [];
+    }
+
+    public function handle(Request $request): Response|ResponseFactory
+    {
+        $user = $request->user();
+
+        if (! $user) {
+            return Response::error('Unauthenticated.');
+        }
+
+        if ($this->formulaListQuery->accessMode($user) === null) {
+            return Response::error('You do not have permission to view formulas.');
+        }
+
+        $allowedStatuses = $this->formulaListQuery->allowedStatuses($user);
+
+        if ($allowedStatuses === []) {
+            return Response::error('You do not have permission to view formulas with any status.');
+        }
+
+        $status = (string) ($request->get('status') ?: 'all');
+        $search = $request->get('search');
+        $search = is_string($search) ? $search : null;
+        $page = max(1, (int) $request->get('page', 1));
+        $perPage = max(1, min(100, (int) $request->get('per_page', 10)));
+
+        $paginator = $this->formulaListQuery->paginate($user, $status, $search, $page, $perPage);
+        $counts = $this->formulaListQuery->counts($user);
+
+        $start = $paginator->firstItem() ?? 0;
+
+        $data = collect($paginator->items())
+            ->values()
+            ->map(fn (Formula $formula, int $index) => $this->formatFormula($formula, $start + $index))
+            ->all();
+
+        return Response::structured([
+            'data' => $data,
+            'meta' => [
+                'page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+                'access_mode' => $this->formulaListQuery->accessMode($user),
+                'allowed_statuses' => $counts['allowed_statuses'],
+                'counts' => $counts['counts'],
+                'filters' => [
+                    'search' => $search,
+                    'status' => $status,
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            'search' => $schema->string()
+                ->description('Searches formula_no, product_name, and customer name. Searches containing "inovasi" or "innovation" also match innovation formulas.'),
+            'status' => $schema->string()
+                ->enum(['all', 'draft', 'checking', 'release', 'update'])
+                ->default('all')
+                ->description('Filters by formula status. Use "all" for every status the user may view.'),
+            'page' => $schema->integer()
+                ->default(1)
+                ->description('Page number, starting at 1.'),
+            'per_page' => $schema->integer()
+                ->default(10)
+                ->description('Rows per page. Maximum 100.'),
+        ];
+    }
+
+    private function formatFormula(Formula $formula, int $number): array
+    {
+        return [
+            'no' => $number,
+            'id' => $formula->id,
+            'formula_no' => $formula->formula_no,
+            'is_innovation' => (bool) $formula->is_innovation,
+            'sample_request_no' => $formula->sampleRequest?->no_request,
+            'product_name' => $formula->product_name,
+            'brand_name' => $formula->sampleRequest?->brand?->brand_name,
+            'customer_name' => $formula->customer?->full_name,
+            'formulator_name' => $formula->formulator?->name,
+            'operator_name' => $formula->operator?->name,
+            'total_percentage' => $formula->total_percentage !== null ? (float) $formula->total_percentage : null,
+            'netto' => $formula->netto !== null ? (float) $formula->netto : null,
+            'unit' => $formula->unit,
+            'trial_no' => $formula->trial_no,
+            'sequence_no' => $formula->sequence_no,
+            'status' => $formula->status,
+            'status_label' => $formula->status_label,
+            'status_color' => $formula->status_color,
+            'created_at' => $formula->created_at?->format('d/m/Y H:i'),
+            'created_at_iso' => $formula->created_at?->toIso8601String(),
+        ];
+    }
+}
