@@ -161,6 +161,33 @@ class RndFormulaServerTest extends TestCase
         $this->assertSame($expectedStatuses, $identity['allowed_formula_statuses']);
     }
 
+    public function test_list_formulas_caps_page_size_and_pagination_window(): void
+    {
+        $user = User::findOrFail(1);
+
+        $firstPage = $this->toolPayload($user, ListFormulasTool::class, [
+            'per_page' => 100,
+            'page' => 1,
+        ]);
+
+        $this->assertCount(25, $firstPage['data']);
+        $this->assertSame(25, $firstPage['meta']['per_page']);
+        $this->assertSame(['max_per_page' => 25, 'max_rows' => 250, 'max_page' => 10], $firstPage['meta']['limits']);
+        $this->assertIsArray($firstPage['meta']['counts']);
+
+        $lastPage = $this->toolPayload($user, ListFormulasTool::class, [
+            'per_page' => 25,
+            'page' => 10,
+        ]);
+
+        $this->assertCount(25, $lastPage['data']);
+        $this->assertNull($lastPage['meta']['counts']);
+
+        RndFormulaServer::actingAs($user)
+            ->tool(ListFormulasTool::class, ['per_page' => 25, 'page' => 11])
+            ->assertHasErrors(['outside the allowed window']);
+    }
+
     public function test_mcp_http_endpoint_exposes_formula_tools_for_oauth_user(): void
     {
         $user = User::findOrFail(1);
@@ -299,7 +326,7 @@ class RndFormulaServerTest extends TestCase
                 && ($context['tools'][0] ?? null) === 'list_formulas'
                 && in_array('all_statuses', $context['flags'] ?? [], true)
                 && in_array('max_page_size', $context['flags'] ?? [], true)
-                && ($context['response']['messages'][0]['row_count'] ?? null) === 100
+                && ($context['response']['messages'][0]['row_count'] ?? null) === 25
                 && ($context['response']['messages'][0]['meta']['total'] ?? 0) > 0;
         });
     }

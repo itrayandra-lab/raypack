@@ -477,18 +477,29 @@ class AuditMcpActivity
             $flags[] = 'large_response';
         }
 
+        $maxPerPage = max(1, (int) config('mcp.limits.max_per_page', 25));
+        $maxRows = max($maxPerPage, (int) config('mcp.limits.max_rows', 250));
+
         foreach ($calls as $call) {
-            if (($call['tool'] ?? null) !== 'list_formulas') {
+            $tool = $call['tool'] ?? null;
+
+            if (! is_string($tool) || ! str_starts_with($tool, 'list_')) {
                 continue;
             }
 
             $parameters = is_array($call['parameters'] ?? null) ? $call['parameters'] : [];
+            $requestedPerPage = max(1, (int) ($parameters['per_page'] ?? 10));
+            $requestedPage = max(1, (int) ($parameters['page'] ?? 1));
 
-            if (($parameters['per_page'] ?? 0) >= 100) {
+            if ($requestedPerPage > $maxPerPage) {
                 $flags[] = 'max_page_size';
             }
 
-            if (($parameters['status'] ?? null) === 'all') {
+            if (($requestedPage - 1) * min($requestedPerPage, $maxPerPage) >= $maxRows) {
+                $flags[] = 'page_window_exceeded';
+            }
+
+            if ($tool === 'list_formulas' && ($parameters['status'] ?? null) === 'all') {
                 $flags[] = 'all_statuses';
             }
         }

@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Mcp\Rnd\FormulaListQuery;
+use App\Mcp\Rnd\RndPagination;
 use App\Models\Formula;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -15,12 +16,13 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_formulas')]
-#[Description('Lists ERP RND formulas using the same status visibility, search, and ordering as the Formula Datatable. Access is granted by the formula or Monitoring RND permission. Formula data is not filtered by company.')]
+#[Description('Lists ERP RND formulas using the same status visibility, search, and ordering as the Formula Datatable. Access is granted by the formula or Monitoring RND permission. Formula data is not filtered by company. This tool is for targeted lookups, not bulk export: per_page is capped and pagination stops after the configured row window.')]
 #[IsReadOnly]
 class ListFormulasTool extends Tool
 {
     public function __construct(
         private readonly FormulaListQuery $formulaListQuery,
+        private readonly RndPagination $pagination,
     ) {
         //
     }
@@ -55,11 +57,15 @@ class ListFormulasTool extends Tool
         $status = (string) ($request->get('status') ?: 'all');
         $search = $request->get('search');
         $search = is_string($search) ? $search : null;
-        $page = max(1, (int) $request->get('page', 1));
-        $perPage = max(1, min(100, (int) $request->get('per_page', 10)));
+        $window = $this->pagination->resolve($request);
 
-        $paginator = $this->formulaListQuery->paginate($user, $status, $search, $page, $perPage);
-        $counts = $this->formulaListQuery->counts($user);
+        if ($window['error'] !== null) {
+            return Response::error($window['error']);
+        }
+
+        $paginator = $this->formulaListQuery->paginate($user, $status, $search, $window['page'], $window['per_page']);
+        $counts = $window['page'] === 1 ? $this->formulaListQuery->counts($user) : null;
+        $allowedStatuses = $counts['allowed_statuses'] ?? $this->formulaListQuery->allowedStatuses($user);
 
         $start = $paginator->firstItem() ?? 0;
 
@@ -76,8 +82,13 @@ class ListFormulasTool extends Tool
                 'total' => $paginator->total(),
                 'last_page' => $paginator->lastPage(),
                 'access_mode' => $this->formulaListQuery->accessMode($user),
-                'allowed_statuses' => $counts['allowed_statuses'],
-                'counts' => $counts['counts'],
+                'allowed_statuses' => $allowedStatuses,
+                'counts' => $counts['counts'] ?? null,
+                'limits' => [
+                    'max_per_page' => $window['max_per_page'],
+                    'max_rows' => $window['max_rows'],
+                    'max_page' => $window['max_page'],
+                ],
                 'filters' => [
                     'search' => $search,
                     'status' => $status,
@@ -100,10 +111,10 @@ class ListFormulasTool extends Tool
                 ->description('Filters by formula status. Use "all" for every status the user may view.'),
             'page' => $schema->integer()
                 ->default(1)
-                ->description('Page number, starting at 1.'),
+                ->description('Page number, starting at 1. Pages beyond the configured row window are rejected; narrow the search or status filter instead.'),
             'per_page' => $schema->integer()
                 ->default(10)
-                ->description('Rows per page. Maximum 100.'),
+                ->description('Rows per page. Capped at the configured maximum (25 by default).'),
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Mcp\Rnd\FormulaListQuery;
+use App\Mcp\Rnd\RndAccess;
 use App\Models\Formula;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -15,12 +16,13 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_formula')]
-#[Description('Returns one ERP RND formula with composition and procedures. The formula must be visible to the authenticated user under the same status permissions as the Formula Datatable, with Monitoring RND access as an alternative.')]
+#[Description('Returns one ERP RND formula with composition, plus procedures when the user has the view procedures permission. The formula must be visible to the authenticated user under the same status permissions as the Formula Datatable, with Monitoring RND access as an alternative.')]
 #[IsReadOnly]
 class GetFormulaTool extends Tool
 {
     public function __construct(
         private readonly FormulaListQuery $formulaListQuery,
+        private readonly RndAccess $access,
     ) {
         //
     }
@@ -56,7 +58,9 @@ class GetFormulaTool extends Tool
             'formula_id' => ['required', 'integer', 'min:1'],
         ]);
 
-        $formula = Formula::with([
+        $canViewProcedures = $this->access->procedures($user);
+
+        $relations = [
             'sampleRequest.brand',
             'customer',
             'sales',
@@ -66,14 +70,19 @@ class GetFormulaTool extends Tool
             'updater',
             'details.ingredientMaster',
             'details.function',
-            'procedures',
-        ])->find($validated['formula_id']);
+        ];
+
+        if ($canViewProcedures) {
+            $relations[] = 'procedures';
+        }
+
+        $formula = Formula::with($relations)->find($validated['formula_id']);
 
         if (! $formula || ! in_array($formula->status, $allowedStatuses, true)) {
             return Response::error('Formula not found or not accessible.');
         }
 
-        return Response::structured($this->formatFormula($formula));
+        return Response::structured($this->formatFormula($formula, $canViewProcedures));
     }
 
     /**
@@ -88,7 +97,7 @@ class GetFormulaTool extends Tool
         ];
     }
 
-    private function formatFormula(Formula $formula): array
+    private function formatFormula(Formula $formula, bool $includeProcedures): array
     {
         $details = $formula->details->sortBy('phase')->values();
 
@@ -158,12 +167,13 @@ class GetFormulaTool extends Tool
                 'quantity_weighted' => $detail->quantity_weighted !== null ? (float) $detail->quantity_weighted : null,
                 'note_change' => $detail->note_change,
             ])->all(),
-            'procedures' => $formula->procedures->map(fn ($procedure) => [
+            'procedures' => $includeProcedures ? $formula->procedures->map(fn ($procedure) => [
                 'id' => $procedure->id,
                 'phase' => $procedure->phase,
                 'step_no' => $procedure->step_no,
                 'description' => $procedure->description,
-            ])->all(),
+            ])->all() : null,
+            'procedures_restricted' => ! $includeProcedures,
             'created_at' => $formula->created_at?->format('d/m/Y H:i'),
             'created_at_iso' => $formula->created_at?->toIso8601String(),
             'updated_at' => $formula->updated_at?->format('d/m/Y H:i'),

@@ -65,7 +65,12 @@ return [
         explode(',', (string) env('MCP_ALLOWED_CLIENT_IDS', ''))
     )),
 
-    'rate_limit' => (int) env('MCP_RATE_LIMIT', 60),
+    'rate_limit' => (int) env('MCP_RATE_LIMIT', 30),
+
+    'limits' => [
+        'max_per_page' => (int) env('MCP_MAX_PER_PAGE', 25),
+        'max_rows' => (int) env('MCP_MAX_ROWS', 250),
+    ],
 
     'audit' => [
         'enabled' => (bool) env('MCP_AUDIT_ENABLED', true),
