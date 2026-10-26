@@ -12,6 +12,76 @@ use Illuminate\Support\Facades\Auth;
 class SekunderBoxStockService
 {
     /**
+     * Cari stok GPJ yang menjadi asal sebuah dus.
+     *
+     * stock_id adalah sumber utama. Untuk dus lama / dus yang dikirim sebelum
+     * kolom stock_id ada, fallback ke kombinasi produk + batch + gudang + pcs.
+     * Jika $minQty diisi, stok dengan qty tersedia cukup diprioritaskan; stok
+     * yang sudah tertaut langsung ke dus tetap dipakai agar tidak berpindah stok.
+     */
+    public function findStockForBox(SekunderBox $box, ?int $preferredStockId = null, ?float $minQty = null): ?Stock
+    {
+        $item = $box->productionItem;
+        $productId = optional(optional($item)->production)->product_id;
+        if (!$productId) {
+            return null;
+        }
+
+        $warehouse = Warehouse::where('type', 'Finished Goods')->first();
+        $uomPcs = Uom::where('symbol', 'pcs')->orWhere('name', 'PCS')->first();
+        $batchNumber = $box->batch_number ?: optional($item)->batch_no;
+
+        $baseQuery = function () use ($productId, $batchNumber, $warehouse, $uomPcs) {
+            return Stock::query()
+                ->where('item_type', 'FinishGoodItem')
+                ->where('item_id', $productId)
+                ->where('batch_number', $batchNumber)
+                ->where('warehouses_category', 'Gudang Produk Jadi')
+                ->when($warehouse, fn($q) => $q->where('warehouse_id', $warehouse->id))
+                ->when($uomPcs, fn($q) => $q->where('uom_id', $uomPcs->id));
+        };
+
+        // stock_id pada dus adalah sumber paling kuat. Jangan pindah ke stok
+        // lain hanya karena qty-nya kebetulan lebih besar.
+        if ($box->stock_id) {
+            $linked = $baseQuery()->whereKey($box->stock_id)->first();
+            if ($linked) {
+                return $linked;
+            }
+        }
+
+        $preferredIds = $preferredStockId ? [(int) $preferredStockId] : [];
+
+        foreach ($preferredIds as $stockId) {
+            $stock = $baseQuery()->whereKey($stockId)->first();
+            if ($stock && ($minQty === null || (float) $stock->qty_available >= $minQty)) {
+                return $stock;
+            }
+        }
+
+        $query = $baseQuery();
+        if ($minQty !== null) {
+            $query->where('qty_available', '>=', $minQty);
+        }
+
+        $stock = $query->orderBy('id')->first();
+        if ($stock) {
+            return $stock;
+        }
+
+        // Kembalikan stok yang paling relevan meskipun qty tidak cukup,
+        // supaya pemanggil bisa menampilkan pesan stok tersedia.
+        foreach ($preferredIds as $stockId) {
+            $stock = $baseQuery()->whereKey($stockId)->first();
+            if ($stock) {
+                return $stock;
+            }
+        }
+
+        return $baseQuery()->orderBy('id')->first();
+    }
+
+    /**
      * Buat/tambah Stock FinishGoodItem di Gudang Produk Jadi dari 1 dus sekunder.
      * Stok FG langsung Release (tanpa QC gudang) + catat StockMovement 'Masuk'.
      * Dipakai saat dus diterima gudang (halaman receiving GPJ maupun scan QR).
@@ -37,6 +107,15 @@ class SekunderBoxStockService
             throw new \Exception('Produk untuk batch ' . ($item->batch_no ?? '-') . ' tidak ditemukan.');
         }
 
+        // Dus yang sudah tertaut ke stok GPJ tidak boleh diterima ulang.
+        // Jika statusnya masih dikirim, retur harus lewat halaman GPJ.
+        if ($box->stock_id) {
+            throw new \Exception(
+                'Dus ' . ($box->box_code ?? $box->box_number) .
+                ' sudah tercatat di stok GPJ. Gunakan Retur dari Gudang Produk Jadi, bukan terima ulang.'
+            );
+        }
+
         // Ambil no PO dari production (lewat t_production_po_items; bisa NULL)
         $poNumber = null;
         if ($item && $item->production) {
@@ -51,7 +130,7 @@ class SekunderBoxStockService
             ->where('uom_id', $uomPcs->id)
             ->first();
 
-        $qty = (float) $box->qty_dus;
+        $qty = (float) $box->total_units;
 
         if ($existing) {
             $existing->increment('qty_total', $qty);
@@ -98,7 +177,7 @@ class SekunderBoxStockService
             'original_qty'     => $qty,
             'converted_qty'    => $qty,
             'reference_no'     => 'SEKUNDER-' . $item->id,
-            'notes'            => 'Box: ' . ($box->id_dus ?? $box->no_dus) . ' | ' . $item->batch_no,
+            'notes'            => 'Box: ' . ($box->box_code ?? $box->box_number) . ' | ' . $item->batch_no,
             'created_by'       => $userId,
         ]);
 

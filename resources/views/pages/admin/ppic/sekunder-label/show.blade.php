@@ -25,7 +25,7 @@
                     $namaProduk = trim(($prod?->product?->brand?->brand_name ?? '') . ' ' . ($prod?->product?->name ?? '-'));
                     $nettoVal = $prod?->netto;
                     $nettoFmt = ($nettoVal === null || $nettoVal === '') ? '-' : (((float) $nettoVal == (int) (float) $nettoVal) ? number_format((float) $nettoVal, 0, ',', '.') : rtrim(rtrim(number_format((float) $nettoVal, 3, ',', '.'), '0'), ','));
-                    $byStatus = $boxes->groupBy('status_gudang');
+                    $byStatus = $boxes->groupBy('warehouse_status');
                     $cntSt = function ($st) use ($byStatus) { return $byStatus->has($st) ? $byStatus->get($st)->count() : 0; };
                 @endphp
                 <table class="table table-bordered" style="margin-bottom:12px;">
@@ -43,7 +43,15 @@
                     </tr>
                     <tr>
                         <th>Label Dus</th>
-                        <td>{{ $stats['labeled_dus'] }} dus ({{ number_format($stats['labeled_qty'], 0, ',', '.') }} pcs)</td>
+                        <td>
+                            {{ $stats['labeled_dus'] }} dus ({{ number_format($stats['labeled_qty'], 0, ',', '.') }} pcs)
+                            <div style="font-size:11px;margin-top:2px;">
+                                <span class="label label-default">Direct {{ $stats['packaging_direct_dus'] }} dus</span>
+                                @if(($stats['packaging_inner_dus'] ?? 0) > 0)
+                                <span class="label label-info">Inner Box {{ $stats['packaging_inner_dus'] }} dus ({{ number_format($stats['packaging_inner_qty'], 0, ',', '.') }} pcs)</span>
+                                @endif
+                            </div>
+                        </td>
                         <th>Sisa Label</th>
                         <td><strong>{{ number_format($stats['remaining_label'], 0, ',', '.') }}</strong> pcs</td>
                     </tr>
@@ -51,7 +59,13 @@
                         <th>Terkirim ke GPJ</th>
                         <td>
                             <span class="label {{ $stats['terkirim_dus'] > 0 ? 'label-success' : 'label-default' }}">{{ $stats['terkirim_dus'] }} dus ({{ number_format($stats['terkirim_qty'], 0, ',', '.') }} pcs)</span>
-                            <span class="text-muted" style="font-size:11px;margin-left:6px;">dikirim: {{ $cntSt('dikirim') }} · diterima: {{ $cntSt('diterima') }} · dikeluarkan: {{ $cntSt('dikeluarkan') }} dus</span>
+                            <span class="text-muted" style="font-size:11px;margin-left:6px;">dikirim: {{ $cntSt('dikirim') }} · diterima: {{ $cntSt('diterima') }} · dikeluarkan: {{ $cntSt('dikeluarkan') }} · return: {{ $cntSt('dikembalikan') }} dus</span>
+                            @if($stats['returned_dus'] > 0)
+                            <div style="margin-top:4px;">
+                                <span class="label label-warning">Return: {{ $stats['returned_dus'] }} dus ({{ number_format($stats['returned_qty'], 0, ',', '.') }} pcs)</span>
+                                <span class="text-muted" style="font-size:11px;">siap diedit / dicetak / dikirim ulang</span>
+                            </div>
+                            @endif
                         </td>
                         <th>Belum Terkirim</th>
                         <td>
@@ -70,10 +84,13 @@
                     @can('ppic.sekunder-label.print')
                     <button type="button" class="btn btn-info" id="btnPrint" disabled><i class="fa fa-print"></i> Print Label</button>
                     @endcan
-                    @can('ppic.sekunder-label.kirim')
+                    @can('ppic.sekunder-label.send')
                     <button type="button" class="btn btn-success" id="btnKirim" disabled><i class="fa fa-archive"></i> Kirim ke Gudang Produk Jadi</button>
                     @endcan
-                    <p class="text-muted" style="margin:6px 0 0;font-size:11px;">Centang dus yang mau di-print / dikirim ke Gudang Produk Jadi. Dus yang sudah dikirim ditandai dan terkunci (tidak bisa dicentang).</p>
+                    @can('ppic.sekunder-label.edit')
+                    <button type="button" class="btn btn-warning" id="btnGabung" disabled><i class="fa fa-compress"></i> Gabung Dus</button>
+                    @endcan
+                    <p class="text-muted" style="margin:6px 0 0;font-size:11px;">Centang dus yang mau di-print, lalu pilih Template Default atau Label Zap. Print bisa untuk semua dus (termasuk yang sudah dikirim/Return); Kirim ke Gudang Produk Jadi hanya memproses dus berstatus Draft dan Return. Dus Return yang qty-nya berubah wajib dicetak ulang dulu sebelum dikirim. Untuk menggabung, centang minimal 2 dus lalu klik Gabung Dus — hasil masuk ke nomor dus terkecil dan label wajib print ulang. Draft dan Return boleh dicampur; Dikirim hanya sesama Dikirim, Diterima hanya sesama Diterima dari stok GPJ yang sama.</p>
                 </div>
                 <div class="panel panel-default" style="margin-bottom:0;">
                     <div class="panel-body" style="padding:12px 15px;">
@@ -84,8 +101,10 @@
                                         <th style="width:35px;"><div class="dus-check"><input type="checkbox" id="checkAll"><label></label></div></th>
                                         <th>ID Dus</th>
                                         <th>No. Dus</th>
-                                        <th>Qty</th>
+                                        <th>Qty / Dus</th>
+                                        <th>Packaging</th>
                                         <th>Status Gudang</th>
+                                        <th>Aksi</th>
                                     </tr>
                                 </thead>
                             </table>
@@ -179,26 +198,16 @@
     display: block;
 }
 
-/* Dus yang sudah dikirim: baris ditandai + checkbox terkunci */
+/* Dus yang sudah dikirim: baris ditandai, checkbox tetap bisa dipilih untuk print */
 #label-dus-table tbody tr.row-sent > td {
     background-color: #eef9f4 !important;
 }
-#label-dus-table .dus-check input[type="checkbox"]:disabled,
-#label-dus-table .dus-check input[type="checkbox"]:disabled + label {
-    cursor: not-allowed;
-}
-#label-dus-table .dus-check input[type="checkbox"]:disabled + label::before {
-    background-color: #f2f4f7;
-    border-color: #cfd6dd;
-}
-#label-dus-table .dus-check input[type="checkbox"]:disabled + label::after {
-    content: "\f023";
-    display: block;
-    color: #98a2b3;
+#label-dus-table tbody tr.row-returned > td {
+    background-color: #fff7e6 !important;
 }
 
 /* Badge indikator jumlah ceklis di tombol aksi */
-#btnPrint .badge, #btnKirim .badge {
+#btnPrint .badge, #btnKirim .badge, #btnGabung .badge {
     background-color: rgba(0, 0, 0, 0.3);
     color: #ffffff !important;
     font-size: 11px;
@@ -224,10 +233,12 @@ $(function () {
         order: [[2, 'asc']],
         columns: [
             { data: 'check', name: 'check', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'id_dus', name: 'id_dus', searchable: false },
-            { data: 'no_dus', name: 'no_dus', searchable: false, className: 'text-center' },
-            { data: 'qty_dus', name: 'qty_dus', searchable: false, className: 'text-right' },
-            { data: 'status_gudang', name: 'status_gudang', orderable: false, searchable: false, className: 'text-center' }
+            { data: 'box_code', name: 'box_code', searchable: false },
+            { data: 'box_number', name: 'box_number', searchable: false, className: 'text-center' },
+            { data: 'total_units', name: 'total_units', searchable: false, className: 'text-right' },
+            { data: 'packaging', name: 'packaging', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'warehouse_status', name: 'warehouse_status', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'action', name: 'action', orderable: false, searchable: false, className: 'text-center' }
         ],
         language: {
             processing: "Memproses...",
@@ -241,12 +252,12 @@ $(function () {
         },
         rowCallback: function (row, data) {
             if (Object.prototype.hasOwnProperty.call(selected, String(data.id))) {
-                $(row).find('.box-check:not(:disabled)').prop('checked', true);
+                $(row).find('.box-check').prop('checked', true);
             }
         },
         drawCallback: function () {
             var enabled = table.rows({ page: 'current' }).nodes().toArray().map(function (node) {
-                return $(node).find('.box-check:not(:disabled)')[0];
+                return $(node).find('.box-check')[0];
             }).filter(Boolean);
             if (!enabled.length) {
                 $('#checkAll').prop({ checked: false, disabled: true });
@@ -262,6 +273,7 @@ $(function () {
         var badge = count ? ' <span class="badge">' + count + '</span>' : '';
         $('#btnPrint').prop('disabled', count === 0).html('<i class="fa fa-print"></i> Print Label' + badge);
         $('#btnKirim').prop('disabled', count === 0).html('<i class="fa fa-archive"></i> Kirim ke Gudang Produk Jadi' + badge);
+        $('#btnGabung').prop('disabled', count < 2).html('<i class="fa fa-compress"></i> Gabung Dus' + (count >= 2 ? badge : ''));
     }
     updateActionButtons();
 
@@ -278,7 +290,7 @@ $(function () {
     $('#checkAll').on('change', function () {
         var checked = $(this).prop('checked');
         table.rows({ page: 'current' }).every(function () {
-            var $cb = $(this.node()).find('.box-check:not(:disabled)');
+            var $cb = $(this.node()).find('.box-check');
             if (!$cb.length) return;
             $cb.prop('checked', checked);
             var id = $cb.val();
@@ -293,10 +305,10 @@ $(function () {
 
     $('#btnKirim').on('click', function () {
         var total = Object.keys(selected).length;
-        var ids = Object.keys(selected).filter(function (id) { return selected[id] === 'draft'; });
-        if (!ids.length) { Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Pilih dulu label (status Draft) yang akan dikirim.' }); return; }
+        var ids = Object.keys(selected).filter(function (id) { return selected[id] === 'draft' || selected[id] === 'dikembalikan'; });
+        if (!ids.length) { Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Pilih dulu label (status Draft/Return) yang akan dikirim.' }); return; }
         var skip = total - ids.length;
-        var info = skip > 0 ? ' (' + skip + ' dus non-Draft diabaikan)' : '';
+        var info = skip > 0 ? ' (' + skip + ' dus non-Draft/Return diabaikan)' : '';
         Swal.fire({ title: 'Kirim ' + ids.length + ' dus ke Gudang Produk Jadi?' + info, icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, kirim' }).then(function (r) {
             if (!r.isConfirmed) return;
             $.ajax({
@@ -311,9 +323,89 @@ $(function () {
 
     $('#btnPrint').on('click', function () {
         var ids = Object.keys(selected);
-        var url = '{{ route('ppic.sekunder-label.print-label', $item->id) }}';
-        if (ids.length) url += '?' + $.param({ box_ids: ids });
-        window.open(url, '_blank');
+        var baseUrl = '{{ route('ppic.sekunder-label.print-label', $item->id) }}';
+        var query = $.param({ box_ids: ids });
+        var defaultUrl = baseUrl + '?' + query + '&template=default';
+        var zapUrl = baseUrl + '?' + query + '&template=zap';
+
+        Swal.fire({
+            title: 'Pilih Template Label',
+            html:
+                '<div style="display:flex;gap:10px;justify-content:center;margin-top:12px;">' +
+                    '<a class="btn btn-info" href="' + defaultUrl + '" target="_blank" rel="noopener">Template Default</a>' +
+                    '<a class="btn btn-primary" href="' + zapUrl + '" target="_blank" rel="noopener">Label Zap</a>' +
+                '</div>',
+            showConfirmButton: false,
+            showCancelButton: true,
+            cancelButtonText: 'Batal'
+        });
+    });
+
+    $('#btnGabung').on('click', function () {
+        var ids = Object.keys(selected);
+        if (ids.length < 2) {
+            Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Pilih minimal 2 dus untuk digabung.' });
+            return;
+        }
+
+        Swal.fire({
+            title: 'Gabung ' + ids.length + ' dus?',
+            html: 'Dus hasil gabungan memakai nomor dus terkecil. Dus lainnya dihapus dan label hasil gabungan wajib print ulang.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, gabung',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+
+            $.ajax({
+                url: '{{ route('ppic.sekunder-label.merge-dus') }}',
+                method: 'POST',
+                data: { _token: '{{ csrf_token() }}', box_ids: ids },
+                success: function (res) {
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, showConfirmButton: false, timer: 1800 });
+                    setTimeout(function () { location.reload(); }, 1800);
+                },
+                error: function (xhr) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal',
+                        text: (xhr.responseJSON && xhr.responseJSON.message) || 'Gagal menggabung dus.'
+                    });
+                }
+            });
+        });
+    });
+
+    $('#label-dus-table tbody').on('click', '.btn-tarik-kembali', function () {
+        var url = $(this).data('url');
+        var dus = $(this).data('dus');
+        Swal.fire({
+            title: 'Tarik Kembali Dus?',
+            html: 'Dus <strong>' + dus + '</strong> akan kembali ke Draft dan tidak bisa diterima GPJ.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, Tarik Kembali',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+            $.ajax({
+                url: url,
+                method: 'POST',
+                data: { _token: '{{ csrf_token() }}' },
+                success: function (res) {
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, showConfirmButton: false, timer: 1500 });
+                    setTimeout(function () { location.reload(); }, 1500);
+                },
+                error: function (xhr) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal',
+                        text: (xhr.responseJSON && xhr.responseJSON.message) || 'Gagal menarik dus.'
+                    });
+                }
+            });
+        });
     });
 });
 </script>

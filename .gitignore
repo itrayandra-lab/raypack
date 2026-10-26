@@ -22,3 +22,6 @@ server.example.config
 /storage/app/public/**
 !/storage/app/public/.gitignore
 /storage/app/public/.gitignore
+
+# Database backup lokal (jangan di-commit)
+/storage/backups

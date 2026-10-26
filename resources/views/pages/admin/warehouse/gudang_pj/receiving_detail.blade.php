@@ -37,6 +37,7 @@
                                     <th>No. Dus</th>
                                     <th>ID Dus</th>
                                     <th>Qty (pcs)</th>
+                                    <th>Packaging</th>
                                     <th>Keterangan</th>
                                     <th>Aksi</th>
                                 </tr>
@@ -50,19 +51,29 @@
                                             <span></span>
                                         </label>
                                     </td>
-                                    <td>{{ $box->no_dus ?? '-' }}</td>
-                                    <td>{{ $box->id_dus ?? '-' }}</td>
-                                    <td>{{ number_format((float) $box->qty_dus, 0, ',', '.') }}</td>
-                                    <td>{{ $box->keterangan ?? '-' }}</td>
+                                    <td>{{ $box->box_number ?? '-' }}</td>
+                                    <td>{{ $box->box_code ?? '-' }}</td>
+                                    <td>{{ number_format((float) $box->total_units, 0, ',', '.') }}</td>
                                     <td>
-                                        <button type="button" class="btn btn-xs btn-success btn-terima-box" data-form="form-terima-box-{{ $box->id }}" data-dus="{{ $box->no_dus }}">
+                                        @if($box->packaging_type === 'inner_box')
+                                        <span class="label label-info">Inner Box</span>
+                                        <div class="text-muted" style="font-size:11px;">{{ $box->packaging_summary }}</div>
+                                        @else
+                                        <span class="label label-default">Direct</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ $box->remarks ?? '-' }}</td>
+                                    <td>
+                                        @can('gudang-pj.receiving.receive')
+                                        <button type="button" class="btn btn-xs btn-success btn-terima-box" data-form="form-terima-box-{{ $box->id }}" data-dus="{{ $box->box_number }}">
                                             <i class="fa fa-check"></i> Terima
                                         </button>
+                                        @endcan
                                     </td>
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted">Tidak ada dus yang menunggu penerimaan.</td>
+                                    <td colspan="7" class="text-center text-muted">Tidak ada dus yang menunggu penerimaan.</td>
                                 </tr>
                                 @endforelse
                             </tbody>
@@ -70,6 +81,7 @@
                     </div>
 
                     @if($boxes->isNotEmpty())
+                    @can('gudang-pj.receiving.receive')
                     <div class="row" style="margin-top:15px;">
                         <div class="col-md-12">
                             <button type="submit" class="btn btn-success" id="btn-terima-selected" disabled>
@@ -77,6 +89,7 @@
                             </button>
                         </div>
                     </div>
+                    @endcan
                     @endif
                 </form>
 

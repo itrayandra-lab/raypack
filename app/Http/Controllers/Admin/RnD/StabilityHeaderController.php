@@ -814,7 +814,7 @@ class StabilityHeaderController extends Controller
 
     public function export()
     {
-        abort_unless(auth()->user()->can('view stability'), 403);
+        abort_unless(auth()->user()->can('export stability'), 403);
 
         $headers = StabilityHeader::with(['formula', 'request', 'details' => fn($q) => $q->orderBy('point_type_weeks')->orderBy('actual_date'), 'signoffs.employee'])
             ->orderBy('data_no')
@@ -938,7 +938,7 @@ class StabilityHeaderController extends Controller
 
     public function import(Request $request)
     {
-        abort_unless(auth()->user()->can('create stability'), 403);
+        abort_unless(auth()->user()->can('import stability'), 403);
 
         $request->validate(['file' => 'required|file|mimes:xlsx,xls|max:10240']);
 

@@ -3,9 +3,9 @@
 @section('content')
 @php
     $prod = $item->production;
-    $existingBoxes = $sekunder->boxes->sortBy('no_dus');
-    $nextNo = $existingBoxes->count() > 0 ? $existingBoxes->last()->no_dus + 1 : 1;
-    $labeledQty = $existingBoxes->sum('qty_dus');
+    $existingBoxes = $sekunder->boxes->sortBy('box_number');
+    $nextNo = $existingBoxes->count() > 0 ? $existingBoxes->last()->box_number + 1 : 1;
+    $labeledQty = $existingBoxes->sum('total_units');
     $labeledDus = $existingBoxes->count();
     $remainingQty = max(0, ($sekunder->qty_dikerjakan ?? 0) - $labeledQty);
     $qtyDikerjakan = (float) ($sekunder->qty_dikerjakan ?? 0);
@@ -106,29 +106,29 @@
                         </thead>
                         <tbody>
                             @foreach($existingBoxes as $i => $box)
-                            <tr class="box-row" data-box-id="{{ $box->id }}" data-qty="{{ (float) $box->qty_dus }}" data-keterangan="{{ $box->keterangan ?? '' }}">
+                            <tr class="box-row" data-box-id="{{ $box->id }}" data-qty="{{ (float) $box->total_units }}" data-remarks="{{ $box->remarks ?? '' }}">
                                 <td>{{ $i + 1 }}</td>
-                                <td><strong>{{ $box->id_dus }}</strong></td>
-                                <td>{{ $box->no_dus }}</td>
+                                <td><strong>{{ $box->box_code }}</strong></td>
+                                <td>{{ $box->box_number }}</td>
                                 <td>
-                                    <span class="view-mode">{{ $fmt($box->qty_dus) }}</span>
-                                    <input type="number" class="form-control input-sm edit-mode edit-qty" value="{{ (float) $box->qty_dus }}" min="0" step="0.01" style="display:none;">
+                                    <span class="view-mode">{{ $fmt($box->total_units) }}</span>
+                                    <input type="number" class="form-control input-sm edit-mode edit-qty" value="{{ (float) $box->total_units }}" min="1" step="0.01" style="display:none;">
                                 </td>
                                 <td>
-                                    <span class="view-mode">{{ $box->keterangan ?? '-' }}</span>
-                                    <input type="text" class="form-control input-sm edit-mode edit-ket" value="{{ $box->keterangan ?? '' }}" placeholder="Opsional" style="display:none;">
+                                    <span class="view-mode">{{ $box->remarks ?? '-' }}</span>
+                                    <input type="text" class="form-control input-sm edit-mode edit-remarks" value="{{ $box->remarks ?? '' }}" placeholder="Opsional" style="display:none;">
                                 </td>
                                 <td>
-                                    @if($box->status_qc === 'check_qc')
+                                    @if($box->qc_status === 'check_qc')
                                         <span class="label label-warning">Check QC</span>
-                                    @elseif($box->status_qc === 'qc_pass')
+                                    @elseif($box->qc_status === 'qc_pass')
                                         <span class="label label-success">QC Pass</span>
                                     @else
                                         <span class="label label-danger">QC Fail</span>
                                     @endif
                                 </td>
                                 <td>
-                                    @if($box->status_gudang === 'draft')
+                                    @if($box->warehouse_status === 'draft')
                                         <span class="label label-default">Draft</span>
                                     @else
                                         <span class="label label-info">Dikirim</span>
@@ -199,10 +199,13 @@ $(function () {
                 qty = info.perDus;
             }
             generatedLabels.push({
-                no_dus: no,
-                id_dus: makeIdDus(no),
-                qty_dus: qty,
-                keterangan: ''
+                box_number: no,
+                box_code: makeIdDus(no),
+                total_units: qty,
+                packaging_type: 'direct',
+                units_per_inner_box: null,
+                inner_box_quantity: null,
+                remarks: ''
             });
         }
         renderGenerated();
@@ -219,10 +222,10 @@ $(function () {
         $.each(generatedLabels, function (i, lbl) {
             html += '<tr>';
             html += '<td>' + (i + 1) + '</td>';
-            html += '<td><strong>' + lbl.id_dus + '</strong></td>';
-            html += '<td>' + lbl.no_dus + '</td>';
-            html += '<td><input type="number" class="form-control input-sm lbl-qty" data-index="' + i + '" value="' + lbl.qty_dus + '" min="1"></td>';
-            html += '<td><input type="text" class="form-control input-sm lbl-keterangan" data-index="' + i + '" value="' + (lbl.keterangan || '') + '" placeholder="Opsional"></td>';
+            html += '<td><strong>' + lbl.box_code + '</strong></td>';
+            html += '<td>' + lbl.box_number + '</td>';
+            html += '<td><input type="number" class="form-control input-sm lbl-qty" data-index="' + i + '" value="' + lbl.total_units + '" min="1"></td>';
+            html += '<td><input type="text" class="form-control input-sm lbl-remarks" data-index="' + i + '" value="' + (lbl.remarks || '') + '" placeholder="Opsional"></td>';
             html += '<td><button type="button" class="btn btn-danger btn-xs btn-remove-label" data-index="' + i + '"><i class="fa fa-trash"></i></button></td>';
             html += '</tr>';
         });
@@ -231,17 +234,17 @@ $(function () {
         $('#btnSimpanWrapper').show();
     }
 
-    $(document).on('input', '.lbl-keterangan', function () {
+    $(document).on('input', '.lbl-remarks', function () {
         var idx = parseInt($(this).data('index'));
         if (generatedLabels[idx]) {
-            generatedLabels[idx].keterangan = $(this).val();
+            generatedLabels[idx].remarks = $(this).val();
         }
     });
 
     $(document).on('input', '.lbl-qty', function () {
         var idx = parseInt($(this).data('index'));
         if (generatedLabels[idx]) {
-            generatedLabels[idx].qty_dus = parseFloat($(this).val()) || 0;
+            generatedLabels[idx].total_units = parseFloat($(this).val()) || 0;
         }
     });
 
@@ -294,7 +297,7 @@ $(function () {
     $(document).on('click', '.btn-cancel-box', function () {
         var tr = $(this).closest('tr');
         tr.find('.edit-qty').val(tr.data('qty'));
-        tr.find('.edit-ket').val(tr.data('keterangan'));
+        tr.find('.edit-remarks').val(tr.data('remarks'));
         tr.find('.view-mode').show();
         tr.find('.edit-mode').hide();
         tr.find('.btn-edit-box').show();
@@ -305,23 +308,23 @@ $(function () {
         var btn = $(this);
         var tr = btn.closest('tr');
         var boxId = tr.data('box-id');
-        var qtyDus = parseFloat(tr.find('.edit-qty').val()) || 0;
-        var keterangan = tr.find('.edit-ket').val();
+        var totalUnits = parseFloat(tr.find('.edit-qty').val()) || 0;
+        var remarks = tr.find('.edit-remarks').val();
         btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
         $.ajax({
             url: '{{ route("ppic.sekunder.box.update-qty", [$item->id, "__BOX__"]) }}'.replace('__BOX__', boxId),
             method: 'POST',
             data: {
                 _token: '{{ csrf_token() }}',
-                qty_dus: qtyDus,
-                keterangan: keterangan
+                total_units: totalUnits,
+                remarks: remarks
             },
             dataType: 'json',
             success: function (res) {
-                tr.data('qty', qtyDus);
-                tr.data('keterangan', keterangan);
-                tr.find('.view-mode').first().text(Number(qtyDus).toLocaleString('id-ID'));
-                tr.find('.view-mode').last().text(keterangan || '-');
+                tr.data('qty', totalUnits);
+                tr.data('remarks', remarks);
+                tr.find('.view-mode').first().text(Number(totalUnits).toLocaleString('id-ID'));
+                tr.find('.view-mode').last().text(remarks || '-');
                 tr.find('.view-mode').show();
                 tr.find('.edit-mode').hide();
                 tr.find('.btn-edit-box').show();

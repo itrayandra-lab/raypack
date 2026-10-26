@@ -130,8 +130,10 @@
                                 <th>No. Dus</th>
                                 <th>ID Dus</th>
                                 <th>Qty Dus</th>
+                                <th>Packaging</th>
                                 <th>Qty Keluar</th>
                                 <th>Qty Sisa</th>
+                                <th>Status</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -142,16 +144,27 @@
                             @endphp
                             @foreach($boxes as $box)
                             @php
-                                $sumDus += (float) $box->qty_dus;
-                                $sumKeluar += (float) $box->qty_keluar;
+                                $sumDus += (float) $box->total_units;
+                                $sumKeluar += (float) $box->outgoing_quantity;
                                 $sumSisa += $box->qty_sisa;
                             @endphp
                             <tr>
-                                <td>{{ $box->no_dus }}</td>
-                                <td>{{ $box->id_dus }}</td>
-                                <td>{{ fmt_qty($box->qty_dus) }}</td>
-                                <td class="text-danger">{{ fmt_qty($box->qty_keluar) }}</td>
+                                <td>{{ $box->box_number }}</td>
+                                <td>{{ $box->box_code }}</td>
+                                <td>{{ fmt_qty($box->total_units) }}</td>
+                                <td>
+                                    @if($box->packaging_type === 'inner_box')
+                                    <span class="label label-info">Inner Box</span>
+                                    <div class="text-muted" style="font-size:11px;">{{ $box->packaging_summary }}</div>
+                                    @else
+                                    <span class="label label-default">Direct</span>
+                                    @endif
+                                </td>
+                                <td class="text-danger">{{ fmt_qty($box->outgoing_quantity) }}</td>
                                 <td class="text-bold">{{ fmt_qty($box->qty_sisa) }}</td>
+                                <td class="text-center">
+                                    <span class="label {{ $box->warehouse_status_badge }}">{{ $box->warehouse_status_label }}</span>
+                                </td>
                             </tr>
                             @endforeach
                         </tbody>
@@ -159,8 +172,10 @@
                             <tr class="active">
                                 <th colspan="2">Total</th>
                                 <th>{{ fmt_qty($sumDus) }}</th>
+                                <th></th>
                                 <th>{{ fmt_qty($sumKeluar) }}</th>
                                 <th>{{ fmt_qty($sumSisa) }}</th>
+                                <th></th>
                             </tr>
                         </tfoot>
                     </table>
@@ -260,17 +275,26 @@
             <a href="{{ route('warehouse.gudang-pj.index') }}" class="btn btn-default">
                 <i class="fa fa-arrow-left"></i> Kembali
             </a>
+            @can('gudang-pj.stock.edit')
             <a href="{{ route('warehouse.gudang-pj.edit', $stock) }}" class="btn btn-warning">
                 <i class="fa fa-edit"></i> Edit
             </a>
+            @endcan
+            @can('gudang-pj.release')
             @if($stock->item_type === 'FinishGoodItem')
             <a href="{{ route('warehouse.gudang-pj.keluar-dus.page', $stock) }}" class="btn btn-primary">
                 <i class="fa fa-sign-out"></i> Pengeluaran
             </a>
+            <a href="{{ route('warehouse.gudang-pj.retur-dus.page', $stock) }}" class="btn btn-warning">
+                <i class="fa fa-undo"></i> Retur
+            </a>
             @endif
+            @endcan
+            @can('gudang-pj.stock.delete')
             <button type="button" class="btn btn-danger" id="btn-delete">
                 <i class="fa fa-trash"></i> Hapus
             </button>
+            @endcan
         </div>
 
     </div>

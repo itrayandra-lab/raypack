@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\StabilityDetail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class StabilityDetailController extends Controller
 {
@@ -67,6 +68,37 @@ class StabilityDetailController extends Controller
         return response()->json($this->detailPayload($detail));
     }
 
+    public function duplicate(Request $request)
+    {
+        $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|exists:t_stability_details,id',
+        ]);
+
+        $details = StabilityDetail::whereIn('id', $request->input('ids'))->get();
+
+        $created = DB::transaction(function () use ($details) {
+            return $details->map(function ($detail) {
+                $copy = $detail->replicate();
+                $copy->created_by = Auth::id();
+                $copy->updated_by = null;
+                $copy->save();
+
+                return $copy->fresh();
+            });
+        });
+
+        $header = $details->first()?->stability;
+        $header?->syncFinalConclusionFromLatestDetail();
+
+        return response()->json([
+            'success' => true,
+            'message' => $created->count() . ' observasi berhasil diduplikasi',
+            'data' => $created->map(fn ($detail) => $this->detailPayload($detail))->values(),
+            'final_conclusion' => $header?->final_conclusion,
+        ]);
+    }
+
     public function updateAjax(Request $request, $id)
     {
         $detail = StabilityDetail::with('stability')->findOrFail($id);
@@ -114,6 +146,30 @@ class StabilityDetailController extends Controller
             'message' => 'Observasi berhasil diperbarui',
             'data' => $this->detailPayload($detail->fresh()),
             'final_conclusion' => $detail->stability->final_conclusion,
+        ]);
+    }
+
+    public function destroySelected(Request $request)
+    {
+        $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|exists:t_stability_details,id',
+        ]);
+
+        $details = StabilityDetail::whereIn('id', $request->input('ids'))->get();
+        $header = $details->first()?->stability;
+
+        DB::transaction(function () use ($details) {
+            StabilityDetail::whereIn('id', $details->pluck('id'))->delete();
+        });
+
+        $header?->syncFinalConclusionFromLatestDetail();
+
+        return response()->json([
+            'success' => true,
+            'message' => $details->count() . ' observasi berhasil dihapus',
+            'deleted_ids' => $details->pluck('id')->values(),
+            'final_conclusion' => $header?->final_conclusion,
         ]);
     }
 

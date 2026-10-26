@@ -57,6 +57,6 @@ class SekunderJob extends Model
 
     public function boxes()
     {
-        return $this->hasMany(SekunderBox::class, 'sekunder_job_id');
+        return $this->hasMany(SekunderBox::class, 'secondary_job_id');
     }
 }

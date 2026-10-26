@@ -17,8 +17,8 @@
         'draft'   => ['label' => 'Draft',   'class' => 'label-default'],
         'dikirim' => ['label' => 'Dikirim', 'class' => 'label-primary'],
     ];
-    $sql = $statusQcMap[$box->status_qc] ?? ['label' => '-', 'class' => 'label-default'];
-    $sgl = $statusGudangMap[$box->status_gudang] ?? ['label' => '-', 'class' => 'label-default'];
+    $sql = $statusQcMap[$box->qc_status] ?? ['label' => '-', 'class' => 'label-default'];
+    $sgl = $statusGudangMap[$box->warehouse_status] ?? ['label' => '-', 'class' => 'label-default'];
     $canUpdate = auth()->user()->can('ppic.produksi.update');
 @endphp
 <div class="row">
@@ -34,12 +34,23 @@
                 <div class="row">
                     <div class="col-md-6">
                         <table class="table table-bordered table-striped">
-                            <tr><th style="width:180px;">ID Dus</th><td>{{ $box->id_dus }}</td></tr>
-                            <tr><th>No Dus</th><td>{{ $box->no_dus }}</td></tr>
-                            <tr><th>Produk</th><td>{{ $box->nama_produk }}</td></tr>
-                            <tr><th>No Batch</th><td>{{ $box->no_batch }}</td></tr>
-                            <tr><th>Qty</th><td>{{ number_format((float)$box->qty_dus, 0, ',', '.') }} pcs</td></tr>
-                            <tr><th>Keterangan</th><td>{{ $box->keterangan ?? '-' }}</td></tr>
+                            <tr><th style="width:180px;">ID Dus</th><td>{{ $box->box_code }}</td></tr>
+                            <tr><th>No Dus</th><td>{{ $box->box_number }}</td></tr>
+                            <tr><th>Produk</th><td>{{ $box->product_name }}</td></tr>
+                            <tr><th>No Batch</th><td>{{ $box->batch_number }}</td></tr>
+                            <tr><th>Qty</th><td>{{ number_format((float)$box->total_units, 0, ',', '.') }} pcs</td></tr>
+                            <tr>
+                                <th>Packaging</th>
+                                <td>
+                                    @if($box->packaging_type === 'inner_box')
+                                    <span class="label label-info">Inner Box</span>
+                                    @else
+                                    <span class="label label-default">Direct</span>
+                                    @endif
+                                    <div class="text-muted" style="font-size:11px;">{{ $box->packaging_summary }}</div>
+                                </td>
+                            </tr>
+                            <tr><th>Keterangan</th><td>{{ $box->remarks ?? '-' }}</td></tr>
                         </table>
                     </div>
                     <div class="col-md-6">
@@ -101,7 +112,7 @@ $(document).ready(function () {
                     method: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',
-                        status_qc: status
+                        qc_status: status
                     },
                     dataType: 'json',
                     success: function (res) {

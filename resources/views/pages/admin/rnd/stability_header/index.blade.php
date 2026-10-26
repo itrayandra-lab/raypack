@@ -49,18 +49,29 @@
                                     <i class="fa fa-plus"></i> Buat Stability Test Baru
                                 </a>
                             @endcan
-                            @can('view stability')
-                                <a href="{{ route('stability-headers.template') }}" class="btn btn-default">
-                                    <i class="fa fa-file-excel-o"></i> Download Template
-                                </a>
+                            @can('export stability')
                                 <a href="{{ route('stability-headers.export') }}" class="btn btn-primary">
                                     <i class="fa fa-download"></i> Export Excel
                                 </a>
                             @endcan
-                            @can('create stability')
-                                <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#modalImportStabtest">
-                                    <i class="fa fa-upload"></i> Import Excel
-                                </button>
+                            @can('import stability')
+                                <div class="btn-group">
+                                    <button type="button" class="btn btn-warning dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                        <i class="fa fa-upload"></i> Import <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu">
+                                        <li>
+                                            <a href="{{ route('stability-headers.template') }}">
+                                                <i class="fa fa-file-excel-o"></i> Download Template
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a href="javascript:void(0);" data-toggle="modal" data-target="#modalImportStabtest">
+                                                <i class="fa fa-upload"></i> Import Excel
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
                             @endcan
                         </div>
 
@@ -89,7 +100,7 @@
         </div>
     @endcannot
 
-    @can('create stability')
+    @can('import stability')
         <div class="modal fade" id="modalImportStabtest" tabindex="-1" role="dialog">
             <div class="modal-dialog" role="document">
                 <form id="formImportStabtest" enctype="multipart/form-data">
@@ -127,6 +138,10 @@
 @push('scripts')
     <script>
         $(document).ready(function() {
+            $('.dropdown-menu a[data-target="#modalImportStabtest"]').on('click', function() {
+                $(this).closest('.dropdown').removeClass('open');
+            });
+
             @if (auth()->user()->can('view stability'))
                 const table = $('#stability-headers-table').DataTable({
                     processing: true,

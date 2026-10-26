@@ -84,26 +84,27 @@
                     </div>
                 @endif
 
+                @can('gudang-pj.stock.create')
                 <div style="margin-bottom: 15px;">
                     <a href="{{ route('warehouse.gudang-pj.create') }}" class="btn btn-success">
                         <i class="fa fa-plus"></i> Tambah Produk Jadi
                     </a>
                 </div>
+                @endcan
 
                 <div class="table-responsive">
                     <table id="stock-table" class="table table-bordered table-hover table-striped" style="width:100%">
                         <thead>
                             <tr>
-                                <th width="5%">#</th>
-                                <th>Batch Number</th>
+                                <th width="4%">#</th>
+                                <th width="7%">No Batch</th>
                                 <th>Nama Produk</th>
-                                <th>Tanggal Masuk</th>
-                                <th>Exp. Date</th>
-                                <th>Qty Total</th>
-                                <th>Qty Tersedia</th>
-                                <th>Qty Reserved</th>
-                                <th>Status QC</th>
-                                <th width="15%">Aksi</th>
+                                <th width="7%">Tanggal</th>
+                                <th width="8%">Exp. Date</th>
+                                <th width="8%">Qty Total</th>
+                                <th width="20%">Qty Dus</th>
+                                <th width="8%">Status QC</th>
+                                <th width="10%">Aksi</th>
                             </tr>
                         </thead>
                     </table>
@@ -202,8 +203,7 @@ $(document).ready(function () {
             { data: 'date_in_display', name: 'date_in', searchable: false },
             { data: 'expiry_date_display', orderable: false, searchable: false },
             { data: 'qty_total_display', orderable: false, searchable: false },
-            { data: 'qty_available_display', orderable: false, searchable: false },
-            { data: 'qty_reserved_display', orderable: false, searchable: false },
+            { data: 'box_qty_display', orderable: false, searchable: false },
             { data: 'status_qc_display', orderable: false, searchable: false },
             { data: 'action', orderable: false, searchable: false },
         ],

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $box->id_dus }} - Verifikasi Dus Produk Jadi</title>
+    <title>{{ $box->box_code }} - Verifikasi Dus Produk Jadi</title>
     <link href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
     <style>
@@ -209,8 +209,8 @@
         'diterima'    => ['label' => 'Diterima Gudang',     'class' => 'label-success', 'icon' => 'fa-check-square-o'],
         'dikeluarkan' => ['label' => 'Dikeluarkan',         'class' => 'label-danger',  'icon' => 'fa-sign-out'],
     ];
-    $sql = $statusQcMap[$box->status_qc] ?? ['label' => 'Menunggu Verifikasi', 'class' => 'label-warning', 'icon' => 'fa-clock-o'];
-    $sgl = $statusGudangMap[$box->status_gudang] ?? ['label' => '-', 'class' => 'label-default', 'icon' => 'fa-question'];
+    $sql = $statusQcMap[$box->qc_status] ?? ['label' => 'Menunggu Verifikasi', 'class' => 'label-warning', 'icon' => 'fa-clock-o'];
+    $sgl = $statusGudangMap[$box->warehouse_status] ?? ['label' => '-', 'class' => 'label-default', 'icon' => 'fa-question'];
 
     $pi = $box->productionItem;
     $prod = $pi?->production ?? null;
@@ -221,7 +221,7 @@
     $nettoFmt = $netto ? ((float)$netto == (int)$netto ? number_format((float)$netto, 0, ',', '.') : rtrim(rtrim(number_format((float)$netto, 3, ',', '.'), '0'), ',')) : null;
     $expDate = $pi?->expired_date ?? null;
     $expStr = $expDate ? date('my', strtotime($expDate)) : '-';
-    $productLabel = trim(($brand->brand_name ?? '') . ' ' . ($product->name ?? $box->nama_produk));
+    $productLabel = trim(($brand->brand_name ?? '') . ' ' . ($product->name ?? $box->product_name));
 @endphp
 
 <div class="header-bar">
@@ -274,12 +274,12 @@
                         <tr>
                             <td class="label-cell">ID Dus</td>
                             <td class="colon-cell">:</td>
-                            <td class="value-cell"><strong>{{ $box->id_dus }}</strong></td>
+                            <td class="value-cell"><strong>{{ $box->box_code }}</strong></td>
                         </tr>
                         <tr>
                             <td class="label-cell">No. Dus</td>
                             <td class="colon-cell">:</td>
-                            <td class="value-cell"><strong>{{ $box->no_dus }}</strong></td>
+                            <td class="value-cell"><strong>{{ $box->box_number }}</strong></td>
                         </tr>
                         <tr>
                             <td class="label-cell">Produk</td>
@@ -296,12 +296,24 @@
                         <tr>
                             <td class="label-cell">Qty / Dus</td>
                             <td class="colon-cell">:</td>
-                            <td class="value-cell">{{ number_format((float)$box->qty_dus, 0, ',', '.') }} pcs</td>
+                            <td class="value-cell">{{ number_format((float)$box->total_units, 0, ',', '.') }} pcs</td>
+                        </tr>
+                        <tr>
+                            <td class="label-cell">Packaging</td>
+                            <td class="colon-cell">:</td>
+                            <td class="value-cell">
+                                @if($box->packaging_type === 'inner_box')
+                                <span class="label label-info badge-custom">Inner Box</span>
+                                @else
+                                <span class="label label-default badge-custom">Direct</span>
+                                @endif
+                                <span class="text-muted" style="font-size:10px;margin-left:6px;">{{ $box->packaging_summary }}</span>
+                            </td>
                         </tr>
                         <tr>
                             <td class="label-cell">No. Batch</td>
                             <td class="colon-cell">:</td>
-                            <td class="value-cell">{{ $box->no_batch }}</td>
+                            <td class="value-cell">{{ $box->batch_number }}</td>
                         </tr>
                         <tr>
                             <td class="label-cell">Expired</td>

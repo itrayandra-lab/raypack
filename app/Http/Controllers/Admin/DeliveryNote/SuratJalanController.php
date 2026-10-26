@@ -944,10 +944,10 @@ class SuratJalanController extends Controller
 
         $data = $stocks->map(function ($stock) {
             $boxes = SekunderBox::where('production_item_id', $stock->item_id)
-                ->whereIn('status_gudang', ['diterima', 'draft'])
-                ->whereRaw('qty_dus > qty_keluar')
-                ->orderBy('no_dus')
-                ->get(['id', 'id_dus', 'no_dus', 'qty_dus', 'qty_keluar']);
+                ->whereIn('warehouse_status', ['diterima', 'draft'])
+                ->whereRaw('total_units > outgoing_quantity')
+                ->orderBy('box_number')
+                ->get(['id', 'box_code', 'box_number', 'total_units', 'outgoing_quantity']);
 
             return [
                 'stock_id'     => $stock->id,
@@ -969,13 +969,13 @@ class SuratJalanController extends Controller
             return '';
         }
 
-        $groups = $boxes->groupBy(fn($b) => (string) ((float) $b->qty_dus - (float) $b->qty_keluar));
+        $groups = $boxes->groupBy(fn($b) => (string) ((float) $b->total_units - (float) $b->outgoing_quantity));
         $groupKeys = $groups->keys()->sort(fn($a, $b) => (float) $b <=> (float) $a);
         $parts = [];
 
         foreach ($groupKeys as $key) {
             $group = $groups[$key];
-            $nos = $group->pluck('no_dus')->map(fn($n) => (int) $n)->sort()->values();
+            $nos = $group->pluck('box_number')->map(fn($n) => (int) $n)->sort()->values();
             $count = $nos->count();
             $qtyFmt = rtrim(rtrim(number_format((float) $key, 2, ',', '.'), '0'), ',');
             $parts[] = $count . ' dus @' . $qtyFmt . ' pcs (No ' . $this->formatConsecutive($nos) . ')';
@@ -1061,8 +1061,8 @@ class SuratJalanController extends Controller
             'product_id'        => 'required|exists:m_products,id',
             'production_item_id'=> 'required|exists:t_production_items,id',
             'dus'               => 'required|array|min:1',
-            'dus.*.no_dus'      => 'required|integer|min:1',
-            'dus.*.qty_dus'     => 'required|numeric|min:0.01',
+            'dus.*.box_number'  => 'required|integer|min:1',
+            'dus.*.total_units' => 'required|numeric|min:0.01',
         ]);
 
         $userId = Auth::id();
@@ -1092,7 +1092,7 @@ class SuratJalanController extends Controller
                 }
 
                 // Total qty dus harus sama dengan qty stok
-                $dusTotal = collect($request->dus)->sum(fn($d) => (float) $d['qty_dus']);
+                $dusTotal = collect($request->dus)->sum(fn($d) => (float) $d['total_units']);
                 if (abs($dusTotal - (float) $request->qty_total) > 0.001) {
                     throw new \Exception('Total qty dus (' . $dusTotal . ') harus sama dengan qty stok (' . $request->qty_total . ').');
                 }
@@ -1150,22 +1150,26 @@ class SuratJalanController extends Controller
 
                 $dusRows = [];
                 foreach ($request->dus as $d) {
-                    $idDus = 'DUS-' . Carbon::today()->format('Ymd') . '-' . $stock->id . '-' . $d['no_dus'];
-                    if (SekunderBox::where('id_dus', $idDus)->exists()) {
-                        $idDus .= '-' . strtoupper(\Illuminate\Support\Str::random(4));
+                    $boxCode = 'DUS-' . Carbon::today()->format('Ymd') . '-' . $stock->id . '-' . $d['box_number'];
+                    if (SekunderBox::where('box_code', $boxCode)->exists()) {
+                        $boxCode .= '-' . strtoupper(\Illuminate\Support\Str::random(4));
                     }
                     $dusRows[] = SekunderBox::create([
-                        'sekunder_job_id'    => $job->id,
+                        'secondary_job_id'   => $job->id,
                         'production_item_id' => $prodItem->id,
-                        'id_dus'             => $idDus,
-                        'no_batch'           => $batchNumber,
-                        'nama_produk'        => $namaProduk,
-                        'qty_dus'            => (float) $d['qty_dus'],
-                        'qty_keluar'         => 0,
-                        'no_dus'             => (int) $d['no_dus'],
-                        'status_qc'          => 'qc_pass',
-                        'status_gudang'      => 'diterima',
+                        'box_code'           => $boxCode,
+                        'batch_number'       => $batchNumber,
+                        'product_name'       => $namaProduk,
+                        'total_units'        => (float) $d['total_units'],
+                        'packaging_type'     => 'direct',
+                        'units_per_inner_box' => null,
+                        'inner_box_quantity' => null,
+                        'outgoing_quantity'  => 0,
+                        'box_number'         => (int) $d['box_number'],
+                        'qc_status'          => 'qc_pass',
+                        'warehouse_status'   => 'diterima',
                         'created_by'         => $userId,
+                        'updated_by'         => $userId,
                     ]);
                 }
 

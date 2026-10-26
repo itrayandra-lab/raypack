@@ -39,7 +39,7 @@
                                 <th>Produk</th>
                                 <th style="width:140px;">Qty Dikerjakan</th>
                                 <th style="width:150px;">Label Dus</th>
-                                <th style="width:190px;">Draft / Dikirim / Diterima</th>
+                                <th style="width:220px;">Draft / Dikirim / Diterima / Return</th>
                                 <th style="width:120px;">Aksi</th>
                             </tr>
                         </thead>
@@ -60,13 +60,13 @@ $(function () {
             url: '{{ route('ppic.sekunder-label.index') }}'
         },
         columns: [
-            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'batch_no', name: 'batch_no', searchable: false },
             { data: 'produk', name: 'produk', searchable: false },
-            { data: 'qty_dikerjakan', name: 'qty_dikerjakan', orderable: false, searchable: false, className: 'text-right' },
-            { data: 'label_dus', name: 'label_dus', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'status_gudang', name: 'status_gudang', orderable: false, searchable: false, className: 'text-center' },
-            { data: 'action', name: 'action', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'qty_dikerjakan', name: 'qty_dikerjakan', orderable: false, searchable: false },
+            { data: 'label_dus', name: 'label_dus', orderable: false, searchable: false },
+            { data: 'warehouse_status', name: 'warehouse_status', orderable: false, searchable: false },
+            { data: 'action', name: 'action', orderable: false, searchable: false },
         ],
         order: [],
         language: {

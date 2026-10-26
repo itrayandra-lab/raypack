@@ -162,12 +162,37 @@
 105. `ppic.sekunder-label.edit` — tombol "Edit / Tambah Qty" (daftar & detail) + halaman edit (Generate tambah qty, Simpan Perubahan/update)
 106. `ppic.sekunder-label.delete` — tombol "Hapus" batch di daftar (hapus semua label 1 batch)
 107. `ppic.sekunder-label.print` — tombol "Print Label" (daftar & detail batch) + cetak PDF label
-108. `ppic.sekunder-label.kirim` — tombol "Kirim ke Gudang Produk Jadi" + proses kirim (draft → dikirim)
-109. `ppic.sekunder-label.dus` — akses halaman detail dus hasil scan QR (/portal/ppic/sekunder-label/dus/{uuid}) — pasang juga untuk role QC & Gudang PJ
+108. `ppic.sekunder-label.send` — tombol "Kirim ke Gudang Produk Jadi" + proses kirim (draft → dikirim)
+109. `ppic.sekunder-label.box-detail` — akses halaman detail dus hasil scan QR (/portal/ppic/sekunder-label/dus/{uuid}) — pasang juga untuk role QC & Gudang PJ
 
-Catatan tombol di halaman detail dus (`ppic.sekunder-label.dus`):
+Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 - Aksi QC (QC Release / Dikarantina / Ditolak) — memakai permission lama: `qc.process` (no. 37) atau `ppic.produksi.update` (no. 50)
-- Aksi Gudang (Diterima / Keluarkan Stok) — memakai permission lama: `gudang-pj.view` (no. 110)
+- Aksi Gudang "Diterima" — memakai permission `gudang-pj.receiving.receive` (no. 111)
+- Aksi Gudang "Keluarkan Stok" — memakai permission `gudang-pj.release` (no. 116)
 
 ## GUDANG PRODUK JADI
-110. `gudang-pj.view` — akses modul Gudang Produk Jadi: lihat stok & detail dus GPJ; tombol "Diterima" (status dikirim → diterima) dan form "Keluarkan Stok" (potong stok FG, status → dikeluarkan), termasuk di halaman detail dus hasil scan QR (/portal/ppic/sekunder-label/dus/{uuid})
+
+### Penerimaan
+110. `gudang-pj.receiving.view` — menu & halaman Penerimaan Gudang Produk Jadi (sidebar "Gudang Produk Jadi → Penerimaan") + halaman detail penerimaan + tombol "Detail" (ikon mata) di tabel penerimaan
+111. `gudang-pj.receiving.receive` — tombol "Terima" per dus & "Terima Dus Terpilih" di halaman detail penerimaan + tombol "Diterima" di halaman detail dus hasil scan QR (/portal/ppic/sekunder-label/dus/{uuid}) + proses terima (terima-box, terima-batch, scan gudang terima)
+
+### Stok
+112. `gudang-pj.stock.view` — menu & halaman Stok Gudang Produk Jadi (sidebar "Gudang Produk Jadi → Stok") + halaman detail stok + tombol "Detail" (ikon mata) di tabel stok
+113. `gudang-pj.stock.create` — tombol "Tambah Produk Jadi" di tabel stok + halaman create & simpan (store) + pencarian produk & preview batch
+114. `gudang-pj.stock.edit` — tombol "Edit" (ikon pensil) di tabel stok & halaman detail + halaman edit & simpan perubahan (update)
+115. `gudang-pj.stock.delete` — tombol "Hapus" di halaman detail stok + proses hapus (destroy)
+
+### Pengeluaran
+116. `gudang-pj.release` — menu & halaman Pengeluaran Gudang Produk Jadi (sidebar "Gudang Produk Jadi → Pengeluaran") + tombol "Pengeluaran" (ikon keluar) di tabel stok & halaman detail + tombol "Keluarkan Stok" di halaman detail dus hasil scan QR + proses keluar (prosesKeluar, keluar-dus, keluar-tanpa-dus, scan gudang keluarkan)
+117. `gudang-pj.release.edit` — aksi "Edit" pada tabel riwayat pengeluaran + halaman edit & simpan perubahan (update)
+118. `gudang-pj.release.delete` — aksi "Hapus" pada tabel riwayat pengeluaran + proses hapus (destroy, stok dikembalikan)
+
+## REGISTRASI HKI
+119. `view hki` — akses menu Registrasi HKI (sidebar Registrasi → HKI), halaman daftar (index) & detail pengajuan (show)
+120. `create hki` — tombol "Tambah Pengajuan" di daftar + halaman create & simpan (store) + pencarian customer (`search-customers`) & brand (`brands-by-customer`)
+121. `edit hki` — tombol "Edit" (daftar & detail) + halaman edit & simpan perubahan (update) + pencarian customer (`search-customers`)
+122. `delete hki` — tombol "Hapus" (daftar & detail) + proses hapus (destroy)
+
+## R&D — STABILITY TEST IMPORT & EXPORT
+123. `export stability` — tombol "Export Excel" di daftar stability test + proses export
+124. `import stability` — dropdown "Import" (Download Template & Import Excel) + modal import + proses import via Excel

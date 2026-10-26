@@ -4,26 +4,24 @@ namespace App\Models;
 
 use App\Events\NotificationBroadcast;
 use Illuminate\Database\Eloquent\Model;
-use Carbon\Carbon;
 
 class Notification extends Model
 {
     protected $table = 'notifications';
-    
+
     protected $fillable = [
         'title',
         'message',
         'type',
-        'event_key',
         'redirect_url',
         'from_user_id',
         'to_user_id',
-        'to_division_id'
+        'to_division_id',
     ];
 
     protected $casts = [
         'created_at' => 'datetime',
-        'updated_at' => 'datetime'
+        'updated_at' => 'datetime',
     ];
 
     protected static function booted()
@@ -32,7 +30,7 @@ class Notification extends Model
             try {
                 broadcast(new NotificationBroadcast($notification));
             } catch (\Throwable $e) {
-                \Log::warning('Broadcast notification skipped: ' . $e->getMessage());
+                \Log::warning('Broadcast notification skipped: '.$e->getMessage());
             }
         });
     }
@@ -68,21 +66,21 @@ class Notification extends Model
             'notification_id' => $this->id,
             'user_id' => $userId,
         ], [
-            'read_at' => now()
+            'read_at' => now(),
         ]);
     }
 
     public function scopeForUser($query, $userId, $divisionId = null)
     {
-        return $query->where(function($q) use ($userId, $divisionId) {
+        return $query->where(function ($q) use ($userId, $divisionId) {
             $q->where('to_user_id', $userId);
-            
+
             if ($divisionId) {
                 $q->orWhere('to_division_id', $divisionId);
             }
-            
+
             $q->orWhereNull('to_user_id')
-              ->whereNull('to_division_id');
+                ->whereNull('to_division_id');
         });
     }
 
@@ -95,9 +93,9 @@ class Notification extends Model
     {
         $user = User::find($userId);
         $divisionId = $user && $user->employee ? $user->employee->division_id : null;
-        
+
         return self::forUser($userId, $divisionId)
-            ->whereDoesntHave('reads', function($q) use ($userId) {
+            ->whereDoesntHave('reads', function ($q) use ($userId) {
                 $q->where('user_id', $userId);
             })
             ->recent()
@@ -109,17 +107,17 @@ class Notification extends Model
     {
         $user = User::find($userId);
         $divisionId = $user && $user->employee ? $user->employee->division_id : null;
-        
+
         $notifications = self::forUser($userId, $divisionId)
-            ->whereDoesntHave('reads', function($q) use ($userId) {
+            ->whereDoesntHave('reads', function ($q) use ($userId) {
                 $q->where('user_id', $userId);
             })
             ->get();
-        
+
         foreach ($notifications as $notification) {
             $notification->markAsReadBy($userId);
         }
-        
+
         return $notifications->count();
     }
 
@@ -130,6 +128,7 @@ class Notification extends Model
         $bln = $bulan[$this->created_at->format('n') - 1];
         $thn = $this->created_at->format('Y');
         $jam = $this->created_at->format('H:i');
+
         return "$tgl $bln $thn, $jam";
     }
 
@@ -138,11 +137,12 @@ class Notification extends Model
         if ($this->fromUser) {
             $words = explode(' ', $this->fromUser->name);
             if (count($words) >= 2) {
-                return strtoupper(substr($words[0], 0, 1) . substr($words[1], 0, 1));
+                return strtoupper(substr($words[0], 0, 1).substr($words[1], 0, 1));
             }
+
             return strtoupper(substr($this->fromUser->name, 0, 2));
         }
-        
+
         return 'SY';
     }
 
@@ -153,9 +153,9 @@ class Notification extends Model
             'success' => '#5cb85c',
             'warning' => '#f0ad4e',
             'danger' => '#d9534f',
-            'primary' => '#4472C4'
+            'primary' => '#4472C4',
         ];
-        
+
         return $colors[$this->type] ?? '#777';
     }
 
@@ -166,9 +166,9 @@ class Notification extends Model
             'success' => 'bg-success',
             'warning' => 'bg-warning',
             'danger' => 'bg-danger',
-            'primary' => 'bg-primary'
+            'primary' => 'bg-primary',
         ];
-        
+
         return $classes[$this->type] ?? 'bg-default';
     }
 }
