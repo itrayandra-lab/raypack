@@ -260,7 +260,6 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
         $brandName = mb_strtoupper($item?->production?->product?->brand?->brand_name ?? '');
         $displayProductName = $brandName ? "{$brandName} {$productName}" : $productName;
         $batchNo = $item?->batch_no ?? '';
-        $expiredDate = $item?->expired_date ? \Carbon\Carbon::parse($item->expired_date)->format('m/y') : '';
         $batchSizeVal = $item?->production?->total_production ?: ($item->qty ?: 0);
         $batchSize = $batchSizeVal ? $this->fmt($batchSizeVal) : '';
         $formType = $item?->production?->formula?->specification?->form_types ?? '';
@@ -277,7 +276,7 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
         $productSku = $productCodePrefix . $formulaSeq;
 
         $this->SetY($this->GetY() + 8);
-        $colP = [12, 53, 16, 14, 19, 23, 17, 20, 20];
+        $colP = [12, 60, 16, 19, 23, 24, 20, 20];
 
         $this->SetFont('Arial', 'B', 7);
         $this->SetFillColor(230, 230, 230);
@@ -290,30 +289,30 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
         $this->SetXY($xH, $headerY + 3.6);
         $this->Cell($colP[0], 3, 'Produk', 0, 0, 'C');
         $xH += $colP[0];
-        $pHeaders = [1 => 'Nama produk', 2 => 'No. Batch', 3 => 'Exp Date'];
+        $pHeaders = [1 => 'Nama produk', 2 => 'No. Batch'];
         foreach ($pHeaders as $j => $ph) {
             $this->Rect($xH, $headerY, $colP[$j], $headerH, 'FD');
             $this->SetXY($xH, $headerY + ($headerH - 5) / 2);
             $this->Cell($colP[$j], 5, $ph, 0, 0, 'C');
             $xH += $colP[$j];
         }
+        $this->Rect($xH, $headerY, $colP[3], $headerH, 'FD');
+        $this->SetXY($xH, $headerY + 0.8);
+        $this->Cell($colP[3], 3, 'Besar Batch', 0, 0, 'C');
+        $this->SetXY($xH, $headerY + 3.6);
+        $this->Cell($colP[3], 3, '(gr)', 0, 0, 'C');
+        $xH += $colP[3];
         $this->Rect($xH, $headerY, $colP[4], $headerH, 'FD');
         $this->SetXY($xH, $headerY + 0.8);
-        $this->Cell($colP[4], 3, 'Besar Batch', 0, 0, 'C');
+        $this->Cell($colP[4], 3, 'Bentuk', 0, 0, 'C');
         $this->SetXY($xH, $headerY + 3.6);
-        $this->Cell($colP[4], 3, '(gr)', 0, 0, 'C');
+        $this->Cell($colP[4], 3, 'sediaan', 0, 0, 'C');
         $xH += $colP[4];
         $this->Rect($xH, $headerY, $colP[5], $headerH, 'FD');
-        $this->SetXY($xH, $headerY + 0.8);
-        $this->Cell($colP[5], 3, 'Bentuk', 0, 0, 'C');
-        $this->SetXY($xH, $headerY + 3.6);
-        $this->Cell($colP[5], 3, 'sediaan', 0, 0, 'C');
-        $xH += $colP[5];
-        $this->Rect($xH, $headerY, $colP[6], $headerH, 'FD');
         $this->SetXY($xH, $headerY + ($headerH - 5) / 2);
-        $this->Cell($colP[6], 5, 'Kemasan', 0, 0, 'C');
-        $xH += $colP[6];
-        $mergedW = $colP[7] + $colP[8];
+        $this->Cell($colP[5], 5, 'Kemasan', 0, 0, 'C');
+        $xH += $colP[5];
+        $mergedW = $colP[6] + $colP[7];
         $this->Rect($xH, $headerY, $mergedW, $headerH, 'FD');
         $this->SetXY($xH, $headerY + ($headerH - 5) / 2);
         $this->Cell($mergedW, 5, 'Tgl pengolahan', 0, 0, 'C');
@@ -323,24 +322,24 @@ class CatatanPengolahanBatchFpdfV2 extends Fpdf
         $this->SetFont('Arial', '', 7);
         $nameW = $colP[1] - 2;
         $nbLines = $this->countLines($displayProductName, $nameW);
-        $formW = $colP[5] - 2;
+        $formW = $colP[4] - 2;
         $formLines = $this->countLines($formType, $formW);
         $dataH = max(7, max($nbLines, $formLines) * 2.5 + 2);
 
         $x0 = $m;
         $y0 = $this->GetY();
-        $pData = [$productSku, $displayProductName, $batchNo, $expiredDate, $batchSize, $formType, $packaging, 'Mulai: ..........', 'Selesai: ..........'];
+        $pData = [$productSku, $displayProductName, $batchNo, $batchSize, $formType, $packaging, 'Mulai: ..........', 'Selesai: ..........'];
 
         foreach ($pData as $j => $pd) {
             $w = $colP[$j];
-            if ($j === 1 || $j === 5) {
+            if ($j === 1 || $j === 4) {
                 $cellW = $j === 1 ? $nameW : $formW;
                 $lines = $j === 1 ? $nbLines : $formLines;
                 $this->Rect($x0, $y0, $w, $dataH);
                 $this->SetXY($x0 + 1, $y0 + ($dataH - $lines * 2.5) / 2);
                 $this->MultiCell($cellW, 2.5, $pd, 0, 'L');
             } else {
-                $a = in_array($j, [0, 2, 3, 4]) ? 'C' : 'L';
+                $a = in_array($j, [0, 2, 3]) ? 'C' : 'L';
                 $this->Rect($x0, $y0, $w, $dataH);
                 $this->SetXY($x0, $y0 + ($dataH - 5) / 2);
                 $this->Cell($w, 5, $pd, 0, 0, $a);

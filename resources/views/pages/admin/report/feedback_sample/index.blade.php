@@ -58,6 +58,38 @@
                             </div>
                         </div>
                         <div class="row" style="margin-top:8px;">
+                            <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Brand</label>
+                                <select id="filter-brand" class="form-control input-sm filter-select2" style="width:100%;">
+                                    <option value="all" selected>Semua Brand</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="control-label" style="font-size:11px;">Sales PIC</label>
+                                <select id="filter-sales-pic" class="form-control input-sm filter-select2" style="width:100%;">
+                                    <option value="all" selected>Semua Sales PIC</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Pengirim</label>
+                                <select id="filter-sender" class="form-control input-sm filter-select2" style="width:100%;">
+                                    <option value="all" selected>Semua Pengirim</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="control-label" style="font-size:11px;">Dibuat Oleh (Request)</label>
+                                <select id="filter-creator" class="form-control input-sm filter-select2" style="width:100%;">
+                                    <option value="all" selected>Semua Pembuat Request</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Feedback Oleh</label>
+                                <select id="filter-feedback-by" class="form-control input-sm filter-select2" style="width:100%;">
+                                    <option value="all" selected>Semua Feedback</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row" style="margin-top:8px;">
                             <div class="col-md-3">
                                 <label class="control-label" style="font-size:11px;">No. SJ</label>
                                 <input type="text" id="filter-sj-no" class="form-control input-sm" placeholder="Cari no SJ...">
@@ -96,7 +128,10 @@
                                 <th width="4%">No</th>
                                 <th>Info Pengiriman</th>
                                 <th>Formula & Produk</th>
+                                <th>Brand</th>
                                 <th>Qty</th>
+                                <th>Sales PIC</th>
+                                <th>Dibuat Oleh</th>
                                 <th>Status</th>
                                 <th>Tgl Feedback</th>
                                 <th>Feedback Oleh</th>
@@ -317,6 +352,42 @@ $(document).ready(function() {
         }
     });
 
+    function initFilterSelect(selector, type, allText) {
+        $(selector).select2({
+            placeholder: 'Ketik untuk mencari...',
+            allowClear: true,
+            minimumInputLength: 0,
+            ajax: {
+                url: '{{ route("report.feedback-sample.search-filter-options") }}',
+                delay: 250,
+                dataType: 'json',
+                cache: true,
+                data: function(params) {
+                    return { type: type, q: params.term, page: params.page || 1 };
+                },
+                processResults: function(data, params) {
+                    var results = [];
+                    if (!params.page || params.page === 1) {
+                        results.push({ id: 'all', text: allText });
+                    }
+                    if (data.results) {
+                        results = results.concat(data.results);
+                    }
+                    return {
+                        results: results,
+                        pagination: { more: !!(data.pagination && data.pagination.more) }
+                    };
+                }
+            }
+        });
+    }
+
+    initFilterSelect('#filter-brand', 'brand', 'Semua Brand');
+    initFilterSelect('#filter-sales-pic', 'sales_pic', 'Semua Sales PIC');
+    initFilterSelect('#filter-sender', 'sender', 'Semua Pengirim');
+    initFilterSelect('#filter-creator', 'creator', 'Semua Pembuat Request');
+    initFilterSelect('#filter-feedback-by', 'feedback_by', 'Semua Feedback');
+
     const year = new Date().getFullYear();
     $('#filter-start').val(year + '-01-01');
     $('#filter-end').val(year + '-06-30');
@@ -341,18 +412,26 @@ $(document).ready(function() {
                 d.date_from    = $('#filter-start').val();
                 d.date_to      = $('#filter-end').val();
                 d.sj_no        = $('#filter-sj-no').val();
+                d.brand_id            = $('#filter-brand').val();
+                d.sales_pic_id        = $('#filter-sales-pic').val();
+                d.sender_id           = $('#filter-sender').val();
+                d.request_creator_id  = $('#filter-creator').val();
+                d.feedback_by         = $('#filter-feedback-by').val();
             }
         },
         columns: [
             { data: 'DT_RowIndex',       name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'delivery_info',     name: 'delivery_info', orderable: false },
-            { data: 'formula_info',      name: 'formula_info', orderable: false },
-            { data: 'qty_info',          name: 'qty_info', orderable: false },
-            { data: 'status_badge',      name: 'status_badge', orderable: false },
-            { data: 'feedback_date_display', name: 'feedback_date', orderable: false },
-            { data: 'feedback_by',       name: 'feedback_by', orderable: false, defaultContent: '-' },
+            { data: 'delivery_info',     name: 'delivery_info', orderable: false, searchable: false },
+            { data: 'formula_info',      name: 'formula_info', orderable: false, searchable: false },
+            { data: 'brand_name',        name: 'brand_name', orderable: false, searchable: false },
+            { data: 'qty_info',          name: 'qty_info', orderable: false, searchable: false },
+            { data: 'sales_pic',         name: 'sales_pic', orderable: false, searchable: false },
+            { data: 'request_creator',   name: 'request_creator', orderable: false, searchable: false },
+            { data: 'status_badge',      name: 'status_badge', orderable: false, searchable: false },
+            { data: 'feedback_date_display', name: 'feedback_date', orderable: false, searchable: false },
+            { data: 'feedback_by',       name: 'feedback_by', orderable: false, searchable: false, defaultContent: '-' },
         ],
-        order: [[5, 'desc']],
+        order: [[8, 'desc']],
         pageLength: 25,
         language: { processing: "Memuat...", zeroRecords: "Tidak ada data", emptyTable: "Tidak ada data" }
     });
@@ -518,12 +597,17 @@ $(document).ready(function() {
 
     function loadCharts() {
         const baseParams = {
-            company_id:   $('#filter-company').val(),
-            customer_id:  $('#filter-customer').val(),
-            status:       $('#filter-status').val(),
-            date_from:    $('#filter-start').val(),
-            date_to:      $('#filter-end').val(),
-            sj_no:        $('#filter-sj-no').val(),
+            company_id:          $('#filter-company').val(),
+            customer_id:         $('#filter-customer').val(),
+            status:              $('#filter-status').val(),
+            date_from:           $('#filter-start').val(),
+            date_to:             $('#filter-end').val(),
+            sj_no:               $('#filter-sj-no').val(),
+            brand_id:            $('#filter-brand').val(),
+            sales_pic_id:        $('#filter-sales-pic').val(),
+            sender_id:           $('#filter-sender').val(),
+            request_creator_id:  $('#filter-creator').val(),
+            feedback_by:         $('#filter-feedback-by').val(),
         };
 
         const params = { ...baseParams, monthly: 1 };
@@ -826,6 +910,11 @@ $(document).ready(function() {
         $('#filter-start').val(y + '-01-01');
         $('#filter-end').val(y + '-06-30');
         $('#filter-sj-no').val('');
+        $('#filter-brand').val('all').trigger('change');
+        $('#filter-sales-pic').val('all').trigger('change');
+        $('#filter-sender').val('all').trigger('change');
+        $('#filter-creator').val('all').trigger('change');
+        $('#filter-feedback-by').val('all').trigger('change');
         if ($('#view-chart').is(':visible')) loadCharts();
         else table.ajax.reload();
     });
@@ -841,6 +930,11 @@ $(document).ready(function() {
         params.set('customer_id', $('#filter-customer').val());
         params.set('status',      $('#filter-status').val());
         params.set('sj_no',       $('#filter-sj-no').val());
+        params.set('brand_id',           $('#filter-brand').val());
+        params.set('sales_pic_id',       $('#filter-sales-pic').val());
+        params.set('sender_id',          $('#filter-sender').val());
+        params.set('request_creator_id', $('#filter-creator').val());
+        params.set('feedback_by',        $('#filter-feedback-by').val());
         if (s) params.set('start_date', s);
         if (e) params.set('end_date', e);
         window.location.href = "{{ route('report.feedback-sample.export-excel') }}?" + params.toString();

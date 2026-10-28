@@ -15,45 +15,191 @@ class InvoiceService
      * Generate Invoice Number
      * PPN:     {No}-PI|INV/{Supplier}/P/{Month}/{Year}
      * Non PPN: {No}-PI|INV/{Supplier}/{Month}/{Year}
+     *
+     * Nomor urut terpisah per type, supplier, status PPN, dan bulan.
+     * Nomor kosong terkecil diisi lebih dulu.
      */
     public function generateNumber($type, $supplierCode, $isPpn = false)
     {
-        $prefix = $type === 'PROFORMA' ? 'PI' : 'INV';
-        $month = Carbon::now()->format('m');
-        $year = Carbon::now()->format('Y');
-        $romanMonth = $this->getRomanNumeral((int)$month);
+        $options = $this->generateNumberOptions($type, $supplierCode, $isPpn, 1);
 
-        $lastInvoice = Invoice::whereYear('created_at', $year)
+        return $options[0];
+    }
+
+    public function generateNumberOptions($type, $supplierCode, $isPpn = false, $limit = 5)
+    {
+        $prefix = $type === 'PROFORMA' ? 'PI' : 'INV';
+        $now = Carbon::now();
+        $month = $now->format('m');
+        $year = $now->format('Y');
+        $romanMonth = $this->getRomanNumeral((int) $month);
+        $supplierCode = $supplierCode ?: 'SUPP';
+        $isPpn = (bool) $isPpn;
+        $taxSegment = $isPpn ? '/P' : '';
+        $limit = max(1, (int) $limit);
+
+        $usedNumbers = Invoice::whereYear('created_at', $year)
             ->whereMonth('created_at', $month)
             ->where('type', $type)
-            ->orderBy('id', 'desc')
-            ->first();
+            ->pluck('invoice_no')
+            ->map(function ($invoiceNo) use ($prefix, $supplierCode, $isPpn, $romanMonth, $year) {
+                $parsed = $this->parseInvoiceNumber($invoiceNo, $romanMonth, $year);
+                $expectedType = $prefix === 'PI' ? 'PROFORMA' : 'FINAL';
 
-        $nextNo = 1;
-        if ($lastInvoice) {
-            $parts = explode('/', $lastInvoice->invoice_no);
-            if (isset($parts[0])) {
-                $noParts = explode('-', $parts[0]);
-                $nextNo = (int)$noParts[0] + 1;
+                if (!$parsed || $parsed['type'] !== $expectedType || $parsed['is_ppn'] !== $isPpn || strcasecmp($parsed['supplier'], $supplierCode) !== 0) {
+                    return null;
+                }
+
+                return $parsed['sequence'];
+            })
+            ->filter(fn ($sequence) => $sequence !== null)
+            ->flip();
+
+        $options = [];
+        $sequence = 1;
+        $maxScan = 100000;
+
+        while (count($options) < $limit && $sequence <= $maxScan) {
+            if (!$usedNumbers->has($sequence)) {
+                $candidate = $this->formatInvoiceNumber(
+                    $sequence,
+                    $prefix,
+                    $supplierCode,
+                    $taxSegment,
+                    $romanMonth,
+                    $year
+                );
+
+                if (!Invoice::where('invoice_no', $candidate)->exists()) {
+                    $options[] = $candidate;
+                }
             }
+
+            $sequence++;
         }
 
-        // Generate sampai nomor benar-benar unik (format tetap sama)
-        $maxAttempts = 1000;
-        $attempts = 0;
-        do {
-            $formattedNo = str_pad($nextNo, 3, '0', STR_PAD_LEFT);
-            $taxSegment = $isPpn ? '/P' : '';
-            $candidate = "{$formattedNo}-{$prefix}/{$supplierCode}{$taxSegment}/{$romanMonth}/{$year}";
-            $exists = Invoice::where('invoice_no', $candidate)->exists();
-            if (!$exists) {
-                return $candidate;
-            }
-            $nextNo++;
-            $attempts++;
-        } while ($attempts < $maxAttempts);
+        if (empty($options)) {
+            $sequence = ((int) $usedNumbers->keys()->max()) + 1;
 
-        return $candidate;
+            do {
+                $candidate = $this->formatInvoiceNumber(
+                    $sequence,
+                    $prefix,
+                    $supplierCode,
+                    $taxSegment,
+                    $romanMonth,
+                    $year
+                );
+                $sequence++;
+            } while (Invoice::where('invoice_no', $candidate)->exists());
+
+            $options[] = $candidate;
+        }
+
+        return $options;
+    }
+
+    public function getUsedInvoicesForMonth($supplierCode, $type, $isPpn, $year = null, $month = null)
+    {
+        $now = Carbon::now();
+        $year = $year ?: $now->format('Y');
+        $month = $month ?: $now->format('m');
+        $romanMonth = $this->getRomanNumeral((int) $month);
+        $isPpn = (bool) $isPpn;
+
+        return Invoice::query()
+            ->with(['po:id,po_number,supplier_id', 'po.supplier:id,supplier_code'])
+            ->whereYear('created_at', $year)
+            ->whereMonth('created_at', $month)
+            ->get()
+            ->filter(function (Invoice $invoice) use ($supplierCode, $type, $isPpn, $romanMonth, $year) {
+                $parsed = $this->parseInvoiceNumber($invoice->invoice_no, $romanMonth, $year);
+
+                return $parsed !== null
+                    && $parsed['type'] === $type
+                    && $parsed['is_ppn'] === $isPpn
+                    && strcasecmp($parsed['supplier'], $supplierCode) === 0;
+            })
+            ->sortBy(fn (Invoice $invoice) => $this->parseInvoiceNumber($invoice->invoice_no, $romanMonth, $year)['sequence'])
+            ->map(function (Invoice $invoice) use ($romanMonth, $year) {
+                $parsed = $this->parseInvoiceNumber($invoice->invoice_no, $romanMonth, $year);
+
+                return [
+                    'id'          => $invoice->id,
+                    'invoice_no'  => $invoice->invoice_no,
+                    'sequence'    => $parsed['sequence'],
+                    'created_at'  => optional($invoice->created_at)->format('d/m/Y H:i'),
+                    'grand_total' => (float) $invoice->grand_total,
+                    'po_number'   => $invoice->po?->po_number ?? '-',
+                ];
+            })
+            ->values();
+    }
+
+    private function parseInvoiceNumber($invoiceNo, $romanMonth, $year)
+    {
+        $parts = explode('/', trim((string) $invoiceNo));
+        $count = count($parts);
+
+        // Format utama: PI|INV/{No}/{Supplier}[/P]/{Month}/{Year}
+        if ($count >= 5 && $count <= 6 && in_array($parts[0], ['PI', 'INV'], true)) {
+            $isPpn = $count === 6;
+
+            if ($isPpn && $parts[3] !== 'P') {
+                return null;
+            }
+
+            if ($parts[$count - 2] !== $romanMonth || $parts[$count - 1] !== $year) {
+                return null;
+            }
+
+            $sequence = (int) $parts[1];
+
+            if ($sequence <= 0) {
+                return null;
+            }
+
+            return [
+                'sequence' => $sequence,
+                'type'     => $parts[0] === 'PI' ? 'PROFORMA' : 'FINAL',
+                'supplier' => $parts[2],
+                'is_ppn'   => $isPpn,
+            ];
+        }
+
+        // Format transisi: {No}-PI|INV/{Supplier}[/P]/{Month}/{Year}
+        if ($count >= 4 && $count <= 5 && preg_match('/^(\d+)-(PI|INV)$/', $parts[0], $match)) {
+            $isPpn = $count === 5;
+
+            if ($isPpn && $parts[2] !== 'P') {
+                return null;
+            }
+
+            if ($parts[$count - 2] !== $romanMonth || $parts[$count - 1] !== $year) {
+                return null;
+            }
+
+            $sequence = (int) $match[1];
+
+            if ($sequence <= 0) {
+                return null;
+            }
+
+            return [
+                'sequence' => $sequence,
+                'type'     => $match[2] === 'PI' ? 'PROFORMA' : 'FINAL',
+                'supplier' => $parts[1],
+                'is_ppn'   => $isPpn,
+            ];
+        }
+
+        return null;
+    }
+
+    private function formatInvoiceNumber($sequence, $prefix, $supplierCode, $taxSegment, $romanMonth, $year)
+    {
+        return str_pad((string) $sequence, 3, '0', STR_PAD_LEFT)
+            . "-{$prefix}/{$supplierCode}{$taxSegment}/{$romanMonth}/{$year}";
     }
 
     private function getRomanNumeral($month)

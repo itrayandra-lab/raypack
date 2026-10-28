@@ -32,16 +32,6 @@
                 </div>
 
                 <div class="table-responsive">
-                    @php
-                        $badges = [
-                            'Stabil' => 'badge-success',
-                            'Stabil dg Catatan' => 'badge-info',
-                            'Tidak Stabil' => 'badge-danger',
-                            'Proses' => 'badge-warning',
-                            'Masih Doc Aja' => 'badge-secondary',
-                            'Tidak Lanjut' => 'badge-dark',
-                        ];
-                    @endphp
                     <table class="table table-striped table-bordered">
                         <tbody>
                             <tr>

@@ -267,7 +267,7 @@ class ProductController extends Controller
         ]);
 
         if ($request->filled('no_bpom')) {
-            $exists = Product::where('name', ucwords(strtolower($request->name)))
+            $exists = Product::whereRaw('LOWER(name) = ?', [mb_strtolower(trim($request->name))])
                 ->where('no_bpom', $request->no_bpom)
                 ->exists();
 
@@ -288,7 +288,7 @@ class ProductController extends Controller
             'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'notification_applicant_company', 'no_bpom', 'no_halal', 'no_kemenkes', 'status'
         ]);
 
-        $data['name'] = $request->name ? ucwords(strtolower($request->name)) : null;
+        $data['name'] = $request->name ? trim($request->name) : null;
         if (!empty($request->pendaftar_bpom)) {
             $data['pendaftar_bpom'] = strtoupper($request->pendaftar_bpom);
         }
@@ -493,7 +493,7 @@ class ProductController extends Controller
             'brand_id', 'category_id', 'formulation_id', 'sku_code', 'name', 'description', 'pendaftar_bpom', 'notification_applicant_company', 'no_bpom', 'no_halal', 'no_kemenkes', 'status'
         ]);
 
-        $data['name'] = $request->name ? ucwords(strtolower($request->name)) : null;
+        $data['name'] = $request->name ? trim($request->name) : null;
         if (!empty($request->pendaftar_bpom)) {
             $data['pendaftar_bpom'] = strtoupper($request->pendaftar_bpom);
         }

@@ -476,6 +476,14 @@
 $(document).ready(function() {
     let variantIndex = {{ max(count($product->variants), 1) }};
     let currentCustomerId = {{ optional($product->formulation)->customer_id ?? 'null' }};
+
+    $('.variant-entry input[name*="[netto]"]').each(function() {
+        const netto = parseFloat($(this).val());
+
+        if (!isNaN(netto)) {
+            $(this).val(String(netto));
+        }
+    });
     
     $.ajaxSetup({
         headers: {
@@ -834,6 +842,38 @@ $(document).ready(function() {
                 $('.variant-entry:first input[name*="[netto]"]').focus();
             }
         }
+
+        if (isValid) {
+            const variantKeys = new Set();
+            let duplicateRow = null;
+
+            $('.variant-entry').each(function() {
+                const $row = $(this);
+                const netto = $row.find('input[name*="[netto]"]').val();
+                const uomId = $row.find('select[name*="[uom_id]"]').val();
+
+                if (!netto || !uomId) {
+                    return;
+                }
+
+                const key = Number(netto).toFixed(3) + '|' + uomId;
+
+                if (variantKeys.has(key)) {
+                    isValid = false;
+                    duplicateRow = $row;
+                    return false;
+                }
+
+                variantKeys.add(key);
+            });
+
+            if (duplicateRow) {
+                const netto = duplicateRow.find('input[name*="[netto]"]').val();
+                const uomLabel = duplicateRow.find('select[name*="[uom_id]"] option:selected').text().trim();
+                errorMessage = 'Varian ukuran ' + netto + ' ' + uomLabel + ' sudah ada. Kombinasi netto dan satuan tidak boleh sama.';
+                duplicateRow.find('input[name*="[netto]"]').focus();
+            }
+        }
         
         if (!isValid) {
             e.preventDefault();
@@ -875,8 +915,19 @@ $(document).ready(function() {
     handleStatusChange();
 
     function toProperCase(str) {
-        return str.replace(/\w\S*/g, function(txt) {
-            return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
+        return str.replace(/\S+/g, function(word) {
+            var hasLower = /[a-z]/.test(word);
+            var hasUpper = /[A-Z]/.test(word);
+
+            if (hasLower && hasUpper) {
+                return word;
+            }
+
+            if (hasUpper && !hasLower && word.length >= 2 && word.length <= 4) {
+                return word;
+            }
+
+            return word.charAt(0).toUpperCase() + word.substr(1).toLowerCase();
         });
     }
 
