@@ -476,6 +476,14 @@
 $(document).ready(function() {
     let variantIndex = {{ max(count($product->variants), 1) }};
     let currentCustomerId = {{ optional($product->formulation)->customer_id ?? 'null' }};
+
+    $('.variant-entry input[name*="[netto]"]').each(function() {
+        const netto = parseFloat($(this).val());
+
+        if (!isNaN(netto)) {
+            $(this).val(String(netto));
+        }
+    });
     
     $.ajaxSetup({
         headers: {
