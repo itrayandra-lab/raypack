@@ -286,11 +286,34 @@
 
                 var html = '';
                 res.items.forEach(function(item, idx) {
+                    // Label item: [Deskripsi] - [MEREK Produk]
+                    // Merek kapital semua, produk kapital di awal kata.
+                    var prodName = '';
+                    if (item.item_type === 'INGREDIENT' && item.ingredient) {
+                        prodName = item.ingredient.ingredient_name || '';
+                    } else if (item.item_type === 'PACKAGING' && item.packaging) {
+                        prodName = item.packaging.full_name || item.packaging.package_name || '';
+                    } else if (item.product) {
+                        prodName = item.product.name || '';
+                    }
+                    var descText = (item.description || '').trim();
+                    var brandText = ((item.brand && item.brand.brand_name)
+                        || (item.product && item.product.brand && item.product.brand.brand_name)
+                        || (res.brand && res.brand.brand_name)
+                        || '').trim().toUpperCase();
+                    var brandProduct = [brandText, titleCase(prodName.trim())]
+                        .filter(function(part) { return part !== ''; })
+                        .join(' ');
+                    var label = [descText, brandProduct]
+                        .filter(function(part) { return part !== ''; })
+                        .join(' - ');
+                    if (!label) label = '-';
+
                     html += `<tr>
                         <td>
-                            <input type="hidden" name="items[${idx}][description]" value="${item.product_name || item.material_name || item.description}">
+                            <input type="hidden" name="items[${idx}][description]" value="${label}">
                             <input type="hidden" name="items[${idx}][netto]" value="${item.netto || 0}">
-                            ${item.product_name || item.material_name || item.description}
+                            ${label}
                         </td>
                         <td class="text-center">${item.qty}</td>
                         <td>
@@ -322,6 +345,11 @@
                 var prc = parseFloat($(this).find('.item-price').val()) || 0;
                 $(this).find('.item-subtotal').val((qty*prc).toLocaleString('id-ID'));
             });
+        }
+
+        // Kapital di awal tiap kata (contoh: "CHAVIVA ..." -> "Chaviva ...").
+        function titleCase(s) {
+            return String(s || '').toLowerCase().replace(/(^|\s)\S/g, function(c) { return c.toUpperCase(); });
         }
 
         $('#form-generate').submit(function(e) {

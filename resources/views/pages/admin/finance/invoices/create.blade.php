@@ -305,15 +305,30 @@
                                         @php
                                             $prodName = '';
                                             if ($item->item_type === 'INGREDIENT' && $item->ingredient) {
-                                                $prodName = $item->ingredient->ingredient_name ?? '-';
+                                                $prodName = $item->ingredient->ingredient_name ?? '';
                                             } elseif ($item->item_type === 'PACKAGING' && $item->packaging) {
                                                 $prodName = \App\Models\PackagingType::formatDisplayName($item->packaging);
                                             } elseif ($item->product) {
-                                                $brand = $item->product->brand->brand_name ?? '';
-                                                $prodName = $brand ? strtoupper($brand) . ' ' . $item->product->name : $item->product->name ?? '-';
+                                                $prodName = $item->product->name ?? '';
                                             }
-                                            $descText = $item->description ?? '';
-                                            $label = trim(($descText ? $descText . ' - ' : '') . ($prodName ? $prodName : ''));
+
+                                            // Label item: [Deskripsi] - [MEREK Produk]
+                                            // Merek kapital semua, produk kapital di awal kata.
+                                            $descText = trim((string) ($item->description ?? ''));
+                                            $brandText = trim((string) ($item->brand?->brand_name
+                                                ?? $item->product?->brand?->brand_name
+                                                ?? $po->brand?->brand_name
+                                                ?? ''));
+                                            $brandText = mb_strtoupper($brandText);
+                                            $prodName  = trim((string) $prodName);
+                                            if ($prodName !== '') {
+                                                $prodName = ucwords(mb_strtolower($prodName));
+                                            }
+
+                                            $brandProduct = trim($brandText . ' ' . $prodName);
+                                            $label = collect([$descText, $brandProduct])
+                                                ->filter(fn ($part) => $part !== '')
+                                                ->implode(' - ');
                                             if (!$label) $label = '-';
                                         @endphp
                                         <tr>
@@ -728,11 +743,23 @@ $(document).ready(function() {
                     } else if (item.item_type === 'PACKAGING' && item.packaging) {
                         prodName = item.packaging.full_name || item.packaging.package_name || '';
                     } else if (item.product) {
-                        var brand = item.product.brand ? item.product.brand.brand_name : '';
-                        prodName = brand ? brand.toUpperCase() + ' ' + (item.product.name || '') : (item.product.name || '');
+                        prodName = item.product.name || '';
                     }
-                    var descText = item.description || '';
-                    var label = ((descText ? descText + ' - ' : '') + (prodName ? prodName : '')).trim();
+
+                    // Label item: [Deskripsi] - [MEREK Produk]
+                    // Merek kapital semua, produk kapital di awal kata.
+                    var descText = (item.description || '').trim();
+                    var brandText = ((item.brand && item.brand.brand_name)
+                        || (item.product && item.product.brand && item.product.brand.brand_name)
+                        || (res.brand && res.brand.brand_name)
+                        || '').trim().toUpperCase();
+
+                    var brandProduct = [brandText, titleCase(prodName.trim())]
+                        .filter(function(part) { return part !== ''; })
+                        .join(' ');
+                    var label = [descText, brandProduct]
+                        .filter(function(part) { return part !== ''; })
+                        .join(' - ');
                     if (!label) label = '-';
                     var formulaNo = (item.formula && item.formula.formula_no) ? item.formula.formula_no : '';
                     var netto = parseFloat(item.netto)||0;
@@ -887,6 +914,8 @@ $(document).ready(function() {
     function fmtRp(v) { return parseFloat(v||0).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2}); }
     function fmtNum(v) { return parseFloat(v||0).toLocaleString('id-ID',{minimumFractionDigits:0,maximumFractionDigits:0}); }
     function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    // Kapital di awal tiap kata (contoh: "CHAVIVA ..." -> "Chaviva ...").
+    function titleCase(s) { return String(s||'').toLowerCase().replace(/(^|\s)\S/g, function(c) { return c.toUpperCase(); }); }
 
     $('#form-generate').on('submit', function(e) {
         e.preventDefault();

@@ -137,23 +137,133 @@ class PurchaseOrderPrint2Fpdf extends Fpdf
         return $afterHeaderY;
     }
 
+    /**
+     * Definisi kolom item sesuai kategori PO.
+     * Urutan kolom mengikuti spesifikasi masing-masing kategori.
+     */
+    protected function buildColumns()
+    {
+        $po = $this->po;
+        $catCode = $po->category->code ?? null;
+
+        $map = [
+            'FG'    => ['deskripsi', 'brand', 'product', 'netto', 'satuan', 'formulasi', 'qty', 'price', 'total'],
+            'ADMIN' => ['deskripsi', 'qty', 'price', 'total'],
+            'HKI'   => ['deskripsi', 'brand', 'qty', 'price', 'total'],
+            'UJI'   => ['deskripsi', 'brand', 'product', 'netto', 'satuan', 'formulasi', 'qty', 'price', 'total'],
+            'HALAL' => ['deskripsi', 'brand', 'product', 'formulasi', 'qty', 'price', 'total'],
+            'REG'   => ['deskripsi', 'brand', 'product', 'formulasi', 'qty', 'price', 'total'],
+            'CLS'   => ['deskripsi', 'qty', 'price', 'total'],
+            'KI'    => ['deskripsi', 'qty', 'price', 'total'],
+            'BB'    => ['deskripsi', 'product', 'qty', 'satuan', 'price', 'total'],
+            'KMS'   => ['deskripsi', 'product', 'qty', 'satuan', 'price', 'total'],
+            'PACK'  => ['deskripsi', 'product', 'qty', 'satuan', 'price', 'total'],
+            'ONG'   => ['deskripsi', 'qty', 'price', 'total'],
+        ];
+
+        $keys = $map[$catCode] ?? $map['FG'];
+
+        if (!$this->showPrices) {
+            $keys = array_values(array_diff($keys, ['price', 'total']));
+        }
+
+        $labels = [
+            'deskripsi' => 'Deskripsi',
+            'brand'     => 'Brand',
+            'product'   => $catCode === 'BB' ? 'Nama Bahan Baku'
+                : (in_array($catCode, ['KMS', 'PACK']) ? 'Nama Kemasan' : 'Product'),
+            'netto'     => 'Netto',
+            'satuan'    => 'Satuan',
+            'formulasi' => 'Formulasi',
+            'qty'       => 'Qty',
+            'price'     => 'Harga',
+            'total'     => 'Sub Total',
+        ];
+
+        $base = [
+            'deskripsi' => 26,
+            'brand'     => 22,
+            'product'   => 32,
+            'netto'     => 15,
+            'satuan'    => 10,
+            'formulasi' => 20,
+            'qty'       => 8,
+            'price'     => 20,
+            'total'     => 20,
+        ];
+
+        $noW = 7;
+        $sum = $noW;
+        foreach ($keys as $k) {
+            $sum += $base[$k];
+        }
+
+        // Sisa lebar dibagikan ke kolom teks agar total tetap = printW.
+        $leftover = $this->printW - $sum;
+        $flex = array_values(array_intersect(['deskripsi', 'product', 'brand', 'formulasi'], $keys));
+        if (!$flex) {
+            $flex = ['deskripsi'];
+        }
+        $share = $leftover / count($flex);
+
+        $cols = [['key' => 'no', 'label' => 'No', 'w' => $noW, 'align' => 'C']];
+        foreach ($keys as $k) {
+            $cols[] = [
+                'key'   => $k,
+                'label' => $labels[$k],
+                'w'     => $base[$k] + (in_array($k, $flex) ? $share : 0),
+                'align' => in_array($k, ['deskripsi', 'brand', 'product', 'netto', 'satuan']) ? 'L'
+                    : (in_array($k, ['price', 'total']) ? 'R' : 'C'),
+            ];
+        }
+
+        return $cols;
+    }
+
+    /**
+     * Ukur tinggi baris tanpa mencetak teks (output percobaan dibuang dari buffer halaman).
+     */
+    protected function measureRowHeight(array $columns, array $offsets, array $values, $x, $y, $minH = 5, &$textHeights = [])
+    {
+        $oldBMargin = $this->bMargin;
+        $this->bMargin = -10000;
+        $rowH = $minH;
+        $textHeights = [];
+
+        foreach ($columns as $idx => $col) {
+            if (!in_array($col['key'], ['deskripsi', 'product', 'brand', 'formulasi'])) {
+                continue;
+            }
+
+            $before = strlen($this->pages[$this->page]);
+            $this->SetXY($x + $offsets[$idx], $y);
+            $this->MultiCell($col['w'], 4, (string) $values[$col['key']], 0, 'L');
+            $textH = $this->GetY() - $y;
+            $textHeights[$col['key']] = $textH;
+            $rowH = max($rowH, $textH);
+
+            // Buang output pengukuran agar teks tidak tercetak dua kali.
+            $this->pages[$this->page] = substr($this->pages[$this->page], 0, $before);
+        }
+
+        $this->bMargin = $oldBMargin;
+        $this->SetXY($x, $y);
+
+        return $rowH;
+    }
+
     protected function drawTable()
     {
         $po = $this->po;
         $printW = $this->printW;
+        $catCode = $po->category->code ?? null;
 
-        $cNo = 10;
-        $cNetto = 20;
-        $cForm = 30;
-        $cQty = 15;
-        if ($this->showPrices) {
-            $cHarga = 25;
-            $cSub = 30;
-            $cDesc = $printW - $cNo - $cNetto - $cForm - $cQty - $cHarga - $cSub;
-        } else {
-            $cHarga = 0;
-            $cSub = 0;
-            $cDesc = $printW - $cNo - $cNetto - $cForm - $cQty;
+        $columns = $this->buildColumns();
+        $offsets = [];
+        $cursor = 0;
+        foreach ($columns as $idx => $col) {
+            $offsets[$idx] = $cursor;
+            $cursor += $col['w'];
         }
 
         $this->SetFillColor(50, 50, 50);
@@ -161,16 +271,8 @@ class PurchaseOrderPrint2Fpdf extends Fpdf
         $this->SetFont('Arial', 'B', 7);
         $this->SetDrawColor(180, 180, 180);
         $this->SetLineWidth(0.2);
-        $headerCols = [
-            [$cNo, 'No', 'C'], [$cDesc, 'Deskripsi', 'L'], [$cNetto, 'Netto', 'C'],
-            [$cForm, 'No Formulasi', 'C'], [$cQty, 'Qty', 'C'],
-        ];
-        if ($this->showPrices) {
-            $headerCols[] = [$cHarga, 'Harga', 'C'];
-            $headerCols[] = [$cSub, 'Sub Total', 'C'];
-        }
-        foreach ($headerCols as $h) {
-            $this->Cell($h[0], 6, $h[1], 1, 0, $h[2], true);
+        foreach ($columns as $col) {
+            $this->Cell($col['w'], 6, $col['label'], 1, 0, $col['align'], true);
         }
         $this->Ln();
 
@@ -184,85 +286,106 @@ class PurchaseOrderPrint2Fpdf extends Fpdf
             $fill = ($i % 2 === 0);
             $this->SetFillColor(248, 248, 248);
 
-            if ($item) {
-                $prodName = '';
-                if ($item->item_type === 'INGREDIENT' && $item->ingredient) {
-                    $prodName = $item->ingredient->ingredient_name ?? '-';
-                } elseif ($item->item_type === 'PACKAGING' && $item->packaging) {
-                    $prodName = \App\Models\PackagingType::formatDisplayName($item->packaging);
-                } elseif ($item->product) {
-                    $prodName = $item->product->name ?? '-';
-                    if ($item->product->brand) $prodName = strtoupper($item->product->brand->brand_name) . ' ' . $prodName;
+            if (!$item) {
+                foreach ($columns as $col) {
+                    $this->Cell($col['w'], 5, '', 1, 0, $col['align'], $fill);
                 }
-                $desc = $item->display_description ?? '';
-                if ($prodName) {
-                    $desc = $desc ? $desc . ' - ' . $prodName : $prodName;
-                }
-                if (!$desc) $desc = '-';
+                $this->Ln();
+                continue;
+            }
 
-                $noBpom = '';
-                if ($item->formula_id) {
-                    $noBpom = \App\Models\Product::where('formulation_id', $item->formula_id)->value('no_bpom') ?? '';
-                }
-                if ($noBpom) $desc .= "\n" . $noBpom;
+            // Nama produk / bahan baku / kemasan.
+            $prodName = '';
+            if ($item->item_type === 'INGREDIENT' && $item->ingredient) {
+                $prodName = $item->ingredient->ingredient_name ?? '';
+            } elseif ($item->item_type === 'PACKAGING' && $item->packaging) {
+                $prodName = \App\Models\PackagingType::formatDisplayName($item->packaging);
+            } elseif ($item->product) {
+                $prodName = $item->product->name ?? '';
+            }
 
-                $nettoVal = floatval($item->netto);
-                $netto = ($nettoVal > 0)
-                    ? rtrim(rtrim(number_format($nettoVal, 3, ',', '.'), '0'), ',') . ' ' . ($item->uom?->symbol ?? '')
-                    : '-';
-                $formulaNo = $item->formula ? $item->formula->formula_no : '';
-                $qty = number_format($item->qty, 0, ',', '.');
+            // Deskripsi lama yang hanya berisi kode kategori dianggap kosong.
+            $rawDesc = trim((string) ($item->description ?? ''));
+            $desc = ($rawDesc !== '' && strtoupper($rawDesc) !== strtoupper((string) $catCode)) ? $rawDesc : '';
+            if ($desc === '') {
+                $descDefaults = [
+                    'UJI' => 'Uji',
+                    'HALAL' => 'Registrasi Halal',
+                    'HKI' => 'Pendaftaran Merek',
+                    'REG' => 'Notifikasi Produk',
+                    'KI' => 'Kunjungan Industri',
+                    'ONG' => 'Ongkir',
+                ];
+                $desc = $descDefaults[$catCode] ?? '';
+            }
+            if ($desc === '' && !in_array('product', array_column($columns, 'key'))) {
+                $desc = $prodName;
+            }
 
-                $charsPerLine = max(1, (int)floor($cDesc / 1.8));
-                $segments = explode("\n", $desc);
-                $lines = 0;
-                foreach ($segments as $seg) {
-                    $lines += max(1, ceil(strlen($seg) / $charsPerLine));
-                }
-                $rowH = max(5, $lines * 4 + 2);
+            $brandName = $item->brand?->brand_name
+                ?? $item->product?->brand?->brand_name
+                ?? $po->brand?->brand_name
+                ?? '';
 
+            $nettoVal = floatval($item->netto);
+            $netto = ($nettoVal > 0)
+                ? rtrim(rtrim(number_format($nettoVal, 3, ',', '.'), '0'), ',') . ' ' . ($item->uom?->symbol ?? '')
+                : '-';
+
+            $values = [
+                'no'        => $i + 1,
+                'deskripsi' => $desc !== '' ? $desc : '-',
+                'brand'     => $brandName !== '' ? $brandName : '-',
+                'product'   => $prodName !== '' ? $prodName : '-',
+                'netto'     => $netto,
+                'satuan'    => $item->uom?->symbol ?? '-',
+                'formulasi' => $item->formula?->formula_no ?? '-',
+                'qty'       => number_format((float) $item->qty, 0, ',', '.'),
+                'price'     => 'Rp. ' . number_format($item->price_per_qty, 0, '.', '.'),
+                'total'     => 'Rp. ' . number_format($item->qty * $item->price_per_qty, 0, '.', '.'),
+            ];
+
+            $x = $this->GetX();
+            $y = $this->GetY();
+
+            $textHeights = [];
+            $rowH = $this->measureRowHeight($columns, $offsets, $values, $x, $y, 5, $textHeights);
+
+            // Pastikan satu baris tidak terpotong ke halaman berikutnya.
+            if ($y + $rowH > $this->PageBreakTrigger) {
+                $this->AddPage();
                 $x = $this->GetX();
                 $y = $this->GetY();
+            }
 
-                if ($fill) {
-                    $this->SetFillColor(248, 248, 248);
-                    $this->Rect($x, $y, $cNo + $cDesc + $cNetto + $cForm + $cQty + $cHarga + $cSub, $rowH, 'F');
-                }
+            $this->SetXY($x, $y);
+            if ($fill) {
+                $this->SetFillColor(248, 248, 248);
+                $this->Rect($x, $y, $printW, $rowH, 'F');
+            }
 
-                $this->SetXY($x, $y);
-                $this->Cell($cNo, $rowH, $i + 1, 1, 0, 'C');
+            foreach ($columns as $idx => $col) {
+                $cellX = $x + $offsets[$idx];
 
-                $this->SetXY($x + $cNo, $y);
-                $this->MultiCell($cDesc, 4, $desc, 0, 'L');
-                $this->Rect($x + $cNo, $y, $cDesc, $rowH);
+                if (in_array($col['key'], ['deskripsi', 'product', 'brand', 'formulasi'])) {
+                    // Deskripsi/Brand/Product: rata kiri dan rata tengah secara vertikal.
+                    $cellY = $y;
+                    if (in_array($col['key'], ['deskripsi', 'brand', 'product'])
+                        && !empty($textHeights[$col['key']])
+                        && $rowH > $textHeights[$col['key']]) {
+                        $cellY = $y + (($rowH - $textHeights[$col['key']]) / 2);
+                    }
 
-                $this->SetXY($x + $cNo + $cDesc, $y);
-                $this->Cell($cNetto, $rowH, $netto, 1, 0, 'C');
-                $this->Cell($cForm, $rowH, $formulaNo, 1, 0, 'C');
-                $this->Cell($cQty, $rowH, $qty, 1, 0, 'C');
-                if ($this->showPrices) {
-                    $harga = 'Rp. ' . number_format($item->price_per_qty, 0, '.', '.');
-                    $sub = 'Rp. ' . number_format($item->qty * $item->price_per_qty, 0, '.', '.');
-                    $this->Cell($cHarga, $rowH, $harga, 1, 0, 'R');
-                    $this->Cell($cSub, $rowH, $sub, 1, 1, 'R');
+                    $this->SetXY($cellX, $cellY);
+                    $this->MultiCell($col['w'], 4, (string) $values[$col['key']], 0, 'L');
+                    $this->Rect($cellX, $y, $col['w'], $rowH);
                 } else {
-                    $this->Ln();
-                }
-
-                $this->SetXY($x, $y + $rowH);
-            } else {
-                $this->Cell($cNo, 5, '', 1, 0, 'C', $fill);
-                $this->Cell($cDesc, 5, '', 1, 0, 'L', $fill);
-                $this->Cell($cNetto, 5, '', 1, 0, 'C', $fill);
-                $this->Cell($cForm, 5, '', 1, 0, 'C', $fill);
-                $this->Cell($cQty, 5, '', 1, 0, 'C', $fill);
-                if ($this->showPrices) {
-                    $this->Cell($cHarga, 5, '', 1, 0, 'R', $fill);
-                    $this->Cell($cSub, 5, '', 1, 1, 'R', $fill);
-                } else {
-                    $this->Ln();
+                    $this->SetXY($cellX, $y);
+                    $this->Cell($col['w'], $rowH, (string) $values[$col['key']], 1, 0, $col['align']);
                 }
             }
+
+            $this->SetXY($x, $y + $rowH);
         }
     }
 

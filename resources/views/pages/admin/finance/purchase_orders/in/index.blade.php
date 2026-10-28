@@ -91,6 +91,15 @@
                     </div>
                     <div class="row" style="margin-top:10px">
                         <div class="col-md-3">
+                            <label>Kategori PO:</label>
+                            <select id="filter-po-category" class="form-control adv-select2" style="width:100%">
+                                <option value="all">Semua Kategori</option>
+                                @foreach(($filterCategories ?? []) as $cat)
+                                    <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3">
                             <label>Status Invoice:</label>
                             <select id="filter-invoice-status" class="form-control">
                                 <option value="all">Semua</option>
@@ -570,6 +579,7 @@ $(document).ready(function() {
         brand_filter: 'all',
         supplier_filter: 'all',
         po_source_filter: 'all',
+        po_category_filter: 'all',
         po_date_from: '',
         po_date_to: '',
         created_at_from: '',
@@ -609,6 +619,7 @@ $(document).ready(function() {
             brand_filter: $('#filter-brand').val() || 'all',
             supplier_filter: $('#filter-supplier').val() || 'all',
             po_source_filter: $('#filter-po-source').val() || 'all',
+            po_category_filter: $('#filter-po-category').val() || 'all',
             po_date_from: $('#filter-po-date-from').val(),
             po_date_to: $('#filter-po-date-to').val(),
             created_at_from: $('#filter-created-from').val(),
@@ -630,6 +641,7 @@ $(document).ready(function() {
             brand_filter: 'all',
             supplier_filter: 'all',
             po_source_filter: 'all',
+            po_category_filter: 'all',
             po_date_from: '',
             po_date_to: '',
             created_at_from: '',

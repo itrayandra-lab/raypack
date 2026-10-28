@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Admin\Registration;
 use App\Http\Controllers\Controller;
 use App\Models\BpomProduct;
 use App\Models\Company;
+use App\Models\Hki;
 use App\Models\Product;
 use App\Models\ProductApproval;
 use App\Models\ProductHistory;
 use App\Models\Notification;
 use App\Models\PurchaseOrderItem;
+use App\Services\RegistrationCompletenessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -152,20 +154,43 @@ class TrackingNotificationController extends Controller
                     }
                     
                     $html = '<div style="line-height: 1.8;">';
-                    $html .= '<strong class="text-primary">' . $formulaNo . '</strong><br>';
+                    $isHki = $row->purchaseOrder?->category?->code === 'HKI';
+
+                    // Kategori HKI tidak memiliki No. Formulasi — jangan ditampilkan.
+                    if (!$isHki) {
+                        $html .= '<strong class="text-primary">' . $formulaNo . '</strong><br>';
+                    }
                     $html .= '<small>' . $productName . '</small>';
-                    
-                    if ($brandName) {
+
+                    // Kategori HKI tidak memakai penamaan BPOM; yang dicek adalah Brand
+                    // terhadap data Registrasi HKI (matching by brand).
+                    if ($brandName && !$isHki) {
                         $html .= '<br><small class="text-muted"><i class="fa fa-tag"></i> Brand: ' . $brandName . '</small>';
                     }
-                    
-                    if ($fullBpomName) {
+
+                    if ($isHki) {
+                        $brandId = $row->brand_id ?: $row->purchaseOrder?->brand_id;
+                        $hki = $brandId
+                            ? Hki::with('brand:id,brand_name')
+                                ->where('brand_id', $brandId)
+                                ->orderByDesc('created_at')
+                                ->orderByDesc('id')
+                                ->first()
+                            : null;
+
+                        if ($hki) {
+                            $hkiBrand = $hki->brand?->brand_name ?? $brandName ?? '-';
+                            $html .= '<br><small class="text-success"><i class="fa fa-tag"></i> Brand : ' . e($hkiBrand) . ' <i class="fa fa-check" style="color:#27ae60;"></i></small>';
+                        } else {
+                            $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Belum ada data HKI</small>';
+                        }
+                    } elseif ($fullBpomName) {
                         $noNa = $row->product && $row->product->no_bpom ? ' | ' . $row->product->no_bpom : '';
                         $html .= '<br><small class="text-success"><i class="fa fa-file-text-o"></i> Penamaan BPOM : ' . $fullBpomName . $noNa . ' <i class="fa fa-check" style="color:#27ae60;"></i></small>';
                     } else {
                         $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Penamaan BPOM : Belum ada data penamaan</small>';
                     }
-                    
+
                     $html .= '</div>';
                     return $html;
                 })
@@ -398,8 +423,27 @@ class TrackingNotificationController extends Controller
 
         $companies = Company::orderBy('nama')->get();
 
+        // Kelengkapan data sumber proses registrasi (BPOM / HKI).
+        $completeness = app(RegistrationCompletenessService::class)->check($item);
+        $completeness['source_url'] = null;
+        $completeness['source_index_url'] = null;
+
+        if ($completeness['source'] === 'HKI') {
+            if (auth()->user()->can('view hki')) {
+                $completeness['source_index_url'] = route('registration.hki.index');
+                if ($completeness['source_id']) {
+                    $completeness['source_url'] = route('registration.hki.show', $completeness['source_id']);
+                }
+            }
+        } elseif (auth()->user()->can('view bpom')) {
+            $completeness['source_index_url'] = route('marketing.bpom.index');
+            if ($completeness['source_id']) {
+                $completeness['source_url'] = route('marketing.bpom.show', $completeness['source_id']);
+            }
+        }
+
         $page = 'Detail Item - ' . ($item->formula && $item->formula->formula_no ? $item->formula->formula_no : ($item->description ?? 'Item #' . $id));
-        return view('pages.admin.registration.tracking_notification.show', compact('page', 'item', 'bpomData', 'manufacture', 'companies'));
+        return view('pages.admin.registration.tracking_notification.show', compact('page', 'item', 'bpomData', 'manufacture', 'companies', 'completeness'));
     }
 
     public function updateDetail(Request $request, $id)
