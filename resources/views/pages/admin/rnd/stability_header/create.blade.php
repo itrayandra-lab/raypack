@@ -116,7 +116,7 @@
                                 <label for="overall_status">Status</label>
                                 <select id="overall_status" name="overall_status" class="form-control" required>
                                     <option value="">-- Pilih Status --</option>
-                                    @foreach(['Stabil','Stabil dg Catatan','Tidak Stabil','Proses','Masih Doc Aja','Tidak Lanjut'] as $status)
+                                    @foreach($overallStatuses as $status)
                                     <option value="{{ $status }}" {{ (old('overall_status') ?: 'Proses') == $status ? 'selected' : '' }}>{{ $status }}</option>
                                     @endforeach
                                 </select>

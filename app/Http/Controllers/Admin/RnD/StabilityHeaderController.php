@@ -32,10 +32,17 @@ class StabilityHeaderController extends Controller
     const OVERALL_STATUSES = [
         'Stabil'             => 'badge-success',
         'Stabil dg Catatan'  => 'badge-info',
+        'Selesai/Berhenti Dengan Stabil' => 'badge-primary',
         'Tidak Stabil'       => 'badge-danger',
         'Proses'             => 'badge-warning',
         'Masih Doc Aja'      => 'badge-secondary',
         'Tidak Lanjut'       => 'badge-dark',
+    ];
+
+    const STOPPED_OVERALL_STATUSES = [
+        'Tidak Stabil',
+        'Tidak Lanjut',
+        'Selesai/Berhenti Dengan Stabil',
     ];
 
     const DAYS = [
@@ -98,23 +105,18 @@ class StabilityHeaderController extends Controller
         return $label;
     }
 
+    private function stoppedScheduleInfo($row, $last)
+    {
+        return [
+            'state'           => 'stopped',
+            'label'           => $last ? $last->point_type : null,
+            'date'            => ($last && $last->actual_date) ? $last->actual_date->copy() : null,
+            'completion_date' => $row->completion_date ? $row->completion_date->copy() : null,
+        ];
+    }
+
     private function nextScheduleInfo($row)
     {
-        if ($row->overall_status !== 'Proses') {
-            $last = $row->details->sortBy([
-                ['point_type_weeks', 'desc'],
-                ['actual_date', 'desc'],
-                ['id', 'desc'],
-            ])->first();
-
-            return [
-                'state'           => 'stopped',
-                'label'           => $last ? $last->point_type : null,
-                'date'            => ($last && $last->actual_date) ? $last->actual_date->copy() : null,
-                'completion_date' => $row->completion_date ? $row->completion_date->copy() : null,
-            ];
-        }
-
         $last = $row->details->sortBy([
             ['point_type_weeks', 'desc'],
             ['actual_date', 'desc'],
@@ -122,6 +124,11 @@ class StabilityHeaderController extends Controller
         ])->first();
 
         $lastWeeks = $last ? StabilityDetail::pointTypeWeeks($last->point_type) : 0;
+
+        if (in_array($row->overall_status, self::STOPPED_OVERALL_STATUSES, true)
+            || $lastWeeks >= StabilityDetail::pointTypeWeeks('36 bulan')) {
+            return $this->stoppedScheduleInfo($row, $last);
+        }
 
         $baseDate = ($last && $last->actual_date)
             ? $last->actual_date->copy()
@@ -141,7 +148,7 @@ class StabilityHeaderController extends Controller
         }
 
         if ($nextLabel === null) {
-            return ['state' => 'done'];
+            return $this->stoppedScheduleInfo($row, $last);
         }
 
         $days = (StabilityDetail::pointTypeWeeks($nextLabel) - 1) * 7;
@@ -173,6 +180,12 @@ class StabilityHeaderController extends Controller
                             ->orWhereNull('t_stability_headers.is_import');
                     });
                 }
+            }
+
+            $statusFilter = $request->input('status_filter');
+
+            if ($statusFilter && $statusFilter !== 'all' && isset(self::OVERALL_STATUSES[$statusFilter])) {
+                $query->where('t_stability_headers.overall_status', $statusFilter);
             }
 
             if (!$request->filled('order.0.column')) {
@@ -228,15 +241,8 @@ class StabilityHeaderController extends Controller
                         </div>
                     ';
                 })
-                ->addColumn('request_info', function($row) {
-                    $requestNo = $row->request ? $row->request->no_request : '-';
-
-                    return '
-                        <div>
-                            <span>' . $requestNo . '</span><br>
-                            <span class="text-muted" style="font-size:12px;">' . ($row->data_no ?: '-') . '</span>
-                        </div>
-                    ';
+                ->addColumn('data_no_display', function($row) {
+                    return $row->data_no ?: '-';
                 })
                 ->addColumn('dev_date_display', function($row) {
                     return $this->toIndonesianDate($row->dev_date);
@@ -277,10 +283,6 @@ class StabilityHeaderController extends Controller
                         }
 
                         return $html . '</div>';
-                    }
-
-                    if ($info['state'] === 'done') {
-                        return '<span class="badge badge-success"><i class="fa fa-check"></i> Semua titik selesai</span>';
                     }
 
                     if ($info['state'] === 'nodate') {
@@ -332,12 +334,41 @@ class StabilityHeaderController extends Controller
 
                     return $actions;
                 })
-                ->rawColumns(['formula_info', 'request_info', 'current_week_display', 'overall_status_display', 'next_schedule_display', 'action'])
+                ->rawColumns(['formula_info', 'current_week_display', 'overall_status_display', 'next_schedule_display', 'action'])
                 ->make(true);
         }
 
         $page = 'Stability Test';
-        return view('pages.admin.rnd.stability_header.index', compact('page'));
+        $overallStatuses = array_keys(self::OVERALL_STATUSES);
+        $statusCounts = $this->overallStatusCounts();
+        $totalCount = StabilityHeader::count();
+
+        return view('pages.admin.rnd.stability_header.index', compact('page', 'overallStatuses', 'statusCounts', 'totalCount'));
+    }
+
+    private function overallStatusCounts(): array
+    {
+        $counts = StabilityHeader::query()
+            ->select('overall_status', DB::raw('COUNT(*) as aggregate'))
+            ->groupBy('overall_status')
+            ->pluck('aggregate', 'overall_status');
+
+        $statusCounts = [];
+        foreach (array_keys(self::OVERALL_STATUSES) as $status) {
+            $statusCounts[$status] = (int) ($counts[$status] ?? 0);
+        }
+
+        return $statusCounts;
+    }
+
+    public function getStatusCounts()
+    {
+        abort_unless(auth()->user()->can('view stability'), 403);
+
+        return response()->json([
+            'counts' => $this->overallStatusCounts(),
+            'total' => StabilityHeader::count(),
+        ]);
     }
 
     public function create()
@@ -354,7 +385,9 @@ class StabilityHeaderController extends Controller
             'acknowledged' => Employee::where('name', 'apt. RINA SUSANTI S.Farm')->value('id'),
         ];
 
-        return view('pages.admin.rnd.stability_header.create', compact('page', 'dataNo', 'defaultSigners'));
+        $overallStatuses = array_keys(self::OVERALL_STATUSES);
+
+        return view('pages.admin.rnd.stability_header.create', compact('page', 'dataNo', 'defaultSigners', 'overallStatuses'));
     }
 
     public function store(Request $request)
@@ -493,7 +526,9 @@ class StabilityHeaderController extends Controller
         $firstDetailDate = $firstDetail && $firstDetail->actual_date ? $firstDetail->actual_date->format('Y-m-d') : ($header->dev_date ? $header->dev_date->format('Y-m-d') : '');
 
         $page = 'Detail Stability Test - ' . ($header->formula ? $header->formula->formula_no : '#'.$header->id);
-        return view('pages.admin.rnd.stability_header.show', compact('page', 'header', 'lastDetailTipePoint', 'firstDetailDate', 'detailFiles', 'fileWeeks'));
+        $badges = self::OVERALL_STATUSES;
+
+        return view('pages.admin.rnd.stability_header.show', compact('page', 'header', 'lastDetailTipePoint', 'firstDetailDate', 'detailFiles', 'fileWeeks', 'badges'));
     }
 
     public function printPdf(Request $request, $id)
@@ -553,7 +588,9 @@ class StabilityHeaderController extends Controller
         $header->load('signoffs.employee');
 
         $page = 'Edit Stability Test - ' . ($header->formula ? $header->formula->formula_no : '#'.$header->id);
-        return view('pages.admin.rnd.stability_header.edit', compact('page', 'header'));
+        $overallStatuses = array_keys(self::OVERALL_STATUSES);
+
+        return view('pages.admin.rnd.stability_header.edit', compact('page', 'header', 'overallStatuses'));
     }
 
     public function update(Request $request, $id)
