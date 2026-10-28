@@ -105,6 +105,26 @@ class StabilityHeaderController extends Controller
         return $label;
     }
 
+    private function toIndonesianDay($date)
+    {
+        if (!$date) {
+            return '-';
+        }
+
+        $date = Carbon::parse($date);
+
+        return self::DAYS[(int) $date->format('N') - 1];
+    }
+
+    private function toIndonesianDateWithDay($date)
+    {
+        if (!$date) {
+            return '-';
+        }
+
+        return $this->toIndonesianDay($date) . ', ' . $this->toIndonesianDate($date);
+    }
+
     private function stoppedScheduleInfo($row, $last)
     {
         return [
@@ -128,6 +148,18 @@ class StabilityHeaderController extends Controller
         if (in_array($row->overall_status, self::STOPPED_OVERALL_STATUSES, true)
             || $lastWeeks >= StabilityDetail::pointTypeWeeks('36 bulan')) {
             return $this->stoppedScheduleInfo($row, $last);
+        }
+
+        if (!$last) {
+            return ['state' => 'not_started'];
+        }
+
+        if (blank($last->visual_observation_status)) {
+            return [
+                'state' => 'pending',
+                'label' => $last->point_type,
+                'date'  => $last->actual_date ? $last->actual_date->copy() : null,
+            ];
         }
 
         $baseDate = ($last && $last->actual_date)
@@ -248,13 +280,23 @@ class StabilityHeaderController extends Controller
                     return $this->toIndonesianDate($row->dev_date);
                 })
                 ->addColumn('current_week_display', function($row) {
-                    $maxWeek = $row->details->max('week');
+                    $last = $row->details->sortBy([
+                        ['point_type_weeks', 'desc'],
+                        ['actual_date', 'desc'],
+                        ['id', 'desc'],
+                    ])->first();
 
-                    if (!$maxWeek) {
-                        return '<span class="badge badge-secondary">-</span>';
+                    if (!$last || !$last->week) {
+                        return '<em class="text-muted" style="font-size:10px;">- Belum ada proses</em>';
                     }
 
-                    return '<span class="badge badge-info">Minggu Ke-' . $maxWeek . '</span>';
+                    $html = '<span class="badge badge-info">Minggu Ke-' . $last->week . '</span>';
+
+                    if ($last->actual_date) {
+                        $html .= '<div style="font-size:11px;color:#6b7c8b;">' . $this->toIndonesianDateWithDay($last->actual_date) . '</div>';
+                    }
+
+                    return $html;
                 })
                 ->addColumn('overall_status_display', function($row) {
                     $badge = self::OVERALL_STATUSES[$row->overall_status] ?? 'badge-secondary';
@@ -269,7 +311,7 @@ class StabilityHeaderController extends Controller
                             $parts[] = $this->displayPointLabel($info['label']);
                         }
                         if ($info['date']) {
-                            $parts[] = $this->toIndonesianDate($info['date']);
+                            $parts[] = $this->toIndonesianDateWithDay($info['date']);
                         }
 
                         $html = '<div><span class="badge badge-secondary"><i class="fa fa-stop"></i> Berhenti</span>';
@@ -279,10 +321,24 @@ class StabilityHeaderController extends Controller
                         }
 
                         if (!empty($info['completion_date'])) {
-                            $html .= '<div style="font-size:11px;color:#6b7c8b;">Selesai ' . $this->toIndonesianDate($info['completion_date']) . '</div>';
+                            $html .= '<div style="font-size:11px;color:#6b7c8b;">Selesai ' . $this->toIndonesianDateWithDay($info['completion_date']) . '</div>';
                         }
 
                         return $html . '</div>';
+                    }
+
+                    if ($info['state'] === 'not_started') {
+                        return '';
+                    }
+
+                    if ($info['state'] === 'pending') {
+                        $html = '<div><span class="badge badge-warning">' . $this->displayPointLabel($info['label']) . '</span>';
+
+                        if (!empty($info['date'])) {
+                            $html .= '<div style="font-size:11px;color:#6b7c8b;">' . $this->toIndonesianDateWithDay($info['date']) . '</div>';
+                        }
+
+                        return $html . '<small class="text-warning">Menunggu hasil</small></div>';
                     }
 
                     if ($info['state'] === 'nodate') {
@@ -307,7 +363,7 @@ class StabilityHeaderController extends Controller
 
                     return '<div>' .
                         '<span class="badge badge-primary">' . $this->displayPointLabel($info['label']) . '</span>' .
-                        '<div style="font-size:11px;color:#6b7c8b;">' . $this->toIndonesianDate($due) . '</div>' .
+                        '<div style="font-size:11px;color:#6b7c8b;">' . $this->toIndonesianDateWithDay($due) . '</div>' .
                         '<small class="' . $relClass . '">' . $rel . '</small>' .
                     '</div>';
                 })
