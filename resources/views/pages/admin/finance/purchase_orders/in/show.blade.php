@@ -155,9 +155,48 @@
                 <hr>
                 <h4>Items</h4>
                 @php
-                    $isBulkOrFG = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['FG']);
-                    $isService = $purchaseOrder->category && in_array($purchaseOrder->category->code, ['ADMIN', 'HKI', 'UJI', 'HALAL', 'REG']);
-                    
+                    $catCode = $purchaseOrder->category->code ?? null;
+
+                    // Struktur kolom item per kategori PO (urutan sesuai spesifikasi).
+                    $columnMap = [
+                        'FG'    => ['deskripsi', 'brand', 'product', 'netto', 'satuan', 'formulasi', 'qty', 'price', 'total'],
+                        'ADMIN' => ['deskripsi', 'qty', 'price', 'total'],
+                        'HKI'   => ['deskripsi', 'brand', 'qty', 'price', 'total'],
+                        'UJI'   => ['deskripsi', 'brand', 'product', 'netto', 'satuan', 'formulasi', 'qty', 'price', 'total'],
+                        'HALAL' => ['deskripsi', 'brand', 'product', 'formulasi', 'qty', 'price', 'total'],
+                        'REG'   => ['deskripsi', 'brand', 'product', 'formulasi', 'qty', 'price', 'total'],
+                        'CLS'   => ['deskripsi', 'qty', 'price', 'total'],
+                        'KI'    => ['deskripsi', 'qty', 'price', 'total'],
+                        'BB'    => ['deskripsi', 'product', 'qty', 'satuan', 'price', 'total'],
+                        'KMS'   => ['deskripsi', 'product', 'qty', 'satuan', 'price', 'total'],
+                        'PACK'  => ['deskripsi', 'product', 'qty', 'satuan', 'price', 'total'],
+                        'ONG'   => ['deskripsi', 'qty', 'price', 'total'],
+                    ];
+
+                    $columns = $columnMap[$catCode] ?? $columnMap['FG'];
+
+                    $canViewPrices = auth()->user()->can('view purchase order prices');
+                    if (!$canViewPrices) {
+                        $columns = array_values(array_diff($columns, ['price', 'total']));
+                    }
+
+                    $columnLabels = [
+                        'deskripsi' => 'Deskripsi',
+                        'brand'     => 'Brand',
+                        'product'   => $catCode === 'BB' ? 'Nama Bahan Baku'
+                            : (in_array($catCode, ['KMS', 'PACK']) ? 'Nama Kemasan' : 'Product'),
+                        'netto'     => 'Netto',
+                        'satuan'    => 'Satuan',
+                        'formulasi' => 'Formulasi',
+                        'qty'       => 'Qty',
+                        'price'     => 'Price',
+                        'total'     => 'Total',
+                    ];
+
+                    // Jumlah kolom sebelum kolom Total (untuk colspan footer).
+                    $totalIndex = array_search('total', $columns);
+                    $footerColspan = $totalIndex === false ? count($columns) + 1 : $totalIndex + 1;
+
                     if (!function_exists('formatIndo')) {
                         function formatIndo($value) {
                             return rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',');
@@ -168,30 +207,9 @@
                     <thead>
                         <tr>
                             <th width="4%">No</th>
-                            @if($isBulkOrFG)
-                                <th>Product</th>
-                                <th>Netto</th>
-                                <th>QTY</th>
-                                @can('view purchase order prices')
-                                <th>Price</th>
-                                <th>Total</th>
-                                @endcan
-                            @elseif($isService)
-                                <th>Description</th>
-                                <th>QTY</th>
-                                @can('view purchase order prices')
-                                <th>Price</th>
-                                <th>Subtotal</th>
-                                @endcan
-                            @else
-                                <th>Product / Description</th>
-                                <th>Qty</th>
-                                @can('view purchase order prices')
-                                <th>Price</th>
-                                <th>Subtotal</th>
-                                @endcan
-                                <th>Notes</th>
-                            @endif
+                            @foreach($columns as $col)
+                                <th>{{ $columnLabels[$col] ?? ucfirst($col) }}</th>
+                            @endforeach
                         </tr>
                     </thead>
                     <tbody>
@@ -200,86 +218,98 @@
                             <td class="text-center">{{ $index + 1 }}</td>
                             @php
                                 $prodDisplay = match($item->item_type) {
-                                    'INGREDIENT' => $item->ingredient?->ingredient_name ?? '-',
-                                    'PACKAGING' => $item->packaging ? \App\Models\PackagingType::formatDisplayName($item->packaging) : '-',
-                                    default => $item->product ? strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-') : '',
+                                    'INGREDIENT' => $item->ingredient?->ingredient_name ?? '',
+                                    'PACKAGING' => $item->packaging ? \App\Models\PackagingType::formatDisplayName($item->packaging) : '',
+                                    default => $item->product?->name ?? '',
                                 };
-                                $desc = $item->display_description;
-                                $itemLabel = $desc ? trim($desc . ($prodDisplay ? ' - ' . $prodDisplay : '')) : ($prodDisplay ?: '-');
+
+                                // Deskripsi lama yang hanya berisi kode kategori dianggap kosong.
+                                $descRaw = trim((string) $item->description);
+                                $desc = ($descRaw !== '' && strtoupper($descRaw) !== strtoupper((string) $catCode)) ? $descRaw : '';
+                                if ($desc === '') {
+                                    $desc = match($catCode) {
+                                        'UJI' => 'Uji',
+                                        'HALAL' => 'Registrasi Halal',
+                                        'HKI' => 'Pendaftaran Merek',
+                                        'REG' => 'Notifikasi Produk',
+                                        'KI' => 'Kunjungan Industri',
+                                        'ONG' => 'Ongkir',
+                                        default => '',
+                                    };
+                                }
+
+                                $brandDisplay = $item->brand?->brand_name
+                                    ?? $item->product?->brand?->brand_name
+                                    ?? $purchaseOrder->brand?->brand_name
+                                    ?? '-';
+
+                                $nettoDisplay = $item->netto
+                                    ? formatIndo($item->netto) . ' ' . ($item->uom->symbol ?? '')
+                                    : '-';
+
+                                $formulaDisplay = $item->formula?->formula_no ?? '';
                             @endphp
-                            @if($isBulkOrFG)
-                                <td data-field="formula_id">
-                                    <strong><span data-field="description">{{ $itemLabel }}</span></strong>
-                                    @if($item->product && $item->product->no_bpom)
-                                        <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
-                                    @endif
-                                    @if($item->formula)
-                                        <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
-                                    @endif
-                                </td>
-                                <td data-field="netto">{{ $item->netto ? formatIndo($item->netto) : '-' }} {{ $item->uom->symbol ?? '' }}</td>
-                                <td data-field="qty">{{ formatIndo($item->qty) }}</td>
-                                @can('view purchase order prices')
-                                <td data-field="price_per_qty">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
-                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
-                                @endcan
-                            @elseif($isService)
-                                <td data-field="formula_id">
-                                    <strong><span data-field="description">{{ $itemLabel }}</span></strong>
-                                    @if($item->formula)
-                                        <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
-                                    @endif
-                                </td>
-                                <td data-field="qty">{{ formatIndo($item->qty) }}</td>
-                                @can('view purchase order prices')
-                                <td data-field="price_per_qty">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
-                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
-                                @endcan
-                            @else
-                                <td data-field="formula_id">
-                                    <strong><span data-field="description">{{ $itemLabel }}</span></strong>
-                                    @if($item->product && $item->product->no_bpom)
-                                        <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
-                                    @endif
-                                    @if($item->formula)
-                                        <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
-                                    @endif
-                                </td>
-                                <td data-field="qty">{{ formatIndo($item->qty) }}</td>
-                                @can('view purchase order prices')
-                                <td data-field="price_per_qty">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
-                                <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
-                                @endcan
-                                <td data-field="notes">{{ $item->notes }}</td>
-                            @endif
+                            @foreach($columns as $col)
+                                @switch($col)
+                                    @case('deskripsi')
+                                        <td data-field="description">{{ $desc ?: '-' }}</td>
+                                        @break
+                                    @case('brand')
+                                        <td data-field="brand_id">{{ $brandDisplay }}</td>
+                                        @break
+                                    @case('product')
+                                        <td data-field="product_id">
+                                            {{ $prodDisplay ?: '-' }}
+                                            @if($item->product && $item->product->no_bpom)
+                                                <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
+                                            @endif
+                                        </td>
+                                        @break
+                                    @case('netto')
+                                        <td data-field="netto">{{ $nettoDisplay }}</td>
+                                        @break
+                                    @case('satuan')
+                                        <td data-field="uom_id">{{ $item->uom->symbol ?? '-' }}</td>
+                                        @break
+                                    @case('formulasi')
+                                        <td data-field="formula_id">
+                                            @if($formulaDisplay)
+                                                <small class="text-info"><i class="fa fa-flask"></i> {{ $formulaDisplay }}</small>
+                                            @else
+                                                -
+                                            @endif
+                                        </td>
+                                        @break
+                                    @case('qty')
+                                        <td data-field="qty">{{ formatIndo($item->qty) }}</td>
+                                        @break
+                                    @case('price')
+                                        <td data-field="price_per_qty">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
+                                        @break
+                                    @case('total')
+                                        <td>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->qty * $item->price_per_qty, 2, ',', '.') }}</td>
+                                        @break
+                                @endswitch
+                            @endforeach
                         </tr>
                         @endforeach
                     </tbody>
-                    @can('view purchase order prices')
+                    @if($canViewPrices && $totalIndex !== false)
                     <tfoot>
                         <tr>
-                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 5 : 4) : 4 }}" class="text-right">Subtotal</th>
+                            <th colspan="{{ $footerColspan }}" class="text-right">Subtotal</th>
                             <th data-field="subtotal">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->subtotal, 2, ',', '.') }}</th>
-                            @if(!$isBulkOrFG && !$isService)
-                                <td></td>
-                            @endif
                         </tr>
                         <tr>
-                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 5 : 4) : 4 }}" class="text-right">Tax ({{ $purchaseOrder->tax_status ? 'Yes' : 'No' }})</th>
+                            <th colspan="{{ $footerColspan }}" class="text-right">Tax ({{ $purchaseOrder->tax_status ? 'Yes' : 'No' }})</th>
                             <th>{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->tax, 2, ',', '.') }}</th>
-                            @if(!$isBulkOrFG && !$isService)
-                                <td></td>
-                            @endif
                         </tr>
                         <tr class="bg-primary" style="background-color: #f0f8ff;">
-                            <th colspan="{{ ($isBulkOrFG || $isService) ? ($isBulkOrFG ? 5 : 4) : 4 }}" class="text-right">Grand Total</th>
+                            <th colspan="{{ $footerColspan }}" class="text-right">Grand Total</th>
                             <th data-field="grand_total" style="font-size: 16px;">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($purchaseOrder->grand_total, 2, ',', '.') }}</th>
-                            @if(!$isBulkOrFG && !$isService)
-                                <td></td>
-                            @endif
                         </tr>
                     </tfoot>
-                    @endcan
+                    @endif
                 </table>
 
                 {{-- ── Riwayat Invoice ─────────────────────────────────────── --}}
@@ -812,6 +842,7 @@
         // ── Load change requests untuk PO ini ─────────────────────────────────
         var PO_ID = {{ $purchaseOrder->id }};
         var CSRF  = '{{ csrf_token() }}';
+        var PO_ITEM_COLUMNS = @json($columns);
 
         function loadChangeRequests() {
             $.get('{{ url("portal/po-change-requests") }}', { purchase_order_id: PO_ID })
@@ -1001,15 +1032,43 @@
                     ? '<small class="text-info"><i class="fa fa-flask"></i> Formula #' + formulaId + '</small>'
                     : (productId ? 'Produk #' + productId : '-');
 
+                var newCells = '';
+                PO_ITEM_COLUMNS.forEach(function(col) {
+                    switch (col) {
+                        case 'deskripsi':
+                            newCells += '<td><small class="text-success"><i class="fa fa-plus-circle"></i> Item Baru (menunggu persetujuan)</small></td>';
+                            break;
+                        case 'product':
+                            newCells += '<td>' + productCell + '</td>';
+                            break;
+                        case 'netto':
+                            newCells += '<td>' + netto + '</td>';
+                            break;
+                        case 'satuan':
+                            newCells += '<td>UOM #' + uomId + '</td>';
+                            break;
+                        case 'formulasi':
+                            newCells += '<td>' + (formulaId ? 'Formula #' + formulaId : '-') + '</td>';
+                            break;
+                        case 'qty':
+                            newCells += '<td>' + qty + '</td>';
+                            break;
+                        case 'price':
+                            newCells += '<td>' + price + '</td>';
+                            break;
+                        case 'total':
+                            newCells += '<td>' + total + '</td>';
+                            break;
+                        default:
+                            newCells += '<td>-</td>';
+                    }
+                });
+
                 var $tbody = $('#items-table tbody');
                 $tbody.append(
                     '<tr class="cr-new-item-row" style="background:#eafaf1;border:2px dashed #27ae60;">'
                     + '<td class="text-center"><span class="label label-success"><i class="fa fa-plus"></i></span></td>'
-                    + '<td>' + productCell + '<br><small class="text-success"><i class="fa fa-plus-circle"></i> Item Baru (menunggu persetujuan)</small></td>'
-                    + '<td>' + netto + ' (UOM #' + uomId + ')</td>'
-                    + '<td>' + qty + '</td>'
-                    + '<td>' + price + '</td>'
-                    + '<td>' + total + '</td>'
+                    + newCells
                     + '</tr>'
                 );
             }

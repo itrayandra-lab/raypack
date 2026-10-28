@@ -747,7 +747,18 @@ class InvoiceController extends Controller
     public function edit($id)
     {
         abort_unless(auth()->user()->can('edit invoices'), 403);
-        $invoice = Invoice::with(['items', 'po.supplier', 'bankAccount.bank', 'taxAttribute', 'company'])->findOrFail($id);
+        $invoice = Invoice::with([
+            'items',
+            'po.items.brand',
+            'po.items.product.brand',
+            'po.items.ingredient',
+            'po.items.packaging',
+            'po.brand',
+            'po.supplier',
+            'bankAccount.bank',
+            'taxAttribute',
+            'company',
+        ])->findOrFail($id);
         $bankAccounts = BankAccount::with('bank')->get();
         $companies    = \App\Models\Company::all();
 
@@ -860,6 +871,11 @@ class InvoiceController extends Controller
     {
         $invoice = Invoice::with([
             'items',
+            'po.items.brand',
+            'po.items.product.brand',
+            'po.items.ingredient',
+            'po.items.packaging',
+            'po.brand',
             'po.supplier',
             'po.customer',
             'po.category',
@@ -883,6 +899,11 @@ class InvoiceController extends Controller
         abort_unless(auth()->user()->can('view invoices'), 403);
         $invoice = Invoice::with([
             'items',
+            'po.items.brand',
+            'po.items.product.brand',
+            'po.items.ingredient',
+            'po.items.packaging',
+            'po.brand',
             'po.supplier',
             'po.customer',
             'po.category',
@@ -905,7 +926,7 @@ class InvoiceController extends Controller
         $totalDpPaid = 0;
 
         if ($request->po_id) {
-            $po = PurchaseOrder::with(['items.product.brand', 'items.uom', 'items.ingredient', 'items.packaging.product.brand', 'items.packaging.uom', 'items.packaging.supplier', 'items.formula', 'supplier', 'customer', 'currency'])->findOrFail($request->po_id);
+            $po = PurchaseOrder::with(['items.brand', 'items.product.brand', 'items.uom', 'items.ingredient', 'items.packaging.product.brand', 'items.packaging.uom', 'items.packaging.supplier', 'items.formula', 'brand', 'supplier', 'customer', 'currency'])->findOrFail($request->po_id);
             $existingProformas = Invoice::where('po_id', $po->id)->where('type', 'PROFORMA')->with('paymentLogs')->get();
             $totalDpPaid = $this->invoiceService->getTotalDpPaidForPO($po->id);
         }

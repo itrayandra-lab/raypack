@@ -134,12 +134,14 @@
                                 </tr>
                             </thead>
                             <tbody id="items-body">
+                                @php $itemLabels = $invoice->itemLabels(); @endphp
                                 @foreach($invoice->items as $idx => $item)
+                                @php $itemLabel = $itemLabels[$item->id] ?? $item->description; @endphp
                                 <tr>
                                     <td>
-                                        <input type="hidden" name="items[{{ $idx }}][description]" value="{{ $item->description }}">
+                                        <input type="hidden" name="items[{{ $idx }}][description]" value="{{ $itemLabel }}">
                                         <input type="hidden" name="items[{{ $idx }}][netto]" value="{{ $item->netto }}">
-                                        <strong>{{ $item->description }}</strong>
+                                        <strong>{{ $itemLabel }}</strong>
                                         @if($item->netto)
                                             <br><small class="text-muted">{{ $item->netto == floor($item->netto) ? number_format($item->netto, 0, ',', '.') : number_format($item->netto, 2, ',', '.') }}</small>
                                         @endif

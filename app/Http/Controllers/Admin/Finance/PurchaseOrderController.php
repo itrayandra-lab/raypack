@@ -76,8 +76,9 @@ class PurchaseOrderController extends Controller
 
             // Raw query: 1 query untuk PO + customer + supplier + status + agregat invoice & surat jalan
             $data = DB::table('t_purchase_orders')
-                ->selectRaw("t_purchase_orders.id, t_purchase_orders.po_number, t_purchase_orders.po_date, t_purchase_orders.customer_id, t_purchase_orders.supplier_id, t_purchase_orders.brand_id, t_purchase_orders.po_source, t_purchase_orders.status_order_id, t_purchase_orders.active_request_id, t_purchase_orders.grand_total, t_purchase_orders.created_at, m_customer.nama_customer, m_customer.greeting, CONCAT_WS(' ', NULLIF(m_supplier.prefix, ''), m_supplier.supplier_name) as supplier_name, status_attr.code as status_code, status_attr.name as status_name, EXISTS(SELECT 1 FROM t_po_change_requests cr WHERE cr.purchase_order_id = t_purchase_orders.id AND cr.status = 'pending') as has_pending_cr, (SELECT GROUP_CONCAT(CONCAT_WS('|||', inv.id, inv.invoice_no, inv.type, inv.grand_total, inv.total_paid, inv.unpaid_balance) ORDER BY inv.created_at DESC, inv.id DESC SEPARATOR ';;;') FROM t_invoices inv WHERE inv.po_id = t_purchase_orders.id) as invoices_agg, (SELECT GROUP_CONCAT(CONCAT_WS('|||', sj.id, sj.sj_no, sj.status) ORDER BY sj.id DESC SEPARATOR ';;;') FROM t_delivery_note sj WHERE sj.po_id = t_purchase_orders.id) as sj_agg")
+                ->selectRaw("t_purchase_orders.id, t_purchase_orders.po_number, t_purchase_orders.po_date, t_purchase_orders.customer_id, t_purchase_orders.supplier_id, t_purchase_orders.brand_id, t_purchase_orders.po_source, t_purchase_orders.status_order_id, t_purchase_orders.po_category, t_purchase_orders.active_request_id, t_purchase_orders.grand_total, t_purchase_orders.created_at, m_customer.nama_customer, m_customer.greeting, CONCAT_WS(' ', NULLIF(m_supplier.prefix, ''), m_supplier.supplier_name) as supplier_name, status_attr.code as status_code, status_attr.name as status_name, cat_attr.code as category_code, cat_attr.name as category_name, EXISTS(SELECT 1 FROM t_po_change_requests cr WHERE cr.purchase_order_id = t_purchase_orders.id AND cr.status = 'pending') as has_pending_cr, (SELECT GROUP_CONCAT(CONCAT_WS('|||', inv.id, inv.invoice_no, inv.type, inv.grand_total, inv.total_paid, inv.unpaid_balance) ORDER BY inv.created_at DESC, inv.id DESC SEPARATOR ';;;') FROM t_invoices inv WHERE inv.po_id = t_purchase_orders.id) as invoices_agg, (SELECT GROUP_CONCAT(CONCAT_WS('|||', sj.id, sj.sj_no, sj.status) ORDER BY sj.id DESC SEPARATOR ';;;') FROM t_delivery_note sj WHERE sj.po_id = t_purchase_orders.id) as sj_agg")
                 ->leftJoin('m_attribute as status_attr', 'status_attr.id', '=', 't_purchase_orders.status_order_id')
+                ->leftJoin('m_attribute as cat_attr', 'cat_attr.id', '=', 't_purchase_orders.po_category')
                 ->leftJoin('m_customer', 'm_customer.id', '=', 't_purchase_orders.customer_id')
                 ->leftJoin('m_supplier', 'm_supplier.id', '=', 't_purchase_orders.supplier_id')
                 ->where('t_purchase_orders.type', $this->type)
@@ -115,6 +116,9 @@ class PurchaseOrderController extends Controller
             }
             if ($request->filled('customer_filter') && $request->customer_filter !== 'all') {
                 $data->where('t_purchase_orders.customer_id', $request->customer_filter);
+            }
+            if ($request->filled('po_category_filter') && $request->po_category_filter !== 'all') {
+                $data->where('t_purchase_orders.po_category', $request->po_category_filter);
             }
             if ($request->filled('po_source_filter') && $request->po_source_filter !== 'all') {
                 $data->where('t_purchase_orders.po_source', $request->po_source_filter);
@@ -271,15 +275,15 @@ class PurchaseOrderController extends Controller
                     $date = $row->po_date ? Carbon::parse($row->po_date)->format('d-m-Y') : '-';
                     $greet = trim(($row->greeting ? $row->greeting . ' ' : '') . ($row->nama_customer ?? ''));
                     $supplier = trim((string) ($row->supplier_name ?? ''));
+                    $category = trim((string) ($row->category_name ?? ''));
 
                     $html = $poNo;
-                    $html .= '<div class="text-muted small"><i class="fa fa-calendar"></i> ' . e($date) . '</div>';
-                    $html .= '<div class="text-muted small"><i class="fa fa-user"></i> ' . e($greet !== '' ? $greet : '-') . '</div>';
-                    $html .= '<div class="small"><i class="fa fa-hourglass"></i> ' . e($row->status_name ?? '-');
+                    $html .= '<div class="text-muted small"><i class="fa fa-calendar"></i> ' . e($date) . ' / <i class="fa fa-hourglass"></i> ' . e($row->status_name ?? '-') . '</div>';
+                    $html .= '<div class="text-muted small"><i class="fa fa-tags"></i> Kategori PO: ' . e($category !== '' ? $category : '-') . '</div>';
                     if (!empty($row->has_pending_cr)) {
-                        $html .= '<br><span class="label label-warning"><i class="fa fa-clock-o"></i> Ada perubahan menunggu persetujuan</span>';
+                        $html .= '<div class="small"><span class="label label-warning"><i class="fa fa-clock-o"></i> Ada perubahan menunggu persetujuan</span></div>';
                     }
-                    $html .= '</div>';
+                    $html .= '<div class="text-muted small"><i class="fa fa-user"></i> ' . e($greet !== '' ? $greet : '-') . '</div>';
                     $html .= '<div class="text-muted small"><i class="fa fa-industry"></i> ' . e($supplier !== '' ? $supplier : '-') . '</div>';
 
                     return $html;
@@ -353,6 +357,7 @@ class PurchaseOrderController extends Controller
                     $query->where(function ($q) use ($keyword) {
                         $q->where('t_purchase_orders.po_number', 'like', "%{$keyword}%")
                             ->orWhere('m_customer.nama_customer', 'like', "%{$keyword}%")
+                            ->orWhere('cat_attr.name', 'like', "%{$keyword}%")
                             ->orWhere('m_supplier.supplier_name', 'like', "%{$keyword}%");
                     });
                 })
@@ -423,6 +428,9 @@ class PurchaseOrderController extends Controller
         $filterBrands = Brand::orderBy('brand_name')->get();
         $filterSuppliers = Supplier::orderBy('supplier_name')->get();
         $filterCompanies = Company::orderBy('nama')->get();
+        $filterCategories = Attribute::whereHas('group', function ($q) {
+            $q->where('code', 'SLS_CATEGORY');
+        })->where('is_active', 1)->orderBy('name')->get();
 
         return view($this->viewPath . '.index', [
             'page' => 'Purchase Order ' . ucfirst($this->type),
@@ -436,6 +444,7 @@ class PurchaseOrderController extends Controller
             'filterBrands' => $filterBrands,
             'filterSuppliers' => $filterSuppliers,
             'filterCompanies' => $filterCompanies,
+            'filterCategories' => $filterCategories,
         ]);
     }
 
@@ -604,7 +613,7 @@ class PurchaseOrderController extends Controller
                 'po_date' => $request->po_date,
                 'customer_id' => $request->customer_id,
                 'po_source' => $poSource,
-                'brand_id' => $request->brand_id,
+                'brand_id' => $request->filled('brand_id') ? (int) $request->brand_id : null,
                 'supplier_id' => $request->supplier_id,
                 'po_category' => $categoryId,
                 'status_order_id' => $statusDraft->id ?? null,
@@ -691,6 +700,7 @@ class PurchaseOrderController extends Controller
             'items.uom',
             'items.ingredient',
             'items.packaging',
+            'items.brand',
             'customer', 
             'supplier', 
             'brand', 

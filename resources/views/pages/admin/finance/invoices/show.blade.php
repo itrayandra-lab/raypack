@@ -148,9 +148,10 @@
                     </thead>
                     <tbody>
                         @php $itemsSubtotal = 0; @endphp
+                        @php $itemLabels = $invoice->itemLabels(); @endphp
                         @foreach($invoice->items as $item)
                         <tr>
-                            <td>{{ $item->display_description ?? $item->description }}</td>
+                            <td>{{ $itemLabels[$item->id] ?? ($item->display_description ?? $item->description) }}</td>
                             <td class="text-center">{{ $item->qty == floor($item->qty) ? number_format($item->qty, 0, ',', '.') : number_format($item->qty, 2, ',', '.') }}</td>
                             <td class="text-right">{{ number_format($item->price, 0, ',', '.') }}</td>
                             <td class="text-right">{{ number_format($item->subtotal, 0, ',', '.') }}</td>

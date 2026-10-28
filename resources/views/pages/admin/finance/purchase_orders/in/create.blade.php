@@ -60,8 +60,8 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Brand <span class="text-danger">*</span></label>
-                                <select name="brand_id" class="form-control select2" required>
+                                <label>Brand</label>
+                                <select name="brand_id" class="form-control select2">
                                     <option value="">Select Brand</option>
                                     @foreach($brands as $brand)
                                         @php
@@ -546,11 +546,14 @@ $(document).ready(function() {
 
         let productSelect = newRow.find('.product-select');
         initProductSelect(productSelect);
-        initBrandSelect(newRow.find('.brand-select'));
+
+        // Kolom Brand hanya menampilkan brand yang berelasi dengan customer header.
+        let newBrandSelect = newRow.find('.brand-select');
+        applyCustomerFilterToBrandSelect(newBrandSelect);
 
         let headerBrandId = $('select[name="brand_id"]').val();
-        if (headerBrandId) {
-            newRow.find('.brand-select').val(headerBrandId).trigger('change');
+        if (headerBrandId && newBrandSelect.find('option[value="' + headerBrandId + '"]').length) {
+            newBrandSelect.val(headerBrandId).trigger('change');
         }
 
         initFormulaSelect(newRow.find('.select2-formula'));
@@ -700,9 +703,9 @@ $(document).ready(function() {
 
         let poDate = $('input[name="po_date"]').val();
         let brandOption = $('select[name="brand_id"] option:selected');
-        let categoryOption = $('select[name="po_category"] option:selected');
         
-        let brandCode = brandOption.data('code') || 'XXX';
+        let brandId = brandOption.val();
+        let brandCode = brandId ? (brandOption.data('code') || 'XXX') : '';
         let categoryCode = $('select[name="po_category"]').val() || 'XXX';
         
         if (poDate) {
@@ -710,8 +713,10 @@ $(document).ready(function() {
             let month = dateObj.getMonth() + 1;
             let monthRoman = getRomanMonth(month);
             let year = dateObj.getFullYear();
-            
-            let poNumber = `${currentSequence}/PO-${categoryCode}/${companyCode}-${brandCode}/${monthRoman}/${year}`;
+
+            // Brand code hanya disertakan jika Brand header diisi.
+            let companyBrand = brandCode ? `${companyCode}-${brandCode}` : companyCode;
+            let poNumber = `${currentSequence}/PO-${categoryCode}/${companyBrand}/${monthRoman}/${year}`;
             $('input[name="po_number"]').val(poNumber);
         }
     }
@@ -825,24 +830,26 @@ $(document).ready(function() {
     // Kolom Deskripsi, Qty, Price, Total, dan Aksi selalu ditampilkan.
     var categoryColumnConfig = {
         FG:    { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
-        ADMIN: { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
+        ADMIN: { brand: false, product: false, netto: false, satuan: false, formulasi: false, qtyLabel: 'Qty' },
         HKI:   { brand: true,  product: false, netto: false, satuan: false, formulasi: false, qtyLabel: 'Qty' },
         UJI:   { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
-        HALAL: { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
-        REG:   { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
-        CLS:   { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty' },
+        HALAL: { brand: true,  product: true,  netto: false, satuan: false, formulasi: true,  qtyLabel: 'Qty' },
+        REG:   { brand: true,  product: true,  netto: false, satuan: false, formulasi: true,  qtyLabel: 'Qty' },
+        CLS:   { brand: false, product: false, netto: false, satuan: false, formulasi: false, qtyLabel: 'Qty' },
         KI:    { brand: false, product: false, netto: false, satuan: false, formulasi: false, qtyLabel: 'Qty' },
-        BB:    { brand: false, product: true,  netto: true,  satuan: true,  formulasi: true,  qtyLabel: 'Qty (Gr)' },
-        KMS:   { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: false, qtyLabel: 'Qty (Pcs)' },
-        PACK:  { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: false, qtyLabel: 'Qty (Pcs)' },
-        ONG:   { brand: true,  product: true,  netto: true,  satuan: true,  formulasi: false, qtyLabel: 'Qty' }
+        BB:    { brand: false, product: true,  netto: false, satuan: true,  formulasi: false, qtyLabel: 'Qty' },
+        KMS:   { brand: false, product: true,  netto: false, satuan: true,  formulasi: false, qtyLabel: 'Qty' },
+        PACK:  { brand: false, product: true,  netto: false, satuan: true,  formulasi: false, qtyLabel: 'Qty' },
+        ONG:   { brand: false, product: false, netto: false, satuan: false, formulasi: false, qtyLabel: 'Qty' }
     };
 
     var descriptionDefaults = {
+        UJI: 'Uji',
+        HALAL: 'Registrasi Halal',
         HKI: 'Pendaftaran Merek',
-        HALAL: 'Halal',
-        REG: 'Notifikasi',
-        ONG: 'Pengiriman'
+        REG: 'Notifikasi Produk',
+        KI: 'Kunjungan Industri',
+        ONG: 'Ongkir'
     };
 
     function getDescriptionDefault(categoryCode) {
@@ -865,6 +872,42 @@ $(document).ready(function() {
         });
     }
 
+    // Urutan kolom item per kategori.
+    // Default: Brand, Product, Netto, Satuan, Formulasi, Qty.
+    // Bahan Baku / Kemasan: Qty ditampilkan sebelum Satuan.
+    function reorderItemColumns(categoryCode) {
+        let qtyFirst = ['BB', 'KMS', 'PACK'].includes(categoryCode);
+        let order = qtyFirst
+            ? ['brand', 'product', 'netto', 'formulasi', 'qty', 'satuan']
+            : ['brand', 'product', 'netto', 'satuan', 'formulasi', 'qty'];
+
+        let $table = $('#items-table');
+        let $headRow = $table.find('thead tr').first();
+
+        // Susun ulang header.
+        let headAnchor = $headRow.find('th.col-deskripsi')[0];
+        order.forEach(function(key) {
+            let el = $headRow.find('th.col-' + key)[0];
+            if (!el || !headAnchor || el === headAnchor) return;
+            $(el).insertAfter(headAnchor);
+            headAnchor = el;
+        });
+
+        // Susun ulang setiap baris item.
+        $table.find('tbody tr').each(function() {
+            let $row = $(this);
+            let anchor = $row.find('td.col-deskripsi')[0];
+            if (!anchor) return;
+
+            order.forEach(function(key) {
+                let el = $row.find('td.col-' + key)[0];
+                if (!el || el === anchor) return;
+                $(el).insertAfter(anchor);
+                anchor = el;
+            });
+        });
+    }
+
     function toggleExtraColumns() {
         let categoryCode = $('select[name="po_category"]').val();
         let config = categoryColumnConfig[categoryCode] || {
@@ -878,6 +921,9 @@ $(document).ready(function() {
         $('#items-table th.col-formulasi, #items-table td.col-formulasi').toggle(config.formulasi);
 
         $('.qty-header-label').text(config.qtyLabel);
+
+        // Urutan kolom sesuai kategori (Qty sebelum Satuan untuk BB/KMS/PACK).
+        reorderItemColumns(categoryCode);
 
         // Pastikan lebar Select2 menyesuaikan saat kolom ditampilkan kembali
         $('#items-table .select2-container').css('width', '100%');
@@ -982,8 +1028,61 @@ $(document).ready(function() {
         });
     }
 
+    // Katalog brand diambil dari select Brand header (lengkap dengan relasi customer).
+    function getBrandCatalog() {
+        let catalog = [];
+        $('#po-form select[name="brand_id"] option').each(function() {
+            let $opt = $(this);
+            let id = $opt.val();
+            if (!id) return;
+
+            let customerIds = ($opt.data('customer-ids') || '').toString()
+                .split(',')
+                .map(function(s) { return s.trim(); })
+                .filter(Boolean);
+
+            let primaryCustomerId = $opt.data('customer-id');
+            if (primaryCustomerId && customerIds.indexOf(String(primaryCustomerId)) === -1) {
+                customerIds.push(String(primaryCustomerId));
+            }
+
+            catalog.push({ id: id, text: $opt.text().trim(), customerIds: customerIds });
+        });
+        return catalog;
+    }
+
+    // Isi ulang dropdown Brand pada baris item sesuai customer yang dipilih di header.
+    function applyCustomerFilterToBrandSelect($select) {
+        if (!$select || !$select.length) return;
+
+        let customerId = $('select[name="customer_id"]').val();
+        let currentValue = $select.val();
+        let catalog = getBrandCatalog();
+
+        if ($select.hasClass('select2-hidden-accessible')) {
+            $select.select2('destroy');
+        }
+
+        $select.empty().append('<option value="">Pilih Brand</option>');
+        catalog.forEach(function(brand) {
+            if (!customerId || brand.customerIds.indexOf(String(customerId)) !== -1) {
+                $select.append(new Option(brand.text, brand.id));
+            }
+        });
+
+        if (currentValue && $select.find('option[value="' + currentValue + '"]').length) {
+            $select.val(currentValue);
+        } else {
+            $select.val('');
+        }
+
+        initBrandSelect($select);
+    }
+
     function filterBrands() {
-        // No longer filter brands by customer — brand selection drives customer filter
+        $('#items-table .brand-select').each(function() {
+            applyCustomerFilterToBrandSelect($(this));
+        });
     }
 
     function filterCustomersByBrand() {
