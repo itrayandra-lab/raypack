@@ -13,11 +13,63 @@
                         $catColors = ['LEGAL' => 'info', 'HKI' => 'success', 'ADMIN' => 'warning', 'UJI' => 'primary', 'HALAL' => 'success', 'REG' => 'default'];
                         $catCode = $item->purchaseOrder?->category?->code ?? '-';
                         $catColor = $catColors[$catCode] ?? 'default';
+                        $isHki = $catCode === 'HKI';
                     @endphp
                     <span class="label label-{{ $catColor }}" style="font-size:13px;padding:5px 12px">{{ $catCode }}</span>
                 </div>
             </div>
             <div class="panel-body">
+                @if(!empty($completeness))
+                <div class="panel {{ $completeness['complete'] ? 'panel-success' : 'panel-warning' }}" style="margin-bottom:20px;">
+                    <div class="panel-heading" style="display:flex;align-items:center;justify-content:space-between;">
+                        <h4 class="panel-title" style="margin:0;">
+                            <i class="fa fa-check-square-o"></i> Kelengkapan Data {{ $completeness['source_label'] }}
+                        </h4>
+                        <span class="label {{ $completeness['complete'] ? 'label-success' : 'label-warning' }}" style="font-size:12px;padding:6px 10px;">
+                            {{ $completeness['passed'] }}/{{ $completeness['total'] }} Lengkap
+                        </span>
+                    </div>
+                    <div class="panel-body" style="padding:10px 15px;">
+                        <div class="table-responsive">
+                            <table class="table table-condensed" style="margin-bottom:0;">
+                                <tbody>
+                                    @foreach($completeness['checks'] as $check)
+                                    <tr class="{{ $check['ok'] ? '' : 'danger' }}">
+                                        <td width="26">
+                                            <i class="fa {{ $check['ok'] ? 'fa-check-circle text-success' : 'fa-times-circle text-danger' }}"></i>
+                                        </td>
+                                        <td width="32%"><strong>{{ $check['label'] }}</strong></td>
+                                        <td>{{ $check['value'] }}</td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        @if($completeness['complete'])
+                            <div class="alert alert-success" style="margin-top:10px;margin-bottom:0;">
+                                <i class="fa fa-check"></i> Semua data {{ $completeness['source_label'] }} untuk brand ini sudah lengkap.
+                            </div>
+                        @else
+                            <div class="alert alert-warning" style="margin-top:10px;margin-bottom:0;">
+                                <i class="fa fa-exclamation-triangle"></i>
+                                <strong>{{ $completeness['total'] - $completeness['passed'] }} data belum lengkap:</strong>
+                                {{ implode(', ', $completeness['missing']) }}.
+                                @if($completeness['source_url'])
+                                    <a href="{{ $completeness['source_url'] }}" target="_blank" class="alert-link">
+                                        Buka {{ $completeness['source_label'] }} <i class="fa fa-external-link"></i>
+                                    </a>
+                                @elseif($completeness['source_index_url'])
+                                    <a href="{{ $completeness['source_index_url'] }}" target="_blank" class="alert-link">
+                                        Buka {{ $completeness['source_label'] }} <i class="fa fa-external-link"></i>
+                                    </a>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                </div>
+                @endif
+
                 <div class="row">
                     <!-- Left Column: Information -->
                     <div class="col-md-7">
@@ -57,8 +109,9 @@
                             @endif
                         </table>
 
-                        <h4 class="text-primary" style="margin-top: 20px;">Informasi Formula & Produk</h4>
+                        <h4 class="text-primary" style="margin-top: 20px;">{{ $isHki ? 'Informasi Produk' : 'Informasi Formula & Produk' }}</h4>
                         <table class="table table-borderless table-condensed">
+                            @if(!$isHki)
                             <tr>
                                 <td width="35%"><strong>No. Formula</strong></td>
                                 <td width="5%">:</td>
@@ -72,6 +125,7 @@
                                     <strong class="text-primary">{{ $formulaNo }}</strong>
                                 </td>
                             </tr>
+                            @endif
                             <tr>
                                 <td><strong>Nama Produk</strong></td>
                                 <td>:</td>
@@ -100,6 +154,27 @@
                                     @endif
                                 </td>
                             </tr>
+                            @if($isHki)
+                            <tr>
+                                <td><strong>Merek</strong></td>
+                                <td>:</td>
+                                <td>
+                                    @php
+                                        $hkiRecordCheck = collect($completeness['checks'] ?? [])->firstWhere('key', 'hki_record');
+                                        $hkiBrandCheck = collect($completeness['checks'] ?? [])->firstWhere('key', 'hki_brand');
+                                    @endphp
+                                    @if($hkiRecordCheck && $hkiRecordCheck['ok'])
+                                        <span class="text-success">
+                                            <i class="fa fa-tag"></i> {{ $hkiBrandCheck['value'] ?? '-' }}
+                                        </span>
+                                    @else
+                                        <span class="text-danger">
+                                            <i class="fa fa-exclamation-circle"></i> Belum ada data HKI
+                                        </span>
+                                    @endif
+                                </td>
+                            </tr>
+                            @else
                             <tr>
                                 <td><strong>Penamaan BPOM</strong></td>
                                 <td>:</td>
@@ -115,6 +190,7 @@
                                     @endif
                                 </td>
                             </tr>
+                            @endif
                         </table>
 
                         @if($bpomData)
@@ -227,10 +303,17 @@
                                 </h4>
                             </div>
                             <div class="panel-body">
-                                @if(!$bpomData)
+                                @if(!$isHki && !$bpomData)
                                     <div class="alert alert-warning">
                                         <i class="fa fa-exclamation-triangle"></i> <strong>Perhatian:</strong>
                                         Data penamaan BPOM belum tersedia. Anda tetap bisa update status notifikasi.
+                                    </div>
+                                @endif
+                                @if(!$isHki && !empty($completeness) && !$completeness['complete'])
+                                    <div class="alert alert-warning">
+                                        <i class="fa fa-exclamation-triangle"></i> <strong>Kelengkapan BPOM:</strong>
+                                        {{ $completeness['passed'] }}/{{ $completeness['total'] }} terpenuhi.
+                                        Lengkapi dulu: {{ implode(', ', $completeness['missing']) }}.
                                     </div>
                                 @endif
                                 <form id="update-form" enctype="multipart/form-data">
