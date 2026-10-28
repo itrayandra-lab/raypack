@@ -4,6 +4,65 @@
 @push('styles')
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-theme@0.1.0-beta.10/dist/select2-bootstrap.min.css" rel="stylesheet" />
+<style>
+    .confirm-data-check {
+        position: relative;
+        display: inline-block;
+    }
+    .confirm-data-check input[type="checkbox"] {
+        position: absolute;
+        opacity: 0;
+        width: 0;
+        height: 0;
+        margin: 0;
+        pointer-events: none;
+    }
+    .confirm-data-check label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        cursor: pointer;
+        font-weight: normal;
+        user-select: none;
+    }
+    .confirm-data-check .confirm-data-box {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border: 1px solid #999;
+        border-radius: 3px;
+        background: #fff;
+        flex: 0 0 18px;
+        transition: all .15s ease-in-out;
+    }
+    .confirm-data-check .confirm-data-box i {
+        font-size: 12px;
+        line-height: 1;
+        color: #fff;
+        opacity: 0;
+    }
+    .confirm-data-check input[type="checkbox"]:checked + label .confirm-data-box {
+        background: #28a745;
+        border-color: #28a745;
+    }
+    .confirm-data-check input[type="checkbox"]:checked + label .confirm-data-box i {
+        opacity: 1;
+    }
+    .confirm-data-check input[type="checkbox"]:focus + label .confirm-data-box {
+        box-shadow: 0 0 0 2px rgba(40, 167, 69, .25);
+    }
+    .confirm-data-check input[type="checkbox"].parsley-error + label .confirm-data-box {
+        border-color: #dc3545;
+    }
+    .confirm-data-error ul.parsley-errors-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+</style>
 @endpush
 
 @section('content')
@@ -62,16 +121,28 @@
 
                     {{-- No. Invoice --}}
                     <div class="row" id="invoice-no-row" style="display:none;">
-                        <div class="col-md-4">
+                        <div class="col-md-8">
                             <div class="form-group" style="margin-bottom:0;">
-                                <label>No. Invoice</label>
-                                <div class="input-group">
-                                    <input type="text" name="invoice_no" id="invoice_no" class="form-control" value="{{ $defaultInvoiceNo }}" placeholder="Otomatis sesuai format">
-                                    <span class="input-group-btn">
-                                        <button type="button" class="btn btn-default" id="btn-refresh-no" title="Generate ulang otomatis"><i class="fa fa-refresh"></i></button>
-                                    </span>
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+                                    <label style="margin-bottom:0;">No. Invoice</label>
+                                    <button type="button" class="btn btn-default btn-xs" id="btn-used-no">
+                                        <i class="fa fa-list"></i> Lihat Nomor Terpakai
+                                    </button>
                                 </div>
-                                <small class="text-muted">Kosongkan untuk generate otomatis saat simpan.</small>
+                                <div class="row">
+                                    <div class="col-sm-6">
+                                        <div class="input-group">
+                                            <input type="text" name="invoice_no" id="invoice_no" class="form-control" value="{{ $defaultInvoiceNo }}" placeholder="Otomatis sesuai format">
+                                            <span class="input-group-btn">
+                                                <button type="button" class="btn btn-default" id="btn-refresh-no" title="Generate ulang otomatis"><i class="fa fa-refresh"></i></button>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <select id="invoice_no_options" class="form-control"></select>
+                                    </div>
+                                </div>
+                                <small class="text-muted" style="display:block; margin-top:5px;">Pilih nomor kosong yang tersedia. Rekomendasi terpilih otomatis; Anda tetap bisa mengetik nomor lain.</small>
                                 <small class="text-danger" id="invoice-no-error" style="display:none;"></small>
                             </div>
                         </div>
@@ -320,6 +391,17 @@
                         </div>
                     </div>
 
+                    <div class="confirm-data-check" style="margin-top:15px; margin-bottom:10px;">
+                        <input type="checkbox" id="confirm-data-checked" name="confirm_data_checked" value="1" required
+                            data-parsley-required-message="Wajib dicentang sebelum menyimpan."
+                            data-parsley-errors-container="#confirm-data-error">
+                        <label for="confirm-data-checked">
+                            <span class="confirm-data-box"><i class="fa fa-check"></i></span>
+                            <span>Saya sudah mengecek data invoice sebelum menyimpan.</span>
+                        </label>
+                    </div>
+                    <div id="confirm-data-error" class="confirm-data-error text-danger" style="margin-top:5px;"></div>
+
                     <div class="form-group" style="margin-top:10px;">
                         <button type="submit" class="btn btn-success btn-lg" id="btn-submit">
                             <i class="fa fa-check"></i> <span id="btn-label">Simpan Proforma Invoice</span>
@@ -369,6 +451,42 @@
         </div>
     </div>
 </div>
+
+{{-- Modal Nomor Invoice Terpakai --}}
+<div class="modal fade" id="modal-used-invoice-no" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-list"></i> Nomor Invoice Terpakai — <span id="used-no-period">-</span></h4>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted" style="margin-bottom:10px;">
+                    Seri aktif: <strong id="used-no-series">-</strong>
+                </p>
+                <div class="table-responsive" style="max-height:420px; overflow-y:auto;">
+                    <table class="table table-bordered table-striped table-condensed" style="margin-bottom:0;">
+                        <thead>
+                            <tr>
+                                <th style="width:50px;">No</th>
+                                <th>No. Invoice</th>
+                                <th>Tanggal</th>
+                                <th>PO</th>
+                            </tr>
+                        </thead>
+                        <tbody id="used-no-body">
+                            <tr><td colspan="4" class="text-center text-muted">Memuat...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <small class="text-muted">Hanya menampilkan nomor dengan seri yang sama. Nomor lama yang masih memakai format sebelumnya tetap dihitung. Nomor yang tidak ada di daftar berarti masih kosong.</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -379,6 +497,15 @@ $(document).ready(function() {
     var pph23Rate = {{ $pph23Rate }};
     var rowIdx    = {{ $po ? $po->items->count() : 0 }};
     var discountAmt = 0, discountPct = 0, discountMode = 'nominal';
+
+    var confirmDataCheck = document.getElementById('confirm-data-checked');
+    if (confirmDataCheck) {
+        var updateConfirmMessage = function () {
+            confirmDataCheck.setCustomValidity(confirmDataCheck.checked ? '' : 'Wajib dicentang sebelum menyimpan.');
+        };
+        confirmDataCheck.addEventListener('change', updateConfirmMessage);
+        updateConfirmMessage();
+    }
 
     if ($.fn.select2) {
         $('#select-po').select2({
@@ -450,15 +577,93 @@ $(document).ready(function() {
     // Preview No. Invoice (default format), bisa di-custom user
     function refreshInvoiceNo() {
         var poId = $('#select-po').val();
-        if (!poId) { $('#invoice_no').val(''); return; }
+        if (!poId) {
+            $('#invoice_no').val('');
+            $('#invoice_no_options').empty();
+            return;
+        }
         var type = $('#type').val();
         var code = $('#select-po').find(':selected').data('supplier-code') || 'SUPP';
-        $.get("{{ url('portal/invoices/preview-no') }}", { type: type, supplier_code: code, is_ppn: $('#ppn_mode').val() === 'ppn' ? 1 : 0 }).done(function(res) {
-            $('#invoice_no').val(res.invoice_no);
+        var isPpn = $('#ppn_mode').val() === 'ppn' ? 1 : 0;
+        $.get("{{ url('portal/invoices/preview-no') }}", { type: type, supplier_code: code, is_ppn: isPpn }).done(function(res) {
+            var options = res.options || [];
+            if (!options.length && res.invoice_no) { options = [res.invoice_no]; }
+
+            var $options = $('#invoice_no_options').empty();
+            $.each(options, function(i, no) {
+                $options.append($('<option>').val(no).text(no + (i === 0 ? ' (Rekomendasi)' : '')));
+            });
+
+            if (options.length) {
+                $('#invoice_no').val(res.invoice_no || options[0]);
+                $options.val(res.invoice_no || options[0]);
+            } else {
+                $('#invoice_no').val('');
+            }
+
             checkInvoiceNoUnique();
         });
     }
     $('#btn-refresh-no').on('click', refreshInvoiceNo);
+
+    $('#invoice_no_options').on('change', function() {
+        var val = $(this).val();
+        if (!val) return;
+        $('#invoice_no').val(val);
+        checkInvoiceNoUnique();
+    });
+
+    $('#invoice_no').on('input', function() {
+        if ($('#invoice_no_options').val() !== $(this).val()) {
+            $('#invoice_no_options').val('');
+        }
+    });
+
+    $('#btn-used-no').on('click', function() {
+        var poId = $('#select-po').val();
+        if (!poId) {
+            Swal.fire('Peringatan', 'Pilih Purchase Order terlebih dahulu.', 'warning');
+            return;
+        }
+
+        var type = $('#type').val();
+        var code = $('#select-po').find(':selected').data('supplier-code') || 'SUPP';
+        var isPpn = $('#ppn_mode').val() === 'ppn';
+        var seriesLabel = (type === 'PROFORMA' ? 'Proforma (PI)' : 'Final (INV)') + ' / ' + code + ' / ' + (isPpn ? 'PPN' : 'Non-PPN');
+
+        $('#used-no-period').text('-');
+        $('#used-no-series').text(seriesLabel);
+        $('#used-no-body').html('<tr><td colspan="4" class="text-center text-muted">Memuat...</td></tr>');
+        $('#modal-used-invoice-no').modal('show');
+
+        $.get("{{ url('portal/invoices/used-numbers') }}", {
+            supplier_code: code,
+            type: type,
+            is_ppn: isPpn ? 1 : 0
+        })
+            .done(function(res) {
+                $('#used-no-period').text(res.period || '-');
+                var invoices = res.invoices || [];
+                if (!invoices.length) {
+                    $('#used-no-body').html('<tr><td colspan="4" class="text-center text-muted">Belum ada nomor terpakai untuk seri ini di bulan ini.</td></tr>');
+                    return;
+                }
+
+                var html = '';
+                $.each(invoices, function(i, inv) {
+                    html += '<tr>';
+                    html += '<td>' + (i + 1) + '</td>';
+                    html += '<td>' + escHtml(inv.invoice_no || '-') + '</td>';
+                    html += '<td>' + escHtml(inv.created_at || '-') + '</td>';
+                    html += '<td>' + escHtml(inv.po_number || '-') + '</td>';
+                    html += '</tr>';
+                });
+                $('#used-no-body').html(html);
+            })
+            .fail(function() {
+                $('#used-no-body').html('<tr><td colspan="4" class="text-center text-danger">Gagal memuat data.</td></tr>');
+            });
+    });
 
     // Cek keunikan No. Invoice langsung ke database
     function checkInvoiceNoUnique() {
@@ -686,6 +891,10 @@ $(document).ready(function() {
     $('#form-generate').on('submit', function(e) {
         e.preventDefault();
         if (!$(this).attr('action')) { Swal.fire('Peringatan','Pilih Purchase Order terlebih dahulu.','warning'); return; }
+        if (!$('#confirm-data-checked').is(':checked')) {
+            $('#confirm-data-checked')[0].reportValidity();
+            return;
+        }
         var btn = $('#btn-submit');
         btn.prop('disabled',true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
         $.ajax({

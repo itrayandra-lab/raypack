@@ -36,11 +36,50 @@
                         </h3>
                     </div>
                     <div class="panel-body">
-                        <div class="alert alert-info">
-                            <i class="fa fa-info-circle"></i>
-                            <strong>Informasi:</strong> Halaman ini menampilkan semua stability test yang telah dibuat,
-                            dikelompokkan berdasarkan nomor formulasi. Anda dapat menambah stability test baru, melihat detail,
-                            atau mengedit data yang sudah ada.
+                        <!-- Status Filter -->
+                        <div class="row mb-4">
+                            <div class="col-md-12">
+                                <div class="status-filter-container">
+                                    <div class="status-nav-wrapper">
+                                        <ul class="status-nav">
+                                            <li class="status-item">
+                                                <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
+                                                    <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
+                                                    <div class="status-info">
+                                                        <span class="status-label">Semua</span>
+                                                        <span class="status-count">{{ $totalCount }}</span>
+                                                    </div>
+                                                </a>
+                                            </li>
+                                            @php
+                                                $statusFilterMeta = [
+                                                    'Stabil' => ['bg-success', 'fa-check'],
+                                                    'Stabil dg Catatan' => ['bg-info', 'fa-file-text-o'],
+                                                    'Selesai/Berhenti Dengan Stabil' => ['bg-primary', 'fa-flag-checkered'],
+                                                    'Tidak Stabil' => ['bg-danger', 'fa-times'],
+                                                    'Proses' => ['bg-warning', 'fa-spinner'],
+                                                    'Masih Doc Aja' => ['bg-secondary', 'fa-folder-open-o'],
+                                                    'Tidak Lanjut' => ['bg-dark', 'fa-ban'],
+                                                ];
+                                            @endphp
+                                            @foreach($overallStatuses as $status)
+                                                @php
+                                                    $meta = $statusFilterMeta[$status] ?? ['bg-secondary', 'fa-circle-o'];
+                                                @endphp
+                                                <li class="status-item">
+                                                    <a href="javascript:void(0)" class="status-link status-filter" data-status="{{ $status }}">
+                                                        <span class="status-icon {{ $meta[0] }}"><i class="fa {{ $meta[1] }}"></i></span>
+                                                        <div class="status-info">
+                                                            <span class="status-label">{{ $status }}</span>
+                                                            <span class="status-count">{{ $statusCounts[$status] ?? 0 }}</span>
+                                                        </div>
+                                                    </a>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="panel-action mb-3" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;">
@@ -95,7 +134,7 @@
                                     <tr>
                                         <th width="5%">No</th>
                                         <th width="20%">Formulasi</th>
-                                        <th width="15%">Request / Data No</th>
+                                        <th width="15%">Data No</th>
                                         <th width="10%">Tanggal Develop</th>
                                         <th width="10%">Minggu Terakhir</th>
                                         <th width="15%">Jadwal Selanjutnya</th>
@@ -149,8 +188,119 @@
 @endsection
 
 @push('scripts')
+    <style>
+        .status-nav-wrapper {
+            overflow-x: auto;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+        .status-nav-wrapper::-webkit-scrollbar {
+            display: none;
+        }
+        .status-nav {
+            display: flex;
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            gap: 12px;
+            min-width: max-content;
+        }
+        .status-item {
+            flex: 0 0 auto;
+            min-width: 150px;
+        }
+        .status-link {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            text-decoration: none !important;
+            transition: all 0.2s ease-in-out;
+        }
+        .status-link:hover {
+            background: #fcfcfc;
+            border-color: #ccc;
+        }
+        .status-link.active {
+            border-color: #337ab7;
+            background: #f4f8fb;
+            border-width: 2px;
+        }
+        .status-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            color: #fff;
+            font-size: 14px;
+        }
+        .bg-gray { background-color: #808b96; }
+        .bg-secondary { background-color: #95a5a6; }
+        .bg-warning { background-color: #f39c12; }
+        .bg-success { background-color: #27ae60; }
+        .bg-info { background-color: #3498db; }
+        .bg-primary { background-color: #337ab7; }
+        .bg-danger { background-color: #dd4b39; }
+        .bg-dark { background-color: #343a40; }
+        .status-info {
+            display: flex;
+            flex-direction: column;
+        }
+        .status-label {
+            font-size: 10px;
+            color: #888;
+            font-weight: 600;
+            text-transform: uppercase;
+            line-height: 1;
+            margin-bottom: 4px;
+            white-space: nowrap;
+        }
+        .status-count {
+            font-size: 16px;
+            font-weight: 700;
+            color: #333;
+            line-height: 1;
+        }
+        .status-link.active .status-label {
+            color: #337ab7;
+        }
+        #stability-headers-table .badge {
+            white-space: normal;
+            word-wrap: break-word;
+            max-width: 100%;
+            line-height: 1.3;
+            vertical-align: middle;
+        }
+    </style>
+
     <script>
         $(document).ready(function() {
+            let currentStatusFilter = 'all';
+
+            function updateStatusCounts() {
+                if (!$('.status-filter').length) {
+                    return;
+                }
+
+                $.ajax({
+                    url: "{{ route('stability-headers.status-counts') }}",
+                    method: 'GET',
+                    cache: false,
+                    success: function(response) {
+                        $('.status-filter').each(function() {
+                            const status = $(this).data('status');
+                            const count = status === 'all' ? response.total : (response.counts[status] || 0);
+                            $(this).find('.status-count').text(count);
+                        });
+                    }
+                });
+            }
+
             $('.dropdown-menu a[data-target="#modalImportStabtest"]').on('click', function() {
                 $(this).closest('.dropdown').removeClass('open');
             });
@@ -165,6 +315,7 @@
                         url: "{{ route('stability-headers.index') }}",
                         data: function(d) {
                             d.is_import = $('#filterImportStatus').val();
+                            d.status_filter = currentStatusFilter;
                         },
                         error: function(xhr, error, code) {
                             Swal.fire({
@@ -188,8 +339,8 @@
                             searchable: false
                         },
                         {
-                            data: 'request_info',
-                            name: 'request_info',
+                            data: 'data_no_display',
+                            name: 'data_no',
                             orderable: false,
                             searchable: false
                         },
@@ -234,6 +385,15 @@
                     table.ajax.reload();
                 });
 
+                $('.status-filter').on('click', function() {
+                    currentStatusFilter = $(this).data('status');
+                    $('.status-filter').removeClass('active');
+                    $(this).addClass('active');
+                    table.ajax.reload();
+                });
+
+                updateStatusCounts();
+
                 @if (auth()->user()->can('delete stability'))
                     // Delete stability test
                     $(document).on('click', '.delete-stability-header', function() {
@@ -259,6 +419,7 @@
                                     },
                                     success: function(response) {
                                         table.ajax.reload();
+                                        updateStatusCounts();
                                         Swal.fire({
                                             icon: 'success',
                                             title: 'Terhapus!',
@@ -319,6 +480,9 @@
                                 }).join('') + '</ul>';
                         }
                         $result.removeClass().addClass(cls).html(html).show();
+                        if (res.success) {
+                            updateStatusCounts();
+                        }
                         if (typeof table !== 'undefined' && res.success) {
                             table.ajax.reload(null, false);
                         }

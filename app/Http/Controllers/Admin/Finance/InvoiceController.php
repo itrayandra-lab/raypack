@@ -11,6 +11,7 @@ use App\Models\BankAccount;
 use App\Models\MasterData\Attribute;
 use App\Fpdf\InvoicePrintFpdf;
 use App\Services\InvoiceService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\DB;
@@ -986,13 +987,40 @@ class InvoiceController extends Controller
             'is_ppn'        => 'nullable|boolean',
         ]);
 
-        $invoiceNo = $this->invoiceService->generateNumber(
+        $options = $this->invoiceService->generateNumberOptions(
             $request->type,
             $request->supplier_code ?: 'SUPP',
-            $request->boolean('is_ppn')
+            $request->boolean('is_ppn'),
+            5
         );
 
-        return response()->json(['invoice_no' => $invoiceNo]);
+        return response()->json([
+            'invoice_no' => $options[0] ?? null,
+            'options'    => $options,
+        ]);
+    }
+
+    public function usedInvoiceNumbers(Request $request)
+    {
+        abort_unless(auth()->user()->can('create invoices'), 403);
+
+        $request->validate([
+            'supplier_code' => 'required|string|max:50',
+            'type'          => 'required|in:PROFORMA,FINAL',
+            'is_ppn'        => 'nullable|boolean',
+        ]);
+
+        return response()->json([
+            'period'        => Carbon::now()->translatedFormat('F Y'),
+            'supplier_code' => $request->supplier_code,
+            'type'          => $request->type,
+            'is_ppn'        => $request->boolean('is_ppn'),
+            'invoices'      => $this->invoiceService->getUsedInvoicesForMonth(
+                $request->supplier_code,
+                $request->type,
+                $request->boolean('is_ppn')
+            ),
+        ]);
     }
 
     public function checkInvoiceNo(Request $request)
