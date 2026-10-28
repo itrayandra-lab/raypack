@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Admin\Report;
 
 use App\Http\Controllers\Controller;
+use App\Models\Brand;
 use App\Models\Company;
 use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\FeedbackRevision;
+use App\Models\SampleDelivery;
 use App\Models\SampleDeliveryItem;
+use App\Models\SampleRequest;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -54,10 +59,11 @@ class FeedbackReportController extends Controller
 
         // ── DataTable response ──────────────────────────────────────────────
         if ($request->ajax() && !$request->has('monthly')) {
-            $query = SampleDeliveryItem::with(['delivery.customer', 'delivery.sender', 'formula', 'unit', 'feedbackBy'])
+            $query = SampleDeliveryItem::with(['delivery.customer.salesPic', 'delivery.sender', 'formula.sampleRequest.brand', 'formula.sampleRequest.creator', 'unit', 'feedbackBy'])
                 ->select('t_sample_delivery_item.*')
                 ->join('t_sample_delivery', 't_sample_delivery.id', '=', 't_sample_delivery_item.delivery_id')
                 ->leftJoin('t_formula', 't_formula.id', '=', 't_sample_delivery_item.formula_id')
+                ->leftJoin('t_sample_request', 't_sample_request.id', '=', 't_formula.sample_request_id')
                 ->leftJoin('m_customer', 'm_customer.id', '=', 't_sample_delivery.customer_id')
                 ->leftJoin('m_employee', 'm_employee.id', '=', 't_sample_delivery.sender_id')
                 ->whereIn('t_sample_delivery.status_delivery', ['sent', 'received', 'revision', 'cancelled'])
@@ -122,6 +128,8 @@ class FeedbackReportController extends Controller
                 $query->where('t_sample_delivery.sj_no', 'like', '%' . $request->sj_no . '%');
             }
 
+            $this->applySegmentFilters($query, $request);
+
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('delivery_info', function ($row) {
@@ -154,6 +162,15 @@ class FeedbackReportController extends Controller
                 ->addColumn('feedback_by', function ($row) {
                     return $row->feedbackBy->name ?? '-';
                 })
+                ->addColumn('brand_name', function ($row) {
+                    return $row->formula->sampleRequest->brand->brand_name ?? '-';
+                })
+                ->addColumn('sales_pic', function ($row) {
+                    return $row->delivery->customer->salesPic->name ?? '-';
+                })
+                ->addColumn('request_creator', function ($row) {
+                    return $row->formula->sampleRequest->creator->name ?? '-';
+                })
                 ->rawColumns(['status_badge', 'delivery_info', 'formula_info', 'qty_info'])
                 ->make(true);
         }
@@ -185,6 +202,8 @@ class FeedbackReportController extends Controller
             )
             ->join('t_sample_delivery', 't_sample_delivery.id', '=', 't_sample_delivery_item.delivery_id')
             ->leftJoin('t_formula', 't_formula.id', '=', 't_sample_delivery_item.formula_id')
+            ->leftJoin('t_sample_request', 't_sample_request.id', '=', 't_formula.sample_request_id')
+            ->leftJoin('m_customer', 'm_customer.id', '=', 't_sample_delivery.customer_id')
             ->whereIn('t_sample_delivery.status_delivery', ['sent','received','revision','cancelled']);
 
         $this->applyCompanyAccess($query, Auth::user());
@@ -201,6 +220,8 @@ class FeedbackReportController extends Controller
         if ($request->filled('customer_id') && $request->customer_id !== 'all') {
             $query->where('t_sample_delivery.customer_id', $request->customer_id);
         }
+
+        $this->applySegmentFilters($query, $request);
 
         $rows = $query->groupBy('month_num', 'status_item')->get();
 
@@ -222,6 +243,8 @@ class FeedbackReportController extends Controller
             )
             ->join('t_sample_delivery', 't_sample_delivery.id', '=', 't_sample_delivery_item.delivery_id')
             ->leftJoin('t_formula', 't_formula.id', '=', 't_sample_delivery_item.formula_id')
+            ->leftJoin('t_sample_request', 't_sample_request.id', '=', 't_formula.sample_request_id')
+            ->leftJoin('m_customer', 'm_customer.id', '=', 't_sample_delivery.customer_id')
             ->whereIn('t_sample_delivery.status_delivery', ['sent','received','revision','cancelled'])
             ->whereNotNull('t_sample_delivery_item.feedback_date');
 
@@ -239,6 +262,8 @@ class FeedbackReportController extends Controller
             $avgQuery->where('t_sample_delivery.customer_id', $request->customer_id);
         }
 
+        $this->applySegmentFilters($avgQuery, $request);
+
         $avgRows = $avgQuery->groupBy('month_num')->orderBy('month_num')->get();
         $avgDays = array_fill(0, 12, null);
         foreach ($avgRows as $r) {
@@ -252,6 +277,8 @@ class FeedbackReportController extends Controller
             )
             ->join('t_sample_delivery', 't_sample_delivery.id', '=', 't_sample_delivery_item.delivery_id')
             ->leftJoin('t_formula', 't_formula.id', '=', 't_sample_delivery_item.formula_id')
+            ->leftJoin('t_sample_request', 't_sample_request.id', '=', 't_formula.sample_request_id')
+            ->leftJoin('m_customer', 'm_customer.id', '=', 't_sample_delivery.customer_id')
             ->whereIn('t_sample_delivery.status_delivery', ['sent','received','revision','cancelled']);
 
         $this->applyCompanyAccess($topQuery, Auth::user());
@@ -264,6 +291,8 @@ class FeedbackReportController extends Controller
         if ($request->filled('date_to')) {
             $topQuery->whereDate('t_sample_delivery.delivery_date', '<=', $request->date_to);
         }
+
+        $this->applySegmentFilters($topQuery, $request);
 
         $topRows = $topQuery->groupBy('customer_id')
             ->orderByDesc('total')
@@ -364,6 +393,25 @@ class FeedbackReportController extends Controller
         return $html;
     }
 
+    private function applySegmentFilters($query, Request $request)
+    {
+        if ($request->filled('brand_id') && $request->brand_id !== 'all') {
+            $query->where('t_sample_request.brand_id', $request->brand_id);
+        }
+        if ($request->filled('sales_pic_id') && $request->sales_pic_id !== 'all') {
+            $query->where('m_customer.sales_pic_id', $request->sales_pic_id);
+        }
+        if ($request->filled('sender_id') && $request->sender_id !== 'all') {
+            $query->where('t_sample_delivery.sender_id', $request->sender_id);
+        }
+        if ($request->filled('request_creator_id') && $request->request_creator_id !== 'all') {
+            $query->where('t_sample_request.created_by', $request->request_creator_id);
+        }
+        if ($request->filled('feedback_by') && $request->feedback_by !== 'all') {
+            $query->where('t_sample_delivery_item.feedback_by', $request->feedback_by);
+        }
+    }
+
     private function applyCompanyAccess($query, $user)
     {
         $activeCompanyId = session('active_company_id') ?? $user->getActiveCompanyId();
@@ -406,10 +454,11 @@ class FeedbackReportController extends Controller
 
         $user = Auth::user();
 
-        $query = SampleDeliveryItem::with(['delivery.customer', 'delivery.sender', 'formula', 'unit', 'feedbackBy'])
+        $query = SampleDeliveryItem::with(['delivery.customer', 'delivery.sender', 'formula.sampleRequest.brand', 'formula.sampleRequest.creator', 'unit', 'feedbackBy'])
             ->select('t_sample_delivery_item.*')
             ->join('t_sample_delivery', 't_sample_delivery.id', '=', 't_sample_delivery_item.delivery_id')
             ->leftJoin('t_formula', 't_formula.id', '=', 't_sample_delivery_item.formula_id')
+            ->leftJoin('t_sample_request', 't_sample_request.id', '=', 't_formula.sample_request_id')
             ->leftJoin('m_customer', 'm_customer.id', '=', 't_sample_delivery.customer_id')
             ->leftJoin('m_employee', 'm_employee.id', '=', 't_sample_delivery.sender_id')
             ->whereIn('t_sample_delivery.status_delivery', ['sent', 'received', 'revision', 'cancelled'])
@@ -464,6 +513,8 @@ class FeedbackReportController extends Controller
             $query->where('t_sample_delivery.sj_no', 'like', '%' . $request->sj_no . '%');
         }
 
+        $this->applySegmentFilters($query, $request);
+
         $items = $query->get();
 
         if ($items->isEmpty()) {
@@ -486,5 +537,53 @@ class FeedbackReportController extends Controller
         return response()->json(['results' => $customers->map(fn($c) => [
             'id' => $c->id, 'text' => $c->nama_customer,
         ])]);
+    }
+
+    public function searchFilterOptions(Request $request)
+    {
+        $type = $request->get('type');
+        $q = trim((string) $request->get('q', ''));
+        $page = max(1, (int) $request->get('page', 1));
+        $perPage = 20;
+
+        $query = match ($type) {
+            'brand' => Brand::query()
+                ->whereIn('id', SampleRequest::whereNotNull('brand_id')->select('brand_id')->distinct())
+                ->select('id', 'brand_name'),
+            'sales_pic' => User::query()
+                ->whereIn('id', Customer::whereNotNull('sales_pic_id')->select('sales_pic_id')->distinct())
+                ->select('id', 'name'),
+            'sender' => Employee::query()
+                ->whereIn('id', SampleDelivery::select('sender_id')->distinct())
+                ->select('id', 'name'),
+            'creator' => User::query()
+                ->whereIn('id', SampleRequest::select('created_by')->distinct())
+                ->select('id', 'name'),
+            'feedback_by' => User::query()
+                ->whereIn('id', SampleDeliveryItem::whereNotNull('feedback_by')->select('feedback_by')->distinct())
+                ->select('id', 'name'),
+            default => null,
+        };
+
+        if (!$query) {
+            return response()->json(['results' => [], 'pagination' => ['more' => false]]);
+        }
+
+        $column = $type === 'brand' ? 'brand_name' : 'name';
+        if ($q !== '') {
+            $query->where($column, 'like', '%' . $q . '%');
+        }
+
+        $rows = $query->orderBy($column)->forPage($page, $perPage + 1)->get();
+        $hasMore = $rows->count() > $perPage;
+        $rows = $rows->take($perPage);
+
+        return response()->json([
+            'results' => $rows->map(fn($row) => [
+                'id' => $row->id,
+                'text' => $type === 'brand' ? $row->brand_name : $row->name,
+            ])->values(),
+            'pagination' => ['more' => $hasMore],
+        ]);
     }
 }

@@ -1060,6 +1060,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::prefix('report')->name('report.')->group(function () {
         Route::get('sample-request', [SampleRequestReportController::class, 'index'])->name('sample-request.index');
         Route::get('sample-request/export-excel', [SampleRequestReportController::class, 'exportExcel'])->name('sample-request.export-excel');
+        Route::get('sample-request/search-filter-options', [SampleRequestReportController::class, 'searchFilterOptions'])->name('sample-request.search-filter-options');
         Route::get('formulasi', [\App\Http\Controllers\Admin\Report\FormulaReportController::class, 'index'])->name('formulasi.index');
         Route::get('formulasi/export-excel', [\App\Http\Controllers\Admin\Report\FormulaReportController::class, 'exportExcel'])->name('formulasi.export-excel');
         Route::get('formulasi/search-customers', [\App\Http\Controllers\Admin\Report\FormulaReportController::class, 'searchCustomers'])->name('formulasi.search-customers');
@@ -1067,6 +1068,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('feedback-sample', [\App\Http\Controllers\Admin\Report\FeedbackReportController::class, 'index'])->name('feedback-sample.index');
         Route::get('feedback-sample/export-excel', [\App\Http\Controllers\Admin\Report\FeedbackReportController::class, 'exportExcel'])->name('feedback-sample.export-excel');
         Route::get('feedback-sample/search-customers', [\App\Http\Controllers\Admin\Report\FeedbackReportController::class, 'searchCustomers'])->name('feedback-sample.search-customers');
+        Route::get('feedback-sample/search-filter-options', [\App\Http\Controllers\Admin\Report\FeedbackReportController::class, 'searchFilterOptions'])->name('feedback-sample.search-filter-options');
         Route::get('purchase-order', [\App\Http\Controllers\Admin\Report\PurchaseOrderReportController::class, 'index'])->name('purchase-order.index');
         Route::get('purchase-order/export-excel', [\App\Http\Controllers\Admin\Report\PurchaseOrderReportController::class, 'exportExcel'])->name('purchase-order.export-excel');
         Route::get('purchase-order/search-customers', [\App\Http\Controllers\Admin\Report\PurchaseOrderReportController::class, 'searchCustomers'])->name('purchase-order.search-customers');

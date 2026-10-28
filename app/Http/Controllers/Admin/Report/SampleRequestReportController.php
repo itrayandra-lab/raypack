@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Admin\Report;
 
 use App\Exports\SampleRequestReportExport;
 use App\Http\Controllers\Controller;
+use App\Models\Brand;
 use App\Models\Company;
+use App\Models\Customer;
+use App\Models\ProductCategory;
 use App\Models\SampleRequest;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +28,7 @@ class SampleRequestReportController extends Controller
         }
 
         if ($request->ajax() && !$request->has('chart') && !$request->has('monthly')) {
-            $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
+            $query = SampleRequest::with(['customer.salesPic', 'brand', 'category', 'creator'])
                 ->select('t_sample_request.*')
                 ->orderBy('created_at', 'desc');
 
@@ -39,6 +43,7 @@ class SampleRequestReportController extends Controller
                     return $r->no_request . $badge;
                 })
                 ->addColumn('customer_name', fn($r) => $r->customer?->full_name ?? '-')
+                ->addColumn('sales_pic',     fn($r) => $r->customer?->salesPic?->name ?? '-')
                 ->addColumn('brand_name',    fn($r) => $r->brand?->brand_name ?? '-')
                 ->addColumn('category_name', fn($r) => $r->category?->category_name ?? '-')
                 ->addColumn('creator_name',  fn($r) => $r->creator?->name ?? '-')
@@ -83,12 +88,8 @@ class SampleRequestReportController extends Controller
 
         $companies = $userCompanies;
 
-        $creators = \App\Models\User::whereIn('id', SampleRequest::select('created_by')->distinct()->pluck('created_by'))
-            ->orderBy('name')
-            ->get();
-
         $page = 'Report Sample Request';
-        return view('pages.admin.report.sample_request.index', compact('page', 'companies', 'activeCompanyId', 'hasMultipleCompanies', 'isExcludedRole', 'creators'));
+        return view('pages.admin.report.sample_request.index', compact('page', 'companies', 'activeCompanyId', 'hasMultipleCompanies', 'isExcludedRole'));
     }
 
     private function monthlyData(Request $request)
@@ -188,6 +189,20 @@ class SampleRequestReportController extends Controller
         if ($request->filled('creator_id') && $request->creator_id !== 'all') {
             $query->where('created_by', $request->creator_id);
         }
+        if ($request->filled('customer_id') && $request->customer_id !== 'all') {
+            $query->where('customer_id', $request->customer_id);
+        }
+        if ($request->filled('brand_id') && $request->brand_id !== 'all') {
+            $query->where('brand_id', $request->brand_id);
+        }
+        if ($request->filled('category_id') && $request->category_id !== 'all') {
+            $query->where('category_id', $request->category_id);
+        }
+        if ($request->filled('sales_pic_id') && $request->sales_pic_id !== 'all') {
+            $query->whereHas('customer', function ($q) use ($request) {
+                $q->where('sales_pic_id', $request->sales_pic_id);
+            });
+        }
         if ($request->filled('start_date')) {
             $query->whereDate('created_at', '>=', $request->start_date);
         }
@@ -227,6 +242,68 @@ class SampleRequestReportController extends Controller
 
         $export = new SampleRequestReportExport();
         return $export->download($requests, $dateFrom, $dateTo);
+    }
+
+    public function searchFilterOptions(Request $request)
+    {
+        $type = $request->get('type');
+        $q = trim((string) $request->get('q', ''));
+        $page = max(1, (int) $request->get('page', 1));
+        $perPage = 20;
+
+        $query = match ($type) {
+            'customer' => Customer::query()
+                ->whereIn('id', SampleRequest::select('customer_id')->distinct())
+                ->select('id', 'nama_customer', 'greeting'),
+            'brand' => Brand::query()
+                ->whereIn('id', SampleRequest::whereNotNull('brand_id')->select('brand_id')->distinct())
+                ->select('id', 'brand_name'),
+            'category' => ProductCategory::query()
+                ->whereIn('id', SampleRequest::whereNotNull('category_id')->select('category_id')->distinct())
+                ->select('id', 'category_name'),
+            'sales_pic' => User::query()
+                ->whereIn('id', Customer::whereIn('id', SampleRequest::select('customer_id')->distinct())
+                    ->whereNotNull('sales_pic_id')
+                    ->select('sales_pic_id')
+                    ->distinct())
+                ->select('id', 'name'),
+            'creator' => User::query()
+                ->whereIn('id', SampleRequest::select('created_by')->distinct())
+                ->select('id', 'name'),
+            default => null,
+        };
+
+        if (!$query) {
+            return response()->json(['results' => [], 'pagination' => ['more' => false]]);
+        }
+
+        $column = match ($type) {
+            'customer' => 'nama_customer',
+            'brand' => 'brand_name',
+            'category' => 'category_name',
+            default => 'name',
+        };
+
+        if ($q !== '') {
+            $query->where($column, 'like', '%' . $q . '%');
+        }
+
+        $rows = $query->orderBy($column)->forPage($page, $perPage + 1)->get();
+        $hasMore = $rows->count() > $perPage;
+        $rows = $rows->take($perPage);
+
+        return response()->json([
+            'results' => $rows->map(fn($row) => [
+                'id' => $row->id,
+                'text' => match ($type) {
+                    'customer' => $row->full_name,
+                    'brand' => $row->brand_name,
+                    'category' => $row->category_name,
+                    default => $row->name,
+                },
+            ])->values(),
+            'pagination' => ['more' => $hasMore],
+        ]);
     }
 
 }
