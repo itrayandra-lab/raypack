@@ -91,7 +91,7 @@ class BpomController extends Controller
                 ->make(true);
         }
         
-        $page = 'BPOM';
+        $page = 'Registrasi BPOM';
         return view('pages.admin.marketing.bpom.index', compact('page'));
     }
 
@@ -101,7 +101,7 @@ class BpomController extends Controller
             abort(403);
         }
 
-        $page = 'Buat BPOM';
+        $page = 'Pengajuan BPOM';
         $user = Auth::user();
         $activeCompanyId = session('active_company_id');
         if (!$activeCompanyId || $activeCompanyId === 'all') {

@@ -14,6 +14,7 @@ class PurchaseOrderItem extends Model
     protected $fillable = [
         'purchase_orders_id', 
         'product_id',
+        'brand_id',
         'item_type',
         'item_id',
         'netto',
@@ -44,6 +45,7 @@ class PurchaseOrderItem extends Model
         'price_per_qty' => 'decimal:2',
         'currency_rate' => 'decimal:2',
         'item_id' => 'integer',
+        'brand_id' => 'integer',
     ];
 
     /**
@@ -60,6 +62,14 @@ class PurchaseOrderItem extends Model
     public function product()
     {
         return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    /**
+     * Relasi ke Master Brand.
+     */
+    public function brand()
+    {
+        return $this->belongsTo(Brand::class, 'brand_id');
     }
 
     /**

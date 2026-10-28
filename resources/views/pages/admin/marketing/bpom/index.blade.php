@@ -27,7 +27,7 @@
                 <div class="panel-action">
                     @can('create bpom')
                     <a href="{{ route('marketing.bpom.create') }}" class="btn btn-success btn-sm">
-                        <i class="fa fa-plus"></i> <span>Buat BPOM</span>
+                        <i class="fa fa-plus"></i> <span>Pengajuan BPOM</span>
                     </a>
                     @endcan
                 </div>

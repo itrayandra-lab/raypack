@@ -101,14 +101,15 @@
                     <table class="table table-bordered" id="items-table" style="table-layout:fixed;word-wrap:break-word;">
                         <thead>
                             <tr>
-                                <th width="15%" class="col-deskripsi">Deskripsi</th>
+                                <th width="12%" class="col-deskripsi">Deskripsi</th>
+                                <th width="12%">Brand</th>
                                 <th width="18%"><span class="product-header-label">Product</span> <span class="text-danger product-required">*</span></th>
-                                <th width="8%" class="col-netto">Netto</th>
-                                <th width="8%" class="col-satuan">Satuan</th>
-                                <th width="17%" class="col-formulasi">Formulasi</th>
-                                <th width="7%">Qty</th>
-                                <th width="10%">Price</th>
-                                <th width="10%">Total</th>
+                                <th width="7%" class="col-netto">Netto</th>
+                                <th width="7%" class="col-satuan">Satuan</th>
+                                <th width="14%" class="col-formulasi">Formulasi</th>
+                                <th width="6%">Qty</th>
+                                <th width="8%">Price</th>
+                                <th width="9%">Total</th>
                                 <th width="7%"><button type="button" class="btn btn-success btn-sm add-row"><i class="fa fa-plus"></i></button></th>
                             </tr>
                         </thead>
@@ -120,6 +121,7 @@
                             @php
                                 $initText = '';
                                 $initId = '';
+                                $itemBrandId = $item->brand_id ?? $item->product?->brand_id;
                                 if ($item->item_type === 'INGREDIENT') {
                                     $initText = $item->ingredient?->ingredient_name ?? '-';
                                     $initId = $item->item_id;
@@ -137,6 +139,14 @@
                                     <input type="hidden" name="items[{{ $index }}][item_type]" class="item-type-h" value="{{ $item->item_type }}">
                                     <input type="hidden" name="items[{{ $index }}][item_id]" class="item-id-h" value="{{ $item->item_type ? $item->item_id : '' }}">
                                     <input type="text" name="items[{{ $index }}][description]" class="form-control description-input" placeholder="Type description..." value="{{ $item->description }}">
+                                </td>
+                                <td>
+                                    <select name="items[{{ $index }}][brand_id]" class="form-control brand-select">
+                                        <option value="">Pilih Brand</option>
+                                        @foreach($brands as $brand)
+                                            <option value="{{ $brand->id }}" {{ (string)$itemBrandId === (string)$brand->id ? 'selected' : '' }}>{{ $brand->brand_name }}</option>
+                                        @endforeach
+                                    </select>
                                 </td>
                                 <td>
                                     <select name="items[{{ $index }}][product_id]" class="form-control select2 product-select"
@@ -257,6 +267,14 @@ $(document).ready(function() {
 
     $('.select2:not(.product-select):not(.formulasi-select)').select2();
 
+    function initBrandSelect(selector) {
+        $(selector).select2({
+            placeholder: 'Pilih Brand',
+            allowClear: true,
+            width: '100%'
+        });
+    }
+
     function getCategoryLabel(cat) {
         if (cat === 'BB') return 'Cari Bahan Baku...';
         if (['KMS', 'PACK'].includes(cat)) return 'Cari Kemasan...';
@@ -314,6 +332,7 @@ $(document).ready(function() {
     }
 
     initProductSelect('.product-select');
+    initBrandSelect('.brand-select');
 
     function initFormulaSelect(selector) {
         $(selector).select2({
@@ -362,6 +381,14 @@ $(document).ready(function() {
                     <input type="text" name="items[${rowIdx}][description]" class="form-control description-input" placeholder="Type description...">
                 </td>
                 <td>
+                    <select name="items[${rowIdx}][brand_id]" class="form-control brand-select">
+                        <option value="">Pilih Brand</option>
+                        @foreach($brands as $brand)
+                            <option value="{{ $brand->id }}">{{ $brand->brand_name }}</option>
+                        @endforeach
+                    </select>
+                </td>
+                <td>
                     <select name="items[${rowIdx}][product_id]" class="form-control product-select">
                         <option value="">Select Product</option>
                     </select>
@@ -396,6 +423,12 @@ $(document).ready(function() {
         let newRow = $('.item-row:last');
         let productSelect = newRow.find('.product-select');
         initProductSelect(productSelect);
+        initBrandSelect(newRow.find('.brand-select'));
+
+        let headerBrandId = $('select[name="brand_id"]').val();
+        if (headerBrandId) {
+            newRow.find('.brand-select').val(headerBrandId).trigger('change');
+        }
 
         newRow.find('.satuan-select').select2({
             placeholder: 'Select',
@@ -413,9 +446,7 @@ $(document).ready(function() {
 
         toggleExtraColumns();
         let catCode = $('select[name="po_category"]').val();
-        if (catCode === 'FG') {
-            newRow.find('.description-input').prop('readonly', true).css('background', '#eee');
-        } else if (catCode) {
+        if (catCode && catCode !== 'FG') {
             newRow.find('.description-input').val(catCode);
         }
         rowIdx++;
@@ -550,6 +581,10 @@ $(document).ready(function() {
     function applyProductData($select, data) {
         var row = $select.closest('tr');
         var nettoSelect = row.find('.netto-select');
+
+        if (data.brand_id) {
+            row.find('.brand-select').val(data.brand_id).trigger('change');
+        }
 
         if (data.item_type === 'INGREDIENT' || data.item_type === 'PACKAGING') {
             row.find('.item-type-h').val(data.item_type);
@@ -711,17 +746,13 @@ $(document).ready(function() {
             'Product'
         );
 
-        if (categoryCode === 'FG') {
-            $('.description-input').prop('readonly', true).css('background', '#eee');
-        } else {
-            $('.description-input').prop('readonly', false).css('background', '');
-            if (categoryCode) {
-                $('.description-input').each(function() {
-                    if (!$(this).val()) {
-                        $(this).val(categoryCode);
-                    }
-                });
-            }
+        $('.description-input').prop('readonly', false).css('background', '');
+        if (categoryCode && categoryCode !== 'FG') {
+            $('.description-input').each(function() {
+                if (!$(this).val()) {
+                    $(this).val(categoryCode);
+                }
+            });
         }
 
         if (['ADMIN', 'HKI', 'CLS', 'KI', 'BB', 'KMS', 'ONG', 'PACK'].includes(categoryCode)) {
@@ -822,7 +853,17 @@ $(document).ready(function() {
 
     $('input[name="po_date"]').on('change input', composePoNumber);
     $('select[name="customer_id"]').on('change', function() { filterBrands(); });
-    $('select[name="brand_id"]').on('change', function() { composePoNumber(); filterCustomersByBrand(); });
+    $('select[name="brand_id"]').on('change', function() {
+        composePoNumber();
+        filterCustomersByBrand();
+
+        let headerBrandId = $(this).val();
+        $('#items-table .brand-select').each(function() {
+            if (!$(this).val()) {
+                $(this).val(headerBrandId).trigger('change');
+            }
+        });
+    });
     $('select[name="po_category"]').on('change', function() {
         composePoNumber();
         filterSuppliers();
