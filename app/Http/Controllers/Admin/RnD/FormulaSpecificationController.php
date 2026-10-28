@@ -278,7 +278,8 @@ class FormulaSpecificationController extends Controller
                 'density_result' => 'nullable|string|max:255',
                 'status' => 'required|string',
                 'note' => 'nullable|string',
-                'operator_id' => 'nullable|exists:m_employee,id'
+                'operator_id' => 'nullable|exists:m_employee,id',
+                'expired' => 'nullable|integer|min:0'
             ]);
 
             DB::beginTransaction();
@@ -401,7 +402,8 @@ class FormulaSpecificationController extends Controller
                 'density_result' => 'nullable|string|max:255',
                 'status' => 'required|string',
                 'note' => 'nullable|string',
-                'operator_id' => 'nullable|exists:m_employee,id'
+                'operator_id' => 'nullable|exists:m_employee,id',
+                'expired' => 'nullable|integer|min:0'
             ]);
 
             DB::beginTransaction();

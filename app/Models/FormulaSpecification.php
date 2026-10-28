@@ -36,7 +36,8 @@ class FormulaSpecification extends Model
         'density_standard',
         'density_result',
         'status',
-        'note'
+        'note',
+        'expired'
     ];
 
     protected $casts = [

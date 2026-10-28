@@ -96,6 +96,7 @@
                                         <tr>
                                             <th style="width:30px;">#</th>
                                             <th>No Batch</th>
+                                            <th>Expired Date</th>
                                             <th>Qty (kg)</th>
                                             <th>Qty (<span class="batch-uom"></span>)</th>
                                             <th>Mesin</th>
@@ -792,6 +793,7 @@ $(document).ready(function () {
             $('#calc-loading').show();
             var postData = {
                 product_id: productId,
+                formula_id: $('#formula_id').val(),
                 total_qty: qtyProd,
                 netto: avgNetto,
                 machine_id: machineId,
@@ -812,7 +814,7 @@ $(document).ready(function () {
                     $('#calc-loading').hide();
                     $('#total_lot_display').val(fmt(res.total_lot));
                     $('#total_lot_hidden').val(res.total_lot);
-                    renderBatches(res.items, machineId);
+                    renderBatches(res.items, machineId, res.expired_years);
                 },
                 error: function () {
                     $('#calc-loading').hide();
@@ -830,9 +832,27 @@ $(document).ready(function () {
     }
 
     var IS_SAMPLE = @json(isset($isSample) && $isSample);
+    var formulaExpiredYears = null;
 
-    function renderBatches(items, defaultMachineId) {
+    function formatBatchExpiry(batchNo) {
+        var match = String(batchNo || '').trim().match(/^(\d{2})(\d{2})\s+(\d{3})$/);
+        var years = parseInt(formulaExpiredYears, 10);
+        if (!match || !Number.isInteger(years)) return '';
+
+        var month = parseInt(match[1], 10);
+        if (month < 1 || month > 12 || years < 0) return '';
+
+        var expiryYear = (parseInt(match[2], 10) + years) % 100;
+        return match[1] + ('0' + expiryYear).slice(-2);
+    }
+
+    function updateBatchExpiry($row) {
+        $row.find('.batch-expired-display').val(formatBatchExpiry($row.find('.batch-no').val()));
+    }
+
+    function renderBatches(items, defaultMachineId, expiredYears) {
         if (!items || items.length === 0) { $('#calc-loading').hide(); $('#batch-section').hide(); return; }
+        formulaExpiredYears = expiredYears;
         $('#batch-section').show();
         var tbody = $('#batch-body');
         tbody.empty();
@@ -852,7 +872,8 @@ $(document).ready(function () {
             var batchNo = IS_SAMPLE ? '' : item.batch_no;
             var row = '<tr>' +
                 '<td class="text-center">' + item.index + '</td>' +
-                '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm" value="' + batchNo + '"></td>' +
+                '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm batch-no" value="' + batchNo + '"></td>' +
+                '<td><input type="text" class="form-control input-sm batch-expired-display" value="' + formatBatchExpiry(batchNo) + '" readonly></td>' +
                 '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0" style="width:90px"></td>' +
                 '<td><input type="text" class="form-control input-sm batch-unit" value="' + fmt(qtyUnit) + '" readonly style="width:80px"></td>' +
                 '<td>' + machineSelect + '</td>' +
@@ -864,6 +885,10 @@ $(document).ready(function () {
 
         $('#batch-body .machine-select').select2({ placeholder: '-- Pilih Mesin --', allowClear: true, width: '100%' });
     }
+
+    $('#batch-body').on('input', '.batch-no', function () {
+        updateBatchExpiry($(this).closest('tr'));
+    });
 
     $('#batch-body').on('input', '.batch-kg', function () {
         var kg = parseFloat($(this).val()) || 0;

@@ -99,6 +99,15 @@
                                 <input type="date" class="form-control" id="dev_rnd_date" name="dev_rnd_date" value="{{ old('dev_rnd_date', $specification->dev_rnd_date ? $specification->dev_rnd_date->format('Y-m-d') : '') }}" required>
                             </div>
                         </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="expired">Expired <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control" id="expired" name="expired" value="{{ old('expired', $specification->expired ?? 2) }}" min="0" required>
+                                    <span class="input-group-addon">Tahun</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="panel panel-default">
