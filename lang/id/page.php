@@ -99,7 +99,7 @@ return [
     'brand_th_customer' => 'Nama Klien',
     'brand_th_brand_name' => 'Nama Brand',
     'brand_th_brand_code' => 'Kode Brand',
-    'brand_th_haki' => 'No. HAKI',
+    'brand_th_haki' => 'No HKI',
     
     // Brand Form
     'brand_title_add' => 'Tambah Brand Baru',

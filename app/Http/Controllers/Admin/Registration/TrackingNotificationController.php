@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Registration;
 
+use App\Helpers\FileHelper;
 use App\Http\Controllers\Controller;
 use App\Models\BpomProduct;
 use App\Models\Company;
@@ -337,6 +338,7 @@ class TrackingNotificationController extends Controller
         'purchaseOrder.creator',
         'formula',
         'formula.specification',
+        'brand',
         'product.brand',
         'product.formulation',
         'statusNotifAttribute'
@@ -423,6 +425,9 @@ class TrackingNotificationController extends Controller
 
         $companies = Company::orderBy('nama')->get();
 
+        // Brand untuk form HKI: prioritas brand pada item, fallback brand PO.
+        $hkiBrand = $item->brand ?: $item->purchaseOrder?->brand;
+
         // Kelengkapan data sumber proses registrasi (BPOM / HKI).
         $completeness = app(RegistrationCompletenessService::class)->check($item);
         $completeness['source_url'] = null;
@@ -443,7 +448,7 @@ class TrackingNotificationController extends Controller
         }
 
         $page = 'Detail Item - ' . ($item->formula && $item->formula->formula_no ? $item->formula->formula_no : ($item->description ?? 'Item #' . $id));
-        return view('pages.admin.registration.tracking_notification.show', compact('page', 'item', 'bpomData', 'manufacture', 'companies', 'completeness'));
+        return view('pages.admin.registration.tracking_notification.show', compact('page', 'item', 'bpomData', 'manufacture', 'companies', 'completeness', 'hkiBrand'));
     }
 
     public function updateDetail(Request $request, $id)
@@ -467,6 +472,10 @@ class TrackingNotificationController extends Controller
             'no_kemenkes_start_date'        => 'nullable|date_format:Y-m-d',
             'no_kemenkes_end_date'          => 'nullable|date_format:Y-m-d',
             'no_kemenkes_attachment'        => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'hki_number'                    => 'nullable|string|max:255',
+            'hki_start_date'                => 'nullable|date_format:Y-m-d',
+            'hki_expired_date'              => 'nullable|date_format:Y-m-d|after_or_equal:hki_start_date',
+            'hki_attachment'                => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
         ]);
 
         $item = PurchaseOrderItem::findOrFail($id);
@@ -484,6 +493,46 @@ class TrackingNotificationController extends Controller
 
         $messages = [];
         $messages[] = 'Status notifikasi berhasil diupdate';
+
+        if ($item->purchaseOrder?->category?->code === 'HKI') {
+            $brand = $item->brand ?: $item->purchaseOrder?->brand;
+
+            if ($brand) {
+                $brandData = [
+                    'haki_number'      => $request->hki_number ?: null,
+                    'hki_start_date'   => $request->hki_start_date ?: null,
+                    'hki_expired_date' => $request->hki_expired_date ?: null,
+                ];
+
+                $oldAttachment = $brand->hki_attachment;
+                $newAttachment = null;
+
+                if ($request->hasFile('hki_attachment')) {
+                    $newAttachment = FileHelper::saveFile(
+                        $request->file('hki_attachment'),
+                        'brands/hki',
+                        'hki_attachment'
+                    );
+                    $brandData['hki_attachment'] = $newAttachment;
+                }
+
+                try {
+                    $brand->update($brandData);
+                } catch (\Throwable $e) {
+                    if ($newAttachment) {
+                        FileHelper::deleteFile($newAttachment);
+                    }
+
+                    throw $e;
+                }
+
+                if ($newAttachment && $oldAttachment) {
+                    FileHelper::deleteFile($oldAttachment);
+                }
+
+                $messages[] = 'Data HKI brand berhasil diupdate';
+            }
+        }
 
         $company = $request->manufacture_id ? Company::find($request->manufacture_id) : null;
         

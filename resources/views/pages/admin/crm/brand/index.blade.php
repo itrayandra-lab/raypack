@@ -429,11 +429,11 @@ $(document).ready(function() {
         const brand_name = $(this).data('brand_name');
         const brand_code = $(this).data('brand_code');
         const haki_number = $(this).data('haki_number');
-
         $('#edit_customer_id').val(customer_id);
         $('#edit_brand_name').val(brand_name ? brand_name.toUpperCase() : '');
         $('#edit_brand_code').val(brand_code);
         $('#edit_haki_number').val(haki_number);
+
         $('#edit-brand-form').attr('action', "{{ route('brands.index') }}/" + id);
         $('#editBrandModal').modal('show');
     });

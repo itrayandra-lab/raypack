@@ -59,7 +59,7 @@ class RegistrationCompletenessService
             ),
             $this->row(
                 'hki_record',
-                'Pengajuan HKI (matching Brand)',
+                'Pengajuan HKI',
                 (bool) $hki,
                 $hki
                     ? 'Brand ' . $brandName . ' — diajukan ' . ($hki->created_at?->translatedFormat('d M Y') ?? '-')
@@ -69,19 +69,22 @@ class RegistrationCompletenessService
                 'hki_logo',
                 'Logo merek',
                 (bool) ($hki?->logo_file),
-                $hki?->logo_file ? basename($hki->logo_file) : 'Belum diunggah'
+                $hki?->logo_file ? basename($hki->logo_file) : 'Belum diunggah',
+                $hki?->logo_file
             ),
             $this->row(
                 'hki_ktp',
                 'KTP pemilik merek',
                 (bool) ($hki?->ktp_file),
-                $hki?->ktp_file ? basename($hki->ktp_file) : 'Belum diunggah'
+                $hki?->ktp_file ? basename($hki->ktp_file) : 'Belum diunggah',
+                $hki?->ktp_file
             ),
             $this->row(
                 'hki_signature',
                 'TTD elektronik pemilik merek',
                 (bool) ($hki?->signature_file),
-                $hki?->signature_file ? basename($hki->signature_file) : 'Belum diunggah'
+                $hki?->signature_file ? basename($hki->signature_file) : 'Belum diunggah',
+                $hki?->signature_file
             ),
             $this->row(
                 'hki_classes',
@@ -189,13 +192,14 @@ class RegistrationCompletenessService
         return $this->result('BPOM', 'Registrasi BPOM', $bpomProduct?->bpom_id, $checks);
     }
 
-    private function row(string $key, string $label, bool $ok, ?string $value = null): array
+    private function row(string $key, string $label, bool $ok, ?string $value = null, ?string $file = null): array
     {
         return [
             'key' => $key,
             'label' => $label,
             'ok' => $ok,
             'value' => $value ?: '-',
+            'file' => $file,
         ];
     }
 
