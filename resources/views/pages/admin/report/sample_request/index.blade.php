@@ -12,7 +12,7 @@
 
                 {{-- Filter --}}
                 <div class="panel panel-default" style="margin-bottom:15px;">
-                    <div class="panel-body" style="padding:12px 15px;">
+                    <div class="panel-body report-filter-section" style="padding:12px 15px;">
                         <div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #eee;">
                             <h4 class="panel-title" style="font-size:13px; font-weight:600;">
                                 <i class="fa fa-filter"></i> Filter Laporan
@@ -239,6 +239,44 @@
     opacity: 1;
     margin-left: 5px;
 }
+/* ── Uniform filter controls ─────────────────────────────────────────────── */
+.report-filter-section .form-control.input-sm {
+    height: 30px;
+    padding: 5px 10px;
+    font-size: 12px;
+    border: 1px solid #d2d6de;
+    border-radius: 3px;
+    box-shadow: none;
+}
+.report-filter-section .select2-container {
+    display: inline-block;
+    width: 100% !important;
+    font-size: 12px;
+}
+.report-filter-section .select2-container--default .select2-selection--single {
+    height: 30px;
+    background-color: #fff;
+    border: 1px solid #d2d6de;
+    border-radius: 3px;
+    box-shadow: none;
+}
+.report-filter-section .select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 28px;
+    padding-left: 10px;
+    padding-right: 24px;
+    color: #555;
+}
+.report-filter-section .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 28px;
+    right: 4px;
+}
+.report-filter-section .select2-container--default .select2-selection--single .select2-selection__placeholder {
+    color: #999;
+}
+.report-filter-section .select2-container--default.select2-container--focus .select2-selection--single,
+.report-filter-section .select2-container--default.select2-container--open .select2-selection--single {
+    border-color: #3c8dbc;
+}
 </style>
 @endpush
 
@@ -316,6 +354,11 @@ $(document).ready(function() {
     initFilterSelect('#filter-sales-pic', 'sales_pic', 'Semua Sales PIC');
     initFilterSelect('#filter-creator', 'creator', 'Semua Pembuat');
 
+    $('#filter-company, #filter-type, #filter-status').select2({
+        width: '100%',
+        minimumResultsForSearch: Infinity
+    });
+
     const year = new Date().getFullYear();
     $('#filter-start').val(year + '-01-01');
     $('#filter-end').val(year + '-06-30');
@@ -353,6 +396,7 @@ $(document).ready(function() {
         ],
         order: [[9, 'desc']],
         pageLength: 25,
+        searching: false,
         language: { processing: "Memuat...", zeroRecords: "Tidak ada data", emptyTable: "Tidak ada data" }
     });
 
@@ -668,7 +712,7 @@ $(document).ready(function() {
 
     $('#btn-reset').on('click', function() {
         const y = new Date().getFullYear();
-        $('#filter-status').val('all');
+        $('#filter-status').val('all').trigger('change');
         $('#filter-creator').val('all').trigger('change');
         $('#filter-customer').val('all').trigger('change');
         $('#filter-brand').val('all').trigger('change');

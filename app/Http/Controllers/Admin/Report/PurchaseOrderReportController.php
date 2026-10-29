@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin\Report;
 
 use App\Http\Controllers\Controller;
+use App\Models\Brand;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\PurchaseOrder;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -87,8 +89,9 @@ class PurchaseOrderReportController extends Controller
             }
 
             // Filter: customer
-            if ($request->has('customer_id') && $request->customer_id !== 'all' && $request->customer_id !== 'null' && $request->customer_id !== '') {
-                $query->where('t_purchase_orders.customer_id', $request->customer_id);
+            $customerIds = $this->parseIds($request->get('customer_id'));
+            if (!empty($customerIds)) {
+                $query->whereIn('t_purchase_orders.customer_id', $customerIds);
             }
 
             // Filter: category
@@ -99,6 +102,22 @@ class PurchaseOrderReportController extends Controller
             // Filter: PO number
             if ($request->filled('po_number')) {
                 $query->where('t_purchase_orders.po_number', 'like', '%' . $request->po_number . '%');
+            }
+
+            // Filter: brand
+            $brandIds = $this->parseIds($request->get('brand_id'));
+            if (!empty($brandIds)) {
+                $query->whereIn('t_purchase_orders.brand_id', $brandIds);
+            }
+
+            // Filter: sales PIC (via customer)
+            if ($request->filled('sales_pic_id') && $request->sales_pic_id !== 'all') {
+                $query->whereIn('t_purchase_orders.customer_id', Customer::where('sales_pic_id', $request->sales_pic_id)->select('id'));
+            }
+
+            // Filter: dibuat oleh
+            if ($request->filled('creator_id') && $request->creator_id !== 'all') {
+                $query->where('t_purchase_orders.created_by', $request->creator_id);
             }
 
             return DataTables::of($query)
@@ -319,14 +338,25 @@ class PurchaseOrderReportController extends Controller
         if ($request->filled('date_to')) {
             $query->whereDate('t_purchase_orders.po_date', '<=', $request->date_to);
         }
-        if ($request->has('customer_id') && $request->customer_id !== 'all' && $request->customer_id !== 'null' && $request->customer_id !== '') {
-            $query->where('t_purchase_orders.customer_id', $request->customer_id);
+        $customerIds = $this->parseIds($request->get('customer_id'));
+        if (!empty($customerIds)) {
+            $query->whereIn('t_purchase_orders.customer_id', $customerIds);
         }
         if ($request->has('category_id') && $request->category_id !== 'all' && $request->category_id !== 'null' && $request->category_id !== '') {
             $query->where('t_purchase_orders.po_category', $request->category_id);
         }
         if ($request->filled('po_number')) {
             $query->where('t_purchase_orders.po_number', 'like', '%' . $request->po_number . '%');
+        }
+        $brandIds = $this->parseIds($request->get('brand_id'));
+        if (!empty($brandIds)) {
+            $query->whereIn('t_purchase_orders.brand_id', $brandIds);
+        }
+        if ($request->filled('sales_pic_id') && $request->sales_pic_id !== 'all') {
+            $query->whereIn('t_purchase_orders.customer_id', Customer::where('sales_pic_id', $request->sales_pic_id)->select('id'));
+        }
+        if ($request->filled('creator_id') && $request->creator_id !== 'all') {
+            $query->where('t_purchase_orders.created_by', $request->creator_id);
         }
         if ($request->filled('status') && $request->status !== 'all') {
             $statusCodes = $this->statusCodeMap();
@@ -348,6 +378,13 @@ class PurchaseOrderReportController extends Controller
             'process'   => 'PROCESS_PO',
             'cancel'    => ['CANCELED_PO', 'CANCEL_PO'],
         ];
+    }
+
+    private function parseIds($value)
+    {
+        $values = is_array($value) ? $value : explode(',', (string) $value);
+
+        return array_values(array_filter($values, fn($v) => $v !== '' && $v !== null && $v !== 'all' && $v !== 'null'));
     }
 
     private function applyCompanyAccess($query, $user)
@@ -373,8 +410,8 @@ class PurchaseOrderReportController extends Controller
     {
         set_time_limit(300);
 
-        $dateFrom = $request->get('start_date');
-        $dateTo   = $request->get('end_date');
+        $dateFrom = $request->get('date_from');
+        $dateTo   = $request->get('date_to');
 
         if ($dateFrom && $dateTo) {
             $start = \Carbon\Carbon::parse($dateFrom);
@@ -412,14 +449,25 @@ class PurchaseOrderReportController extends Controller
         if ($request->filled('date_to')) {
             $query->whereDate('t_purchase_orders.po_date', '<=', $request->date_to);
         }
-        if ($request->has('customer_id') && $request->customer_id !== 'all' && $request->customer_id !== 'null' && $request->customer_id !== '') {
-            $query->where('t_purchase_orders.customer_id', $request->customer_id);
+        $customerIds = $this->parseIds($request->get('customer_id'));
+        if (!empty($customerIds)) {
+            $query->whereIn('t_purchase_orders.customer_id', $customerIds);
         }
         if ($request->has('category_id') && $request->category_id !== 'all' && $request->category_id !== 'null' && $request->category_id !== '') {
             $query->where('t_purchase_orders.po_category', $request->category_id);
         }
         if ($request->filled('po_number')) {
             $query->where('t_purchase_orders.po_number', 'like', '%' . $request->po_number . '%');
+        }
+        $brandIds = $this->parseIds($request->get('brand_id'));
+        if (!empty($brandIds)) {
+            $query->whereIn('t_purchase_orders.brand_id', $brandIds);
+        }
+        if ($request->filled('sales_pic_id') && $request->sales_pic_id !== 'all') {
+            $query->whereIn('t_purchase_orders.customer_id', Customer::where('sales_pic_id', $request->sales_pic_id)->select('id'));
+        }
+        if ($request->filled('creator_id') && $request->creator_id !== 'all') {
+            $query->where('t_purchase_orders.created_by', $request->creator_id);
         }
 
         $pos = $query->get();
@@ -444,6 +492,48 @@ class PurchaseOrderReportController extends Controller
         return response()->json(['results' => $customers->map(fn($c) => [
             'id' => $c->id, 'text' => $c->nama_customer,
         ])]);
+    }
+
+    public function searchFilterOptions(Request $request)
+    {
+        $type = $request->get('type');
+        $q = trim((string) $request->get('q', ''));
+        $page = max(1, (int) $request->get('page', 1));
+        $perPage = 20;
+
+        $query = match ($type) {
+            'brand' => Brand::query()
+                ->whereIn('id', PurchaseOrder::where('type', 'in')->whereNotNull('brand_id')->select('brand_id')->distinct())
+                ->select('id', 'brand_name'),
+            'sales_pic' => User::query()
+                ->whereIn('id', Customer::whereNotNull('sales_pic_id')->select('sales_pic_id')->distinct())
+                ->select('id', 'name'),
+            'creator' => User::query()
+                ->whereIn('id', PurchaseOrder::where('type', 'in')->select('created_by')->distinct())
+                ->select('id', 'name'),
+            default => null,
+        };
+
+        if (!$query) {
+            return response()->json(['results' => [], 'pagination' => ['more' => false]]);
+        }
+
+        $column = $type === 'brand' ? 'brand_name' : 'name';
+        if ($q !== '') {
+            $query->where($column, 'like', '%' . $q . '%');
+        }
+
+        $rows = $query->orderBy($column)->forPage($page, $perPage + 1)->get();
+        $hasMore = $rows->count() > $perPage;
+        $rows = $rows->take($perPage);
+
+        return response()->json([
+            'results' => $rows->map(fn($row) => [
+                'id' => $row->id,
+                'text' => $type === 'brand' ? $row->brand_name : $row->name,
+            ])->values(),
+            'pagination' => ['more' => $hasMore],
+        ]);
     }
 
 }
