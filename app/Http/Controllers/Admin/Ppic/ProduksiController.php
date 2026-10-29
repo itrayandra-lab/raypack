@@ -210,9 +210,11 @@ class ProduksiController extends Controller
                     $formulaNo = $pi->formula_no ?? '-';
                     $oriUom = $pi->uom_symbol ?? 'gr';
                     $netto = $pi->production_netto ? $fmtQty($pi->production_netto) . ' ' . $oriUom : '';
+                    $expiredDate = $pi->expired_date ? date('my', strtotime($pi->expired_date)) : '-';
                     return '<div style="line-height:1.6">'
-                        . '<strong>' . $productName . ($netto ? ' ' . $netto : '') . '</strong><br>'
-                        . '<small class="text-muted">#' . $formulaNo . '</small>'
+                        . '<strong>' . e($productName) . ($netto ? ' ' . e($netto) : '') . '</strong><br>'
+                        . '<small class="text-muted">' . e($formulaNo) . '</small><br>'
+                        . '<small class="text-muted">ED: ' . e($expiredDate) . '</small>'
                         . '</div>';
                 })
                 ->addColumn('setup_produksi', function($pi) {
@@ -640,11 +642,13 @@ class ProduksiController extends Controller
             'notes' => 'nullable|string',
             'category' => ['sometimes', 'required', Rule::enum(ProductionCategory::class)],
             'items' => 'required|array|min:1',
-            'items.*.batch_no' => 'required|string',
+            'items.*.batch_no' => ['required', 'string', 'regex:/^(0[1-9]|1[0-2])\d{2}\s\d{3}$/'],
             'items.*.qty' => 'required|numeric|min:0',
             'items.*.machine_id' => 'required|exists:m_resource_machine,id',
             'items.*.notes' => 'nullable|string',
             'items.*.production_date' => 'nullable|date',
+        ], [
+            'items.*.batch_no.regex' => 'No Batch harus menggunakan format MMYY NNN (contoh: 1026 003).',
         ]);
 
         // Concurrency check: pastikan sisa qty setiap check masih cukup
@@ -674,36 +678,40 @@ class ProduksiController extends Controller
 
         $poQtySum = collect($validated['po_items'])->sum('qty');
         $validated['qty_po'] = $poQtySum;
+        $expiredYears = FormulaSpecification::where('formula_id', $validated['formula_id'])->value('expired');
 
-        $production = Production::create($validated);
+        $production = DB::transaction(function () use ($validated, $expiredYears) {
+            $production = Production::create($validated);
 
-        foreach ($validated['po_items'] as $pi) {
-            $production->poItems()->create([
-                'check_id' => $pi['check_id'],
-                'po_id' => $pi['po_id'],
-                'po_item_id' => $pi['po_item_id'],
-                'qty' => $pi['qty'],
-            ]);
-        }
+            foreach ($validated['po_items'] as $pi) {
+                $production->poItems()->create([
+                    'check_id' => $pi['check_id'],
+                    'po_id' => $pi['po_id'],
+                    'po_item_id' => $pi['po_item_id'],
+                    'qty' => $pi['qty'],
+                ]);
+            }
 
-        foreach ($validated['items'] as $item) {
-            $production->items()->create([
-                'batch_no' => $item['batch_no'],
-                'lot_total' => 1,
-                'qty' => $item['qty'],
-                'qty_produced' => 0,
-                'qty_rejected' => 0,
-                'uom_id' => $validated['uom_id'],
-                'production_date' => $item['production_date'] ?? null,
-                'expired_date' => null,
-                'notes' => $item['notes'] ?? null,
-                'machine_id' => $item['machine_id'],
-                'status' => 'pending',
-            ]);
-        }
+            foreach ($validated['items'] as $item) {
+                $production->items()->create([
+                    'batch_no' => $item['batch_no'],
+                    'lot_total' => 1,
+                    'qty' => $item['qty'],
+                    'qty_produced' => 0,
+                    'qty_rejected' => 0,
+                    'uom_id' => $validated['uom_id'],
+                    'production_date' => $item['production_date'] ?? null,
+                    'expired_date' => $this->expiredDateFromBatch($item['batch_no'], $expiredYears),
+                    'notes' => $item['notes'] ?? null,
+                    'machine_id' => $item['machine_id'],
+                    'status' => 'pending',
+                ]);
+            }
 
-        // Auto-link ProductionItems to active KopBatchRecords
-        $this->linkProductionItemsToKopRecords($production);
+            $this->linkProductionItemsToKopRecords($production);
+
+            return $production;
+        });
 
         return redirect()->route('ppic.produksi.show', $production->id)
             ->with('success', 'Produksi ' . $validated['production_no'] . ' berhasil dibuat.');
@@ -806,6 +814,7 @@ class ProduksiController extends Controller
             ->where('process_type', 'Mixing')
             ->orderBy('machine_name')
             ->get(['id', 'machine_name', 'code_mc', 'max_cap_kg', 'process_type']);
+        $expiredYears = FormulaSpecification::where('formula_id', $production->formula_id)->value('expired');
 
         $poItemsData = $production->poItems->groupBy('check_id')->map(function($group) use ($unlimitedMasterIds) {
             $pi = $group->first();
@@ -848,7 +857,7 @@ class ProduksiController extends Controller
         })->values();
 
         $page = $isSample ? 'PPIC - Edit Produksi Sample' : 'PPIC - Edit Produksi';
-        return view('pages.admin.ppic.produksi.edit', compact('page', 'production', 'kgFactor', 'uomSymbol', 'machines', 'poItemsData', 'isSample'));
+        return view('pages.admin.ppic.produksi.edit', compact('page', 'production', 'kgFactor', 'uomSymbol', 'machines', 'poItemsData', 'isSample', 'expiredYears'));
     }
 
     public function removePoItem(Request $request, Production $production)
@@ -996,10 +1005,12 @@ class ProduksiController extends Controller
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.id' => 'nullable|exists:t_production_items,id',
-            'items.*.batch_no' => 'required|string',
+            'items.*.batch_no' => ['required', 'string', 'regex:/^(0[1-9]|1[0-2])\d{2}\s\d{3}$/'],
             'items.*.qty' => 'required|numeric|min:0',
             'items.*.machine_id' => 'required|exists:m_resource_machine,id',
             'items.*.production_date' => 'nullable|date',
+        ], [
+            'items.*.batch_no.regex' => 'No Batch harus menggunakan format MMYY NNN (contoh: 1026 003).',
         ]);
 
         $production->update([
@@ -1031,6 +1042,7 @@ class ProduksiController extends Controller
 
         // Update batch items: update existing, create new, delete removed
         $updatedIds = [];
+        $expiredYears = FormulaSpecification::where('formula_id', $production->formula_id)->value('expired');
         foreach ($validated['items'] as $item) {
             if (!empty($item['id'])) {
                 $prodItem = $production->items()->find($item['id']);
@@ -1040,6 +1052,7 @@ class ProduksiController extends Controller
                         'qty' => $item['qty'],
                         'machine_id' => $item['machine_id'],
                         'production_date' => $item['production_date'] ?? null,
+                        'expired_date' => $this->expiredDateFromBatch($item['batch_no'], $expiredYears),
                         'notes' => $item['notes'] ?? $prodItem->notes,
                         'status' => $item['status'] ?? $prodItem->status,
                     ]);
@@ -1055,6 +1068,7 @@ class ProduksiController extends Controller
                     'uom_id' => $validated['uom_id'],
                     'machine_id' => $item['machine_id'],
                     'production_date' => $item['production_date'] ?? null,
+                    'expired_date' => $this->expiredDateFromBatch($item['batch_no'], $expiredYears),
                     'status' => 'pending',
                 ]);
                 $updatedIds[] = $prodItem->id;
@@ -2407,10 +2421,14 @@ class ProduksiController extends Controller
             'overhead_value' => 'nullable|numeric',
             'total_production' => 'nullable|numeric|min:0',
             'total_lot' => 'nullable|integer|min:1',
+            'formula_id' => 'nullable|exists:t_formula,id',
         ]);
 
         $machine = ResourceMachine::findOrFail($validated['machine_id']);
         $cap = (float) $machine->max_cap_kg;
+        $expiredYears = isset($validated['formula_id'])
+            ? FormulaSpecification::where('formula_id', $validated['formula_id'])->value('expired')
+            : null;
 
         $kgFactor = in_array($validated['uom'], ['kg', 'L']) ? 1 : 0.001;
 
@@ -2467,8 +2485,26 @@ class ProduksiController extends Controller
             'total_production' => $totalProd,
             'total_kg' => $totalKg,
             'total_lot' => $totalLot,
+            'expired_years' => $expiredYears !== null ? (int) $expiredYears : null,
             'items' => $items,
         ]);
+    }
+
+    protected function expiredDateFromBatch(string $batchNo, $expiredYears): ?string
+    {
+        $batchNo = trim($batchNo);
+        if (!preg_match('/^(\d{2})(\d{2})\s+(\d{3})$/', $batchNo, $matches) || $expiredYears === null) {
+            return null;
+        }
+
+        $month = (int) $matches[1];
+        if ($month < 1 || $month > 12) {
+            return null;
+        }
+
+        $year = 2000 + (int) $matches[2] + (int) $expiredYears;
+
+        return \Carbon\Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
     }
 
     protected function generateProductionNo(): string
@@ -2806,12 +2842,12 @@ class ProduksiController extends Controller
             if (!$item->kopBatchRecords) {
                 ProductionKopBatchRecord::create([
                     'production_item_id' => $item->id,
-                    'weighing_id'        => $activeRecords['batch_weighing_record']?->id,
-                    'raw_material_id'    => $activeRecords['raw_material']?->id,
-                    'packaging_id'       => $activeRecords['packaging']?->id,
-                    'readiness_id'       => $activeRecords['facility_readiness_checklist']?->id,
-                    'line_inspection_id' => $activeRecords['packaging_line_inspection']?->id,
-                    'review_id'          => $activeRecords['batch_review_record']?->id,
+                    'weighing_id'        => $activeRecords->get('batch_weighing_record')?->id,
+                    'raw_material_id'    => $activeRecords->get('raw_material')?->id,
+                    'packaging_id'       => $activeRecords->get('packaging')?->id,
+                    'readiness_id'       => $activeRecords->get('facility_readiness_checklist')?->id,
+                    'line_inspection_id' => $activeRecords->get('packaging_line_inspection')?->id,
+                    'review_id'          => $activeRecords->get('batch_review_record')?->id,
                 ]);
             }
         }

@@ -141,6 +141,7 @@
                                         <tr>
                                             <th style="width:30px;">#</th>
                                             <th>No Batch</th>
+                                            <th>Expired Date</th>
                                             <th>Qty (kg)</th>
                                             <th>Qty (<span class="batch-uom">{{ $uomSymbol }}</span>)</th>
                                             <th>Mesin</th>
@@ -155,8 +156,9 @@
                                             <td>
                                                 <input type="hidden" name="items[{{ $idx }}][id]" value="{{ $pi->id }}">
                                                 <input type="hidden" name="items[{{ $idx }}][status]" value="{{ $pi->status }}">
-                                                <input type="text" name="items[{{ $idx }}][batch_no]" class="form-control input-sm" value="{{ $pi->batch_no }}">
+                                                <input type="text" name="items[{{ $idx }}][batch_no]" class="form-control input-sm batch-no" value="{{ $pi->batch_no }}">
                                             </td>
+                                            <td><input type="text" class="form-control input-sm batch-expired-display" value="{{ $pi->expired_date ? date('my', strtotime($pi->expired_date)) : '' }}" readonly></td>
                                             <td><input type="number" step="0.001" name="items[{{ $idx }}][qty]" class="form-control input-sm batch-kg" value="{{ $fmtNum($pi->qty) }}" min="0"></td>
                                             <td><input type="text" class="form-control input-sm batch-unit" value="{{ $fmtNum($pi->qty / ($production->netto * $kgFactor)) }}" readonly></td>
                                             <td>
@@ -171,7 +173,7 @@
                                             <td><textarea name="items[{{ $idx }}][notes]" class="form-control input-sm" placeholder="Catatan batch" style="width:100%;min-height:32px;" data-height="100">{{ $pi->notes }}</textarea></td>
                                         </tr>
                                         @empty
-                                        <tr><td colspan="7" class="text-center">Tidak ada item produksi</td></tr>
+                                        <tr><td colspan="8" class="text-center">Tidak ada item produksi</td></tr>
                                         @endforelse
                                     </tbody>
                                 </table>
@@ -280,6 +282,7 @@ $(document).ready(function () {
     var checkDataMap = {};
     var kgFactor = {{ $kgFactor }};
     var uomSymbol = '{{ $uomSymbol }}';
+    var formulaExpiredYears = @json($expiredYears);
     var uomSatuan = 'gr';
     var currentPage = 1;
     var lastPage = 1;
@@ -710,6 +713,7 @@ $(document).ready(function () {
             $('#calc-loading').show();
             var postData = {
                 product_id: productId, total_qty: qtyProd, netto: avgNetto,
+                formula_id: $('#formula_id').val(),
                 machine_id: machineId, uom: uomSymbol,
                 overhead_type: $('#overhead_type_hidden').val(),
                 overhead_value: parseFloat($('#overhead_value_display').val()) || 0,
@@ -727,7 +731,7 @@ $(document).ready(function () {
                     $('#calc-loading').hide();
                     $('#total_lot_display').val(fmt(res.total_lot));
                     $('#total_lot_hidden').val(res.total_lot);
-                    renderBatches(res.items, machineId);
+                    renderBatches(res.items, machineId, res.expired_years);
                 },
                 error: function () {
                     $('#calc-loading').hide();
@@ -759,8 +763,25 @@ $(document).ready(function () {
         return data;
     }
 
-    function renderBatches(items, defaultMachineId) {
+    function formatBatchExpiry(batchNo) {
+        var match = String(batchNo || '').trim().match(/^(\d{2})(\d{2})\s+(\d{3})$/);
+        var years = parseInt(formulaExpiredYears, 10);
+        if (!match || !Number.isInteger(years)) return '';
+
+        var month = parseInt(match[1], 10);
+        if (month < 1 || month > 12 || years < 0) return '';
+
+        var expiryYear = (parseInt(match[2], 10) + years) % 100;
+        return match[1] + ('0' + expiryYear).slice(-2);
+    }
+
+    function updateBatchExpiry($row) {
+        $row.find('.batch-expired-display').val(formatBatchExpiry($row.find('.batch-no').val()));
+    }
+
+    function renderBatches(items, defaultMachineId, expiredYears) {
         if (!items || items.length === 0) { $('#calc-loading').hide(); $('#batch-section').hide(); return; }
+        formulaExpiredYears = expiredYears;
         var existingData = captureExistingBatches();
         $('#batch-section').show();
         var tbody = $('#batch-body');
@@ -787,7 +808,8 @@ $(document).ready(function () {
             var batchVal = (saved.batch_no !== undefined && saved.batch_no !== '') ? saved.batch_no : item.batch_no;
             var row = '<tr>' +
                 '<td class="text-center">' + idx + '</td>' +
-                '<td>' + idHtml + statusHtml + '<input type="text" name="items[' + idx + '][batch_no]" class="form-control input-sm" value="' + batchVal + '"></td>' +
+                '<td>' + idHtml + statusHtml + '<input type="text" name="items[' + idx + '][batch_no]" class="form-control input-sm batch-no" value="' + batchVal + '"></td>' +
+                '<td><input type="text" class="form-control input-sm batch-expired-display" value="' + formatBatchExpiry(batchVal) + '" readonly></td>' +
                 '<td><input type="number" step="0.001" name="items[' + idx + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0"></td>' +
                 '<td><input type="text" class="form-control input-sm batch-unit" value="' + fmt(qtyUnit) + '" readonly></td>' +
                 '<td>' + machineSelect + '</td>' +
@@ -798,6 +820,10 @@ $(document).ready(function () {
         });
         $('#batch-body .machine-select').select2({ placeholder: '-- Pilih Mesin --', allowClear: true, width: '100%' });
     }
+
+    $('#batch-body').on('input', '.batch-no', function () {
+        updateBatchExpiry($(this).closest('tr'));
+    });
 
     $('#batch-body').on('input', '.batch-kg', function () {
         var kg = parseFloat($(this).val()) || 0;

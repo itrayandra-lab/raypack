@@ -24,7 +24,7 @@
                             Identifikasi Formulasi
                         </h5>
                         <div class="row">
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <div class="form-group mb-4">
                                     <label class="text-secondary small font-weight-bold mb-2">No Formulasi <span class="text-danger">*</span></label>
                                     <select class="form-control select2-modern" id="formula_id" name="formula_id" required>
@@ -37,26 +37,26 @@
                                     </select>
                                 </div>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <div class="form-group mb-4">
                                     <label class="text-secondary small font-weight-bold mb-2">Customer</label>
                                     <input type="text" class="form-control bg-light border-0 rounded-lg py-4" id="customer_name" readonly placeholder="-">
                                 </div>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <div class="form-group mb-4">
                                     <label class="text-secondary small font-weight-bold mb-2">Nama Produk</label>
                                     <input type="text" class="form-control bg-light border-0 rounded-lg py-4" id="product_name_display" readonly placeholder="-">
                                 </div>
                             </div>
-                        </div>
-                        <div class="row">
                             <div class="col-md-3">
                                 <div class="form-group mb-4">
                                     <label class="text-secondary small font-weight-bold mb-2">Formulator</label>
                                     <input type="text" class="form-control bg-light border-0 rounded-lg py-3" id="formulator_name" readonly placeholder="-">
                                 </div>
                             </div>
+                        </div>
+                        <div class="row">
                             <div class="col-md-3">
                                 <div class="form-group mb-4">
                                     <label class="text-secondary small font-weight-bold mb-2">Sales</label>
@@ -80,6 +80,15 @@
                                 <div class="form-group mb-4">
                                     <label class="text-secondary small font-weight-bold mb-2">Tanggal Dev R&D <span class="text-danger">*</span></label>
                                     <input type="date" class="form-control border-soft rounded-lg py-3" id="dev_rnd_date" name="dev_rnd_date" value="{{ old('dev_rnd_date', $existingSpecification ? $existingSpecification->dev_rnd_date : date('Y-m-d')) }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group mb-4">
+                                    <label class="text-secondary small font-weight-bold mb-2">Expired <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control border-soft rounded-lg py-3" id="expired" name="expired" value="{{ old('expired', $existingSpecification ? $existingSpecification->expired : 2) }}" min="0" required>
+                                        <span class="input-group-addon">Tahun</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -325,6 +334,7 @@ $(document).ready(function() {
                 if (spec) {
                     $('#specification_id').val(spec.id);
                     $('#dev_rnd_date').val(spec.dev_rnd_date);
+                    $('#expired').val(spec.expired !== null && spec.expired !== undefined ? spec.expired : 2);
                     $('#color').val(spec.color || '');
                     $('#odor').val(spec.odor || '');
                     $('#packaging_type_id').val(spec.packaging_type_id || '').trigger('change');
@@ -353,6 +363,7 @@ $(document).ready(function() {
                 } else {
                     $('#specification_id').val('');
                     $('#dev_rnd_date').val('{{ date('Y-m-d') }}');
+                    $('#expired').val(2);
                     $('#specification-form textarea').val('');
                     
                     $('input[name="color"], input[name="odor"], input[name="homogeneity"]').val('');
