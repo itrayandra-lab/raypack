@@ -68,7 +68,7 @@
                                     <span class="badge {{ $badges[$header->overall_status] ?? 'badge-secondary' }}">{{ $header->overall_status }}</span>
                                 </td>
                             </tr>
-                            <tr>
+                            <tr>    
                                 <th>Kesimpulan Akhir</th>
                                 <td id="cellFinalConclusion">{{ $header->final_conclusion ?: '-' }}</td>
                                 <th>Catatan RND</th>

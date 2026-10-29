@@ -317,7 +317,7 @@ $(document).ready(function() {
         }).then((result) => {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: "{{ route('ingredient-inci-map.destroy', '') }}/" + inciId,
+                    url: "{{ route('ingredient-inci-map.destroy', ['ingredient_inci_map' => ':id']) }}".replace(':id', inciId),
                     method: 'DELETE',
                     data: {
                         _token: '{{ csrf_token() }}'

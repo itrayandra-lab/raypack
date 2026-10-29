@@ -223,7 +223,7 @@ $(document).ready(function () {
         }).then(function(result) {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: '{{ route("warehouse.gudang-bk.pengeluaran.destroy", "") }}/' + id,
+                    url: '{{ route("warehouse.gudang-bk.pengeluaran.destroy", ["movement" => ":id"]) }}'.replace(':id', id),
                     type: 'POST',
                     data: { _token: '{{ csrf_token() }}', _method: 'DELETE' },
                     dataType: 'json',
