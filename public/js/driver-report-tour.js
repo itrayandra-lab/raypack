@@ -104,9 +104,9 @@
             step('#btn-reset', 'Tombol Reset', 'Klik untuk mengembalikan filter.', 'top')
         ],
         'feedback-sample': [
-            step('#filter-company', 'Company', 'Filter berdasarkan perusahaan.'),
-            step('#filter-customer', 'Customer', 'Filter berdasarkan customer.'),
-            step('#filter-status', 'Status', 'Filter berdasarkan status feedback.'),
+            step('#filter-company ~ .select2-container', 'Company', 'Filter berdasarkan perusahaan.'),
+            step('#filter-customer ~ .select2-container', 'Customer', 'Filter berdasarkan customer.'),
+            step('#filter-status ~ .select2-container', 'Status', 'Filter berdasarkan status feedback.'),
             step('#filter-start', 'Dari Tanggal', 'Pilih tanggal mulai periode laporan.'),
             step('#filter-end', 'Sampai Tanggal', 'Pilih tanggal akhir periode laporan.'),
             step('#filter-sj-no', 'No SJ', 'Cari berdasarkan nomor surat jalan.'),
@@ -117,12 +117,15 @@
             step('#btn-export-excel', 'Export Excel', 'Ekspor data hasil filter ke Excel.', 'top')
         ],
         'purchase-order': [
-            step('#filter-company', 'Company', 'Filter berdasarkan perusahaan.'),
-            step('#filter-customer', 'Customer', 'Filter berdasarkan customer.'),
-            step('#filter-status', 'Status', 'Filter berdasarkan status PO.'),
+            step('#filter-company ~ .select2-container', 'Company', 'Filter berdasarkan perusahaan.'),
+            step('#filter-customer ~ .select2-container', 'Customer', 'Filter berdasarkan customer.'),
+            step('#filter-status ~ .select2-container', 'Status', 'Filter berdasarkan status PO.'),
             step('#filter-start', 'Dari Tanggal', 'Pilih tanggal mulai periode laporan.'),
             step('#filter-end', 'Sampai Tanggal', 'Pilih tanggal akhir periode laporan.'),
-            step('#filter-category', 'Kategori', 'Filter berdasarkan kategori PO.'),
+            step('#filter-category ~ .select2-container', 'Kategori', 'Filter berdasarkan kategori PO.'),
+            step('#filter-brand ~ .select2-container', 'Brand', 'Filter berdasarkan brand PO.'),
+            step('#filter-sales-pic ~ .select2-container', 'Sales PIC', 'Filter berdasarkan sales PIC customer.'),
+            step('#filter-creator ~ .select2-container', 'Dibuat Oleh', 'Filter berdasarkan pembuat PO.'),
             step('#filter-po-number', 'No PO', 'Cari berdasarkan nomor PO.'),
             step('#btn-view-list', 'Tab List', 'Menampilkan data dalam bentuk tabel.'),
             step('#btn-view-chart', 'Tab Grafik', 'Menampilkan ringkasan dalam bentuk grafik.'),

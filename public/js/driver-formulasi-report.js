@@ -9,7 +9,7 @@
 
         var steps = [
             {
-                element: '#filter-company',
+                element: '#filter-company ~ .select2-container',
                 popover: {
                     title: 'Company',
                     description: 'Pilih perusahaan untuk memfilter data laporan berdasarkan company tersebut.',
@@ -27,7 +27,7 @@
                 }
             },
             {
-                element: '#filter-customer',
+                element: '#filter-customer ~ .select2-container',
                 popover: {
                     title: 'Customer',
                     description: 'Filter formulasi berdasarkan customer.',
@@ -36,7 +36,7 @@
                 }
             },
             {
-                element: '#filter-status',
+                element: '#filter-status ~ .select2-container',
                 popover: {
                     title: 'Status',
                     description: 'Filter berdasarkan status formulasi: Draft, Checking, Release, atau Update.',
@@ -45,7 +45,7 @@
                 }
             },
             {
-                element: '#filter-innovation',
+                element: '#filter-innovation ~ .select2-container',
                 popover: {
                     title: 'Produk Inovasi',
                     description: 'Filter untuk menampilkan hanya Produk Inovasi, hanya Bukan Inovasi, atau semuanya.',

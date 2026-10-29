@@ -9,7 +9,7 @@
 
         var steps = [
             {
-                element: '#filter-company',
+                element: '#filter-company ~ .select2-container',
                 popover: {
                     title: 'Company',
                     description: 'Pilih perusahaan untuk memfilter data laporan berdasarkan company tersebut. Pilih "All Company" untuk melihat semua perusahaan.',
@@ -18,7 +18,7 @@
                 }
             },
             {
-                element: '#filter-type',
+                element: '#filter-type ~ .select2-container',
                 popover: {
                     title: 'Sumber',
                     description: 'Filter berdasarkan sumber permintaan: Marketing, RND (Request Marketing), atau RND (Produk Inovasi). Pilih "Semua" untuk semua sumber.',
@@ -27,7 +27,7 @@
                 }
             },
             {
-                element: '#filter-status',
+                element: '#filter-status ~ .select2-container',
                 popover: {
                     title: 'Status',
                     description: 'Filter berdasarkan status sample request: Baru, Menunggu Review, Disetujui, Ditolak, Dibatalkan, atau Hold.',
