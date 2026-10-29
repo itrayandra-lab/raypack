@@ -96,6 +96,7 @@
             company_id: $('#company_id').val() || null
         }).done(function (res) {
             $('#sj_no').val(res.sj_no || '');
+            $('#sj_no_manual').val('0');
         });
     }
 
@@ -344,6 +345,7 @@
         // Jika dikosongkan, generator otomatis aktif lagi.
         $('#sj_no').on('input', function () {
             SJ.sjManual = !!$(this).val();
+            $('#sj_no_manual').val(SJ.sjManual ? '1' : '0');
             if (!$(this).val()) { refreshNumber(); }
         });
 

@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 
 class SuratJalanController extends Controller
@@ -45,31 +46,78 @@ class SuratJalanController extends Controller
     }
 
     /**
-     * Hitung nomor surat jalan berikutnya.
-     * Format: {urut:003}/SJ-{kategori}/LCA/{bulan romawi}/{tahun} (mis. 001/SJ-FG/LCA/X/2026)
-     * Urutan di-reset per bulan dan per kategori.
+     * Urutan nomor berikutnya (3 digit), di-reset per bulan, kategori, dan company.
      */
-    private function resolveSjNumber(?string $deliveryDate, ?string $categoryCode, ?string $customerCode, ?string $companyId = null): string
+    private function nextSjSequence(Carbon $date, ?string $categoryCode, ?string $companyId = null, bool $lockForUpdate = false): string
     {
-        $date = $deliveryDate ? Carbon::parse($deliveryDate) : Carbon::today();
-
         $query = DeliveryNote::whereYear('delivery_date', $date->year)
             ->whereMonth('delivery_date', $date->month)
             ->when($categoryCode, fn($q) => $q->where('category_code', $categoryCode))
             ->when($companyId, fn($q) => $q->where('company_id', $companyId))
             ->orderBy('order_number', 'desc');
 
-        $last = $query->first();
-
-        $seq = '001';
-        if ($last && $last->order_number) {
-            $seq = str_pad((int) $last->order_number + 1, 3, '0', STR_PAD_LEFT);
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
         }
 
+        $last = $query->first();
+
+        return ($last && $last->order_number)
+            ? str_pad((int) $last->order_number + 1, 3, '0', STR_PAD_LEFT)
+            : '001';
+    }
+
+    private function companyCode(?string $companyId): string
+    {
         $company = $companyId ? Company::find($companyId) : null;
-        $companyCode = $company?->code ?: 'LCA';
-        $roman = $this->getRomanMonth($date->month);
-        return sprintf('%s/SJ-%s/%s/%s/%s', $seq, $categoryCode ?: 'XXX', $companyCode, $roman, $date->year);
+
+        return $company?->code ?: 'LCA';
+    }
+
+    private function buildSjNumber(string $seq, ?string $categoryCode, ?string $companyId, Carbon $date): string
+    {
+        return sprintf(
+            '%s/SJ-%s/%s/%s/%s',
+            $seq,
+            $categoryCode ?: 'XXX',
+            $this->companyCode($companyId),
+            $this->getRomanMonth($date->month),
+            $date->year
+        );
+    }
+
+    private function extractSjSequence(?string $sjNo, string $categoryCode, ?string $companyId, Carbon $date): ?string
+    {
+        if (!$sjNo) {
+            return null;
+        }
+
+        $pattern = sprintf(
+            '/^(\d{3,})\/SJ-%s\/%s\/%s\/%s$/',
+            preg_quote($categoryCode, '/'),
+            preg_quote($this->companyCode($companyId), '/'),
+            $this->getRomanMonth($date->month),
+            $date->year
+        );
+
+        if (!preg_match($pattern, $sjNo, $matches)) {
+            return null;
+        }
+
+        return str_pad((string) ((int) $matches[1]), 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Hitung nomor surat jalan berikutnya.
+     * Format: {urut:003}/SJ-{kategori}/{company}/{bulan romawi}/{tahun} (mis. 001/SJ-FG/LCA/X/2026)
+     * Urutan di-reset per bulan, per kategori, dan per company.
+     */
+    private function resolveSjNumber(?string $deliveryDate, ?string $categoryCode, ?string $customerCode, ?string $companyId = null): string
+    {
+        $date = $deliveryDate ? Carbon::parse($deliveryDate) : Carbon::today();
+        $seq = $this->nextSjSequence($date, $categoryCode, $companyId);
+
+        return $this->buildSjNumber($seq, $categoryCode, $companyId, $date);
     }
 
     public function index(Request $request)
@@ -237,13 +285,14 @@ class SuratJalanController extends Controller
         $companyCode  = Auth::user()->company_code ?: 'LBF';
         $currentCategory = $categories[0] ?? null;
         $userCompany = Auth::user()->companies()->first();
-        $previewNumber = $this->resolveSjNumber(null, $currentCategory?->value, null, $userCompany?->id);
+        $defaultCompanyId = $userCompany?->id;
+        $previewNumber = $this->resolveSjNumber(null, $currentCategory?->value, null, $defaultCompanyId);
 
         $page = 'Surat Jalan Pengiriman - Buat';
 
         $uoms = Uom::orderBy('name')->get();
 
-        return view('pages.admin.surat_jalan.create', compact('categories', 'customers', 'companies', 'companyCode', 'previewNumber', 'page', 'uoms'));
+        return view('pages.admin.surat_jalan.create', compact('categories', 'customers', 'companies', 'companyCode', 'defaultCompanyId', 'previewNumber', 'page', 'uoms'));
     }
 
     private function formatNetto($value): string
@@ -272,7 +321,11 @@ class SuratJalanController extends Controller
     {
         $this->decodeItemsJson($request);
 
-        $request->validate([
+        // Form selalu mengirim sj_no (prefill hasil generate), jadi penanda
+        // manual diperlukan agar nomor otomatis tetap dihitung di server.
+        $isManualSjNo = $request->boolean('sj_no_manual');
+
+        $rules = [
             'delivery_date'       => 'required|date',
             'category_code'       => 'required|in:BB,FG,KMS,BRG',
             'company_id'          => 'nullable|exists:m_company,id',
@@ -287,8 +340,14 @@ class SuratJalanController extends Controller
             'items.*.nama_produk' => 'required|string',
             'items.*.qty'         => 'required|numeric|min:0',
             'items.*.uom_id'      => 'nullable|exists:m_uom,id',
-            'sj_no'               => 'nullable|string|max:100|unique:t_delivery_note,sj_no',
-        ]);
+        ];
+
+        if ($isManualSjNo) {
+            $request->merge(['sj_no' => trim((string) $request->sj_no)]);
+            $rules['sj_no'] = 'required|string|max:100|unique:t_delivery_note,sj_no';
+        }
+
+        $request->validate($rules);
 
         $user     = Auth::user();
         $category = SuratJalanCategory::from($request->category_code);
@@ -296,25 +355,19 @@ class SuratJalanController extends Controller
         try {
             $created = null;
 
-            $sjNo = DB::transaction(function () use ($request, $user, $category, &$created) {
+            $sjNo = DB::transaction(function () use ($request, $user, $category, $isManualSjNo, &$created) {
                 $date = Carbon::parse($request->delivery_date);
+                $companyId = $request->company_id ?: null;
 
-                // Nomor manual dari form bila diisi, selain itu generate otomatis
-                $manualSjNo = $request->filled('sj_no') ? trim($request->sj_no) : null;
-
-                $last = DeliveryNote::whereYear('delivery_date', $date->year)
-                    ->whereMonth('delivery_date', $date->month)
-                    ->where('category_code', $category->value)
-                    ->lockForUpdate()
-                    ->orderBy('order_number', 'desc')
-                    ->first();
-
-                $seq = '001';
-                if ($last && $last->order_number) {
-                    $seq = str_pad((int) $last->order_number + 1, 3, '0', STR_PAD_LEFT);
+                if ($isManualSjNo) {
+                    $sjNo = $request->sj_no;
+                    // Bila manual mengikuti format, urutan berikutnya ikut
+                    // melanjutkan nomor tsb; bila bebas, urutan tidak dipakai.
+                    $seq = $this->extractSjSequence($sjNo, $category->value, $companyId, $date);
+                } else {
+                    $seq = $this->nextSjSequence($date, $category->value, $companyId, true);
+                    $sjNo = $this->buildSjNumber($seq, $category->value, $companyId, $date);
                 }
-
-                $sjNo = $manualSjNo ?: sprintf('%s/SJ-%s/LCA/%s/%s', $seq, $category->value, $this->getRomanMonth($date->month), $date->year);
 
                 $poDate = null;
                 if ($request->po_id) {
@@ -324,7 +377,7 @@ class SuratJalanController extends Controller
                 $delivery = DeliveryNote::create([
                     'sj_no'               => $sjNo,
                     'order_number'        => $seq,
-                    'company_id'          => $request->company_id ?: null,
+                    'company_id'          => $companyId,
                     'po_id'               => $request->po_id,
                     'po_date'             => $poDate,
                     'category_code'       => $category->value,
@@ -419,7 +472,12 @@ class SuratJalanController extends Controller
     {
         $this->decodeItemsJson($request);
 
+        if ($request->filled('sj_no')) {
+            $request->merge(['sj_no' => trim($request->sj_no)]);
+        }
+
         $request->validate([
+            'sj_no'               => ['nullable', 'string', 'max:100', Rule::unique('t_delivery_note', 'sj_no')->ignore($delivery->id)],
             'delivery_date'       => 'required|date',
             'category_code'       => 'required|in:BB,FG,KMS,BRG',
             'company_id'          => 'nullable|exists:m_company,id',
@@ -446,6 +504,7 @@ class SuratJalanController extends Controller
                 }
 
                 $delivery->update([
+                    'sj_no'               => $request->filled('sj_no') ? $request->sj_no : $delivery->sj_no,
                     'company_id'          => $request->company_id ?: null,
                     'po_id'               => $request->po_id,
                     'po_date'             => $poDate,

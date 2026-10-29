@@ -36,6 +36,7 @@
                 <div class="form-group">
                     <label>No. Surat Jalan</label>
                     <input type="text" id="sj_no" name="sj_no" class="form-control" value="{{ $sjNoVal }}" placeholder="Nomor otomatis, dapat diubah manual">
+                    <input type="hidden" id="sj_no_manual" name="sj_no_manual" value="0">
                 </div>
             </div>
             <div class="col-md-4">
