@@ -2,7 +2,7 @@
 
 namespace App\Mcp\Tools;
 
-use App\Mcp\Rnd\RndAccess;
+use App\Mcp\Global\GlobalAccess;
 use App\Models\StabilityDetail;
 use App\Models\StabilityDetailFile;
 use App\Models\StabilityHeader;
@@ -23,7 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 class GetStabilityHeaderTool extends Tool
 {
     public function __construct(
-        private readonly RndAccess $access,
+        private readonly GlobalAccess $access,
     ) {
         //
     }

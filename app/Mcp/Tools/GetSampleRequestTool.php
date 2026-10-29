@@ -2,8 +2,8 @@
 
 namespace App\Mcp\Tools;
 
-use App\Mcp\Rnd\RndAccess;
-use App\Mcp\Rnd\RndCompanyScope;
+use App\Mcp\Global\GlobalAccess;
+use App\Mcp\Global\GlobalCompanyScope;
 use App\Models\SampleRequest;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -22,8 +22,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 class GetSampleRequestTool extends Tool
 {
     public function __construct(
-        private readonly RndAccess $access,
-        private readonly RndCompanyScope $companyScope,
+        private readonly GlobalAccess $access,
+        private readonly GlobalCompanyScope $companyScope,
     ) {
         //
     }

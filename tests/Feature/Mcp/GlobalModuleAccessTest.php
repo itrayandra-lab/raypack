@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Mcp;
 
-use App\Mcp\Servers\RndFormulaServer;
+use App\Mcp\Servers\GlobalMcpServer;
 use App\Mcp\Tools\GetFormulaSpecificationTool;
 use App\Mcp\Tools\GetFormulationVerificationTool;
 use App\Mcp\Tools\GetFormulaTool;
@@ -38,7 +38,7 @@ use Laravel\Passport\Passport;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
-class RndModuleAccessTest extends TestCase
+class GlobalModuleAccessTest extends TestCase
 {
     use DatabaseTransactions;
 
@@ -129,7 +129,7 @@ class RndModuleAccessTest extends TestCase
             'stability' => false,
             'pending_formula_requests' => false,
             'sample_requests' => null,
-        ], $identity['rnd_access']);
+        ], $identity['module_access']);
     }
 
     public function test_procedure_tools_list_formulas_with_procedures(): void
@@ -326,7 +326,7 @@ class RndModuleAccessTest extends TestCase
 
         $withoutPermission = User::factory()->create(['is_active' => true]);
 
-        RndFormulaServer::actingAs($withoutPermission)
+        GlobalMcpServer::actingAs($withoutPermission)
             ->tool(ListStabilityFilesTool::class)
             ->assertNotRegistered();
     }
@@ -451,7 +451,7 @@ class RndModuleAccessTest extends TestCase
         $this->assertSame(0, $newOnly['meta']['total']);
         $this->assertSame([], $newOnly['data']);
 
-        RndFormulaServer::actingAs($user)
+        GlobalMcpServer::actingAs($user)
             ->tool(GetSampleRequestTool::class, ['sample_request_id' => $hiddenRequest->id])
             ->assertHasErrors(['Sample request not found.']);
     }
@@ -478,7 +478,7 @@ class RndModuleAccessTest extends TestCase
 
         Passport::actingAs($user, ['mcp:use']);
 
-        $response = $this->postJson('/mcp/rnd', [
+        $response = $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
             'id' => 10,
             'method' => 'tools/list',
@@ -512,7 +512,7 @@ class RndModuleAccessTest extends TestCase
 
         Passport::actingAs($user, ['mcp:use']);
 
-        $this->postJson('/mcp/rnd', [
+        $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
             'id' => 11,
             'method' => 'tools/call',
@@ -551,7 +551,7 @@ class RndModuleAccessTest extends TestCase
     private function assertModuleToolsNotRegistered(User $user, array $tools): void
     {
         foreach ($tools as $tool) {
-            RndFormulaServer::actingAs($user)
+            GlobalMcpServer::actingAs($user)
                 ->tool($tool)
                 ->assertNotRegistered();
         }
@@ -612,7 +612,7 @@ class RndModuleAccessTest extends TestCase
     {
         $payload = [];
 
-        RndFormulaServer::actingAs($user)
+        GlobalMcpServer::actingAs($user)
             ->tool($tool, $arguments)
             ->assertOk()
             ->assertStructuredContent(function (AssertableJson $json) use (&$payload): void {

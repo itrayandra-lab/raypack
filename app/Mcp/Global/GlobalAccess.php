@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Mcp\Rnd;
+namespace App\Mcp\Global;
 
 use App\Mcp\Erp\ErpPermissionChecker;
 use App\Models\User;
 
-class RndAccess
+class GlobalAccess
 {
     public function __construct(
         private readonly ErpPermissionChecker $permissions,

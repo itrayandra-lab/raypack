@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Mcp\Rnd;
+namespace App\Mcp\Global;
 
 use App\Mcp\Erp\ErpPermissionChecker;
 use App\Models\Formula;

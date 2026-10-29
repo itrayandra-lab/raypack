@@ -1,6 +1,6 @@
 # Panduan Koneksi MCP ERP
 
-Dokumen ini menjelaskan cara menghubungkan aplikasi AI/MCP client (contoh: OpenCode) ke **RND ERP Server** milik ERP.
+Dokumen ini menjelaskan cara menghubungkan aplikasi AI/MCP client (contoh: OpenCode) ke **Global ERP Server** milik ERP.
 
 Server ini bersifat **read-only** dan menyediakan data R&D: formula, spesifikasi formula, prosedur, verifikasi formulasi, expired product, stability test (termasuk lampiran/foto), request pending, dan sample request. Setiap modul mengikuti permission ERP user yang login. Data formula **tidak difilter berdasarkan company**; data sample request dibatasi berdasarkan company user.
 
@@ -13,7 +13,7 @@ Server ini bersifat **read-only** dan menyediakan data R&D: formula, spesifikasi
 
 | Item | Nilai |
 |---|---|
-| MCP endpoint | `https://erp.example.com/mcp/rnd` |
+| MCP endpoint | `https://erp.example.com/mcp` |
 | Metode | `POST` (JSON-RPC 2.0) |
 | Autentikasi | OAuth 2.0 Authorization Code + PKCE (S256) |
 | Scope | `mcp:use` |
@@ -28,7 +28,7 @@ Server ini bersifat **read-only** dan menyediakan data R&D: formula, spesifikasi
 Endpoint metadata:
 
 - Authorization server: `https://erp.example.com/.well-known/oauth-authorization-server`
-- Protected resource: `https://erp.example.com/.well-known/oauth-protected-resource/mcp/rnd`
+- Protected resource: `https://erp.example.com/.well-known/oauth-protected-resource/mcp`
 
 ---
 
@@ -65,7 +65,7 @@ Jika user tidak memiliki akses ke suatu modul, koneksi OAuth tetap bisa berhasil
 
 | Tool | Permission | Parameter | Fungsi |
 |---|---|---|---|
-| `whoami` | Login | Tidak ada | Menampilkan user, role, permission, akses formula, dan akses modul RND |
+| `whoami` | Login | Tidak ada | Menampilkan user, role, permission, akses formula, dan akses modul |
 | `list_formulas` | Formula | `search`, `status`, `page`, `per_page` | Menampilkan daftar formula |
 | `get_formula` | Formula | `formula_id` | Menampilkan detail formula dan komposisi; prosedur hanya disertakan jika user punya `view procedures` |
 | `list_formula_specifications` | `view formula specifications` | `search`, `specification_status`, `page`, `per_page` | Menampilkan formula release beserta status spesifikasinya |
@@ -154,7 +154,7 @@ OpenCode mendukung remote MCP dan OAuth otomatis, termasuk Dynamic Client Regist
 ### 4.1 Tambahkan server
 
 ```bash
-opencode mcp add erp-rnd --url https://erp.example.com/mcp/rnd
+opencode mcp add erp-global --url https://erp.example.com/mcp
 ```
 
 Atau tambahkan manual ke file konfigurasi OpenCode (`opencode.json` / `opencode.jsonc`):
@@ -163,9 +163,9 @@ Atau tambahkan manual ke file konfigurasi OpenCode (`opencode.json` / `opencode.
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "erp-rnd": {
+    "erp-global": {
       "type": "remote",
-      "url": "https://erp.example.com/mcp/rnd",
+      "url": "https://erp.example.com/mcp",
       "enabled": true
     }
   }
@@ -177,7 +177,7 @@ Tidak perlu mengisi `clientId` atau `clientSecret`. OpenCode akan mendaftar send
 ### 4.2 Login dan authorize
 
 ```bash
-opencode mcp auth erp-rnd
+opencode mcp auth erp-global
 ```
 
 Langkah yang terjadi:
@@ -205,13 +205,13 @@ opencode mcp auth list
 Setelah terhubung, tool dari server akan tersedia di OpenCode. Contoh prompt:
 
 ```text
-Gunakan erp-rnd untuk menampilkan 10 formula release terbaru.
+Gunakan erp-global untuk menampilkan 10 formula release terbaru.
 ```
 
 ### 4.4 Logout
 
 ```bash
-opencode mcp logout erp-rnd
+opencode mcp logout erp-global
 ```
 
 Token akan dihapus dari penyimpanan kredensial OpenCode.
@@ -221,7 +221,7 @@ Token akan dihapus dari penyimpanan kredensial OpenCode.
 Jika koneksi gagal:
 
 ```bash
-opencode mcp debug erp-rnd
+opencode mcp debug erp-global
 ```
 
 Perintah ini menampilkan status autentikasi, tes konektivitas HTTP, dan alur discovery OAuth.
@@ -246,7 +246,7 @@ Alur standar:
 4. User login ERP + consent
 5. Terima authorization code di redirect URI
 6. POST /oauth/token (tukar code dengan token)
-7. POST /mcp/rnd dengan header Authorization: Bearer <access_token>
+7. POST /mcp dengan header Authorization: Bearer <access_token>
 ```
 
 ### 5.1 Discovery
@@ -274,7 +274,7 @@ Contoh respons:
 Jika MCP endpoint dipanggil tanpa token, server mengembalikan `401` dengan header:
 
 ```http
-WWW-Authenticate: Bearer realm="mcp", resource_metadata="https://erp.example.com/.well-known/oauth-protected-resource/mcp/rnd"
+WWW-Authenticate: Bearer realm="mcp", resource_metadata="https://erp.example.com/.well-known/oauth-protected-resource/mcp"
 ```
 
 ### 5.2 Registrasi client (DCR)
@@ -395,7 +395,7 @@ grant_type=refresh_token
 ### 5.6 Panggil MCP
 
 ```http
-POST https://erp.example.com/mcp/rnd
+POST https://erp.example.com/mcp
 Authorization: Bearer <access_token>
 Content-Type: application/json
 Accept: application/json, text/event-stream
@@ -454,28 +454,28 @@ Untuk client yang memakai custom URI scheme (misalnya `cursor://`, `vscode://`),
 
 | Gejala | Penyebab umum | Solusi |
 |---|---|---|
-| `401 Unauthorized` saat memanggil MCP | Belum login, token hilang, atau token kedaluwarsa | Jalankan ulang `opencode mcp auth erp-rnd` atau refresh token |
+| `401 Unauthorized` saat memanggil MCP | Belum login, token hilang, atau token kedaluwarsa | Jalankan ulang `opencode mcp auth erp-global` atau refresh token |
 | `403 The access token is missing the mcp:use scope` | Token tidak memiliki scope MCP | Gunakan DCR, atau pastikan client manual memiliki scope `mcp:use` |
 | `403 User account is inactive` | Akun ERP tidak aktif | Minta admin mengaktifkan akun |
 | `403 You do not have permission to view formulas` | User tidak punya akses formula | Minta admin memberikan `view formulas` + permission status, atau `monitoring formulas` |
 | `403 You do not have permission to view ...` pada modul lain | User tidak punya permission modul tersebut | Berikan permission sesuai modul, misalnya `view procedures` atau `view stability` |
-| Tool modul tidak muncul di `tools/list` | User tidak punya permission modul tersebut | Cek `whoami.rnd_access`; tool memang tidak didaftarkan tanpa permission |
+| Tool modul tidak muncul di `tools/list` | User tidak punya permission modul tersebut | Cek `whoami.module_access`; tool memang tidak didaftarkan tanpa permission |
 | `403 This OAuth client is not allowed...` | `MCP_ALLOWED_CLIENT_IDS` diisi dan client tidak ada di daftar | Tambahkan client ID atau kosongkan allowlist |
 | `405 Method Not Allowed` | Memanggil MCP dengan `GET`/`DELETE` | Gunakan `POST` |
 | `invalid_redirect_uri` | Callback tidak valid atau domain tidak diizinkan | Gunakan `http/https`, localhost, atau minta admin menambah domain/scheme |
 | `429 Too Many Requests` | Melebihi rate limit | Tunggu lalu coba lagi |
 | `list_formulas` kosong | Tidak ada data yang cocok atau user tidak punya status yang boleh dilihat | Cek `whoami`: `formula_access` harus `formula`/`monitoring` dan `allowed_formula_statuses` tidak kosong |
-| `list_sample_requests` kosong | Tidak ada data yang cocok, company scope tidak cocok, atau status `new` tidak dibuat oleh RND/R&D | Cek `whoami.rnd_access.sample_requests`, company user, dan `status_filter` |
+| `list_sample_requests` kosong | Tidak ada data yang cocok, company scope tidak cocok, atau status `new` tidak dibuat oleh RND/R&D | Cek `whoami.module_access.sample_requests`, company user, dan `status_filter` |
 | `Page ... is outside the allowed window` | Halaman melewati batas `250` baris | Persempit `search`/filter, jangan lanjutkan nomor halaman |
 | Browser tidak terbuka saat auth | Lingkungan headless/SSH | Salin URL authorization dari terminal ke browser, atau gunakan port forwarding |
 | Sertifikat TLS ditolak | Sertifikat lokal/self-signed belum dipercaya | Percayakan sertifikat di OS/client; jangan matikan verifikasi TLS di production |
-| OpenCode tidak menemukan server | URL salah atau server tidak bisa diakses | Cek `opencode mcp debug erp-rnd` dan pastikan URL MCP benar |
+| OpenCode tidak menemukan server | URL salah atau server tidak bisa diakses | Cek `opencode mcp debug erp-global` dan pastikan URL MCP benar |
 
 ### Cek cepat server
 
 ```bash
 curl -i https://erp.example.com/.well-known/oauth-authorization-server
-curl -i https://erp.example.com/.well-known/oauth-protected-resource/mcp/rnd
+curl -i https://erp.example.com/.well-known/oauth-protected-resource/mcp
 ```
 
 ### Cek cepat DCR
@@ -517,7 +517,7 @@ Setiap aktivitas MCP dicatat ke `storage/logs/laravel.log` dengan prefix `MCP_AU
 
 | Event | Kapan dicatat |
 |---|---|
-| `mcp.request` | Setiap request ke `/mcp/rnd`, termasuk request tanpa token, `initialize`, `tools/list`, `tools/call`, dan notifikasi |
+| `mcp.request` | Setiap request ke `/mcp`, termasuk request tanpa token, `initialize`, `tools/list`, `tools/call`, dan notifikasi |
 | `mcp.oauth_register` | Setiap registrasi client baru melalui `/oauth/register` |
 | `mcp.token_issued` | Setiap access token OAuth dengan scope `mcp:use` diterbitkan |
 

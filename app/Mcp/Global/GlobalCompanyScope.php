@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Mcp\Rnd;
+namespace App\Mcp\Global;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
-class RndCompanyScope
+class GlobalCompanyScope
 {
     public function applySampleRequests(Builder $query, User $user, bool $includeRnd = false): Builder
     {

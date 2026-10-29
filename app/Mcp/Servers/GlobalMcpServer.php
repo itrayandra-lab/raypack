@@ -23,10 +23,10 @@ use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
 
-#[Name('RND ERP Server')]
-#[Version('0.3.0')]
-#[Instructions('Read-only access to ERP Research & Development data: formulas, formula specifications, procedures, formulation verification, expired products, stability tests with observation weeks and attachments/photos, pending formula requests, and sample requests. Each module follows the ERP permissions of the authenticated user; tools for modules the user cannot view are not registered. Formula data is not filtered by company. Sample request modules are limited to the user company codes, and RND scope may additionally include RND-prefixed requests. Pagination is capped to protect the ERP database.')]
-class RndFormulaServer extends Server
+#[Name('Global ERP Server')]
+#[Version('1.0.0')]
+#[Instructions('Read-only access to ERP data: formulas, formula specifications, procedures, formulation verification, expired products, stability tests with observation weeks and attachments/photos, pending formula requests, and sample requests. Each module follows the ERP permissions of the authenticated user; tools for modules the user cannot view are not registered. Formula data is not filtered by company. Sample request modules are limited to the user company codes and module-specific request prefixes. Pagination is capped to protect the ERP database.')]
+class GlobalMcpServer extends Server
 {
     protected array $tools = [
         WhoAmITool::class,

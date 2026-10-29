@@ -2,8 +2,8 @@
 
 namespace App\Mcp\Tools;
 
-use App\Mcp\Rnd\FormulaListQuery;
-use App\Mcp\Rnd\RndPagination;
+use App\Mcp\Global\FormulaListQuery;
+use App\Mcp\Global\GlobalPagination;
 use App\Models\Formula;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -22,7 +22,7 @@ class ListFormulasTool extends Tool
 {
     public function __construct(
         private readonly FormulaListQuery $formulaListQuery,
-        private readonly RndPagination $pagination,
+        private readonly GlobalPagination $pagination,
     ) {
         //
     }

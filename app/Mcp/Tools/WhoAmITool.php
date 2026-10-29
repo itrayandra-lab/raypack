@@ -2,8 +2,8 @@
 
 namespace App\Mcp\Tools;
 
-use App\Mcp\Rnd\FormulaListQuery;
-use App\Mcp\Rnd\RndAccess;
+use App\Mcp\Global\FormulaListQuery;
+use App\Mcp\Global\GlobalAccess;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -15,13 +15,13 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('whoami')]
-#[Description('Returns the authenticated ERP user, roles, permissions, formula access mode, allowed formula statuses, and RND module access.')]
+#[Description('Returns the authenticated ERP user, roles, permissions, formula access mode, allowed formula statuses, and module access.')]
 #[IsReadOnly]
 class WhoAmITool extends Tool
 {
     public function __construct(
         private readonly FormulaListQuery $formulaListQuery,
-        private readonly RndAccess $rndAccess,
+        private readonly GlobalAccess $access,
     ) {
         //
     }
@@ -48,7 +48,7 @@ class WhoAmITool extends Tool
             'permissions' => $user->getAllPermissions()->pluck('name')->values()->all(),
             'formula_access' => $this->formulaListQuery->accessMode($user),
             'allowed_formula_statuses' => $this->formulaListQuery->allowedStatuses($user),
-            'rnd_access' => $this->rndAccess->summary($user),
+            'module_access' => $this->access->summary($user),
         ]);
     }
 

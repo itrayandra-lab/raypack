@@ -2,8 +2,8 @@
 
 namespace App\Mcp\Tools;
 
-use App\Mcp\Rnd\RndAccess;
-use App\Mcp\Rnd\RndPagination;
+use App\Mcp\Global\GlobalAccess;
+use App\Mcp\Global\GlobalPagination;
 use App\Models\Formula;
 use App\Models\FormulaProcedure;
 use Carbon\Carbon;
@@ -23,8 +23,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 class ListProceduresTool extends Tool
 {
     public function __construct(
-        private readonly RndAccess $access,
-        private readonly RndPagination $pagination,
+        private readonly GlobalAccess $access,
+        private readonly GlobalPagination $pagination,
     ) {
         //
     }

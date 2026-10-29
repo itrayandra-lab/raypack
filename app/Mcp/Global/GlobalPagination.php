@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Mcp\Rnd;
+namespace App\Mcp\Global;
 
 use Laravel\Mcp\Request;
 
-class RndPagination
+class GlobalPagination
 {
     /**
      * @return array{page: int, per_page: int, max_per_page: int, max_rows: int, max_page: int, error: ?string}

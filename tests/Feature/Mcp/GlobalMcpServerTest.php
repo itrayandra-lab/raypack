@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Mcp;
 
-use App\Mcp\Servers\RndFormulaServer;
+use App\Mcp\Servers\GlobalMcpServer;
 use App\Mcp\Tools\GetFormulaTool;
 use App\Mcp\Tools\ListFormulasTool;
 use App\Mcp\Tools\WhoAmITool;
@@ -18,7 +18,7 @@ use Laravel\Passport\Passport;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
-class RndFormulaServerTest extends TestCase
+class GlobalMcpServerTest extends TestCase
 {
     use DatabaseTransactions;
 
@@ -103,7 +103,7 @@ class RndFormulaServerTest extends TestCase
         $this->assertSame(Formula::where('status', 'release')->count(), $payload['meta']['total']);
         $this->assertSame(['release'], collect($payload['data'])->pluck('status')->unique()->values()->all());
 
-        RndFormulaServer::actingAs($user)
+        GlobalMcpServer::actingAs($user)
             ->tool(GetFormulaTool::class, ['formula_id' => $draft->id])
             ->assertHasErrors(['Formula not found or not accessible.']);
 
@@ -118,11 +118,11 @@ class RndFormulaServerTest extends TestCase
     {
         $user = User::factory()->create(['is_active' => true]);
 
-        RndFormulaServer::actingAs($user)
+        GlobalMcpServer::actingAs($user)
             ->tool(ListFormulasTool::class)
             ->assertNotRegistered();
 
-        RndFormulaServer::actingAs($user)
+        GlobalMcpServer::actingAs($user)
             ->tool(GetFormulaTool::class)
             ->assertNotRegistered();
 
@@ -183,9 +183,42 @@ class RndFormulaServerTest extends TestCase
         $this->assertCount(25, $lastPage['data']);
         $this->assertNull($lastPage['meta']['counts']);
 
-        RndFormulaServer::actingAs($user)
+        GlobalMcpServer::actingAs($user)
             ->tool(ListFormulasTool::class, ['per_page' => 25, 'page' => 11])
             ->assertHasErrors(['outside the allowed window']);
+    }
+
+    public function test_mcp_endpoint_returns_not_found_for_removed_rnd_route(): void
+    {
+        $this->postJson('/mcp/rnd', [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/list',
+            'params' => [],
+        ])->assertNotFound();
+    }
+
+    public function test_mcp_endpoint_rejects_unauthenticated_requests(): void
+    {
+        $this->postJson('/mcp', [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/list',
+            'params' => [],
+        ])->assertUnauthorized();
+    }
+
+    public function test_mcp_endpoint_returns_method_not_allowed_for_get_and_delete(): void
+    {
+        $this->getJson('/mcp')->assertStatus(405);
+        $this->deleteJson('/mcp')->assertStatus(405);
+    }
+
+    public function test_mcp_protected_resource_metadata_uses_global_endpoint(): void
+    {
+        $this->getJson('/.well-known/oauth-protected-resource/mcp')
+            ->assertOk()
+            ->assertJsonPath('resource', url('/mcp'));
     }
 
     public function test_mcp_http_endpoint_exposes_formula_tools_for_oauth_user(): void
@@ -193,7 +226,7 @@ class RndFormulaServerTest extends TestCase
         $user = User::findOrFail(1);
         Passport::actingAs($user, ['mcp:use']);
 
-        $response = $this->postJson('/mcp/rnd', [
+        $response = $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
             'id' => 1,
             'method' => 'tools/list',
@@ -217,7 +250,7 @@ class RndFormulaServerTest extends TestCase
 
         Passport::actingAs($user, ['mcp:use']);
 
-        $response = $this->postJson('/mcp/rnd', [
+        $response = $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
             'id' => 1,
             'method' => 'tools/list',
@@ -237,7 +270,7 @@ class RndFormulaServerTest extends TestCase
         $user = User::findOrFail(1);
         Passport::actingAs($user, ['mcp:use']);
 
-        $response = $this->postJson('/mcp/rnd', [
+        $response = $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
             'id' => 2,
             'method' => 'tools/call',
@@ -257,7 +290,7 @@ class RndFormulaServerTest extends TestCase
         $user = User::findOrFail(1);
         Passport::actingAs($user, []);
 
-        $response = $this->postJson('/mcp/rnd', [
+        $response = $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
             'id' => 1,
             'method' => 'tools/list',
@@ -274,7 +307,7 @@ class RndFormulaServerTest extends TestCase
         $user = User::findOrFail(1);
         Passport::actingAs($user, ['mcp:use']);
 
-        $this->postJson('/mcp/rnd', [
+        $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
             'id' => 4,
             'method' => 'tools/call',
@@ -307,7 +340,7 @@ class RndFormulaServerTest extends TestCase
         $user = User::findOrFail(1);
         Passport::actingAs($user, ['mcp:use']);
 
-        $this->postJson('/mcp/rnd', [
+        $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
             'id' => 5,
             'method' => 'tools/call',
@@ -335,7 +368,7 @@ class RndFormulaServerTest extends TestCase
     {
         Log::spy();
 
-        $this->postJson('/mcp/rnd', [
+        $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
             'id' => 6,
             'method' => 'tools/list',
@@ -358,7 +391,7 @@ class RndFormulaServerTest extends TestCase
         $user = User::findOrFail(1);
         Passport::actingAs($user, []);
 
-        $this->postJson('/mcp/rnd', [
+        $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
             'id' => 7,
             'method' => 'tools/list',
@@ -488,7 +521,7 @@ class RndFormulaServerTest extends TestCase
         });
 
         $mcp = $this->withHeader('Authorization', 'Bearer '.$token->json('access_token'))
-            ->postJson('/mcp/rnd', [
+            ->postJson('/mcp', [
                 'jsonrpc' => '2.0',
                 'id' => 3,
                 'method' => 'tools/list',
@@ -562,7 +595,7 @@ class RndFormulaServerTest extends TestCase
     {
         $payload = [];
 
-        RndFormulaServer::actingAs($user)
+        GlobalMcpServer::actingAs($user)
             ->tool($tool, $arguments)
             ->assertOk()
             ->assertStructuredContent(function (AssertableJson $json) use (&$payload): void {

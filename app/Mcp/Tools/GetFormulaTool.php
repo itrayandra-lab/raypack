@@ -2,8 +2,8 @@
 
 namespace App\Mcp\Tools;
 
-use App\Mcp\Rnd\FormulaListQuery;
-use App\Mcp\Rnd\RndAccess;
+use App\Mcp\Global\FormulaListQuery;
+use App\Mcp\Global\GlobalAccess;
 use App\Models\Formula;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -22,7 +22,7 @@ class GetFormulaTool extends Tool
 {
     public function __construct(
         private readonly FormulaListQuery $formulaListQuery,
-        private readonly RndAccess $access,
+        private readonly GlobalAccess $access,
     ) {
         //
     }
