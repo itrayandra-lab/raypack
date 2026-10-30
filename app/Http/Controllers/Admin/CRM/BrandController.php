@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\CRM;
 
+use App\Helpers\FileHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Customer;
@@ -164,19 +165,49 @@ class BrandController extends Controller
     }
 
     public function store(Request $request)
-    {   
+    {
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
             'brand_name' => 'required|string|max:255',
             'brand_code' => 'required|string|max:255|unique:m_brand,brand_code',
-            'haki_number' => 'nullable|string|max:255'
+            'haki_number' => 'nullable|string|max:255',
+            'hki_start_date' => 'nullable|date',
+            'hki_expired_date' => 'nullable|date|after_or_equal:hki_start_date',
+            'hki_attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
         ]);
 
-        $data = $request->all();
+        $data = $request->only([
+            'customer_id',
+            'brand_name',
+            'brand_code',
+            'haki_number',
+            'hki_start_date',
+            'hki_expired_date',
+        ]);
         $data['brand_name'] = mb_strtoupper(trim($request->brand_name), 'UTF-8');
         $data['brand_code'] = mb_strtoupper(trim($request->brand_code), 'UTF-8');
+        $data['hki_start_date'] = $request->input('hki_start_date') ?: null;
+        $data['hki_expired_date'] = $request->input('hki_expired_date') ?: null;
 
-        $brand = Brand::create($data);
+        $attachmentPath = null;
+        if ($request->hasFile('hki_attachment')) {
+            $attachmentPath = FileHelper::saveFile(
+                $request->file('hki_attachment'),
+                'brands/hki',
+                'hki_attachment'
+            );
+            $data['hki_attachment'] = $attachmentPath;
+        }
+
+        try {
+            $brand = Brand::create($data);
+        } catch (\Throwable $e) {
+            if ($attachmentPath) {
+                FileHelper::deleteFile($attachmentPath);
+            }
+
+            throw $e;
+        }
 
         return response()->json([
             'message' => 'Brand berhasil ditambahkan',
@@ -190,14 +221,54 @@ class BrandController extends Controller
             'customer_id' => 'required|exists:m_customer,id',
             'brand_name' => 'required|string|max:255',
             'brand_code' => 'required|string|max:255|unique:m_brand,brand_code,' . $brand->id,
-            'haki_number' => 'nullable|string|max:255'
+            'haki_number' => 'nullable|string|max:255',
+            'hki_start_date' => 'nullable|date',
+            'hki_expired_date' => 'nullable|date|after_or_equal:hki_start_date',
+            'hki_attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
         ]);
 
-        $data = $request->all();
+        $data = $request->only([
+            'customer_id',
+            'brand_name',
+            'brand_code',
+            'haki_number',
+            'hki_start_date',
+            'hki_expired_date',
+        ]);
         $data['brand_name'] = mb_strtoupper(trim($request->brand_name), 'UTF-8');
         $data['brand_code'] = mb_strtoupper(trim($request->brand_code), 'UTF-8');
+        if ($request->exists('hki_start_date')) {
+            $data['hki_start_date'] = $request->input('hki_start_date') ?: null;
+        }
+        if ($request->exists('hki_expired_date')) {
+            $data['hki_expired_date'] = $request->input('hki_expired_date') ?: null;
+        }
 
-        $brand->update($data);
+        $oldAttachment = $brand->hki_attachment;
+        $newAttachment = null;
+
+        if ($request->hasFile('hki_attachment')) {
+            $newAttachment = FileHelper::saveFile(
+                $request->file('hki_attachment'),
+                'brands/hki',
+                'hki_attachment'
+            );
+            $data['hki_attachment'] = $newAttachment;
+        }
+
+        try {
+            $brand->update($data);
+        } catch (\Throwable $e) {
+            if ($newAttachment) {
+                FileHelper::deleteFile($newAttachment);
+            }
+
+            throw $e;
+        }
+
+        if ($newAttachment && $oldAttachment) {
+            FileHelper::deleteFile($oldAttachment);
+        }
 
         return response()->json(['message' => 'Brand berhasil diperbarui']);
     }
@@ -205,7 +276,12 @@ class BrandController extends Controller
     public function destroy($id)
     {
         $brand = Brand::findOrFail($id);
+        $attachment = $brand->hki_attachment;
         $brand->delete();
+
+        if ($attachment) {
+            FileHelper::deleteFile($attachment);
+        }
 
         return response()->json(['message' => 'Brand berhasil dihapus']);
     }

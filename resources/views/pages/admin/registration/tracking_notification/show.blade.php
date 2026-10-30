@@ -39,7 +39,13 @@
                                             <i class="fa {{ $check['ok'] ? 'fa-check-circle text-success' : 'fa-times-circle text-danger' }}"></i>
                                         </td>
                                         <td width="32%"><strong>{{ $check['label'] }}</strong></td>
-                                        <td>{{ $check['value'] }}</td>
+                                        <td>
+                                            @if(!empty($check['file']))
+                                                @include('pages.admin.registration.tracking_notification.partials.attachment_badge', ['path' => $check['file']])
+                                            @else
+                                                {{ $check['value'] }}
+                                            @endif
+                                        </td>
                                     </tr>
                                     @endforeach
                                 </tbody>
@@ -299,7 +305,7 @@
                         <div class="panel panel-default" style="border: 2px solid #337ab7;">
                             <div class="panel-heading" style="background-color: #337ab7; color: white;">
                                 <h4 class="panel-title" style="margin: 0;">
-                                    <i class="fa fa-edit"></i> Form Update Notifikasi
+                                    <i class="fa fa-edit"></i> Form Update
                                 </h4>
                             </div>
                             <div class="panel-body">
@@ -347,10 +353,10 @@
                                     </div>
 
                                     <div class="form-group">
-                                        <label>Status Notif <span class="text-danger">*</span></label>
+                                        <label>Status Registrasi <span class="text-danger">*</span></label>
                                         <select name="status_notif" id="status_notif" class="form-control" required>
                                             <option value="">-- Pilih Status --</option>
-                                            <option value="SUBMITTED_REG" {{ $item->status_notif == 'SUBMITTED_REG' ? 'selected' : '' }}>Proses Notif</option>
+                                            <option value="SUBMITTED_REG" {{ $item->status_notif == 'SUBMITTED_REG' ? 'selected' : '' }}>Proses Registrasi</option>
                                             <option value="APPROVED_REG" {{ $item->status_notif == 'APPROVED_REG' ? 'selected' : '' }}>Diterima</option>
                                             <option value="REJECTED_REG" {{ $item->status_notif == 'REJECTED_REG' ? 'selected' : '' }}>Ditolak</option>
                                             <option value="REFORMULATION_REG" {{ $item->status_notif == 'REFORMULATION_REG' ? 'selected' : '' }}>Reformulasi</option>
@@ -358,6 +364,53 @@
                                             <option value="PENDING_REG" {{ $item->status_notif == 'PENDING_REG' ? 'selected' : '' }}>Menunggu</option>
                                         </select>
                                     </div>
+
+                                    @if($isHki)
+                                    <div class="form-group">
+                                        <label>No. HKI</label>
+                                        <input type="text" name="hki_number" id="hki_number" class="form-control"
+                                               value="{{ $hkiBrand->haki_number ?? '' }}"
+                                               placeholder="Contoh: IDM000123456">
+                                        <small class="text-muted"><i class="fa fa-info-circle"></i> Nomor HKI brand</small>
+                                        @php $hasHkiValidity = $hkiBrand && ($hkiBrand->hki_start_date || $hkiBrand->hki_expired_date || $hkiBrand->hki_attachment); @endphp
+                                        <div class="text-right">
+                                            <a href="javascript:void(0);" class="btn-advance small text-primary" data-target="#advance-hki">
+                                                <i class="fa {{ $hasHkiValidity ? 'fa-minus-circle' : 'fa-plus-circle' }}"></i> Tambah Masa Berlaku &amp; Bukti File
+                                            </a>
+                                        </div>
+                                        <div id="advance-hki" class="panel panel-info advance-box" style="{{ $hasHkiValidity ? '' : 'display:none;' }}">
+                                            <div class="panel-heading" style="padding:6px 10px;">
+                                                <strong><i class="fa fa-calendar"></i> Masa Berlaku No. HKI</strong>
+                                            </div>
+                                            <div class="panel-body">
+                                                <div class="row">
+                                                    <div class="col-md-6">
+                                                        <div class="form-group">
+                                                            <label>Start Date (dd/mm/yyyy)</label>
+                                                            <input type="date" name="hki_start_date" id="hki_start_date" class="form-control" value="{{ $hkiBrand && $hkiBrand->hki_start_date ? $hkiBrand->hki_start_date->format('Y-m-d') : '' }}">
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <div class="form-group">
+                                                            <label>End Date (dd/mm/yyyy)</label>
+                                                            <input type="date" name="hki_expired_date" id="hki_expired_date" class="form-control" value="{{ $hkiBrand && $hkiBrand->hki_expired_date ? $hkiBrand->hki_expired_date->format('Y-m-d') : '' }}">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="form-group" style="margin-bottom:0;">
+                                                    <label>Attachment/Bukti File</label>
+                                                    <input type="file" name="hki_attachment" id="hki_attachment" class="form-control" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                                                    @if($hkiBrand && $hkiBrand->hki_attachment)
+                                                        <div style="margin-top:6px;">
+                                                            <small class="text-muted"><i class="fa fa-paperclip"></i> File terakhir:</small><br>
+                                                            @include('pages.admin.registration.tracking_notification.partials.attachment_badge', ['path' => $hkiBrand->hki_attachment])
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    @endif
 
                                     <div class="form-group">
                                         <label>No. BPOM</label>
@@ -615,7 +668,7 @@ $(document).ready(function() {
             Swal.fire({
                 icon: 'warning',
                 title: 'Peringatan',
-                text: 'Silakan pilih Status Notif terlebih dahulu'
+                text: 'Silakan pilih Status Registrasi terlebih dahulu'
             });
             return;
         }
@@ -692,5 +745,4 @@ $.ajax({
 });
 </script>
 @endpush
-
 

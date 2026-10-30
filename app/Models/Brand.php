@@ -12,7 +12,15 @@ class Brand extends Model
         'customer_id',
         'brand_name',
         'brand_code',
-        'haki_number'
+        'haki_number',
+        'hki_attachment',
+        'hki_start_date',
+        'hki_expired_date',
+    ];
+
+    protected $casts = [
+        'hki_start_date' => 'date',
+        'hki_expired_date' => 'date',
     ];
 
     protected static function booted()
