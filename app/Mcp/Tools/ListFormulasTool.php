@@ -63,6 +63,34 @@ class ListFormulasTool extends Tool
             return Response::error($window['error']);
         }
 
+        if (filter_var($request->get('count_only'), FILTER_VALIDATE_BOOLEAN)) {
+            $total = (int) $this->formulaListQuery
+                ->applyFilters($this->formulaListQuery->baseQuery($user), $status, $search)
+                ->reorder()
+                ->count();
+
+            return Response::structured([
+                'data' => [[
+                    'key' => 'total',
+                    'label' => 'Total',
+                    'count' => $total,
+                ]],
+                'meta' => [
+                    'count_only' => true,
+                    'total' => $total,
+                    'group_by' => null,
+                    'returned' => 1,
+                    'truncated' => false,
+                    'access_mode' => $this->formulaListQuery->accessMode($user),
+                    'allowed_statuses' => $allowedStatuses,
+                    'filters' => [
+                        'search' => $search,
+                        'status' => $status,
+                    ],
+                ],
+            ]);
+        }
+
         $paginator = $this->formulaListQuery->paginate($user, $status, $search, $window['page'], $window['per_page']);
         $counts = $window['page'] === 1 ? $this->formulaListQuery->counts($user) : null;
         $allowedStatuses = $counts['allowed_statuses'] ?? $this->formulaListQuery->allowedStatuses($user);
@@ -109,6 +137,9 @@ class ListFormulasTool extends Tool
                 ->enum(['all', 'draft', 'checking', 'release', 'update'])
                 ->default('all')
                 ->description('Filters by formula status. Use "all" for every status the user may view.'),
+            'count_only' => $schema->boolean()
+                ->default(false)
+                ->description('Return only the SQL COUNT for the current filters. For grouped counts by formulator/status/month use count_formulas.'),
             'page' => $schema->integer()
                 ->default(1)
                 ->description('Page number, starting at 1. Pages beyond the configured row window are rejected; narrow the search or status filter instead.'),

@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Global\GlobalAccess;
 use App\Mcp\Global\GlobalPagination;
+use App\Mcp\Tools\Concerns\CountsRows;
 use App\Models\StabilityHeader;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -20,6 +21,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ListStabilityHeadersTool extends Tool
 {
+    use CountsRows;
+
     public function __construct(
         private readonly GlobalAccess $access,
         private readonly GlobalPagination $pagination,
@@ -112,6 +115,10 @@ class ListStabilityHeadersTool extends Tool
             });
         }
 
+        if ($this->countOnlyRequested($request)) {
+            return $this->countOnlyResponse($query);
+        }
+
         $paginator = $query->paginate($window['per_page'], ['t_stability_headers.*'], 'page', $window['page']);
 
         return Response::structured([
@@ -171,6 +178,9 @@ class ListStabilityHeadersTool extends Tool
                 ->description('Filters by formula ID, for example the formula_id returned by get_formula.'),
             'request_id' => $schema->integer()
                 ->description('Filters by sample request ID.'),
+            'count_only' => $schema->boolean()
+                ->default(false)
+                ->description('Return only the SQL COUNT for the current filters. No rows are scanned or returned.'),
             'page' => $schema->integer()
                 ->default(1)
                 ->description('Page number, starting at 1. Pages beyond the configured row window are rejected.'),

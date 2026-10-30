@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Global\GlobalAccess;
 use App\Mcp\Global\GlobalPagination;
+use App\Mcp\Tools\Concerns\CountsRows;
 use App\Models\ProductionItem;
 use Carbon\Carbon;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -21,6 +22,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ListExpiredProductsTool extends Tool
 {
+    use CountsRows;
+
     public function __construct(
         private readonly GlobalAccess $access,
         private readonly GlobalPagination $pagination,
@@ -88,6 +91,10 @@ class ListExpiredProductsTool extends Tool
             });
         }
 
+        if ($this->countOnlyRequested($request)) {
+            return $this->countOnlyResponse($query);
+        }
+
         $paginator = $query->paginate($window['per_page'], ['t_production_items.*'], 'page', $window['page']);
 
         return Response::structured([
@@ -136,6 +143,9 @@ class ListExpiredProductsTool extends Tool
             'filter' => $schema->string()
                 ->default('all')
                 ->description('Use all, belum for batches without an expired date, or sudah for batches with an expired date.'),
+            'count_only' => $schema->boolean()
+                ->default(false)
+                ->description('Return only the SQL COUNT for the current filters. No rows are scanned or returned.'),
             'page' => $schema->integer()
                 ->default(1)
                 ->description('Page number, starting at 1. Pages beyond the configured row window are rejected.'),

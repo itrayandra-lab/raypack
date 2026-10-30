@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Global\GlobalAccess;
 use App\Mcp\Global\GlobalPagination;
+use App\Mcp\Tools\Concerns\CountsRows;
 use App\Models\Formula;
 use App\Models\FormulaProcedure;
 use Carbon\Carbon;
@@ -22,6 +23,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ListProceduresTool extends Tool
 {
+    use CountsRows;
+
     public function __construct(
         private readonly GlobalAccess $access,
         private readonly GlobalPagination $pagination,
@@ -73,6 +76,10 @@ class ListProceduresTool extends Tool
             });
         }
 
+        if ($this->countOnlyRequested($request)) {
+            return $this->countOnlyResponse($query);
+        }
+
         $paginator = $query->paginate($window['per_page'], ['t_formula.*'], 'page', $window['page']);
 
         return Response::structured([
@@ -106,6 +113,9 @@ class ListProceduresTool extends Tool
         return [
             'search' => $schema->string()
                 ->description('Searches formula number, product name, and customer name.'),
+            'count_only' => $schema->boolean()
+                ->default(false)
+                ->description('Return only the SQL COUNT for the current filters. No rows are scanned or returned.'),
             'page' => $schema->integer()
                 ->default(1)
                 ->description('Page number, starting at 1. Pages beyond the configured row window are rejected.'),

@@ -476,7 +476,7 @@
                                             <div class="panel-body">
                                                 <div class="row">
                                                     <div class="col-md-6">
-<div class="form-group">
+                                                        <div class="form-group">
                                                             <label>Start Date (dd/mm/yyyy)</label>
                                                             <input type="date" name="no_halal_start_date" id="no_halal_start_date" class="form-control" value="{{ $item->product && $item->product->halal_start_date ? $item->product->halal_start_date->format('Y-m-d') : '' }}">
                                                         </div>

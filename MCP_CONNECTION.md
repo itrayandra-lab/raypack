@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan cara menghubungkan aplikasi AI/MCP client (contoh: OpenCode) ke **Global ERP Server** milik ERP.
 
-Server ini bersifat **read-only** dan menyediakan data R&D: formula, spesifikasi formula, prosedur, verifikasi formulasi, expired product, stability test (termasuk lampiran/foto), request pending, dan sample request. Setiap modul mengikuti permission ERP user yang login. Data formula **tidak difilter berdasarkan company**; data sample request dibatasi berdasarkan company user.
+Server ini bersifat **read-only** dan menyediakan data R&D: formula, spesifikasi formula, prosedur, verifikasi formulasi, expired product, stability test (termasuk lampiran/foto), request pending, sample request, serta master data ERP: company, divisi, karyawan, user, supplier, ingredient, product (termasuk monitoring product), kategori produk, customer, customer contact, dan brand. Setiap modul mengikuti permission ERP user yang login. Data formula **tidak difilter berdasarkan company**; data sample request dan CRM dibatasi berdasarkan company user.
 
 > Ganti `https://erp.example.com` pada contoh di bawah dengan URL ERP yang diberikan admin.
 > Untuk development lokal, URL yang dipakai saat ini adalah `https://erp_new_latest.test`. URL `.test` hanya bisa diakses dari mesin/hosts yang sesuai.
@@ -67,6 +67,7 @@ Jika user tidak memiliki akses ke suatu modul, koneksi OAuth tetap bisa berhasil
 |---|---|---|---|
 | `whoami` | Login | Tidak ada | Menampilkan user, role, permission, akses formula, dan akses modul |
 | `list_formulas` | Formula | `search`, `status`, `page`, `per_page` | Menampilkan daftar formula |
+| `count_formulas` | Formula | `group_by`, `status`, `year`, `date_from`, `date_to`, `person`, `person_field`, `formulator_id`, `operator_id`, `creator_id`, `customer_id`, `brand_id`, `sample_request_id`, `count_limit` | Menghitung formula dengan SQL `COUNT`/`GROUP BY` tanpa scan baris |
 | `get_formula` | Formula | `formula_id` | Menampilkan detail formula dan komposisi; prosedur hanya disertakan jika user punya `view procedures` |
 | `list_formula_specifications` | `view formula specifications` | `search`, `specification_status`, `page`, `per_page` | Menampilkan formula release beserta status spesifikasinya |
 | `get_formula_specification` | `view formula specifications` | `specification_id` | Menampilkan detail satu spesifikasi formula |
@@ -81,6 +82,30 @@ Jika user tidak memiliki akses ke suatu modul, koneksi OAuth tetap bisa berhasil
 | `list_pending_formula_requests` | `view pending requests` | `search`, `page`, `per_page` | Menampilkan sample request release yang belum memiliki formula |
 | `list_sample_requests` | Sample request | `search`, `status_filter`, `customer_filter`, `brand_filter`, `date_from`, `date_to`, `page`, `per_page` | Menampilkan sample request sesuai mode akses user |
 | `get_sample_request` | Sample request | `sample_request_id` | Menampilkan detail satu sample request, termasuk referensi warna dan relasi kemasan |
+| `list_companies` | `view companies` | `id`, `name`, `q`, `page`, `per_page` | Menampilkan daftar company (read-only) |
+| `list_divisions` | `view divisions` | `id`, `name`, `q`, `page`, `per_page` | Menampilkan daftar divisi beserta jumlah karyawan |
+| `list_employees` | `view employees` | `id`, `name`, `q`, `division_id`, `company_id`, `status`, `page`, `per_page` | Menampilkan daftar karyawan tanpa data sensitif |
+| `get_employee` | `view employees` | `employee_record_id` | Menampilkan detail satu karyawan dan akun user-nya |
+| `list_users` | `view users` | `id`, `name`, `q`, `is_active`, `role`, `employee_id`, `page`, `per_page` | Menampilkan daftar akun user |
+| `get_user` | `view users` | `user_id` | Menampilkan detail akun user, role, dan akses company |
+| `list_suppliers` | `view suppliers` | `id`, `name`, `q`, `status`, `supplier_type_id`, `page`, `per_page` | Menampilkan daftar supplier tanpa rekening bank |
+| `list_ingredient_masters` | `view ingredient master` | `id`, `name`, `q`, `function_id`, `dosage_form`, `page`, `per_page` | Menampilkan daftar bahan baku master beserta jumlah INCI/bahan teknis |
+| `get_ingredient_master` | `view ingredient master` | `ingredient_master_id` | Menampilkan detail bahan baku master, fungsi, dan maksimal 100 INCI |
+| `list_ingredient_functions` | `view ingredient functions` | `id`, `name`, `q`, `page`, `per_page` | Menampilkan daftar fungsi bahan |
+| `list_ingredients_technical` | `view ingredients technical` | `id`, `name`, `q`, `supplier_id`, `ingredient_master_id`, `halal_status`, `type_stock`, `status`, `page`, `per_page` | Menampilkan daftar bahan teknis; path file diganti flag |
+| `get_ingredient_technical` | `view ingredients technical` | `ingredient_technical_id` | Menampilkan detail satu bahan teknis; path file diganti flag |
+| `list_ingredient_inci_maps` | `view ingredient master` | `id`, `name`, `q`, `ingredient_master_id`, `function_id`, `page`, `per_page` | Menampilkan daftar pemetaan nama INCI |
+| `list_products` | `view products` | `id`, `name`, `q`, `brand_id`, `category_id`, `formulation_id`, `status`, `state`, `page`, `per_page` | Menampilkan daftar product; path lampiran diganti flag |
+| `get_product` | `view products` | `product_id` | Menampilkan detail product, brand/customer, kategori, formula, legalitas, dan varian |
+| `get_product_monitoring` | `view products` | `product_id`, `section`, `history_limit` | Menampilkan data halaman monitoring product: overview, sample request, formulasi, spesifikasi, prosedur, approval, BPOM, halal, kemenkes, delivery, dan PO |
+| `list_product_categories` | `view product categories` | `id`, `name`, `q`, `parent_id`, `page`, `per_page` | Menampilkan daftar kategori produk beserta jumlah product/anak |
+| `get_product_category` | `view product categories` | `product_category_id` | Menampilkan detail kategori, parent, anak, dan jumlah product |
+| `list_customers` | `view customers` | `id`, `name`, `q`, `sales_pic_id`, `page`, `per_page` | Menampilkan daftar customer tanpa rekening bank |
+| `get_customer` | `view customers` | `customer_id` | Menampilkan detail customer, alamat, contact, dan brand |
+| `list_customer_contacts` | `view customer contacts` | `id`, `name`, `q`, `customer_id`, `page`, `per_page` | Menampilkan daftar contact customer |
+| `get_customer_contact` | `view customer contacts` | `customer_contact_id` | Menampilkan detail contact, customer, dan brand terkait |
+| `list_brands` | `view brands` | `id`, `name`, `q`, `customer_id`, `page`, `per_page` | Menampilkan daftar brand beserta jumlah customer/contact |
+| `get_brand` | `view brands` | `brand_id` | Menampilkan detail brand, customer pemilik, customer terkait, contact, dan jumlah product |
 
 Catatan akses:
 
@@ -93,6 +118,66 @@ Catatan akses:
 - `get_stability_header` menyatukan relasi stability: `formula`, `request`, `details` (titik observasi), `files` (lampiran/foto), `weeks` (ringkasan per minggu berisi `detail_ids`/`file_ids`), `share_links`, dan `signoffs`.
 - `list_stability_files` dipakai untuk menelusuri lampiran lintas stability test atau memfilter foto berdasarkan minggu, tipe file, dan status print.
 - Token share publik **tidak pernah** dikembalikan oleh MCP; response hanya menunjukkan `has_share_link`/`share_links` tanpa token atau URL upload.
+- Tool master data (company, divisi, karyawan, user, supplier, ingredient, product, kategori produk, customer, customer contact, brand) hanya **read-only** dan mengikuti permission portal masing-masing.
+- Data **product, kategori produk, dan monitoring product** tidak difilter per company; akses mengikuti permission `view products` / `view product categories`.
+- Data **customer, customer contact, dan brand** dibatasi berdasarkan company user melalui sales PIC → employee → company. Role `Super Admin` dan `IT Raycorp` tidak dibatasi.
+- `get_product_monitoring` memakai `section` untuk mengambil satu bagian saja. Tanpa `section`, semua bagian dikembalikan dengan batas: 100 baris detail, 25 baris history legal (`history_limit`, maksimal 25), 25 PO, dan 10 invoice per PO.
+- Harga PO hanya dikembalikan jika user punya `view purchase order prices`; harga invoice hanya jika punya `view purchase order price invoice`. Jika tidak, nilainya `null` dan flag `prices_visible`/`invoice_prices_visible` bernilai `false`.
+- Data sensitif tidak dikembalikan: KTP, NPWP, BPJS, rekening bank, password/token, dan path file. Untuk file hanya tersedia flag `has_*` atau nama lampiran.
+- Semua tool `list_*` menerima `count_only` untuk pertanyaan jumlah. Tool master data (companies s.d. brands) juga menerima `count_by` dan `count_limit`. `count_by` hanya menerima kolom yang sudah di-whitelist per tool; tidak ada nama kolom dari input yang langsung masuk ke SQL.
+
+### Menghitung jumlah tanpa scan
+
+Untuk pertanyaan seperti "berapa banyak formula Salwa sebagai formulator tahun ini", jangan membuka `list_formulas` halaman demi halaman. Gunakan agregasi database:
+
+| Kebutuhan | Cara |
+|---|---|
+| Jumlah total dengan filter | `count_formulas` dengan `group_by=total` |
+| Jumlah per formulator/operator/creator | `count_formulas` dengan `group_by=formulator`/`operator`/`creator` |
+| Sekaligus formulator + operator + creator untuk satu nama | `count_formulas` dengan `group_by=role` dan `person` |
+| Jumlah per status/tahun/bulan/customer/brand/product | `count_formulas` dengan `group_by` terkait |
+| Jumlah data dengan filter | `count_only=true` pada semua tool `list_*` |
+| Jumlah master data per kolom | `count_by=<kolom>` pada tool master data `list_*` |
+
+Contoh:
+
+```text
+Berapa banyak formula Salwa sebagai formulator pada 2026?
+→ count_formulas(year=2026, person="salwa", person_field="formulator", group_by="total")
+
+Salwa jadi formulator, operator, dan creator masing-masing berapa?
+→ count_formulas(year=2026, person="salwa", group_by="role")
+
+Jumlah formula Salwa per bulan tahun ini?
+→ count_formulas(year=2026, person="salwa", person_field="formulator", group_by="month")
+
+Ada berapa product aktif per brand?
+→ list_products(count_by="brand", state="active")
+```
+
+Catatan:
+
+- `person` memakai prefix nama yang ramah index (`salwa%`), bukan `%salwa%`.
+- `formulator_id` dan `operator_id` memakai ID karyawan (`m_employee.id`), sedangkan `creator_id` memakai ID user (`users.id`).
+- `year` diterjemahkan menjadi rentang `created_at` agar tetap ramah index.
+- `group_by=role` mengembalikan tiga baris yang boleh tumpang tindih; `meta.total` adalah jumlah formula unik tempat nama tersebut muncul di peran mana pun.
+- Semua hasil COUNT memakai SQL, bukan mengambil seluruh baris ke aplikasi. Batas `count_limit` adalah 50 grup.
+
+### Pola pencarian master data
+
+Semua tool master data memakai pola lookup yang ramah index, bukan `%LIKE%`:
+
+| Parameter | Perilaku | Index |
+|---|---|---|
+| `id` | Exact primary key | Primary key |
+| `name` | Exact match pada kolom nama | Index kolom nama |
+| `q` | Prefix `value%` pada nama/kode, bukan `%value%` | Index kolom nama/kode |
+
+- Kode unik (`code`, `supplier_code`, `employee_id`, `ingredient_code`, `cas_number`, `function_code`, `code_cat`, `code_cust`) juga dicocokkan saat memakai `q`.
+- Kode non-unik (`sku_code` product dan `brand_code`) punya index biasa untuk cabang `q`.
+- Jika nama lengkap sudah diketahui, pakai `name` (exact) agar query langsung satu baris.
+- Index kolom nama ditambahkan oleh migration `2026_10_30_000000_add_master_data_lookup_indexes`, `2026_10_30_000001_add_portal_lookup_indexes`, dan `2026_10_30_000002_add_portal_lookup_code_indexes`; jalankan `php artisan migrate` sekali.
+- Pagination tetap memakai batas global: `per_page` maksimal `25` dan maksimal `250` baris per kombinasi filter.
 
 ### Parameter `list_formulas`
 
@@ -110,6 +195,25 @@ Pagination dibatasi agar AI tidak melakukan bulk scan: maksimal `250` baris per 
 | Parameter | Tipe | Wajib | Keterangan |
 |---|---|---|---|
 | `formula_id` | integer | Ya | ID formula yang didapat dari `list_formulas` |
+
+### Parameter `get_product_monitoring`
+
+| Parameter | Tipe | Default | Keterangan |
+|---|---|---|---|
+| `product_id` | integer | - | ID product dari `list_products` |
+| `section` | enum | `all` | `all`, `overview`, `sample-request`, `formulation`, `specification`, `procedures`, `product-approval`, `bpom`, `halal`, `kemenkes`, `delivery`, `purchase-orders` |
+| `history_limit` | integer | `10` | Jumlah baris riwayat legal BPOM/halal/kemenkes (maksimal 25) |
+
+Gunakan `section` saat hanya butuh satu bagian agar response tetap ringan. Contoh: `section=formulation` hanya mengembalikan komposisi formula, bukan seluruh halaman monitoring.
+
+### Parameter `list_products`
+
+| Parameter | Tipe | Default | Keterangan |
+|---|---|---|---|
+| `id` / `name` / `q` | integer/string | - | Lookup exact ID, exact name, atau prefix nama/SKU |
+| `brand_id` / `category_id` / `formulation_id` | integer | - | Filter relasi |
+| `status` | string | - | Status product, misalnya `active` atau `Draft` |
+| `state` | enum | `active` | `active`, `trashed`, atau `all` |
 
 ### Nilai filter modul RND
 
@@ -131,6 +235,10 @@ Contoh prompt setelah terhubung:
 
 ```text
 Tampilkan 10 formula release terbaru.
+Berapa banyak formula Salwa sebagai formulator pada tahun 2026?
+Salwa jadi formulator, operator, dan creator masing-masing berapa?
+Berapa jumlah formula per bulan tahun ini?
+Ada berapa product per brand?
 Cari formula yang mengandung kata "inovasi".
 Tampilkan detail formula dengan ID 123.
 Siapa saya, dan status formula apa yang boleh saya lihat?
@@ -143,6 +251,19 @@ Tampilkan lampiran dan foto stability test LCA26-0370 beserta minggunya.
 Cari semua foto stability test untuk formula Hair Oil.
 Tampilkan sample request release yang belum dibuatkan formula.
 Tampilkan sample request marketing terbaru untuk company saya.
+Tampilkan daftar company.
+Cari karyawan dengan nama persis "ACHMAD FRIDAYU".
+Siapa saja user aktif dengan role Registrasi?
+Tampilkan supplier bertipe Bahan Baku yang statusnya Active.
+Cari ingredient master dengan nama persis "GINSENG-P PDRN".
+Tampilkan 10 INCI milik ingredient master ID 348.
+Tampilkan product dengan nama persis "Serum Bright".
+Tampilkan monitoring product ID 516 bagian formulasi saja.
+Tampilkan product yang brand-nya GLOWSKIN.
+Tampilkan daftar kategori produk beserta jumlah product.
+Cari customer dengan nama persis "Ulfa".
+Tampilkan customer PT Rayandra beserta alamat dan contact-nya.
+Tampilkan brand yang dimiliki customer ID 1.
 ```
 
 ---
@@ -496,6 +617,8 @@ Di PowerShell, gunakan `Invoke-RestMethod` atau simpan body JSON ke file agar qu
 - Setiap tool modul hanya tersedia jika user memiliki permission modul tersebut.
 - Data formula tidak difilter per company. Berikan akses hanya kepada user yang berwenang.
 - Data sample request dan request pending dibatasi berdasarkan company user; role `Super Admin` dan `IT Raycorp` tidak dibatasi.
+- Data CRM (customer, customer contact, brand) dibatasi berdasarkan company user melalui sales PIC; product dan kategori produk mengikuti permission modul.
+- Harga PO/invoice pada monitoring product hanya dikembalikan jika user memiliki permission harga terkait.
 - URL lampiran stability mengarah ke disk `public` ERP. Hanya user dengan `view stability` yang dapat memperoleh URL tersebut melalui MCP, tetapi URL itu sendiri tidak memiliki proteksi login tambahan. Jangan menyebarkan URL file ke pihak yang tidak berwenang.
 - Token share publik stability tidak dikembalikan oleh MCP karena link tersebut dapat dipakai untuk upload; MCP hanya menampilkan status `has_share_link`.
 - Jangan membagikan `access_token` atau `refresh_token`.
@@ -592,19 +715,21 @@ Untuk menonaktifkan audit sementara, set `MCP_AUDIT_ENABLED=false`, lalu jalanka
 5. Atur `MCP_MAX_PER_PAGE` (default 25) dan `MCP_MAX_ROWS` (default 250) untuk pagination guard.
 6. Jalankan `php artisan optimize:clear` setelah mengubah konfigurasi.
 7. Uji metadata OAuth dan endpoint MCP.
-8. Pastikan user yang akan memakai MCP sudah memiliki permission modul yang dibutuhkan: formula (`view formulas` + permission status, atau `monitoring formulas`), `view formula specifications`, `view procedures`, `view formulation verification`, `view rnd expired products`, `view stability`, `view pending requests`, dan/atau permission sample request.
+8. Pastikan user yang akan memakai MCP sudah memiliki permission modul yang dibutuhkan: formula (`view formulas` + permission status, atau `monitoring formulas`), `view formula specifications`, `view procedures`, `view formulation verification`, `view rnd expired products`, `view stability`, `view pending requests`, permission sample request, dan/atau permission master data (`view companies`, `view divisions`, `view employees`, `view users`, `view suppliers`, `view ingredient master`, `view ingredient functions`, `view ingredients technical`, `view products`, `view product categories`, `view customers`, `view customer contacts`, `view brands`).
 9. Periksa `storage/logs/laravel.log` secara berkala untuk event `MCP_AUDIT`, terutama flag `auth_denied`, `max_page_size`, `page_window_exceeded`, `many_queries`, dan `slow_request`.
 
 ---
 
 ## 11. Batasan
 
-- Hanya tersedia data RND: formula, spesifikasi, prosedur, verifikasi formulasi, expired product, stability, request pending, dan sample request.
-- Tidak ada akses ke modul ERP lain melalui MCP ini.
+- Tersedia data RND (formula, spesifikasi, prosedur, verifikasi formulasi, expired product, stability, request pending, sample request) dan master data ERP (company, divisi, karyawan, user, supplier, ingredient, product, kategori produk, customer, customer contact, brand).
+- Tidak ada akses ke modul transaksi lain melalui MCP ini, kecuali ringkasan PO/invoice yang tampil pada monitoring product.
 - Tidak ada operasi tulis.
 - Tidak ada API key authentication; autentikasi harus OAuth.
-- Data formula tidak difilter berdasarkan company; data sample request dan request pending dibatasi berdasarkan company user.
+- Data formula tidak difilter berdasarkan company; data sample request, request pending, dan CRM dibatasi berdasarkan company user.
 - Status formula dan akses modul mengikuti permission user; user dengan `monitoring formulas` melihat semua status formula.
-- Lampiran stability dikembalikan sebagai metadata dan URL file, bukan isi biner. Untuk melihat gambar, buka `url` yang dikembalikan.
+- Lampiran stability dikembalikan sebagai metadata dan URL file, bukan isi biner. Untuk melihat gambar, buka `url` yang dikembalikan. Lampiran product/legal hanya dikembalikan sebagai flag `has_attachment` atau nama file.
 - Maksimal `per_page` adalah 25 dan maksimal `250` baris per kombinasi filter.
+- Pertanyaan jumlah dijawab lewat `count_formulas` atau `count_only`/`count_by` (SQL `COUNT`/`GROUP BY`), bukan dengan scan seluruh baris. Batas grup agregasi adalah 50.
+- Monitoring product membatasi detail 100 baris, history legal 25 baris, 25 PO, dan 10 invoice per PO.
 - MCP ditujukan untuk pencarian terarah, bukan export/bulk scan seluruh data.

@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Global\GlobalAccess;
 use App\Mcp\Global\GlobalPagination;
+use App\Mcp\Tools\Concerns\CountsRows;
 use App\Models\StabilityDetailFile;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -20,6 +21,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ListStabilityFilesTool extends Tool
 {
+    use CountsRows;
+
     public function __construct(
         private readonly GlobalAccess $access,
         private readonly GlobalPagination $pagination,
@@ -121,6 +124,10 @@ class ListStabilityFilesTool extends Tool
             });
         }
 
+        if ($this->countOnlyRequested($request)) {
+            return $this->countOnlyResponse($query);
+        }
+
         $paginator = $query->paginate($window['per_page'], ['t_stability_detail_files.*'], 'page', $window['page']);
 
         return Response::structured([
@@ -161,6 +168,9 @@ class ListStabilityFilesTool extends Tool
                 ->description('Filters attachments by print visibility.'),
             'has_share_link' => $schema->boolean()
                 ->description('Use true for attachments that have a public upload/share link, false otherwise.'),
+            'count_only' => $schema->boolean()
+                ->default(false)
+                ->description('Return only the SQL COUNT for the current filters. No rows are scanned or returned.'),
             'page' => $schema->integer()
                 ->default(1)
                 ->description('Page number, starting at 1. Pages beyond the configured row window are rejected.'),

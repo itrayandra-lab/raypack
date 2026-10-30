@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Mcp\Global\GlobalAccess;
 use App\Mcp\Global\GlobalCompanyScope;
 use App\Mcp\Global\GlobalPagination;
+use App\Mcp\Tools\Concerns\CountsRows;
 use App\Models\SampleRequest;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -21,6 +22,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ListSampleRequestsTool extends Tool
 {
+    use CountsRows;
+
     public function __construct(
         private readonly GlobalAccess $access,
         private readonly GlobalPagination $pagination,
@@ -126,6 +129,10 @@ class ListSampleRequestsTool extends Tool
             });
         }
 
+        if ($this->countOnlyRequested($request)) {
+            return $this->countOnlyResponse($query);
+        }
+
         $paginator = $query->paginate($window['per_page'], ['t_sample_request.*'], 'page', $window['page']);
 
         return Response::structured([
@@ -168,6 +175,9 @@ class ListSampleRequestsTool extends Tool
                 ->description('Filters created_at on or after this date (YYYY-MM-DD).'),
             'date_to' => $schema->string()
                 ->description('Filters created_at on or before this date (YYYY-MM-DD).'),
+            'count_only' => $schema->boolean()
+                ->default(false)
+                ->description('Return only the SQL COUNT for the current filters. No rows are scanned or returned.'),
             'page' => $schema->integer()
                 ->default(1)
                 ->description('Page number, starting at 1. Pages beyond the configured row window are rejected.'),

@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Global\GlobalAccess;
 use App\Mcp\Global\GlobalPagination;
+use App\Mcp\Tools\Concerns\CountsRows;
 use App\Models\Formula;
 use App\Models\FormulaSpecification;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -21,6 +22,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ListFormulaSpecificationsTool extends Tool
 {
+    use CountsRows;
+
     public function __construct(
         private readonly GlobalAccess $access,
         private readonly GlobalPagination $pagination,
@@ -77,6 +80,10 @@ class ListFormulaSpecificationsTool extends Tool
             });
         }
 
+        if ($this->countOnlyRequested($request)) {
+            return $this->countOnlyResponse($query);
+        }
+
         $paginator = $query->paginate($window['per_page'], ['t_formula.*'], 'page', $window['page']);
 
         return Response::structured([
@@ -106,6 +113,9 @@ class ListFormulaSpecificationsTool extends Tool
             'specification_status' => $schema->string()
                 ->default('all')
                 ->description('Use all, no_specification, or a specification status code such as PENDING, PROCESS, FINISH, CANCEL, or CANCELED.'),
+            'count_only' => $schema->boolean()
+                ->default(false)
+                ->description('Return only the SQL COUNT for the current filters. No rows are scanned or returned.'),
             'page' => $schema->integer()
                 ->default(1)
                 ->description('Page number, starting at 1. Pages beyond the configured row window are rejected.'),
