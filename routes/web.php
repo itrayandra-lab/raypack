@@ -556,6 +556,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('stability-headers-formula-info/{id}', [StabilityHeaderController::class , 'getFormulaInfo'])->name('stability-headers.formula-info');
     Route::post('stability-headers', [StabilityHeaderController::class , 'store'])->name('stability-headers.store');
     Route::delete('stability-headers/{stabilityHeader}', [StabilityHeaderController::class , 'destroy'])->name('stability-headers.destroy');
+    Route::get('stability-headers/{stabilityHeader}/cek-sesuaikan-tanggal', [StabilityHeaderController::class , 'cekSesuaikanTanggal'])->name('stability-headers.cek-sesuaikan-tanggal')->middleware('permission:edit stability');
+    Route::post('stability-headers/{stabilityHeader}/sesuaikan-tanggal', [StabilityHeaderController::class , 'sesuaikanTanggal'])->name('stability-headers.sesuaikan-tanggal')->middleware('permission:edit stability');
 
     # Stability Detail management (RnD)
     Route::post('stability-details', [StabilityDetailController::class , 'store'])->name('stability-details.store');

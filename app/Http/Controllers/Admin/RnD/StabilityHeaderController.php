@@ -749,6 +749,134 @@ class StabilityHeaderController extends Controller
         }
     }
 
+    public function sesuaikanTanggal($id)
+    {
+        abort_unless(auth()->user()->can('edit stability'), 403);
+
+        try {
+            $header = StabilityHeader::with(['details' => fn($q) => $q->orderBy('point_type_weeks', 'asc')])->findOrFail($id);
+            $details = $header->details;
+
+            if ($details->isEmpty()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Tidak ada detail stability untuk diatur ulang tanggal.'
+                ], 422);
+            }
+
+            $first = $details->first();
+            if (!$first->actual_date || !$first->point_type_weeks) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Detail minggu pertama tidak memiliki tanggal atau point type weeks yang valid.'
+                ], 422);
+            }
+
+            $baseDate = Carbon::parse($first->actual_date);
+            $baseWeeks = (int) $first->point_type_weeks;
+            $updated = 0;
+
+            foreach ($details as $detail) {
+                $weeks = (int) ($detail->point_type_weeks ?? $baseWeeks);
+                $diffWeeks = $weeks - $baseWeeks;
+                $newDate = $baseDate->copy()->addDays($diffWeeks * 7)->format('Y-m-d');
+
+                if ($detail->actual_date && $detail->actual_date->format('Y-m-d') === $newDate) {
+                    continue;
+                }
+
+                $detail->update([
+                    'actual_date' => $newDate,
+                    'updated_by' => auth()->id(),
+                ]);
+                $updated++;
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Tanggal telah diatur ulang berdasarkan minggu ke-1. ' . $updated . ' detail diperbarui.',
+                'base_date' => $baseDate->format('Y-m-d'),
+                'updated_count' => $updated,
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function cekSesuaikanTanggal($id)
+    {
+        abort_unless(auth()->user()->can('edit stability'), 403);
+
+        try {
+            $header = StabilityHeader::with(['details' => fn($q) => $q->orderBy('point_type_weeks', 'asc')])->findOrFail($id);
+            $details = $header->details;
+
+            if ($details->isEmpty()) {
+                return response()->json([
+                    'success' => true,
+                    'total' => 0,
+                    'to_update' => 0,
+                    'unchanged' => 0,
+                    'message' => 'Tidak ada detail stability untuk dicek.',
+                ]);
+            }
+
+            $first = $details->first();
+            if (!$first->actual_date || !$first->point_type_weeks) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Detail minggu pertama tidak memiliki tanggal atau point type weeks yang valid.'
+                ], 422);
+            }
+
+            $baseDate = Carbon::parse($first->actual_date);
+            $baseWeeks = (int) $first->point_type_weeks;
+            $toUpdate = 0;
+            $unchanged = 0;
+            $changes = [];
+
+            foreach ($details as $detail) {
+                $weeks = (int) ($detail->point_type_weeks ?? $baseWeeks);
+                $diffWeeks = $weeks - $baseWeeks;
+                $newDate = $baseDate->copy()->addDays($diffWeeks * 7)->format('Y-m-d');
+
+                $current = $detail->actual_date ? $detail->actual_date->format('Y-m-d') : null;
+                if ($current === $newDate) {
+                    $unchanged++;
+                } else {
+                    $toUpdate++;
+                    $changes[] = [
+                        'id' => $detail->id,
+                        'point_type' => $detail->point_type,
+                        'point_type_weeks' => $weeks,
+                        'week' => $detail->week,
+                        'current' => $current,
+                        'new' => $newDate,
+                    ];
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'total' => $details->count(),
+                'to_update' => $toUpdate,
+                'unchanged' => $unchanged,
+                'base_date' => $baseDate->format('Y-m-d'),
+                'changes' => $changes,
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
     /**
      * Kolom template/export/import. Sheet memakai nama tabel,
      * relasi antar sheet memakai No Stabtest (data_no), bukan id.

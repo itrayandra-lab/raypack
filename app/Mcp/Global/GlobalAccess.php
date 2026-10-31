@@ -60,6 +60,11 @@ class GlobalAccess
         return null;
     }
 
+    public function sampleRequests(User $user): bool
+    {
+        return $this->sampleRequestMode($user) !== null;
+    }
+
     public function companies(User $user): bool
     {
         return $this->permissions->allows($user, 'view companies');
@@ -131,6 +136,126 @@ class GlobalAccess
         return $this->permissions->allows($user, 'view brands');
     }
 
+    public function attributes(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view attributes');
+    }
+
+    public function materials(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view materials');
+    }
+
+    public function ppicMaterialChecks(User $user): bool
+    {
+        return $this->permissions->allows($user, 'ppic.material-check.view');
+    }
+
+    public function packagingTypes(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view packaging types');
+    }
+
+    public function uoms(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view uoms');
+    }
+
+    public function banks(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view banks');
+    }
+
+    public function warehouses(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view warehouses');
+    }
+
+    public function resourceMachines(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view resource machines');
+    }
+
+    public function purchaseRequests(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view purchase requests');
+    }
+
+    public function procurementOrders(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view procurement orders');
+    }
+
+    public function purchaseOrders(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view purchase orders');
+    }
+
+    public function cashFlows(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view cash flows');
+    }
+
+    public function converters(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view converters');
+    }
+
+    public function rawPrices(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view raw prices');
+    }
+
+    public function goodsReceipts(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view penerimaan barang');
+    }
+
+    public function stocks(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view stock');
+    }
+
+    public function deliveryNotes(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view delivery notes');
+    }
+
+    public function produksi(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view produksi');
+    }
+
+    public function hki(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view hki');
+    }
+
+    public function trackingNotifications(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view tracking notifications');
+    }
+
+    public function bpom(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view bpom');
+    }
+
+    public function guidance(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view guidance');
+    }
+
+    public function sampleFeedback(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view sample feedback');
+    }
+
+    public function notifications(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view notifications');
+    }
+
     public function purchaseOrderPrices(User $user): bool
     {
         return $this->permissions->allows($user, 'view purchase order prices');
@@ -154,6 +279,7 @@ class GlobalAccess
             'stability' => $this->stability($user),
             'pending_formula_requests' => $this->pendingFormulaRequests($user),
             'sample_requests' => $this->sampleRequestMode($user),
+            'sample_deliveries' => $this->sampleRequests($user),
             'companies' => $this->companies($user),
             'divisions' => $this->divisions($user),
             'employees' => $this->employees($user),
@@ -170,6 +296,30 @@ class GlobalAccess
             'brands' => $this->brands($user),
             'purchase_order_prices' => $this->purchaseOrderPrices($user),
             'purchase_order_invoice_prices' => $this->purchaseOrderInvoicePrices($user),
+            'attributes' => $this->attributes($user),
+            'materials' => $this->materials($user),
+            'ppic_material_checks' => $this->ppicMaterialChecks($user),
+            'packaging_types' => $this->packagingTypes($user),
+            'uoms' => $this->uoms($user),
+            'banks' => $this->banks($user),
+            'warehouses' => $this->warehouses($user),
+            'resource_machines' => $this->resourceMachines($user),
+            'purchase_requests' => $this->purchaseRequests($user),
+            'procurement_orders' => $this->procurementOrders($user),
+            'purchase_orders' => $this->purchaseOrders($user),
+            'cash_flows' => $this->cashFlows($user),
+            'converters' => $this->converters($user),
+            'raw_prices' => $this->rawPrices($user),
+            'goods_receipts' => $this->goodsReceipts($user),
+            'stocks' => $this->stocks($user),
+            'delivery_notes' => $this->deliveryNotes($user),
+            'produksi' => $this->produksi($user),
+            'hki' => $this->hki($user),
+            'tracking_notifications' => $this->trackingNotifications($user),
+            'bpom' => $this->bpom($user),
+            'guidance' => $this->guidance($user),
+            'sample_feedback' => $this->sampleFeedback($user),
+            'notifications' => $this->notifications($user),
         ];
     }
 }

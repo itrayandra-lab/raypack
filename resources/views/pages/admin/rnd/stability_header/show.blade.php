@@ -186,14 +186,17 @@
                         <button type="button" class="btn btn-primary btn-sm" id="btnDuplicateDetail" style="display:none;">
                             <i class="fa fa-copy"></i> Duplicate (<span id="duplicateCount">0</span>)
                         </button>
-                        <button type="button" class="btn btn-danger btn-sm" id="btnDeleteDetail" style="display:none;">
-                            <i class="fa fa-trash"></i> Hapus (<span id="deleteCount">0</span>)
+                        <button type="button" class="btn btn-info btn-sm" onclick="sesuaikanTanggal({{ $header->id }})">
+                            <i class="fa fa-calendar"></i> Sesuaikan Tanggal
                         </button>
                         <button type="button" class="btn btn-warning btn-sm" data-toggle="modal" data-target="#importStabtestModal">
                             <i class="fa fa-download"></i> Import Stabtest
                         </button>
                         <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#addDetailModal">
                             <i class="fa fa-plus"></i> Tambah Proses
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm" id="btnDeleteDetail" style="display:none;">
+                            <i class="fa fa-trash"></i> Hapus (<span id="deleteCount">0</span>)
                         </button>
                     </div>
                 </div>
@@ -414,6 +417,44 @@
 @include('pages.admin.rnd.stability_header.partials.modals.upload')
 @include('pages.admin.rnd.stability_header.partials.modals.preview')
 @include('pages.admin.rnd.stability_header.partials.modals.share')
+
+<div class="modal fade" id="sesuaikanTanggalModal" tabindex="-1" role="dialog" aria-labelledby="sesuaikanTanggalModalLabel">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title" id="sesuaikanTanggalModalLabel">Peringatan Sesuaikan Tanggal</h4>
+            </div>
+            <div class="modal-body">
+                <p>Tanggal setelah minggu ke-1 akan di-reset dan diurutkan ulang.</p>
+                <p>Patokan perhitungan tanggal adalah <b>minggu ke-1</b> (tanggal awal pengembangan). Semua minggu berikutnya akan disesuaikan berdasarkan jarak 7 hari dari minggu 1.</p>
+                <p>
+                    <b>Total detail:</b> <span id="st_total">0</span> &nbsp;|&nbsp;
+                    <b>Data proses yang akan diubah:</b> <span id="st_toUpdate">0</span> &nbsp;|&nbsp;
+                    <b>Sudah sesuai:</b> <span id="st_unchanged">0</span>
+                </p>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped table-condensed" id="st_changeTable">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;">No</th>
+                                <th>Proses</th>
+                                <th style="width:80px;">Minggu</th>
+                                <th>Tanggal Saat Ini</th>
+                                <th>Tanggal Baru</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="st_confirmBtn">Oke, Atur Sekarang</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('styles')
@@ -2731,6 +2772,119 @@ $(document).ready(function() {
         if (!readyItems.length) return;
         doUpload(readyItems);
     });
+
+    window.sesuaikanTanggal = function(headerId) {
+        Swal.fire({
+            title: 'Memeriksa data...',
+            text: 'Mohon tunggu, sedang mengecek data proses yang perlu diubah.',
+            allowOutsideClick: false,
+            showConfirmButton: false,
+            willOpen: () => { Swal.showLoading(); }
+        });
+
+        $.ajax({
+            url: '{{ route('stability-headers.cek-sesuaikan-tanggal', ':id') }}'.replace(':id', headerId),
+            method: 'GET',
+            success: function(preview) {
+                Swal.close();
+                if (!preview.success) {
+                    Swal.fire({ icon: 'error', title: 'Gagal!', text: preview.message || 'Gagal mengecek data.' });
+                    return;
+                }
+
+                const total = preview.total || 0;
+                const toUpdate = preview.to_update || 0;
+                const unchanged = preview.unchanged || 0;
+                const changes = preview.changes || [];
+
+                if (total === 0) {
+                    Swal.fire({ icon: 'info', title: 'Tidak ada data', text: 'Tidak ada detail stability untuk diatur ulang tanggal.' });
+                    return;
+                }
+                if (toUpdate === 0) {
+                    Swal.fire({ icon: 'info', title: 'Tidak ada perubahan', text: 'Semua tanggal sudah sesuai. Tidak ada data proses yang perlu diubah.' });
+                    return;
+                }
+
+                $('#st_total').text(total);
+                $('#st_toUpdate').text(toUpdate);
+                $('#st_unchanged').text(unchanged);
+
+                const tbody = $('#st_changeTable tbody');
+                tbody.empty();
+                changes.forEach(function(ch, idx) {
+                    tbody.append(
+                        '<tr>' +
+                            '<td>' + (idx + 1) + '</td>' +
+                            '<td>' + (ch.point_type || '-') + '</td>' +
+                            '<td>' + (ch.point_type_weeks || '-') + '</td>' +
+                            '<td>' + (ch.current || '-') + '</td>' +
+                            '<td>' + (ch.new || '-') + '</td>' +
+                        '</tr>'
+                    );
+                });
+
+                $('#st_confirmBtn').off('click.st').on('click.st', function() {
+                    $('#sesuaikanTanggalModal').modal('hide');
+                    Swal.fire({
+                        title: 'Memproses...',
+                        text: 'Mohon tunggu, tanggal sedang diatur ulang.',
+                        allowOutsideClick: false,
+                        showConfirmButton: false,
+                        willOpen: () => { Swal.showLoading(); }
+                    });
+
+                    $.ajax({
+                        url: '{{ route('stability-headers.sesuaikan-tanggal', ':id') }}'.replace(':id', headerId),
+                        method: 'POST',
+                        data: {
+                            _token: '{{ csrf_token() }}'
+                        },
+                        success: function(response) {
+                            Swal.close();
+                            if (response.success) {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Berhasil!',
+                                    text: response.message || 'Tanggal telah diatur ulang berdasarkan minggu ke-1.',
+                                    confirmButtonText: 'OK'
+                                }).then(() => {
+                                    location.reload();
+                                });
+                            } else {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Gagal!',
+                                    text: response.message || 'Terjadi kesalahan saat mengatur ulang tanggal.',
+                                    confirmButtonText: 'OK'
+                                });
+                            }
+                        },
+                        error: function(xhr) {
+                            Swal.close();
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error!',
+                                text: 'Gagal terhubung ke server. Coba lagi.',
+                                confirmButtonText: 'OK'
+                            });
+                        }
+                    });
+                });
+
+                $('#sesuaikanTanggalModal').modal('show');
+            },
+            error: function(xhr) {
+                Swal.close();
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error!',
+                    text: 'Gagal mengecek data. Coba lagi.',
+                    confirmButtonText: 'OK'
+                });
+            }
+        });
+    };
 });
 </script>
 @endpush
