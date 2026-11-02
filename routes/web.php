@@ -1495,18 +1495,19 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/{item}', 'qcShow')->name('show');
         });
 
-        Route::prefix('ruahan-qc')->name('ruahan-qc.')->controller(RuahanQcController::class)->middleware('permission:ppic.produksi.view')->group(function () {
+        Route::prefix('ruahan-qc')->name('ruahan-qc.')->controller(RuahanQcController::class)->middleware('permission:qc.ruahan.view|qc.ruahan.process|qc.ruahan.create|qc.ruahan.edit|qc.ruahan.import|qc.ruahan.export')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/api/specification', 'specification')->name('api.specification');
-            Route::get('/export', 'export')->name('export');
-            Route::get('/template', 'template')->name('template')->middleware('permission:ppic.produksi.update');
-            Route::post('/import', 'import')->name('import')->middleware('permission:ppic.produksi.update');
-            Route::get('/create', 'create')->name('create')->middleware('permission:ppic.produksi.update');
-            Route::post('/', 'store')->name('store')->middleware('permission:ppic.produksi.update');
-            Route::get('/{ruahanQc}/edit', 'edit')->name('edit')->middleware('permission:ppic.produksi.update');
-            Route::put('/{ruahanQc}', 'update')->name('update')->middleware('permission:ppic.produksi.update');
-            Route::get('/{ruahanQc}/recheck', 'recheck')->name('recheck')->middleware('permission:ppic.produksi.update');
-            Route::put('/{ruahanQc}/recheck', 'storeRecheck')->name('recheck-store')->middleware('permission:ppic.produksi.update');
+            Route::get('/api/batches', 'apiBatches')->name('api.batches');
+            Route::get('/export', 'export')->name('export')->middleware('permission:qc.ruahan.process|qc.ruahan.export');
+            Route::get('/template', 'template')->name('template')->middleware('permission:qc.ruahan.process|qc.ruahan.import');
+            Route::post('/import', 'import')->name('import')->middleware('permission:qc.ruahan.process|qc.ruahan.import');
+            Route::get('/create', 'create')->name('create')->middleware('permission:qc.ruahan.process|qc.ruahan.create');
+            Route::post('/', 'store')->name('store')->middleware('permission:qc.ruahan.process|qc.ruahan.create');
+            Route::get('/{ruahanQc}/edit', 'edit')->name('edit')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
+            Route::put('/{ruahanQc}', 'update')->name('update')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
+            Route::get('/{ruahanQc}/recheck', 'recheck')->name('recheck')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
+            Route::put('/{ruahanQc}/recheck', 'storeRecheck')->name('recheck-store')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
             Route::get('/{ruahanQc}', 'show')->name('show');
         });
 

@@ -25,7 +25,7 @@
                     </div>
                 @endif
 
-                <form action="{{ route('warehouse.gudang-ruahan.store') }}" method="POST">
+                <form action="{{ route('warehouse.gudang-ruahan.store') }}" method="POST" id="form-create-ruahan">
                     @csrf
 
                     <div class="row">
@@ -90,7 +90,7 @@
                     </div>
 
                     <hr>
-                    <button type="submit" class="btn btn-primary">
+                    <button type="submit" class="btn btn-primary" id="btn-submit">
                         <i class="fa fa-save"></i> Simpan
                     </button>
                     <a href="{{ route('warehouse.gudang-ruahan.index') }}" class="btn btn-default">
@@ -118,6 +118,56 @@
 <script>
 $(document).ready(function () {
     $('.select2').select2({ placeholder: '-- Pilih --', allowClear: true });
+
+    // Submit via AJAX: loading button + error jelas
+    $('#form-create-ruahan').on('submit', function (e) {
+        e.preventDefault();
+        var $form = $(this);
+        var $btn = $('#btn-submit');
+        var originalHtml = $btn.html();
+
+        // reset error alert
+        $('#form-errors').remove();
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        $.ajax({
+            url: $form.attr('action'),
+            method: 'POST',
+            data: $form.serialize(),
+            dataType: 'json',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        }).done(function (res) {
+            if (res && res.success) {
+                window.location.href = res.redirect || '{{ route('warehouse.gudang-ruahan.index') }}';
+            } else {
+                showErrors(res && res.message ? res.message : 'Gagal menyimpan.');
+                $btn.prop('disabled', false).html(originalHtml);
+            }
+        }).fail(function (xhr) {
+            var msg = 'Gagal menyimpan.';
+            if (xhr.responseJSON) {
+                if (xhr.responseJSON.errors) {
+                    var errs = [];
+                    $.each(xhr.responseJSON.errors, function (k, v) {
+                        errs = errs.concat(v);
+                    });
+                    msg = errs.join('<br>');
+                } else if (xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                }
+            } else if (xhr.responseText) {
+                msg = xhr.responseText.substring(0, 300);
+            }
+            showErrors(msg);
+            $btn.prop('disabled', false).html(originalHtml);
+        });
+
+        function showErrors(msg) {
+            var html = '<div id="form-errors" class="alert alert-danger alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>' + msg + '</div>';
+            $form.before(html);
+            $('html, body').animate({ scrollTop: $('#form-errors').offset().top - 20 }, 200);
+        }
+    });
 });
 </script>
 @endpush

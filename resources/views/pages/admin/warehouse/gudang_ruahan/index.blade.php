@@ -45,13 +45,8 @@
 
         {{-- Main Card --}}
         <div class="panel panel-primary">
-            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+            <div class="panel-heading">
                 <h3 class="panel-title" style="margin:0">Stok Gudang Ruahan</h3>
-                <div class="panel-options" style="margin:0">
-                    <a href="{{ route('warehouse.gudang-ruahan.create') }}" class="btn btn-success btn-sm">
-                        <i class="fa fa-plus"></i> Tambah Stok Manual
-                    </a>
-                </div>
             </div>
             <div class="panel-body">
 
@@ -67,6 +62,12 @@
                         {{ session('error') }}
                     </div>
                 @endif
+
+                <div style="margin-bottom:10px;">
+                    <a href="{{ route('warehouse.gudang-ruahan.create') }}" class="btn btn-success btn-sm">
+                        <i class="fa fa-plus"></i> Tambah Stok Manual
+                    </a>
+                </div>
 
                 <div class="table-responsive">
                     <table id="stock-table" class="table table-bordered table-hover table-striped" style="width:100%">

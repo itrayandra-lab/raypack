@@ -805,7 +805,7 @@
                 @endif
 
                 <!-- Quality Control -->
-                @canany(['qc.view', 'qc.process', 'view kop-batch-record'])
+                @canany(['qc.view', 'qc.process', 'view kop-batch-record', 'qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'QC - COA Produk Jadi', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Checking Ruahan', 'QC - Filling', 'QC - Sekunder', 'Kop Batch Record']) }}">
@@ -832,27 +832,29 @@
                         @can('ppic.produksi.view')
                         <li>
                             <a class="{{ isActive($page, 'QC - Penimbangan') }}" href="{{ route('ppic.penimbangan.qc.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Penimbangan
+                                <i class="mdi mdi-circle-small"></i> <s>Penimbangan</s>
                             </a>
                         </li>
                         <li>
                             <a class="{{ isActive($page, 'QC - Mixing') }}" href="{{ route('ppic.mixing-qc.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Mixing
-                            </a>
-                        </li>
-                        <li>
-                            <a class="{{ isActive($page, 'QC - Checking Ruahan') }}" href="{{ route('ppic.ruahan-qc.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Checking Ruahan
+                                <i class="mdi mdi-circle-small"></i> <s>Mixing</s>
                             </a>
                         </li>
                         <li>
                             <a class="{{ isActive($page, 'QC - Filling') }}" href="{{ route('ppic.filling.qc-check.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Filling
+                                <i class="mdi mdi-circle-small"></i> <s>Filling</s>
                             </a>
                         </li>
                         <li>
                             <a class="{{ isActive($page, 'QC - Sekunder') }}" href="{{ route('ppic.sekunder-qc.index') }}">
-                                <i class="mdi mdi-circle-small"></i> Sekunder
+                                <i class="mdi mdi-circle-small"></i> <s>Sekunder</s>
+                            </a>
+                        </li>
+                        @endcan
+                        @can('qc.ruahan.view')
+                        <li>
+                            <a class="{{ isActive($page, 'QC - Checking Ruahan') }}" href="{{ route('ppic.ruahan-qc.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Checking Ruahan
                             </a>
                         </li>
                         @endcan
