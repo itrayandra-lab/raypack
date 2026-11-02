@@ -1845,6 +1845,9 @@ $(document).ready(function() {
                 actions += '<button type="button" class="btn btn-xs btn-warning stab-retry" data-seq="' + item.seq + '" title="Coba lagi"><i class="fa fa-refresh"></i></button> ';
                 actions += '<button type="button" class="btn btn-xs btn-default stab-use-original" data-seq="' + item.seq + '" title="Pakai file asli (tanpa kompres)"><i class="fa fa-file-o"></i></button> ';
             }
+            if (item.isImage && item.final) {
+                actions += '<button type="button" class="btn btn-xs btn-info stab-rotate" data-seq="' + item.seq + '" title="Putar 90° & kompres ulang"><i class="fa fa-rotate-right"></i></button> ';
+            }
             actions += '<button type="button" class="btn btn-xs btn-danger stab-remove" data-seq="' + item.seq + '" title="Hapus dari daftar"><i class="fa fa-times"></i></button>';
 
             $box.append('<div class="stab-item">' + left + middle + '<div class="stab-item-action">' + actions + '</div></div>');
@@ -1931,6 +1934,68 @@ $(document).ready(function() {
             renderSelected();
             refreshUploadButton();
         });
+    }
+
+    function rotateItem(item) {
+        if (!item || !item.isImage || !item.final) return;
+        item.status = 'compressing';
+        item.retryable = false;
+        item.errorText = '';
+        renderSelected();
+        refreshUploadButton();
+
+        const srcUrl = item.finalUrl || item.originalUrl;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.naturalHeight;
+                canvas.height = img.naturalWidth;
+                const ctx = canvas.getContext('2d');
+                ctx.translate(canvas.width / 2, canvas.height / 2);
+                ctx.rotate(Math.PI / 2);
+                ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+
+                canvas.toBlob(function(blob) {
+                    if (!blob) {
+                        item.status = 'error';
+                        item.errorText = 'Gagal putar';
+                        item.retryable = true;
+                        renderSelected();
+                        refreshUploadButton();
+                        return;
+                    }
+                    const type = blob.type || 'image/webp';
+                    const ext = type.indexOf('webp') >= 0 ? 'webp' : (type.indexOf('png') >= 0 ? 'png' : 'jpg');
+                    const base = (item.final ? item.final.name : item.original.name).replace(/\.[^.]+$/, '');
+                    const rotated = new File([blob], base + '_rot.' + ext, { type: type });
+                    if (item.finalUrl && item.finalUrl !== item.originalUrl) {
+                        URL.revokeObjectURL(item.finalUrl);
+                    }
+                    item.final = rotated;
+                    item.finalUrl = URL.createObjectURL(rotated);
+                    item.status = 'ready';
+                    item.errorText = '';
+                    renderSelected();
+                    refreshUploadButton();
+                }, 'image/webp', 0.85);
+            } catch (e) {
+                item.status = 'error';
+                item.errorText = 'Gagal putar';
+                item.retryable = true;
+                renderSelected();
+                refreshUploadButton();
+            }
+        };
+        img.onerror = function() {
+            item.status = 'error';
+            item.errorText = 'Gagal baca gambar';
+            item.retryable = true;
+            renderSelected();
+            refreshUploadButton();
+        };
+        img.src = srcUrl;
     }
 
     function removeItem(seq) {
@@ -2256,6 +2321,13 @@ $(document).ready(function() {
     // Hapus file dari daftar (sebelum upload)
     $(document).on('click', '.stab-remove', function() {
         removeItem($(this).data('seq'));
+    });
+
+    // Putar gambar hasil kompres 90° dan kompres ulang
+    $(document).on('click', '.stab-rotate', function() {
+        const seq = $(this).data('seq');
+        const item = uploadItems.find(function(it) { return it.seq === seq; });
+        if (item) rotateItem(item);
     });
 
     // Preview file (sebelum upload) → tampilkan hasil kompres bila ada
