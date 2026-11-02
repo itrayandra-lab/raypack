@@ -196,10 +196,6 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 ## R&D â€” STABILITY TEST IMPORT & EXPORT
 123. `export stability` â€” tombol "Export Excel" di daftar stability test + proses export
 124. `import stability` â€” dropdown "Import" (Download Template & Import Excel) + modal import + proses import via Excel
-## QC — CHECKING RUHAN
-125. `qc.ruahan.view` — akses halaman daftar & detail QC Checking Ruahan (/portal/ppic/ruahan-qc), export
-126. `qc.ruahan.process` — proses QC Checking Ruahan: cek ruahan baru (create/store), edit, cek ulang, import migrasi, download template
-
 ## QC - CHECKING RUHAN
 125. `qc.ruahan.view` — akses halaman daftar & detail QC Checking Ruahan (/portal/ppic/ruahan-qc), export
 126. `qc.ruahan.process` — proses QC Checking Ruahan: cek ruahan baru (create/store), edit, cek ulang, import migrasi, download template

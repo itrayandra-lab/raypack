@@ -186,6 +186,24 @@
         .btn-upload:hover { background: #003d7a; color: #fff; }
         .btn-upload:disabled { background: #aaa; cursor: not-allowed; }
         .footer { text-align: center; color: #8a9aa8; font-size: 12px; padding: 20px 0; }
+        .btn-rotate-shared {
+            background: #3c8dbc;
+            border: none;
+            color: #fff;
+            width: 26px;
+            height: 26px;
+            border-radius: 4px;
+            font-size: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            margin-left: 8px;
+            opacity: .85;
+        }
+        .btn-rotate-shared:hover { opacity: 1; background: #307197; }
+        .btn-rotate-shared:disabled { opacity: .5; cursor: not-allowed; }
+        .btn-rotate-shared i.fa-spin { animation: fa-spin 2s infinite linear; }
         @media (max-width: 768px) {
             .header-content { flex-direction: column; text-align: center; }
         }
@@ -255,6 +273,9 @@
                                         <span class="file-size">{{ $ext }} &middot; {{ $f->size_human ?? round(($f->size ?: 0) / 1024, 1) . ' KB' }}</span>
                                         @if($f->uploaded_display_name)
                                             <span class="file-size">Diunggah oleh <strong>{{ $f->uploaded_display_name }}</strong>{{ $f->created_at ? ' · ' . $f->created_at->format('d/m/Y H:i') : '' }}</span>
+                                        @endif
+                                        @if($isImage)
+                                            <button type="button" class="btn-rotate-shared" data-id="{{ $f->id }}" data-url="{{ $f->url }}" title="Putar 90°"><i class="fa fa-rotate-right" style="font-size:12px;"></i></button>
                                         @endif
                                     </div>
                                 </li>
@@ -329,6 +350,7 @@
         const routes = {
             compress: "{{ route('public.stability.share.compress', $token) }}",
             upload:   "{{ route('public.stability.share.upload', $token) }}",
+            rotate:   "{{ route('public.stability.share.rotate', $token) }}",
         };
         const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
@@ -419,6 +441,9 @@
                     actions += '<button type="button" class="btn btn-xs btn-warning js-retry" data-seq="' + item.seq + '" title="Coba lagi"><i class="fa fa-refresh"></i></button> ';
                     actions += '<button type="button" class="btn btn-xs btn-default js-original" data-seq="' + item.seq + '" title="Pakai file asli"><i class="fa fa-file-o"></i></button> ';
                 }
+                if (item.isImage && item.final) {
+                    actions += '<button type="button" class="btn btn-xs btn-info js-rotate" data-seq="' + item.seq + '" title="Putar 90°"><i class="fa fa-rotate-right"></i></button> ';
+                }
                 actions += '<button type="button" class="btn btn-xs btn-danger js-remove" data-seq="' + item.seq + '" title="Hapus"><i class="fa fa-times"></i></button>';
 
                 $list.append('<li class="stab-item">' + left + middle + '<div>' + actions + '</div></li>');
@@ -503,6 +528,56 @@
                 }
                 render();
             });
+        }
+
+        // Putar hasil kompres 90° searah jarum jam di sisi klien sebelum diunggah
+        function rotateSelected(item) {
+            if (!item || !item.isImage || !item.finalUrl) return;
+            item.status = 'compressing';
+            item.errorText = '';
+            render();
+
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = function() {
+                try {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.naturalHeight;
+                    canvas.height = img.naturalWidth;
+                    const ctx = canvas.getContext('2d');
+                    ctx.translate(canvas.width / 2, canvas.height / 2);
+                    ctx.rotate(Math.PI / 2);
+                    ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+
+                    canvas.toBlob(function(blob) {
+                        if (!blob) {
+                            item.status = 'error';
+                            item.errorText = 'Gagal putar';
+                            render();
+                            return;
+                        }
+                        if (item.finalUrl && item.finalUrl !== item.originalUrl) {
+                            URL.revokeObjectURL(item.finalUrl);
+                        }
+                        const rotated = new File([blob], item.final.name.replace(/\.[^.]+$/, '') + '_rot.webp', { type: 'image/webp' });
+                        item.final = rotated;
+                        item.finalUrl = URL.createObjectURL(rotated);
+                        item.status = 'ready';
+                        item.errorText = '';
+                        render();
+                    }, 'image/webp', 0.85);
+                } catch (e) {
+                    item.status = 'error';
+                    item.errorText = 'Gagal putar';
+                    render();
+                }
+            };
+            img.onerror = function() {
+                item.status = 'error';
+                item.errorText = 'Gagal baca gambar';
+                render();
+            };
+            img.src = item.finalUrl;
         }
 
         function processReadyImage(item) {
@@ -603,6 +678,12 @@
             render();
         });
 
+        $list.on('click', '.js-rotate', function() {
+            const s = $(this).data('seq');
+            const it = selected.find(function(x) { return x.seq === s; });
+            if (it && it.isImage && it.final) rotateSelected(it);
+        });
+
         // Preview
         function loaderHtml() {
             return '<div id="previewLoading" style="padding:40px 0;color:#6b7c8b;">' +
@@ -678,6 +759,38 @@
                 uploading = false;
                 render();
                 showAlert('danger', '<i class="fa fa-exclamation-circle"></i> ' + escapeHtml(err.message || 'Terjadi kesalahan.'));
+            });
+        });
+
+        // Putar gambar tersimpan 90° searah jarum jam (tanpa alert, ikon berputar saat proses)
+        $('#fileList').on('click', '.btn-rotate-shared', function() {
+            const $btn = $(this);
+            const $icon = $btn.find('i');
+            const newUrl = $btn.data('url') + ( $btn.data('url').indexOf('?') === -1 ? '?' : '&' ) + 't=' + Date.now();
+
+            $icon.addClass('fa-spin');
+            $btn.prop('disabled', true);
+
+            fetch(routes.rotate, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' }
+            }).then(function(resp) {
+                return resp.json().then(function(j) { return { ok: resp.ok, body: j }; });
+            }).then(function(res) {
+                const $li = $btn.closest('li');
+                if (res.ok && res.body && res.body.success) {
+                    $li.find('img').attr('src', res.body.url + '?t=' + Date.now());
+                    $li.find('.file-size').each(function() {
+                        const $s = $(this);
+                        const txt = $s.text().replace(/\b\d+(?:\.\d+)?\s*(KB|MB|GB|B)\b/i, res.body.size_human);
+                        if (txt !== $s.text()) $s.text(txt);
+                    });
+                }
+            }).catch(function() {
+                // diam saja, tidak ada alert
+            }).finally(function() {
+                $icon.removeClass('fa-spin');
+                $btn.prop('disabled', false);
             });
         });
 

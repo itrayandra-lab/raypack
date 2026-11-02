@@ -1663,6 +1663,7 @@ $(document).ready(function() {
         destroy: (id) => '{{ route("stability-files.destroy", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
         update: (id) => '{{ route("stability-files.update", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
         printVisible: (id) => '{{ route("stability-files.print-visible", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
+        rotate: (id) => '{{ route("stability-files.rotate", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
         share: '{{ route("stability-files.share") }}',
         revoke: '{{ route("stability-files.share-revoke") }}',
         importSources: '{{ route("stability-files.import-sources") }}',
@@ -1745,6 +1746,7 @@ $(document).ready(function() {
                         '<div class="stab-item-size">' + escapeHtml(typeLabel) + ' &middot; ' + size + '</div>' +
                         meta +
                     '</div>' +
+                    (isImg ? '<button type="button" class="btn btn-xs btn-info btn-rotate-saved" data-id="' + f.id + '" data-week="' + detailId + '" title="Putar 90 derajat & simpan ulang"><i class="fa fa-rotate-right"></i></button> ' : '') +
                     '<button type="button" class="btn btn-xs btn-danger btn-delete-file" data-id="' + f.id + '" title="Hapus file">' +
                         '<i class="fa fa-times"></i>' +
                     '</button>' +
@@ -2441,6 +2443,44 @@ $(document).ready(function() {
         });
     });
 
+    // Putar gambar tersimpan 90° searah jarum jam dan simpan ulang sebagai WebP
+    $(document).on('click', '.btn-rotate-saved', function() {
+        const $btn = $(this);
+        const $icon = $btn.find('i');
+        const fileId = $btn.data('id');
+        const week = $btn.data('week');
+
+        $icon.addClass('fa-spin');
+        $btn.prop('disabled', true);
+
+        fetch(fileRoutes.rotate(fileId), {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' }
+        }).then(function(resp) {
+            return resp.json().then(function(j) { return { ok: resp.ok, body: j }; });
+        }).then(function(res) {
+            const ok = res.ok && res.body && res.body.success;
+            const list = detailFiles[week] || [];
+            if (ok) {
+                list.forEach(function(f) {
+                    if (f.id == fileId) {
+                        f.url = res.body.url + '?t=' + Date.now();
+                        f.size = res.body.size;
+                        f.size_human = res.body.size_human;
+                    }
+                });
+                renderExistingFiles(week);
+                rebuildLampiranTable();
+                updateFileBadge(week);
+            }
+        }).catch(function(err) {
+            // diam saja, tidak ada alert
+        }).finally(function() {
+            $icon.removeClass('fa-spin');
+            $btn.prop('disabled', false);
+        });
+    });
+
     function removeShareTokenFromState(weeks) {
         Object.keys(detailFiles).forEach(function(k) {
             if (String(k) !== String(weeks)) return;
@@ -2587,6 +2627,10 @@ $(document).ready(function() {
             }
             if (detailFiles[detailId]) {
                 detailFiles[detailId] = detailFiles[detailId].filter(function(f) { return f.id !== fileId; });
+            }
+            if (uploadEditFileId == fileId) {
+                uploadEditFileId = null;
+                refreshUploadButton();
             }
             renderExistingFiles(detailId);
             updateFileBadge(detailId);

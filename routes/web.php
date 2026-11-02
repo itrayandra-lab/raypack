@@ -164,6 +164,7 @@ Route::post('/invoice/{invoiceId}/upload-payment/{token}',  [InvoiceUploadContro
 Route::get('/s/stab/{token}',         [StabilityShareController::class, 'show'])->name('public.stability.share');
 Route::post('/s/stab/{token}/upload', [StabilityShareController::class, 'upload'])->name('public.stability.share.upload')->middleware('throttle:20,1');
 Route::post('/s/stab/{token}/compress', [StabilityShareController::class, 'compress'])->name('public.stability.share.compress')->middleware('throttle:40,1');
+Route::post('/s/stab/{token}/rotate', [StabilityShareController::class, 'rotateImage'])->name('public.stability.share.rotate')->middleware('throttle:40,1');
 
 # Public Dus Sekunder: scan QR label dus tanpa login (1 URL untuk internal & eksternal).
 # Login → redirect ke portal (/portal/ppic/sekunder-label/dus/{uuid}); tanpa login → halaman verifikasi publik (live dari ERP).
@@ -581,6 +582,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::delete('stability-files/{stabilityFile}', [StabilityFileController::class , 'destroy'])->name('stability-files.destroy')->middleware('permission:view stability');
     Route::post('stability-files/{stabilityFile}/update', [StabilityFileController::class , 'update'])->name('stability-files.update')->middleware('permission:view stability');
     Route::post('stability-files/{stabilityFile}/print-visible', [StabilityFileController::class , 'updatePrintVisible'])->name('stability-files.print-visible')->middleware('permission:view stability');
+    Route::post('stability-files/{stabilityFile}/rotate', [StabilityFileController::class , 'rotateImage'])->name('stability-files.rotate')->middleware('permission:view stability');
 
     # Stability Share Link (generate / revoke)
     Route::post('stability-files/share', [StabilityFileController::class , 'share'])->name('stability-files.share')->middleware('permission:view stability');
