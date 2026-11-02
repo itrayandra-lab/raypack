@@ -208,3 +208,12 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 128. `qc.ruahan.edit` — proses: edit, update, cek ulang (recheck)
 129. `qc.ruahan.import` — proses: import migrasi Excel, download template
 130. `qc.ruahan.export` — proses: export Excel
+
+## WAREHOUSE — GUDANG RUHAN
+131. `gudang-ruahan.stock.view` — akses menu & halaman Stok Gudang Ruahan (daftar & detail stok)
+132. `gudang-ruahan.stock.create` — tombol "Tambah Stok Manual" + halaman create & store (tambah stok manual)
+133. `gudang-ruahan.stock.edit` — edit data stok (jika diaktifkan)
+134. `gudang-ruahan.stock.delete` — hapus data stok (jika diaktifkan)
+135. `gudang-ruahan.release` — menu & halaman Pengeluaran Gudang Ruahan + tombol "Proses Keluar" (keluar stok)
+136. `gudang-ruahan.release.edit` — tombol "Edit" pada riwayat pengeluaran + halaman edit & simpan perubahan (update)
+137. `gudang-ruahan.release.delete` — tombol "Hapus" pada riwayat pengeluaran + proses hapus (destroy)
