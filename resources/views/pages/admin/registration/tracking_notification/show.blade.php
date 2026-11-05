@@ -20,58 +20,61 @@
             </div>
             <div class="panel-body">
                 @if(!empty($completeness))
-                <div class="panel {{ $completeness['complete'] ? 'panel-success' : 'panel-warning' }}" style="margin-bottom:20px;">
-                    <div class="panel-heading" style="display:flex;align-items:center;justify-content:space-between;">
+                <div class="panel panel-default" style="margin-bottom:20px;">
+                    <div class="panel-heading" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;" data-toggle="collapse" data-target="#completenessAccordion">
                         <h4 class="panel-title" style="margin:0;">
                             <i class="fa fa-check-square-o"></i> Kelengkapan Data {{ $completeness['source_label'] }}
+                            <i class="fa fa-chevron-down pull-right" id="completenessArrow"></i>
                         </h4>
                         <span class="label {{ $completeness['complete'] ? 'label-success' : 'label-warning' }}" style="font-size:12px;padding:6px 10px;">
                             {{ $completeness['passed'] }}/{{ $completeness['total'] }} Lengkap
                         </span>
                     </div>
-                    <div class="panel-body" style="padding:10px 15px;">
-                        <div class="table-responsive">
-                            <table class="table table-condensed" style="margin-bottom:0;">
-                                <tbody>
-                                    @foreach($completeness['checks'] as $check)
-                                    <tr class="{{ $check['ok'] ? '' : 'danger' }}">
-                                        <td width="26">
-                                            <i class="fa {{ $check['ok'] ? 'fa-check-circle text-success' : 'fa-times-circle text-danger' }}"></i>
-                                        </td>
-                                        <td width="32%"><strong>{{ $check['label'] }}</strong></td>
-                                        <td>
-                                            @if(!empty($check['file']))
-                                                @include('pages.admin.registration.tracking_notification.partials.attachment_badge', ['path' => $check['file']])
-                                            @else
-                                                {{ $check['value'] }}
-                                            @endif
-                                        </td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
+                        <div id="completenessAccordion" class="panel-collapse collapse">
+                        <div class="panel-body" style="padding:10px 15px;">
+                            <div class="table-responsive">
+                                <table class="table table-condensed" style="margin-bottom:0;">
+                                    <tbody>
+                                        @foreach($completeness['checks'] as $check)
+                                        <tr class="{{ $check['ok'] ? '' : 'danger' }}">
+                                            <td width="26">
+                                                <i class="fa {{ $check['ok'] ? 'fa-check-circle text-success' : 'fa-times-circle text-danger' }}"></i>
+                                            </td>
+                                            <td width="32%"><strong>{{ $check['label'] }}</strong></td>
+                                            <td>
+                                                @if(!empty($check['file']))
+                                                    @include('pages.admin.registration.tracking_notification.partials.attachment_badge', ['path' => $check['file']])
+                                                @else
+                                                    {{ $check['value'] }}
+                                                @endif
+                                            </td>
+                                        </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
 
-                        @if($completeness['complete'])
-                            <div class="alert alert-success" style="margin-top:10px;margin-bottom:0;">
-                                <i class="fa fa-check"></i> Semua data {{ $completeness['source_label'] }} untuk brand ini sudah lengkap.
-                            </div>
-                        @else
-                            <div class="alert alert-warning" style="margin-top:10px;margin-bottom:0;">
-                                <i class="fa fa-exclamation-triangle"></i>
-                                <strong>{{ $completeness['total'] - $completeness['passed'] }} data belum lengkap:</strong>
-                                {{ implode(', ', $completeness['missing']) }}.
-                                @if($completeness['source_url'])
-                                    <a href="{{ $completeness['source_url'] }}" target="_blank" class="alert-link">
-                                        Buka {{ $completeness['source_label'] }} <i class="fa fa-external-link"></i>
-                                    </a>
-                                @elseif($completeness['source_index_url'])
-                                    <a href="{{ $completeness['source_index_url'] }}" target="_blank" class="alert-link">
-                                        Buka {{ $completeness['source_label'] }} <i class="fa fa-external-link"></i>
-                                    </a>
-                                @endif
-                            </div>
-                        @endif
+                            @if($completeness['complete'])
+                                <div class="alert alert-success" style="margin-top:10px;margin-bottom:0;">
+                                    <i class="fa fa-check"></i> Semua data {{ $completeness['source_label'] }} untuk brand ini sudah lengkap.
+                                </div>
+                            @else
+                                <div class="alert alert-warning" style="margin-top:10px;margin-bottom:0;">
+                                    <i class="fa fa-exclamation-triangle"></i>
+                                    <strong>{{ $completeness['total'] - $completeness['passed'] }} data belum lengkap:</strong>
+                                    {{ implode(', ', $completeness['missing']) }}.
+                                    @if($completeness['source_url'])
+                                        <a href="{{ $completeness['source_url'] }}" target="_blank" class="alert-link">
+                                            Buka {{ $completeness['source_label'] }} <i class="fa fa-external-link"></i>
+                                        </a>
+                                    @elseif($completeness['source_index_url'])
+                                        <a href="{{ $completeness['source_index_url'] }}" target="_blank" class="alert-link">
+                                            Buka {{ $completeness['source_label'] }} <i class="fa fa-external-link"></i>
+                                        </a>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
                     </div>
                 </div>
                 @endif
@@ -182,7 +185,7 @@
                             </tr>
                             @else
                             <tr>
-                                <td><strong>Penamaan BPOM</strong></td>
+                                <td><strong>Pengajuan Nama BPOM Marketing</strong></td>
                                 <td>:</td>
                                 <td>
                                     @if($bpomData)
@@ -200,7 +203,7 @@
                         </table>
 
                         @if($bpomData)
-                        <h4 class="text-primary" style="margin-top: 20px;">Detail Penamaan BPOM</h4>
+                        <h4 class="text-primary" style="margin-top: 20px;">Detail Pengajuan Nama BPOM Marketing</h4>
                         <div class="table-responsive">
                             <table class="table table-bordered table-sm">
                                 <thead style="background-color: #337ab7;">
@@ -325,6 +328,13 @@
                                 <form id="update-form" enctype="multipart/form-data">
                                     @csrf
                                     
+                                    <div class="form-group">
+                                        <label>Nama Produk Final</label>
+                                        <input type="text" name="nama_produk_final" id="nama_produk_final" class="form-control" 
+                                               value="{{ old('nama_produk_final', $item->product->name ?? $bpomData['product_name'] ?? '') }}" 
+                                               placeholder="Nama produk final">
+                                    </div>
+
                                     <div class="form-group">
                                         <label>Pabrik/Manufactured</label>
                                         <select name="manufacture_id" id="manufacture_id" class="form-control">
@@ -742,6 +752,13 @@ $.ajax({
             }
         });
     });
+});
+
+// Toggle panah accordion kelengkapan data
+$('#completenessAccordion').on('show.bs.collapse', function () {
+    $('#completenessArrow').removeClass('fa-chevron-down').addClass('fa-chevron-up');
+}).on('hide.bs.collapse', function () {
+    $('#completenessArrow').removeClass('fa-chevron-up').addClass('fa-chevron-down');
 });
 </script>
 @endpush

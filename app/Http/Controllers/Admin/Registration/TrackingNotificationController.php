@@ -457,6 +457,7 @@ class TrackingNotificationController extends Controller
             'manufacture_id'                => 'nullable|exists:m_company,id',
             'notification_applicant_company' => 'nullable|string|max:255',
             'status_notif'                  => 'required|string',
+            'nama_produk_final'             => 'nullable|string|max:255',
             'na_number'                     => 'nullable|string|max:100',
             'no_halal'                      => 'nullable|string|max:100',
             'no_kemenkes'                   => 'nullable|string|max:100',
@@ -580,7 +581,13 @@ class TrackingNotificationController extends Controller
                 if ($request->notification_applicant_company && (!$product->notification_applicant_company || $product->notification_applicant_company != $request->notification_applicant_company)) {
                     $updateData['notification_applicant_company'] = $request->notification_applicant_company;
                 }
-                
+
+                // Nama Produk Final: user bisa override nama BPOM. Update m_products.name dan catat history.
+                $finalProductName = $request->nama_produk_final ?: null;
+                if ($finalProductName && (!$product->name || $product->name != $finalProductName)) {
+                    $updateData['name'] = $finalProductName;
+                }
+
                 if ($request->status_notif == 'APPROVED_REG' && $product->status != 'Selesai BPOM') {
                     $updateData['status'] = 'Selesai BPOM';
                 }
@@ -595,29 +602,30 @@ class TrackingNotificationController extends Controller
 
                 // m_products = data terakhir; history hanya mencatat data yang berubah
                 $this->recordProductHistory($product, $request, $updateData, $validity['history']);
-            } else {
-                if ($request->status_notif == 'APPROVED_REG' && $request->na_number && $bpomProductName) {
-                    $brand = $item->purchaseOrder->brand;
-                    
-                    if ($brand) {
-                        $validity = $this->buildValidityData($request, null);
-                        $product = Product::create(array_merge([
-                            'brand_id' => $brand->id,
-                            'formulation_id' => $item->formula_id,
-                            'name' => $bpomProductName, 
-                            'no_bpom' => $request->na_number,
-                            'no_halal' => $request->no_halal,
-                            'no_kemenkes' => $request->no_kemenkes,
-                            'pendaftar_bpom' => $company ? $company->nama : null,
-                            'notification_applicant_company' => $request->notification_applicant_company,
-                            'status' => 'Selesai BPOM'
-                        ], $validity['data']));
-                        $messages[] = 'Produk baru berhasil dibuat dengan status "Selesai BPOM"';
+                } else {
+                    if ($request->status_notif == 'APPROVED_REG' && $request->na_number && $bpomProductName) {
+                        $brand = $item->purchaseOrder->brand;
+                        
+                        if ($brand) {
+                            $validity = $this->buildValidityData($request, null);
+                            $finalProductName = $request->nama_produk_final ?: $bpomProductName;
+                            $product = Product::create(array_merge([
+                                'brand_id' => $brand->id,
+                                'formulation_id' => $item->formula_id,
+                                'name' => $finalProductName, 
+                                'no_bpom' => $request->na_number,
+                                'no_halal' => $request->no_halal,
+                                'no_kemenkes' => $request->no_kemenkes,
+                                'pendaftar_bpom' => $company ? $company->nama : null,
+                                'notification_applicant_company' => $request->notification_applicant_company,
+                                'status' => 'Selesai BPOM'
+                            ], $validity['data']));
+                            $messages[] = 'Produk baru berhasil dibuat dengan status "Selesai BPOM"';
 
-                        $this->recordProductHistory($product, $request, [], $validity['history'], true);
+                            $this->recordProductHistory($product, $request, [], $validity['history'], true);
+                        }
                     }
                 }
-            }
 }
 
         // Notify PO creator
