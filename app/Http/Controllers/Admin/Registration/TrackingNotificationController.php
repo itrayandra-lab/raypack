@@ -489,6 +489,7 @@ class TrackingNotificationController extends Controller
             'notification_applicant_company' => $request->notification_applicant_company,
             'status_pembayaran'             => $request->status_pembayaran,
             'status_harga'                  => $request->status_harga,
+            'notes'                         => $request->notes,
         ]);
 
         $messages = [];
