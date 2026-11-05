@@ -329,7 +329,7 @@
                                     @csrf
                                     
                                     <div class="form-group">
-                                        <label>Nama Produk Final</label>
+                                        <label>Nama Produk Final BPOM</label>
                                         <input type="text" name="nama_produk_final" id="nama_produk_final" class="form-control" 
                                                value="{{ old('nama_produk_final', $item->product->name ?? $bpomData['product_name'] ?? '') }}" 
                                                placeholder="Nama produk final">
