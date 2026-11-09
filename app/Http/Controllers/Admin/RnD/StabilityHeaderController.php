@@ -183,12 +183,12 @@ class StabilityHeaderController extends Controller
             return $this->stoppedScheduleInfo($row, $last);
         }
 
-        $days = (StabilityDetail::pointTypeWeeks($nextLabel) - 1) * 7;
+        $nextDays = (StabilityDetail::pointTypeWeeks($nextLabel) - $lastWeeks) * 7;
 
         return [
             'state' => 'next',
             'label' => $nextLabel,
-            'date'  => $baseDate->copy()->addDays($days),
+            'date'  => $baseDate->copy()->addDays($nextDays),
         ];
     }
 
