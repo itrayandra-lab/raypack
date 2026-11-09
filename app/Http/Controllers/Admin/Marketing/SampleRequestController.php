@@ -362,7 +362,17 @@ class SampleRequestController extends Controller
             $data['secondary_pkg_id'] = null;
         }
 
-        SampleRequest::create($data);
+        $sampleRequest = SampleRequest::create($data);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Sample Request berhasil dibuat',
+                'redirect' => route('marketing.sample-requests.index'),
+                'id' => $sampleRequest->id,
+                'no_request' => $sampleRequest->no_request,
+            ]);
+        }
 
         return redirect()->route('marketing.sample-requests.index')
             ->with('success', 'Sample Request berhasil dibuat');
