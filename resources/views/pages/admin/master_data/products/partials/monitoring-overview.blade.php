@@ -1,19 +1,17 @@
 @php
     $bpomName = null;
-    $productName = '-';
+    $productName = $product->name ?: '-';
 
-    if ($product->formulation) {
+    if ($product->status === 'Selesai BPOM') {
+        // Sudah selesai: ambil nama dari m_products (kolom name)
+        $bpomName = $product->name ?: null;
+    } elseif ($product->formulation) {
         $bpomProduct = $product->formulation->bpomProducts->first();
         if ($bpomProduct && $bpomProduct->product_name) {
-            $productName = $bpomProduct->product_name;
             $bpomName = $bpomProduct->product_name;
         } elseif ($product->formulation->product_name) {
             $productName = $product->formulation->product_name;
         }
-    }
-
-    if ($productName === '-' && $product->name) {
-        $productName = $product->name;
     }
 
     $legalItems = [

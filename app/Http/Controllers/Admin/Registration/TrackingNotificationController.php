@@ -91,6 +91,29 @@ class TrackingNotificationController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->addColumn('bpom_name', function($row) {
+                    $status = $row->status_notif;
+                    if ($status === 'APPROVED_REG') {
+                        // Sudah diterima: ambil dari m_products
+                        if ($row->product && $row->product->no_bpom) {
+                            return $row->product->name . ' | ' . $row->product->no_bpom;
+                        }
+                        return $row->product ? $row->product->name : null;
+                    }
+                    // Belum diterima: ambil dari t_bpom_product
+                    if ($row->formula_id && $row->formula) {
+                        $bpomProduct = DB::table('t_bpom_product')
+                            ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
+                            ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
+                            ->where('t_bpom_product.formula_id', $row->formula_id)
+                            ->select('t_bpom_product.product_name', 'm_brand.brand_name')
+                            ->first();
+                        if ($bpomProduct) {
+                            return $bpomProduct->brand_name . ' ' . $bpomProduct->product_name;
+                        }
+                    }
+                    return null;
+                })
                 ->filter(function ($query) use ($request) {
                     if ($request->has('search') && $request->search['value'] != '') {
                         $searchValue = $request->search['value'];
@@ -186,8 +209,10 @@ class TrackingNotificationController extends Controller
                             $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Belum ada data HKI</small>';
                         }
                     } elseif ($fullBpomName) {
+                        $isApproved = $row->status_notif === 'APPROVED_REG';
+                        $label = $isApproved ? 'Penamaan BPOM' : 'Pengajuan Nama BPOM';
                         $noNa = $row->product && $row->product->no_bpom ? ' | ' . $row->product->no_bpom : '';
-                        $html .= '<br><small class="text-success"><i class="fa fa-file-text-o"></i> Penamaan BPOM : ' . $fullBpomName . $noNa . ' <i class="fa fa-check" style="color:#27ae60;"></i></small>';
+                        $html .= '<br><small class="text-success"><i class="fa fa-file-text-o"></i> ' . $label . ' : ' . $fullBpomName . $noNa . ' <i class="fa fa-check" style="color:#27ae60;"></i></small>';
                     } else {
                         $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Penamaan BPOM : Belum ada data penamaan</small>';
                     }
