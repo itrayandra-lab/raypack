@@ -99,6 +99,11 @@ class StabilityHeaderController extends Controller
     private function displayPointLabel(string $label)
     {
         if (preg_match('/^(\d+)\s+minggu$/i', $label, $matches)) {
+            $week = (int) $matches[1];
+            // Minggu ke-8 ke atas: tampilkan sebagai "X minggu" saja, bukan "Minggu Ke-X"
+            if ($week >= 8) {
+                return $week . ' minggu';
+            }
             return 'Minggu Ke-' . $matches[1];
         }
 
