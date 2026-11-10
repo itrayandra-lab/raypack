@@ -48,6 +48,18 @@ class FormulaDetailController extends Controller
         return false;
     }
 
+    private function applyStockAndHalalStatus(FormulaDetail $detail): void
+    {
+        $technicals = IngredientsTechnical::where('ingredient_master_id', $detail->ingredient_master_id)
+            ->get(['supplier_id', 'type_stock', 'halal_status']);
+
+        $supplierTechnical = $technicals->firstWhere('supplier_id', $detail->supplier_id);
+        $halalTechnical = $supplierTechnical ?: $technicals->first();
+
+        $detail->type_stock = $supplierTechnical->type_stock ?? 'gudang';
+        $detail->is_halal = $halalTechnical && $halalTechnical->halal_status === 'Halal';
+    }
+
     private function logDetailHistory($checkId, $detailId, $ingredientMasterId, $action, $fieldChanged, $oldValue, $newValue): void
     {
         PpicMaterialCheckDetailHistory::create([
@@ -199,9 +211,7 @@ class FormulaDetailController extends Controller
 
         $detail->load(['ingredientMaster', 'supplier', 'function']);
 
-        $detail->type_stock = IngredientsTechnical::where('ingredient_master_id', $detail->ingredient_master_id)
-            ->where('supplier_id', $detail->supplier_id)
-            ->value('type_stock') ?? 'gudang';
+        $this->applyStockAndHalalStatus($detail);
 
         $newIngName = $detail->ingredientMaster?->name ?? '-';
         $this->syncMaterialChecks($formula);
@@ -274,9 +284,7 @@ class FormulaDetailController extends Controller
 
         $detail->load(['ingredientMaster', 'supplier', 'function']);
 
-        $detail->type_stock = IngredientsTechnical::where('ingredient_master_id', $detail->ingredient_master_id)
-            ->where('supplier_id', $detail->supplier_id)
-            ->value('type_stock') ?? 'gudang';
+        $this->applyStockAndHalalStatus($detail);
 
         $newIngredient = $detail->ingredientMaster?->name ?? '-';
         $changes = [];

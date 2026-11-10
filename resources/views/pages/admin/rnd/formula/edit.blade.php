@@ -440,9 +440,13 @@
                                             $detailStock = $detail->supplier_id && isset($typeStockMap[$detail->ingredient_master_id . ':' . $detail->supplier_id])
                                                 ? $typeStockMap[$detail->ingredient_master_id . ':' . $detail->supplier_id]
                                                 : 'gudang';
+                                            $detailHalal = $detailHalalMap[$detail->id] ?? false;
                                         @endphp
                                         @if($detailStock === 'sample')
                                             <span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>
+                                        @endif
+                                        @if($detailHalal)
+                                            <img src="{{ asset('assets/halal_indonesia.svg') }}" class="halal-logo-icon" alt="Halal" title="Halal">
                                         @endif
                                         @if($ingStatus == 'Depleted')
                                             <span class="badge badge-warning" style="background-color: #e67e22; color: #fff;">Habis</span>
@@ -463,6 +467,7 @@
                                             data-ingredient-name="{{ $detail->ingredientMaster->name ?? '' }}"
                                             data-ingredient-stock="{{ $detail->supplier_id && isset($typeStockMap[$detail->ingredient_master_id . ':' . $detail->supplier_id]) ? $typeStockMap[$detail->ingredient_master_id . ':' . $detail->supplier_id] : 'gudang' }}"
                                             data-ingredient-sample="{{ $detail->ingredientMaster && in_array($detail->ingredientMaster->id, $sampleIngredientIds) ? '1' : '0' }}"
+                                            data-ingredient-halal="{{ $detailHalal ? '1' : '0' }}"
                                             data-ingredient-status="{{ $ingStatus ?? '' }}"
                                             data-supplier="{{ $detail->supplier_id }}"
                                             data-function="{{ $detail->function_id }}"
@@ -736,6 +741,14 @@
     height: 32px !important;
 }
 
+.halal-logo-icon {
+    height: 22px;
+    width: auto;
+    margin-left: 4px;
+    vertical-align: middle;
+    display: inline-block;
+}
+
 #loading-indicator {
     position: fixed;
     bottom: 20px;
@@ -808,12 +821,16 @@ $(document).ready(function() {
             } else if (data.status === 'Discontinued') {
                 $result.append(' <span class="badge badge-danger" style="background-color: #e74c3c; color: #fff; font-size: 10px; padding: 2px 5px; margin-left: 4px;">Tidak Dipakai</span>');
             }
+            if (data.is_halal) {
+                $result.append(' <img src="{{ asset('assets/halal_indonesia.svg') }}" class="halal-logo-icon" alt="Halal" title="Halal">');
+            }
             return $result;
         },
         templateSelection: function(data) {
             if (!data.id) return data.text;
             const typeStock = data.type_stock || (data.element && $(data.element).data('type-stock'));
             const status = data.status || (data.element && $(data.element).data('status'));
+            const isHalal = data.is_halal || (data.element && $(data.element).data('is-halal'));
             const $result = $('<span>' + data.text + '</span>');
             if (typeStock === 'sample') {
                 $result.append(' <span class="badge badge-warning" style="background-color: #ffc107; color: #000; font-size: 9px; padding: 1px 4px; margin-left: 4px;">Sample</span>');
@@ -824,6 +841,9 @@ $(document).ready(function() {
                 $result.append(' <span class="badge badge-warning" style="background-color: #e67e22; color: #fff; font-size: 9px; padding: 1px 4px; margin-left: 4px;">Habis</span>');
             } else if (status === 'Discontinued') {
                 $result.append(' <span class="badge badge-danger" style="background-color: #e74c3c; color: #fff; font-size: 9px; padding: 1px 4px; margin-left: 4px;">Tidak Dipakai</span>');
+            }
+            if (isHalal) {
+                $result.append(' <img src="{{ asset('assets/halal_indonesia.svg') }}" class="halal-logo-icon" alt="Halal" title="Halal">');
             }
             return $result;
         }
@@ -1085,13 +1105,16 @@ $(document).ready(function() {
                 const stockBadge = detailStock === 'sample'
                     ? '<span class="badge badge-warning" style="background-color: #ffc107; color: #000;">Sample</span>'
                     : '';
+                const halalBadge = response.detail.is_halal
+                    ? '<img src="{{ asset('assets/halal_indonesia.svg') }}" class="halal-logo-icon" alt="Halal" title="Halal">'
+                    : '';
 
                 const newRow = `
                     <tr id="ingredient-row-${response.detail.id}">
                         <td><input type="checkbox" class="check-item" value="${response.detail.id}"></td>
                         <td>${isEdit ? $(`#ingredient-row-${editingDetailId}`).find('td:nth-child(2)').text() : ++ingredientCounter}</td>
                         <td><span class="badge badge-info">${response.detail.phase}</span></td>
-                        <td>${response.detail.ingredient_master?.name || '-'} ${stockBadge} ${statusBadge}</td>
+                        <td>${response.detail.ingredient_master?.name || '-'} ${stockBadge} ${halalBadge} ${statusBadge}</td>
                         <td>${response.detail.supplier ? (response.detail.supplier.full_name || response.detail.supplier.supplier_name) : '-'}</td>
                         <td>${response.detail.function?.function_name || '-'}</td>
                         <td class="text-right">${formatNumber(response.detail.percentage)}%</td>
@@ -1105,6 +1128,7 @@ $(document).ready(function() {
                                 data-ingredient-name="${response.detail.ingredient_master?.name || ''}"
                                 data-ingredient-stock="${response.detail.type_stock || 'gudang'}"
                                 data-ingredient-sample="${detailStock === 'sample' ? '1' : '0'}"
+                                data-ingredient-halal="${response.detail.is_halal ? '1' : '0'}"
                                 data-ingredient-status="${ingStatus || ''}"
                                 data-supplier="${response.detail.supplier_id}"
                                 data-function="${response.detail.function_id}"
@@ -1341,6 +1365,7 @@ $(document).ready(function() {
             const option = new Option(data.ingredientName, variantValue, true, true);
             option.setAttribute('data-type-stock', ingredientStock);
             option.setAttribute('data-is-sample', data.ingredientSample);
+            option.setAttribute('data-is-halal', data.ingredientHalal);
             option.setAttribute('data-status', data.ingredientStatus || '');
             ingredientSelect.append(option).trigger('change');
         } else {
