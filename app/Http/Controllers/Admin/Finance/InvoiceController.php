@@ -782,6 +782,9 @@ class InvoiceController extends Controller
             'bank_account_id'     => 'required|exists:m_bank_account,id',
             'company_id'          => 'nullable|exists:m_company,id',
             'ppn_mode'            => 'required|in:0,ppn',
+            'dp_mode'             => 'nullable|in:percentage,nominal',
+            'dp_percentage'       => 'nullable|numeric|min:0|max:100',
+            'dp_amount'           => 'nullable|numeric|min:0',
             'due_date'            => 'nullable|date',
             'notes'               => 'nullable|string|max:1000',
             'items'               => 'required|array|min:1',
@@ -817,16 +820,36 @@ class InvoiceController extends Controller
         $discountPct  = (float)($request->discount_percentage ?? 0);
         $discountAmt  = (float)($request->discount_amount ?? 0);
 
+        // DP
+        $dpMode  = $request->dp_mode ?? 'percentage';
+        $dpPct   = (float)($request->dp_percentage ?? 0);
+        $dpAmt   = (float)($request->dp_amount ?? 0);
+
         $subtotal = collect($request->items)->sum(fn($i) => $i['qty'] * $i['price']);
         if ($discountMode === 'percentage' && $discountPct > 0) { $discountAmt = $subtotal * $discountPct / 100; }
         $afterDiscount = $subtotal - $discountAmt;
 
-        $taxAmount   = $isPpn   ? ($afterDiscount * $ppnRate   / 100) : 0;
-        $pph23Amount = $isPph23 ? ($afterDiscount * $pph23Rate / 100) : 0;
-        $grandTotal  = $afterDiscount + $taxAmount - $pph23Amount;
+        // DP: sama seperti createProformaFromPO -> DP dihitung dari afterDiscount (bukan grand total)
+        if ($dpMode === 'percentage' && $dpPct > 0) {
+            $dpAmt = $afterDiscount * $dpPct / 100;
+        }
+        if ($dpAmt <= 0) {
+            $dpAmt   = $afterDiscount;
+            $dpPct   = 100;
+        }
+
+        // PPN pada dasar DP (sama seperti create)
+        $taxAmount   = $isPpn   ? ($dpAmt * $ppnRate   / 100) : 0;
+
+        // PPh23 pada dasar DP (sama seperti create)
+        $pph23Amount = $isPph23 ? ($dpAmt * $pph23Rate / 100) : 0;
+
+        // Grand Total = DP + PPN - PPh23 (sama seperti create)
+        $grandTotal  = $dpAmt + $taxAmount - $pph23Amount;
+
         $unpaidBalance = max(0, $grandTotal - $invoice->total_paid);
 
-        DB::transaction(function () use ($invoice, $request, $isPpn, $ppnRate, $isPph23, $pph23Rate, $pph23Amount, $discountAmt, $discountPct, $grandTotal, $unpaidBalance) {
+        DB::transaction(function () use ($invoice, $request, $isPpn, $ppnRate, $isPph23, $pph23Rate, $pph23Amount, $discountAmt, $discountPct, $dpPct, $dpAmt, $grandTotal, $unpaidBalance) {
             $invoice->update([
                 'invoice_no'          => $request->invoice_no,
                 'bank_account_id'     => $request->bank_account_id,
@@ -838,6 +861,8 @@ class InvoiceController extends Controller
                 'pph23_amount'        => $pph23Amount,
                 'discount_amount'     => $discountAmt,
                 'discount_percentage' => $discountPct,
+                'dp_percentage'       => $dpPct,
+                'dp_amount'           => $dpAmt,
                 'grand_total'         => $grandTotal,
                 'unpaid_balance'      => $unpaidBalance,
                 'due_date'            => $request->due_date,
