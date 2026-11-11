@@ -96,10 +96,13 @@ class TrackingNotificationController extends Controller
                     $formulaProduct = $row->formula ? $row->formula->product_name : '-';
                     $cust = $row->purchaseOrder && $row->purchaseOrder->customer ? $row->purchaseOrder->customer : null;
                     $customerName = $cust ? trim(($cust->greeting ?: '') . ' ' . ($cust->nama_customer ?: '')) : '-';
+                    $customerDisplay = mb_strlen($customerName) > 30
+                        ? mb_substr($customerName, 0, 30) . '..'
+                        : $customerName;
                     $html = '<div class="stack-cell">';
                     $html .= '<div class="stack-row row-formula"><span class="stack-value stack-value-formula" style="font-weight:bold; color:#007bff;">' . e($formulaNo) . '</span></div>';
                     $html .= '<div class="stack-row row-produk-formula"><span class="stack-value stack-value-produk" style="font-weight:bold; color:#333333;">' . e($formulaProduct) . '</span></div>';
-                    $html .= '<div class="stack-row row-customer"><i class="fa fa-user text-muted" style="margin-right:6px;"></i> <span class="stack-label" style="font-size:10px;font-weight:600;color:#555;margin-right:14px;">Customer:</span> <span class="stack-value stack-value-customer text-muted font-smaller font-italic">' . e($customerName) . '</span></div>';
+                    $html .= '<div class="stack-row row-customer"><i class="fa fa-user text-muted" style="margin-right:6px;"></i> <span class="stack-label" style="font-size:10px;font-weight:600;color:#555;margin-right:14px;">Customer:</span> <span class="stack-value stack-value-customer text-muted font-smaller font-italic" title="' . e($customerName) . '">' . e($customerDisplay) . '</span></div>';
                     $html .= '</div>';
                     return $html;
                 })

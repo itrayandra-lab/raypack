@@ -49,6 +49,19 @@
                                 <td>:</td>
                                 <td>{{ $item->purchaseOrder && $item->purchaseOrder->brand ? $item->purchaseOrder->brand->brand_name : '-' }}</td>
                             </tr>
+                            <tr>
+                                <td><strong>Deskripsi</strong></td>
+                                <td>:</td>
+                                <td>
+                                    @if($item->description)
+                                        <div style="margin-top:2px;font-size:11px;font-style:italic;color:#3c763d;background:#f0f9ec;border-left:3px solid #5cb85c;padding:4px 8px;border-radius:0 3px 3px 0;">
+                                            <i class="fa fa-quote-left" style="margin-right:4px;opacity:.6;"></i>{{ $item->description }}
+                                        </div>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                            </tr>
                             @if($item->purchaseOrder && $item->purchaseOrder->note)
                             <tr>
                                 <td><strong>Keterangan</strong></td>
