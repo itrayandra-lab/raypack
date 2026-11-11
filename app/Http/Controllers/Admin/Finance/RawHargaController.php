@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
+use App\Models\CostingParameter;
 use App\Models\Price;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -12,6 +13,8 @@ use App\Models\IngredientsTechnical;
 use App\Models\Uom;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -36,11 +39,38 @@ class RawHargaController extends Controller
         $activeTab = $request->input('tab', 'produk-jadi');
 
         return view('pages.admin.finance.prices.index', [
-            'page'       => 'Raw Harga',
+            'page'       => $activeTab === 'produk-jadi' ? 'Harga Produk' : 'Raw Harga',
             'activeTab'  => $activeTab,
             'contextMap' => $this->contextMap,
             'contextLabels' => $this->contextLabels,
+            'currencyOptions' => $this->getActiveCurrencyOptions(),
         ]);
+    }
+
+    private function getActiveCurrencyOptions(): array
+    {
+        return CostingParameter::query()
+            ->where('parameter_type', 'exchange_rate')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(function (CostingParameter $parameter) {
+                return [
+                    'code' => $parameter->code,
+                    'label' => $parameter->name,
+                ];
+            })
+            ->filter()
+            ->unique('code')
+            ->values()
+            ->all();
+    }
+
+    public function getCurrencyOptions()
+    {
+        abort_unless(auth()->user()->can('view raw prices'), 403);
+
+        return response()->json($this->getActiveCurrencyOptions());
     }
 
     public function getData(Request $request)
@@ -57,9 +87,9 @@ class RawHargaController extends Controller
         if ($contextType === 'product_variant') {
             $query = ProductVariant::with(['product.brand', 'uom']);
         } elseif ($contextType === 'packaging_type') {
-            $query = PackagingType::query();
+            $query = PackagingType::with(['supplier', 'product.brand', 'uom']);
         } elseif ($contextType === 'ingredients_technical') {
-            $query = IngredientsTechnical::query();
+            $query = IngredientsTechnical::with('supplier');
         } else {
             return DataTables::of(collect())->make(true);
         }
@@ -81,16 +111,30 @@ class RawHargaController extends Controller
         }
 
         $contextTypeClass = $modelClass;
+        $activePrices = [];
+        $getActivePrice = function ($item) use ($contextTypeClass, &$activePrices) {
+            $id = $item->getKey();
+            if (!array_key_exists($id, $activePrices)) {
+                $activePrices[$id] = Price::where('context_type', $contextTypeClass)
+                    ->where('context_id', $id)
+                    ->where('status', 'active')
+                    ->orderByDesc('id')
+                    ->first();
+            }
 
-        return DataTables::of($query)
+            return $activePrices[$id];
+        };
+
+        $dataTable = DataTables::of($query)
             ->addIndexColumn()
             ->addColumn('name', function ($item) use ($contextType) {
                 return $this->getItemName($item, $contextType);
-            })
-            ->addColumn('moq', function ($item) use ($contextTypeClass) {
+            });
+
+        if ($contextType === 'product_variant') {
+            $dataTable->addColumn('moq', function ($item) use ($contextTypeClass) {
                 $prices = Price::where('context_type', $contextTypeClass)
                     ->where('context_id', $item->getKey())
-                    ->whereNull('parent_id')
                     ->where('status', 'active')
                     ->orderBy('start_qty')
                     ->get();
@@ -102,16 +146,51 @@ class RawHargaController extends Controller
                 return $prices->map(function ($moq) {
                     $start = number_format($moq->start_qty, 0, ',', '.');
                     $end = number_format($moq->end_qty, 0, ',', '.');
-                    $price = number_format($moq->price, 0, ',', '.');
-                    return '<span class="label label-info" style="font-size:11px; margin:1px;">' . $start . ' - ' . $end . ' @ Rp ' . $price . '</span>';
+                    $price = $this->formatPrice($moq->price);
+                    return '<span class="label label-info" style="font-size:11px; margin:1px;">' . $start . ' - ' . $end . ' @ ' . e($moq->currency_code ?: 'IDR') . ' ' . $price . '</span>';
                 })->implode(' ');
-            })
-            ->addColumn('action', function ($item) use ($contextType) {
-                $url = route('prices.show', [$contextType, $item->getKey()]);
+            });
+        } else {
+            $dataTable
+                ->addColumn('supplier', fn ($item) => $item->supplier?->full_name ?? '-')
+                ->addColumn('price', function ($item) use ($getActivePrice) {
+                    $price = $getActivePrice($item);
+                    if (!$price) {
+                        return '<span class="text-muted">Belum ada harga</span>';
+                    }
+
+                    return e($price->currency_code ?: 'IDR') . ' ' . $this->formatPrice($price->price);
+                });
+        }
+
+        $dataTable->addColumn('action', function ($item) use ($contextType, $getActivePrice) {
+            $url = route('prices.show', [$contextType, $item->getKey()]);
+            if ($contextType === 'product_variant') {
                 return '<a href="' . $url . '" class="btn btn-primary btn-sm"><i class="fa fa-eye"></i> Detail</a>';
-            })
-            ->rawColumns(['name', 'moq', 'action'])
-            ->make(true);
+            }
+
+            $activePrice = $getActivePrice($item);
+            $canEdit = auth()->user()->can('edit raw prices');
+            $canCreate = auth()->user()->can('create raw prices');
+            $itemName = e($this->getItemName($item, $contextType));
+            if ($activePrice && $canEdit) {
+                return '<button type="button" class="btn btn-primary btn-sm btn-edit-material-price" data-context-type="' . e($contextType) . '" data-context-id="' . $item->getKey() . '" data-name="' . $itemName . '" data-price-id="' . $activePrice->id . '" data-price="' . e($activePrice->price) . '" data-currency-code="' . e($activePrice->currency_code ?: 'IDR') . '"><i class="fa fa-pencil"></i> Edit</button>';
+            }
+            if (!$activePrice && $canCreate) {
+                return '<button type="button" class="btn btn-success btn-sm btn-add-material-price" data-context-type="' . e($contextType) . '" data-context-id="' . $item->getKey() . '" data-name="' . $itemName . '"><i class="fa fa-plus"></i> Tambah Harga</button>';
+            }
+
+            return '<span class="text-muted">-</span>';
+        });
+
+        $rawColumns = ['name', 'action'];
+        if ($contextType === 'product_variant') {
+            $rawColumns[] = 'moq';
+        } else {
+            $rawColumns[] = 'price';
+        }
+
+        return $dataTable->rawColumns($rawColumns)->make(true);
     }
 
     public function show(string $contextType, int $contextId)
@@ -125,16 +204,18 @@ class RawHargaController extends Controller
 
         if ($contextType === 'product_variant') {
             $item = ProductVariant::with(['product.brand', 'uom'])->findOrFail($contextId);
+        } elseif ($contextType === 'packaging_type') {
+            $item = PackagingType::with(['supplier', 'product.brand', 'uom'])->findOrFail($contextId);
         } else {
-            $item = $modelClass::findOrFail($contextId);
+            $item = IngredientsTechnical::with('supplier')->findOrFail($contextId);
         }
 
         $prices = Price::where('context_type', $modelClass)
             ->where('context_id', $contextId)
-            ->whereNull('parent_id')
             ->orderByDesc('status')
             ->orderBy('start_qty')
             ->get();
+        $currentPrice = $prices->where('status', 'active')->sortByDesc('id')->first();
 
         $itemName = $this->getItemName($item, $contextType);
 
@@ -145,7 +226,7 @@ class RawHargaController extends Controller
         ];
 
         return view('pages.admin.finance.prices.show', [
-            'page'        => 'Detail Harga',
+            'page'        => $contextType === 'product_variant' ? 'Harga Produk' : 'Detail Harga',
             'item'        => $item,
             'prices'      => $prices,
             'itemName'    => $itemName,
@@ -153,6 +234,9 @@ class RawHargaController extends Controller
             'contextId'   => $contextId,
             'tabSlug'     => $tabMap[$contextType] ?? 'produk-jadi',
             'contextLabels' => $this->contextLabels,
+            'usesMoq'     => $contextType === 'product_variant',
+            'supplierName' => $item->supplier?->full_name ?? '-',
+            'currentPrice' => $currentPrice,
         ]);
     }
 
@@ -165,21 +249,44 @@ class RawHargaController extends Controller
             return response()->json(['message' => 'Kategori tidak valid.'], 422);
         }
 
-        $request->validate([
-            'start_qty' => 'required|numeric|min:0',
-            'end_qty'   => 'required|numeric|min:0|gte:start_qty',
-            'price'     => 'required|numeric|min:0',
-        ]);
+        $modelClass::findOrFail($contextId);
 
-        Price::create([
+        $rules = [
+            'price'     => 'required|numeric|min:0',
+            'currency_code' => $contextType === 'product_variant'
+                ? ['nullable', 'string', 'regex:/^[A-Za-z]{3}$/']
+                : ['required', Rule::in(array_column($this->getActiveCurrencyOptions(), 'code'))],
+        ];
+        if ($contextType === 'product_variant') {
+            $rules['start_qty'] = 'required|numeric|min:0';
+            $rules['end_qty'] = 'required|numeric|min:0|gte:start_qty';
+        }
+        $validated = $request->validate($rules);
+
+        $priceData = [
             'context_type' => $modelClass,
             'context_id'   => $contextId,
-            'start_qty'    => $request->start_qty,
-            'end_qty'      => $request->end_qty,
-            'price'        => $request->price,
+            'start_qty'    => $contextType === 'product_variant' ? $validated['start_qty'] : 0,
+            'end_qty'      => $contextType === 'product_variant' ? $validated['end_qty'] : 0,
+            'price'        => $validated['price'],
+            'currency_code' => $contextType === 'product_variant'
+                ? strtoupper($request->input('currency_code', 'IDR') ?: 'IDR')
+                : $validated['currency_code'],
             'status'       => 'active',
             'created_by'   => Auth::id(),
-        ]);
+        ];
+
+        if ($contextType === 'product_variant') {
+            Price::create($priceData);
+        } else {
+            DB::transaction(function () use ($modelClass, $contextId, $priceData) {
+                Price::where('context_type', $modelClass)
+                    ->where('context_id', $contextId)
+                    ->where('status', 'active')
+                    ->update(['status' => 'non_active', 'updated_by' => Auth::id()]);
+                Price::create($priceData);
+            });
+        }
 
         return response()->json(['redirect' => route('prices.show', [$contextType, $contextId])]);
     }
@@ -188,27 +295,53 @@ class RawHargaController extends Controller
     {
         abort_unless(auth()->user()->can('edit raw prices'), 403);
 
-        $request->validate([
-            'start_qty' => 'required|numeric|min:0',
-            'end_qty'   => 'required|numeric|min:0|gte:start_qty',
+        $modelClass = $this->contextMap[$contextType] ?? null;
+        abort_unless($modelClass && $price->context_type === $modelClass && (int) $price->context_id === $contextId, 404);
+
+        $rules = [
             'price'     => 'required|numeric|min:0',
-        ]);
+            'currency_code' => $contextType === 'product_variant'
+                ? ['nullable', 'string', 'regex:/^[A-Za-z]{3}$/']
+                : ['required', Rule::in(array_values(array_unique(array_merge(
+                    array_column($this->getActiveCurrencyOptions(), 'code'),
+                    [$price->currency_code]
+                ))))],
+        ];
+        if ($contextType === 'product_variant') {
+            $rules['start_qty'] = 'required|numeric|min:0';
+            $rules['end_qty'] = 'required|numeric|min:0|gte:start_qty';
+        }
+        $validated = $request->validate($rules);
 
-        $price->update([
-            'status'     => 'non_active',
-            'updated_by' => Auth::id(),
-        ]);
-
-        Price::create([
+        $priceData = [
             'context_type' => $price->context_type,
             'context_id'   => $price->context_id,
-            'start_qty'    => $request->start_qty,
-            'end_qty'      => $request->end_qty,
-            'price'        => $request->price,
+            'start_qty'    => $contextType === 'product_variant' ? $validated['start_qty'] : 0,
+            'end_qty'      => $contextType === 'product_variant' ? $validated['end_qty'] : 0,
+            'price'        => $validated['price'],
+            'currency_code' => $contextType === 'product_variant'
+                ? strtoupper($request->input('currency_code', $price->currency_code ?: 'IDR') ?: 'IDR')
+                : $validated['currency_code'],
             'status'       => 'active',
             'parent_id'    => $price->id,
             'created_by'   => Auth::id(),
-        ]);
+        ];
+
+        DB::transaction(function () use ($contextType, $price, $modelClass, $contextId, $priceData) {
+            $price->update([
+                'status'     => 'non_active',
+                'updated_by' => Auth::id(),
+            ]);
+
+            if ($contextType !== 'product_variant') {
+                Price::where('context_type', $modelClass)
+                    ->where('context_id', $contextId)
+                    ->where('status', 'active')
+                    ->update(['status' => 'non_active', 'updated_by' => Auth::id()]);
+            }
+
+            Price::create($priceData);
+        });
 
         return response()->json(['redirect' => route('prices.show', [$contextType, $contextId])]);
     }
@@ -282,7 +415,7 @@ class RawHargaController extends Controller
     {
         return match($contextType) {
             'product_variant' => $this->getProductVariantName($item),
-            'packaging_type' => $item->package_name ?? '-',
+            'packaging_type' => $item->full_name ?? $item->package_name ?? '-',
             'ingredients_technical' => $item->ingredient_name ?? '-',
             default => '-',
         };
@@ -295,6 +428,11 @@ class RawHargaController extends Controller
         $netto = $item->formatted_netto;
         $uomSymbol = $item->uom->symbol ?? '';
         return trim("{$brandName} {$productName} {$netto} {$uomSymbol}") ?: '-';
+    }
+
+    private function formatPrice($price): string
+    {
+        return rtrim(rtrim(number_format((float) $price, 3, ',', '.'), '0'), ',');
     }
 
     public function importExcel(Request $request)
@@ -384,7 +522,6 @@ class RawHargaController extends Controller
 
             $exists = Price::where('context_type', ProductVariant::class)
                 ->where('context_id', $variant->id)
-                ->whereNull('parent_id')
                 ->where('start_qty', 0)
                 ->where('end_qty', 0)
                 ->where('status', 'active')

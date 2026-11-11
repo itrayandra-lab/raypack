@@ -1,0 +1,931 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Costing;
+
+use App\Http\Controllers\Controller;
+use App\Models\Customer;
+use App\Models\CostingParameter;
+use App\Models\Formula;
+use App\Models\HppCalculation;
+use App\Models\IngredientsTechnical;
+use App\Models\Price;
+use App\Services\HppCalculator;
+use App\Services\HppQuotationCalculator;
+use Codedge\Fpdf\Fpdf\Fpdf;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Yajra\DataTables\Facades\DataTables;
+
+class HppCalculationController extends Controller
+{
+    public function index()
+    {
+        abort_unless(
+            auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations'),
+            403
+        );
+
+        $calculations = HppCalculation::with(['creator', 'formula', 'customer'])
+            ->withCount('items')
+            ->orderByDesc('created_at')
+            ->paginate(25);
+
+        return view('pages.admin.costing.history.index', [
+            'page' => 'Kalkulator HPP',
+            'calculations' => $calculations,
+        ]);
+    }
+
+    public function create(Request $request, ?HppCalculation $hppCalculation = null)
+    {
+        abort_unless(
+            auth()->user()->can($hppCalculation ? 'edit hpp calculations' : 'create hpp calculations'),
+            403
+        );
+        $hppCalculation?->load(['items', 'formula', 'quotationRows', 'quotationExtraCosts']);
+
+        $quotationCalculator = app(HppQuotationCalculator::class);
+        $operationalCosts = $quotationCalculator->operationalCosts();
+
+        $materialRows = IngredientsTechnical::with(['ingredientMaster', 'supplier'])->orderBy('ingredient_name')->get();
+        $priceRows = Price::query()
+            ->where('context_type', IngredientsTechnical::class)
+            ->whereIn('context_id', $materialRows->pluck('id'))
+            ->where('status', 'active')
+            ->orderBy('start_qty')
+            ->get()
+            ->groupBy('context_id')
+            ->map(fn ($prices) => $prices->first());
+        $exchangeRates = $this->activeExchangeRates();
+
+        $materials = $materialRows->map(function ($material) use ($priceRows, $exchangeRates) {
+            $price = $priceRows->get($material->id);
+
+            return [
+                'id' => $material->id,
+                'name' => $material->ingredient_name,
+                'master_id' => $material->ingredient_master_id,
+                'supplier_id' => $material->supplier_id,
+                'supplier' => $material->supplier?->supplier_name,
+                'price_per_kg' => $this->priceInIdr($price, $exchangeRates),
+                'has_price' => $price !== null,
+            ];
+        })->values();
+
+        $vatParameter = $this->activeParameter('VAT_HPP');
+        $additionParameter = $this->activeParameter('DEFAULT_ADDITION');
+        $selectedFormula = $hppCalculation
+            ? $hppCalculation->formula
+            : ($request->filled('formula_id')
+                ? Formula::select('id', 'formula_no', 'product_name')->find($request->input('formula_id'))
+                : null);
+
+        return view('pages.admin.costing.formula-costing.create', [
+            'page' => $hppCalculation ? 'Edit HPP' : 'Hitung HPP',
+            'selectedFormula' => $selectedFormula,
+            'editingCalculation' => $hppCalculation,
+            'initialItems' => $hppCalculation
+                ? $hppCalculation->items->map(function ($item) use ($materialRows) {
+                    $material = $materialRows->firstWhere('id', $item->raw_material_id);
+
+                    return [
+                        'existing_item_id' => $item->id,
+                        'raw_material_id' => $item->raw_material_id,
+                        'master_id' => $material?->ingredient_master_id,
+                        'name' => $item->raw_material_name,
+                        'supplier' => $item->supplier_name,
+                        'percentage' => (float) $item->percentage,
+                        'price_per_kg' => (float) $item->price_per_kg,
+                        'keep_snapshot_price' => true,
+                    ];
+                })->values()
+                : [],
+            'materials' => $materials,
+            'vatStatus' => $hppCalculation?->vat_status ?? 'vat',
+            'vatPercentage' => (float) ($hppCalculation?->vat_percentage
+                ?? $vatParameter?->value
+                ?? (CostingParameter::query()->where('code', 'VAT_HPP')->exists() ? 0 : 11)),
+            'defaultAdditionInput' => $hppCalculation?->addition_input ?? $additionParameter?->value_text ?? '1',
+            'quotationNo' => $hppCalculation
+                ? ($hppCalculation->quotation_no ?? '-')
+                : $this->nextQuotationNumber(),
+            'selectedCustomer' => $hppCalculation?->customer
+                ? ['id' => $hppCalculation->customer->id, 'text' => $hppCalculation->customer->full_name]
+                : null,
+            'quotationVatStatus' => $hppCalculation?->quotation_vat_status ?? 'non_vat',
+            'quotationVatPercentage' => (float) ($hppCalculation?->quotation_vat_percentage
+                ?? $this->activeParameter('VAT_QUOTATION')?->value
+                ?? 11),
+            'initialQuotationExtras' => $hppCalculation
+                ? $hppCalculation->quotationExtraCosts->map(fn ($extra) => [
+                    'name' => $extra->name,
+                    'price' => (float) $extra->price,
+                    'qty' => (float) $extra->qty,
+                    'netto_ml' => (float) $extra->netto_ml,
+                ])->values()
+                : [],
+            'quotationMoqs' => $quotationCalculator->moqs($operationalCosts),
+            'quotationCostNames' => $operationalCosts->pluck('name')->unique()->values(),
+            'quotationCosts' => $operationalCosts->map(fn ($cost) => [
+                'moq' => (float) $cost->basis_quantity,
+                'name' => $cost->name,
+                'value' => (float) $cost->value,
+                'stage' => $cost->application_stage,
+            ])->values(),
+            'initialQuotationRows' => $hppCalculation
+                ? $hppCalculation->quotationRows->map(fn ($row) => [
+                    'moq' => (float) $row->moq,
+                    'netto_ml' => (float) $row->netto_ml,
+                ])->values()
+                : [],
+            'canOverridePrice' => auth()->user()->can('override hpp prices'),
+        ]);
+    }
+
+    public function searchFormulas(Request $request)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $page = (int) ($validated['page'] ?? 1);
+        $term = trim($validated['q'] ?? '');
+        $formulas = Formula::query()
+            ->select('id', 'formula_no', 'product_name')
+            ->when($term !== '', function ($query) use ($term) {
+                $query->where(function ($formulaQuery) use ($term) {
+                    $formulaQuery->where('formula_no', 'like', "%{$term}%")
+                        ->orWhere('product_name', 'like', "%{$term}%");
+                });
+            })
+            ->orderByDesc('id')
+            ->offset(($page - 1) * 20)
+            ->limit(21)
+            ->get();
+        $hasMore = $formulas->count() > 20;
+        $results = $formulas
+            ->take(20)
+            ->map(fn ($formula) => [
+                'id' => $formula->id,
+                'text' => $formula->formula_no.($formula->product_name ? ' - '.$formula->product_name : ''),
+            ])->values();
+
+        return response()->json([
+            'results' => $results,
+            'pagination' => ['more' => $hasMore],
+        ]);
+    }
+
+    public function searchCustomers(Request $request)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $page = (int) ($validated['page'] ?? 1);
+        $term = trim($validated['q'] ?? '');
+
+        $customers = Customer::query()
+            ->select('id', 'greeting', 'nama_customer', 'code_cust')
+            ->when($term !== '', function ($query) use ($term) {
+                $query->where(function ($customerQuery) use ($term) {
+                    $customerQuery->where('nama_customer', 'like', "%{$term}%")
+                        ->orWhere('code_cust', 'like', "%{$term}%");
+                });
+            })
+            ->orderBy('nama_customer')
+            ->offset(($page - 1) * 20)
+            ->limit(21)
+            ->get();
+
+        $hasMore = $customers->count() > 20;
+        $results = $customers
+            ->take(20)
+            ->map(fn (Customer $customer) => [
+                'id' => $customer->id,
+                'text' => trim(($customer->greeting ? $customer->greeting.' ' : '').$customer->nama_customer),
+            ])->values();
+
+        return response()->json([
+            'results' => $results,
+            'pagination' => ['more' => $hasMore],
+        ]);
+    }
+
+    public function formulaItems(Formula $formula)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        $formula->load(['details.ingredientMaster', 'details.supplier']);
+        $materialIds = $formula->details->pluck('ingredient_master_id')->filter()->unique();
+        $technical = IngredientsTechnical::query()
+            ->whereIn('ingredient_master_id', $materialIds)
+            ->get()
+            ->groupBy('ingredient_master_id');
+
+        $technicalIds = $technical->flatten()->pluck('id');
+        $prices = Price::query()
+            ->where('context_type', IngredientsTechnical::class)
+            ->whereIn('context_id', $technicalIds)
+            ->where('status', 'active')
+            ->orderBy('start_qty')
+            ->get()
+            ->groupBy('context_id')
+            ->map(fn ($rows) => $rows->first());
+        $exchangeRates = $this->activeExchangeRates();
+
+        $items = $formula->details->map(function ($detail) use ($technical, $prices, $exchangeRates) {
+            $candidates = $technical->get($detail->ingredient_master_id, collect());
+            $material = $detail->supplier_id
+                ? $candidates->firstWhere('supplier_id', $detail->supplier_id)
+                : $candidates->first();
+
+            return [
+                'formula_detail_id' => $detail->id,
+                'raw_material_id' => $material?->id,
+                'master_id' => $detail->ingredient_master_id,
+                'name' => $material?->ingredient_name ?? $detail->ingredientMaster?->name ?? 'Bahan tidak ditemukan',
+                'supplier_id' => $material?->supplier_id ?? $detail->supplier_id,
+                'percentage' => (float) $detail->percentage,
+                'price_per_kg' => $material && $prices->has($material->id)
+                    ? $this->priceInIdr($prices->get($material->id), $exchangeRates)
+                    : 0,
+                'has_price' => $material !== null && $prices->has($material->id),
+            ];
+        })->values();
+
+        return response()->json(['items' => $items]);
+    }
+
+    public function store(Request $request)
+    {
+        return $this->saveCalculation($request);
+    }
+
+    public function update(Request $request, HppCalculation $hppCalculation)
+    {
+        return $this->saveCalculation($request, $hppCalculation);
+    }
+
+    private function saveCalculation(Request $request, ?HppCalculation $existing = null)
+    {
+        abort_unless(
+            $request->user()->can($existing ? 'edit hpp calculations' : 'create hpp calculations'),
+            403
+        );
+
+        $canOverride = $request->user()->can('override hpp prices');
+        $validated = $request->validate([
+            'formula_id' => $existing
+                ? ['nullable', 'integer']
+                : ['required', 'integer', 'exists:t_formula,id'],
+            'customer_id' => ['nullable', 'integer', 'exists:m_customer,id'],
+            'vat_status' => ['required', 'in:vat,non_vat'],
+            'vat_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
+            'addition_input' => ['required', 'string', 'max:50'],
+            'items' => ['required', 'array', 'min:1', 'max:200'],
+            'items.*.existing_item_id' => ['nullable', 'integer', 'exists:t_hpp_calculation_items,id'],
+            'items.*.formula_detail_id' => ['nullable', 'integer', 'exists:t_formula_detail,id'],
+            'items.*.raw_material_id' => ['nullable', 'integer', 'exists:m_ingredients_technical,id'],
+            'items.*.master_id' => ['nullable', 'integer', 'exists:m_ingredient_master,id'],
+            'items.*.percentage' => ['required', 'numeric', 'min:0', 'max:100'],
+            'items.*.price_per_kg' => ['nullable', 'numeric', 'min:0'],
+            'quotation_rows' => ['nullable', 'array', 'max:200'],
+            'quotation_rows.*.moq' => ['required', 'numeric', 'min:0'],
+            'quotation_rows.*.netto_ml' => ['required', 'numeric', 'min:0'],
+            'quotation_vat_status' => ['required', 'in:vat,non_vat'],
+            'quotation_extra_costs' => ['nullable', 'array', 'max:50'],
+            'quotation_extra_costs.*.name' => ['required', 'string', 'max:100'],
+            'quotation_extra_costs.*.price' => ['required', 'numeric', 'min:0'],
+            'quotation_extra_costs.*.qty' => ['nullable', 'numeric', 'min:0'],
+            'quotation_extra_costs.*.netto_ml' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        try {
+            $addition = HppCalculator::parseAddition($validated['addition_input']);
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['addition_input' => $exception->getMessage()]);
+        }
+
+        $formula = $existing
+            ? $existing->formula()->with(['details.ingredientMaster', 'details.supplier'])->first()
+            : Formula::with(['details.ingredientMaster', 'details.supplier'])->findOrFail($validated['formula_id']);
+        $formulaDetails = $formula?->details->keyBy('id') ?? collect();
+        $existingItems = $existing?->items()->get()->keyBy('id') ?? collect();
+        $materials = IngredientsTechnical::with('supplier')
+            ->whereIn('id', collect($validated['items'])->pluck('raw_material_id')->filter()->unique())
+            ->get()
+            ->keyBy('id');
+        $prices = Price::query()
+            ->where('context_type', IngredientsTechnical::class)
+            ->whereIn('context_id', $materials->keys())
+            ->where('status', 'active')
+            ->orderBy('start_qty')
+            ->get()
+            ->groupBy('context_id')
+            ->map(fn ($rows) => $rows->first());
+
+        $exchangeRates = $this->activeExchangeRates();
+        $snapshotItems = [];
+        foreach ($validated['items'] as $index => $item) {
+            $material = ! empty($item['raw_material_id'])
+                ? $materials->get($item['raw_material_id'])
+                : null;
+            $formulaDetail = ! empty($item['formula_detail_id'])
+                ? $formulaDetails->get($item['formula_detail_id'])
+                : null;
+            $existingItem = ! empty($item['existing_item_id'])
+                ? $existingItems->get($item['existing_item_id'])
+                : null;
+
+            if (! empty($item['formula_detail_id']) && ! $formulaDetail) {
+                throw ValidationException::withMessages([
+                    "items.{$index}.formula_detail_id" => 'Komposisi yang dikirim tidak sesuai dengan formulasi terpilih.',
+                ]);
+            }
+
+            if (! empty($item['existing_item_id']) && ! $existingItem) {
+                throw ValidationException::withMessages([
+                    "items.{$index}.existing_item_id" => 'Rincian bahan tidak termasuk dalam perhitungan ini.',
+                ]);
+            }
+
+            if (! $material && ! $formulaDetail && ! $existingItem) {
+                throw ValidationException::withMessages([
+                    "items.{$index}.raw_material_id" => 'Pilih bahan baku atau muat komposisi dari formulasi.',
+                ]);
+            }
+            if ($formulaDetail && $material
+                && (int) $formulaDetail->ingredient_master_id !== (int) $material->ingredient_master_id) {
+                throw ValidationException::withMessages([
+                    "items.{$index}.raw_material_id" => 'Bahan baku tidak sesuai dengan bahan pada formulasi.',
+                ]);
+            }
+
+            $masterPrice = $material ? $prices->get($material->id) : null;
+            $submittedPrice = isset($item['price_per_kg']) ? (float) $item['price_per_kg'] : null;
+            $masterPriceValue = $this->priceInIdr($masterPrice, $exchangeRates) ?? 0.0;
+            $preserveSnapshotPrice = $existingItem
+                && (! $material || (int) $existingItem->raw_material_id === (int) $material->id);
+            if (! $canOverride && $preserveSnapshotPrice && $submittedPrice !== null
+                && abs($submittedPrice - (float) $existingItem->price_per_kg) > 0.0001) {
+                throw ValidationException::withMessages([
+                    "items.{$index}.price_per_kg" => 'Harga snapshot hanya dapat diubah oleh pengguna dengan izin override harga HPP.',
+                ]);
+            }
+            if (! $canOverride && ! $preserveSnapshotPrice && $masterPrice && $submittedPrice !== null
+                && abs($submittedPrice - $masterPriceValue) > 0.0001) {
+                throw ValidationException::withMessages([
+                    "items.{$index}.price_per_kg" => 'Harga bahan berubah. Muat ulang formula sebelum menyimpan.',
+                ]);
+            }
+
+            $pricePerKg = $canOverride && $submittedPrice !== null
+                ? $submittedPrice
+                : ($preserveSnapshotPrice
+                    ? (float) $existingItem->price_per_kg
+                    : $masterPriceValue);
+            $ingredientName = $material?->ingredient_name
+                ?? $formulaDetail?->ingredientMaster?->name
+                ?? $existingItem?->raw_material_name;
+            $supplierId = $material?->supplier_id
+                ?? $formulaDetail?->supplier_id
+                ?? $existingItem?->supplier_id;
+            $supplierName = $material?->supplier?->supplier_name
+                ?? $formulaDetail?->supplier?->supplier_name
+                ?? $existingItem?->supplier_name;
+
+            $pricePerGram = ceil($pricePerKg / 1000);
+            $snapshotItems[] = [
+                'raw_material_id' => $material?->id,
+                'supplier_id' => $supplierId,
+                'raw_material_name' => $ingredientName ?? 'Bahan baku tidak diketahui',
+                'supplier_name' => $supplierName,
+                'percentage' => (float) $item['percentage'],
+                'price_per_kg' => $pricePerKg,
+                'price_per_gram' => $pricePerGram,
+                'total_price' => ceil(((float) $item['percentage'] / 100) * $pricePerGram),
+            ];
+        }
+
+        $isVat = $validated['vat_status'] === 'vat';
+        try {
+            $summary = HppCalculator::calculate(
+                $snapshotItems,
+                $isVat,
+                (float) $validated['vat_percentage'],
+                $validated['addition_input']
+            );
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['addition_input' => $exception->getMessage()]);
+        }
+        $quotationVatEnabled = $validated['quotation_vat_status'] === 'vat';
+        $quotationVatRate = (float) ($this->activeParameter('VAT_QUOTATION')?->value ?? 11);
+        $quotationExtras = array_values($validated['quotation_extra_costs'] ?? []);
+        $quotationRows = app(HppQuotationCalculator::class)->calculate(
+            array_values($validated['quotation_rows'] ?? []),
+            (float) $summary['final_price_per_gram'],
+            app(HppQuotationCalculator::class)->operationalCosts(),
+            $quotationExtras,
+            $quotationVatEnabled ? $quotationVatRate : null
+        );
+
+        $calculation = DB::transaction(function () use ($validated, $formula, $snapshotItems, $summary, $isVat, $existing, $quotationRows, $quotationExtras, $quotationVatEnabled, $quotationVatRate) {
+            if ($existing) {
+                $calculation = HppCalculation::query()->whereKey($existing->id)->lockForUpdate()->firstOrFail();
+                $calculation->update([
+                    'customer_id' => $validated['customer_id'] ?? null,
+                    'quotation_vat_status' => $quotationVatEnabled ? 'vat' : 'non_vat',
+                    'quotation_vat_percentage' => $quotationVatRate,
+                    'vat_status' => $isVat ? 'vat' : 'non_vat',
+                    'vat_percentage' => $validated['vat_percentage'],
+                    'addition_input' => $validated['addition_input'],
+                    'total_materials_cost' => $summary['total_materials_cost'],
+                    'total_vat_amount' => $summary['total_vat_amount'],
+                    'addition_amount' => $summary['addition_amount'],
+                    'final_price_per_gram' => $summary['final_price_per_gram'],
+                    'status' => 'draft',
+                    'approved_by' => null,
+                    'approved_at' => null,
+                ]);
+                $calculation->items()->delete();
+                $this->deleteQuotationPrices($calculation);
+                $calculation->quotationRows()->delete();
+                $calculation->quotationExtraCosts()->delete();
+            } else {
+                Formula::query()->whereKey($formula->id)->lockForUpdate()->firstOrFail();
+                $revision = ((int) HppCalculation::query()
+                    ->where('formula_number', $formula->formula_no)
+                    ->max('revision_no')) + 1;
+
+                $calculation = HppCalculation::create([
+                    'formula_id' => $formula->id,
+                    'formula_number' => $formula->formula_no,
+                    'quotation_no' => $this->nextQuotationNumber(),
+                    'customer_id' => $validated['customer_id'] ?? null,
+                    'quotation_vat_status' => $quotationVatEnabled ? 'vat' : 'non_vat',
+                    'quotation_vat_percentage' => $quotationVatRate,
+                    'revision_no' => $revision,
+                    'vat_status' => $isVat ? 'vat' : 'non_vat',
+                    'vat_percentage' => $validated['vat_percentage'],
+                    'addition_input' => $validated['addition_input'],
+                    'total_materials_cost' => $summary['total_materials_cost'],
+                    'total_vat_amount' => $summary['total_vat_amount'],
+                    'addition_amount' => $summary['addition_amount'],
+                    'final_price_per_gram' => $summary['final_price_per_gram'],
+                    'status' => 'draft',
+                    'created_by' => auth()->id(),
+                ]);
+            }
+            $calculation->items()->createMany($snapshotItems);
+            foreach ($quotationExtras as $index => $extra) {
+                $calculation->quotationExtraCosts()->create([
+                    'name' => $extra['name'],
+                    'price' => $extra['price'],
+                    'qty' => $extra['qty'] ?? 1,
+                    'netto_ml' => $extra['netto_ml'],
+                    'sort_order' => $index,
+                ]);
+            }
+
+            // Setiap baris rincian juga dicatat ke m_prices: context = formula, qty = MOQ, price = offer price.
+            foreach ($quotationRows as $index => $row) {
+                $price = Price::create([
+                    'context_type' => Formula::class,
+                    'context_id' => $calculation->formula_id,
+                    'start_qty' => $row['moq'],
+                    'end_qty' => $row['moq'],
+                    'price' => $row['offer_price'],
+                    'currency_code' => 'IDR',
+                    'status' => 'active',
+                    'created_by' => auth()->id(),
+                    'updated_by' => auth()->id(),
+                ]);
+
+                $rowData = $row;
+                unset($rowData['extra_prices']);
+
+                $calculation->quotationRows()->create($rowData + [
+                    'sort_order' => $index,
+                    'price_id' => $price->id,
+                ]);
+            }
+
+            return $calculation;
+        });
+
+        return redirect()->route('costing.hpp-calculations.show', $calculation)
+            ->with('success', $existing
+                ? 'Perhitungan HPP berhasil diperbarui. Status kembali menjadi Draft.'
+                : 'Perhitungan HPP berhasil disimpan.');
+    }
+
+    /**
+     * Hapus harga m_prices yang dibuat dari rincian quotation sebuah HPP.
+     */
+    private function deleteQuotationPrices(HppCalculation $calculation): void
+    {
+        $priceIds = $calculation->quotationRows()->whereNotNull('price_id')->pluck('price_id');
+        if ($priceIds->isNotEmpty()) {
+            Price::query()->whereIn('id', $priceIds)->delete();
+        }
+    }
+
+    /**
+     * Nomor quotation dengan format CS/{urut 3 digit}/{ddmmyy}.
+     * Urut reset setiap bulan (dihitung dari jumlah quotation yang dibuat di bulan berjalan).
+     * Contoh: CS/015/051126 = urut ke-15, dibuat 05 November 2026.
+     */
+    private function nextQuotationNumber(): string
+    {
+        $now = now();
+
+        $lastSequence = HppCalculation::query()
+            ->whereNotNull('quotation_no')
+            ->whereBetween('created_at', [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()])
+            ->pluck('quotation_no')
+            ->map(fn ($no) => (int) explode('/', $no)[1] ?? 0)
+            ->max() ?? 0;
+
+        $sequence = $lastSequence + 1;
+
+        return sprintf('CS/%03d/%s', $sequence, $now->format('dmy'));
+    }
+
+    public function edit(HppCalculation $hppCalculation)
+    {
+        return $this->create(request(), $hppCalculation);
+    }
+
+    public function show(HppCalculation $hppCalculation)
+    {
+        abort_unless(auth()->user()->can('view hpp calculations'), 403);
+
+        $hppCalculation->load(['items', 'creator', 'approver', 'quotationRows', 'quotationExtraCosts']);
+
+        return view('pages.admin.costing.history.show', [
+            'page' => 'Detail HPP',
+            'calculation' => $hppCalculation,
+        ]);
+    }
+
+    public function approve(HppCalculation $hppCalculation)
+    {
+        abort_unless(auth()->user()->can('approve hpp calculations'), 403);
+        $updated = HppCalculation::query()
+            ->whereKey($hppCalculation->id)
+            ->where('status', '!=', 'approved')
+            ->update([
+                'status' => 'approved',
+                'approved_by' => auth()->id(),
+                'approved_at' => now(),
+            ]);
+        abort_if($updated === 0, 422, 'HPP ini sudah disetujui.');
+
+        return back()->with('success', 'Perhitungan HPP berhasil disetujui.');
+    }
+
+    public function destroy(HppCalculation $hppCalculation)
+    {
+        abort_unless(auth()->user()->can('delete hpp calculations'), 403);
+
+        DB::transaction(function () use ($hppCalculation) {
+            $calculation = HppCalculation::query()->whereKey($hppCalculation->id)->lockForUpdate()->firstOrFail();
+            $this->deleteQuotationPrices($calculation);
+            $calculation->delete();
+        });
+
+        return redirect()->route('costing.hpp-calculations.index')->with('success', 'Perhitungan HPP berhasil dihapus.');
+    }
+
+    public function parameters(Request $request)
+    {
+        abort_unless(auth()->user()->can('manage costing parameters'), 403);
+
+        if ($request->ajax()) {
+            $parameters = CostingParameter::query()
+                ->whereNotIn('code', ['PRICE_DIVISOR', 'DEFAULT_ADDITION'])
+                ->orderBy('parameter_type')
+                ->orderBy('name');
+
+            return DataTables::of($parameters)
+                ->addIndexColumn()
+                ->addColumn('type_label', function (CostingParameter $parameter) {
+                    $types = [
+                        'tax' => 'Pajak',
+                        'exchange_rate' => 'Kurs',
+                        'operational_cost' => 'Biaya Operasional',
+                    ];
+
+                    return $types[$parameter->parameter_type] ?? $parameter->parameter_type;
+                })
+                ->addColumn('stage_label', function (CostingParameter $parameter) {
+                    return [
+                        'hpp' => 'HPP',
+                        'quotation' => 'Penawaran',
+                        'both' => 'Keduanya',
+                    ][$parameter->application_stage] ?? '-';
+                })
+                ->addColumn('value_label', function (CostingParameter $parameter) {
+                    $value = rtrim(rtrim(number_format((float) $parameter->value, 4, ',', '.'), '0'), ',');
+
+                    return match ($parameter->parameter_type) {
+                        'tax' => $value.'%',
+                        'exchange_rate', 'operational_cost' => 'Rp '.$value,
+                        default => $value,
+                    };
+                })
+                ->addColumn('basis_quantity_label', function (CostingParameter $parameter) {
+                    return $parameter->basis_quantity === null
+                        ? '-'
+                        : rtrim(rtrim(number_format((float) $parameter->basis_quantity, 4, ',', '.'), '0'), ',');
+                })
+                ->addColumn('status_label', function (CostingParameter $parameter) {
+                    return $parameter->is_active
+                        ? '<span class="label label-success">Aktif</span>'
+                        : '<span class="label label-default">Nonaktif</span>';
+                })
+                ->addColumn('action', function (CostingParameter $parameter) {
+                    $systemCodes = ['VAT_HPP', 'VAT_QUOTATION', 'PRICE_DIVISOR', 'DEFAULT_ADDITION'];
+                    $payload = e(json_encode([
+                        'id' => $parameter->id,
+                        'code' => $parameter->code,
+                        'name' => $parameter->name,
+                        'parameter_type' => $parameter->parameter_type,
+                        'application_stage' => $parameter->application_stage,
+                        'value' => (float) $parameter->value,
+                        'basis_quantity' => $parameter->basis_quantity === null ? null : (float) $parameter->basis_quantity,
+                        'is_active' => (bool) $parameter->is_active,
+                    ], JSON_UNESCAPED_UNICODE));
+
+                    $actions = '<div class="btn-group">'
+                        .'<button type="button" class="btn btn-warning btn-xs edit-parameter" data-parameter="'.$payload.'" title="Ubah"><i class="fa fa-edit"></i></button>';
+
+                    if (! in_array($parameter->code, $systemCodes, true)) {
+                        $actions .= '<form action="'.route('costing.parameters.destroy', $parameter).'" method="POST" style="display:inline;" class="delete-parameter-form">'
+                            .csrf_field()
+                            .method_field('DELETE')
+                            .'<button type="submit" class="btn btn-danger btn-xs delete-parameter" title="Hapus"><i class="fa fa-trash"></i></button>'
+                            .'</form>';
+                    }
+
+                    return $actions.'</div>';
+                })
+                ->rawColumns(['status_label', 'action'])
+                ->make(true);
+        }
+
+        return view('pages.admin.costing.parameters.index', [
+            'page' => 'Parameter Biaya',
+        ]);
+    }
+
+    public function storeParameter(Request $request)
+    {
+        abort_unless(auth()->user()->can('manage costing parameters'), 403);
+
+        $validated = $this->validateParameter($request);
+        CostingParameter::query()->create($validated);
+
+        return response()->json(['message' => 'Parameter biaya berhasil ditambahkan.']);
+    }
+
+    public function updateParameter(Request $request, CostingParameter $costingParameter)
+    {
+        abort_unless(auth()->user()->can('manage costing parameters'), 403);
+
+        $validated = $this->validateParameter($request, $costingParameter);
+        $costingParameter->update($validated);
+
+        return response()->json(['message' => 'Parameter biaya berhasil diperbarui.']);
+    }
+
+    public function destroyParameter(CostingParameter $costingParameter)
+    {
+        abort_unless(auth()->user()->can('manage costing parameters'), 403);
+        abort_if(in_array($costingParameter->code, ['VAT_HPP', 'VAT_QUOTATION', 'PRICE_DIVISOR', 'DEFAULT_ADDITION'], true), 422, 'Parameter sistem tidak dapat dihapus.');
+
+        $costingParameter->delete();
+
+        return response()->json(['message' => 'Parameter biaya berhasil dihapus.']);
+    }
+
+    private function activeParameter(string $code): ?CostingParameter
+    {
+        $today = now()->toDateString();
+
+        return CostingParameter::query()
+            ->where('code', $code)
+            ->where('is_active', true)
+            ->where(fn ($query) => $query->whereNull('effective_from')->orWhereDate('effective_from', '<=', $today))
+            ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', $today))
+            ->orderByDesc('effective_from')
+            ->first();
+    }
+
+    private function activeExchangeRates(): Collection
+    {
+        $today = now()->toDateString();
+
+        return CostingParameter::query()
+            ->where('parameter_type', 'exchange_rate')
+            ->where('is_active', true)
+            ->where(fn ($query) => $query->whereNull('effective_from')->orWhereDate('effective_from', '<=', $today))
+            ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', $today))
+            ->get()
+            ->keyBy(fn (CostingParameter $parameter) => strtoupper($parameter->code));
+    }
+
+    private function priceInIdr(?Price $price, Collection $exchangeRates): ?float
+    {
+        if (! $price) {
+            return null;
+        }
+
+        $currencyCode = strtoupper(trim((string) $price->currency_code));
+        if ($currencyCode === '' || $currencyCode === 'IDR') {
+            return (float) $price->price;
+        }
+
+        $exchangeRate = $exchangeRates->get($currencyCode);
+        if (! $exchangeRate) {
+            $legacyCurrencyNames = [
+                'USD' => ['dolar', 'dollar'],
+                'CNY' => ['yuan', 'renminbi'],
+                'EUR' => ['euro'],
+                'JPY' => ['yen'],
+                'MYR' => ['ringgit'],
+                'THB' => ['baht'],
+            ];
+            $acceptedNames = $legacyCurrencyNames[$currencyCode] ?? [];
+            $exchangeRate = $exchangeRates->first(function (CostingParameter $parameter) use ($acceptedNames) {
+                $parameterName = strtolower(trim($parameter->name));
+                $parameterName = preg_replace('/^kurs[\s_-]+/', '', $parameterName);
+
+                return in_array($parameterName, $acceptedNames, true);
+            });
+        }
+        if (! $exchangeRate) {
+            throw ValidationException::withMessages([
+                'items' => "Kurs untuk mata uang {$currencyCode} tidak aktif atau tidak ditemukan. Periksa Parameter Biaya.",
+            ]);
+        }
+
+        return round((float) $price->price * (float) $exchangeRate->value, 4);
+    }
+
+    private function validateParameter(Request $request, ?CostingParameter $parameter = null): array
+    {
+        $request->merge([
+            'code' => strtoupper(trim((string) $request->input('code'))),
+        ]);
+
+        $systemCodes = ['VAT_HPP', 'VAT_QUOTATION', 'PRICE_DIVISOR', 'DEFAULT_ADDITION'];
+        $validated = $request->validate([
+            'code' => [
+                'required',
+                'string',
+                'max:40',
+                'regex:/^[A-Z0-9_-]+$/',
+                Rule::unique('t_costing_parameters', 'code')->ignore($parameter?->id),
+                ...($parameter && in_array($parameter->code, $systemCodes, true)
+                    ? [Rule::in([$parameter->code])]
+                    : []),
+            ],
+            'name' => ['required', 'string', 'max:100'],
+            'parameter_type' => ['required', Rule::in(['tax', 'exchange_rate', 'operational_cost'])],
+            'application_stage' => ['required', Rule::in(['hpp', 'quotation', 'both'])],
+            'value' => ['required', 'numeric', 'min:0', 'max:99999999999999.9999'],
+            'basis_quantity' => ['nullable', 'numeric', 'min:0', 'max:99999999999999.9999'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        if ($validated['parameter_type'] === 'tax' && $validated['value'] > 100) {
+            throw ValidationException::withMessages(['value' => 'Nilai pajak tidak boleh lebih dari 100%.']);
+        }
+
+        $validated['is_active'] = $request->boolean('is_active');
+        $validated['calculation_type'] = match ($validated['parameter_type']) {
+            'tax' => 'percentage',
+            'exchange_rate' => 'exchange_rate',
+            'operational_cost' => 'fixed_amount',
+        };
+        $validated['value_text'] = null;
+        $validated['currency_code'] = $validated['parameter_type'] === 'operational_cost' ? 'IDR' : null;
+        $validated['target_currency_code'] = null;
+        $validated['calculation_basis'] = $validated['parameter_type'] === 'operational_cost' ? 'per_product' : null;
+        $validated['basis_quantity'] = $validated['parameter_type'] === 'operational_cost'
+            ? ($validated['basis_quantity'] ?? null)
+            : null;
+        $validated['effective_from'] = null;
+        $validated['effective_to'] = null;
+
+        if ($parameter && in_array($parameter->code, ['VAT_HPP', 'VAT_QUOTATION'], true)) {
+            $requiredStage = $parameter->code === 'VAT_HPP' ? 'hpp' : 'quotation';
+            if ($validated['parameter_type'] !== 'tax' || $validated['application_stage'] !== $requiredStage) {
+                throw ValidationException::withMessages([
+                    'application_stage' => 'Jenis dan tahap parameter PPN bawaan tidak dapat diubah agar kalkulator HPP tetap menggunakan parameter yang benar.',
+                ]);
+            }
+        }
+
+        return $validated;
+    }
+
+    public function export(HppCalculation $hppCalculation, string $format)
+    {
+        abort_unless(auth()->user()->can('view hpp calculations'), 403);
+        abort_unless(in_array($format, ['xlsx', 'pdf'], true), 404);
+
+        $hppCalculation->load('items');
+        $filename = 'HPP_'.preg_replace('/[^A-Za-z0-9_-]/', '_', $hppCalculation->formula_number)
+            .'_Rev'.$hppCalculation->revision_no;
+
+        if ($format === 'xlsx') {
+            $spreadsheet = new Spreadsheet;
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->fromArray([['No', 'Bahan Baku', 'Supplier', 'Persentase (%)', 'Harga/kg', 'Harga/g', 'Total Harga']], null, 'A1');
+
+            foreach ($hppCalculation->items as $index => $item) {
+                $sheet->fromArray([[
+                    $index + 1,
+                    $item->raw_material_name,
+                    $item->supplier_name,
+                    (float) $item->percentage,
+                    (float) $item->price_per_kg,
+                    (float) $item->price_per_gram,
+                    (float) $item->total_price,
+                ]], null, 'A'.($index + 2));
+            }
+
+            $summaryRow = $hppCalculation->items->count() + 3;
+            $sheet->fromArray([
+                ['Total Biaya Bahan', (float) $hppCalculation->total_materials_cost],
+                ['PPN ('.$hppCalculation->vat_percentage.'%)', (float) $hppCalculation->total_vat_amount],
+                ['Pertambahan ('.$hppCalculation->addition_input.')', (float) $hppCalculation->addition_amount],
+                ['HPP per gram', (float) $hppCalculation->final_price_per_gram],
+            ], null, 'A'.$summaryRow);
+
+            return response()->streamDownload(function () use ($spreadsheet) {
+                (new Xlsx($spreadsheet))->save('php://output');
+            }, $filename.'.xlsx', [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ]);
+        }
+
+        $pdf = new Fpdf('P', 'mm', 'A4');
+        $pdf->SetMargins(10, 10, 10);
+        $pdf->SetAutoPageBreak(true, 12);
+        $pdf->AddPage();
+        $encode = fn ($value) => iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $value);
+        $pdf->SetFont('Arial', 'B', 14);
+        $pdf->Cell(0, 9, $encode('Kalkulasi HPP - '.$hppCalculation->formula_number), 0, 1);
+        $pdf->SetFont('Arial', '', 9);
+        $pdf->Cell(0, 6, $encode('Status: '.ucfirst($hppCalculation->status)), 0, 1);
+        $pdf->Ln(3);
+        $pdf->SetFont('Arial', 'B', 8);
+        foreach ([['No', 10], ['Bahan Baku', 62], ['Supplier', 42], ['%', 17], ['Harga/kg', 28], ['Total/g', 31]] as [$label, $width]) {
+            $pdf->Cell($width, 7, $encode($label), 1);
+        }
+        $pdf->Ln();
+        $pdf->SetFont('Arial', '', 8);
+        foreach ($hppCalculation->items as $index => $item) {
+            $cells = [
+                [(string) ($index + 1), 10],
+                [mb_substr($item->raw_material_name, 0, 36), 62],
+                [mb_substr($item->supplier_name ?? '-', 0, 24), 42],
+                [number_format((float) $item->percentage, 2, ',', '.'), 17],
+                [number_format((float) $item->price_per_kg, 2, ',', '.'), 28],
+                [number_format((float) $item->total_price, 4, ',', '.'), 31],
+            ];
+            foreach ($cells as [$value, $width]) {
+                $pdf->Cell($width, 7, $encode($value), 1);
+            }
+            $pdf->Ln();
+        }
+        $pdf->Ln(4);
+        foreach ([
+            'Total biaya bahan' => $hppCalculation->total_materials_cost,
+            'Total PPN' => $hppCalculation->total_vat_amount,
+            'Pertambahan' => $hppCalculation->addition_amount,
+            'HPP per gram' => $hppCalculation->final_price_per_gram,
+        ] as $label => $value) {
+            $pdf->Cell(105, 7, $encode($label), 0);
+            $pdf->Cell(0, 7, $encode('Rp '.number_format((float) $value, 4, ',', '.')), 0, 1);
+        }
+
+        return response($pdf->Output('S'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'.pdf"',
+        ]);
+    }
+}

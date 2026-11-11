@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             UserSeeder::class,
             AdminAccessSeeder::class,
+            HppCostingPermissionSeeder::class,
             FormulaStatusPermissionsSeeder::class,
             FormulaSpecificationPermissionsSeeder::class,
             CompanySeeder::class,

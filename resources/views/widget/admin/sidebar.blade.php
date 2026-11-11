@@ -444,6 +444,40 @@
                 </li>
                 @endif
 
+                <!-- Product Costing -->
+                @if(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations') || auth()->user()->can('manage costing parameters') || auth()->user()->can('view raw prices'))
+                <li class="has_sub">
+                    <a href="javascript:void(0);"
+                        class="waves-effect {{ isActive($page, ['Kalkulator HPP', 'Hitung HPP', 'Detail HPP', 'Parameter Biaya', 'Harga Produk']) }}">
+                        <i class="fa fa-calculator"></i> <span>Manajemen Biaya</span>
+                        <span class="pull-right"><i class="mdi mdi-plus"></i></span>
+                    </a>
+                    <ul class="list-unstyled">
+                        @if(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations'))
+                        <li>
+                            <a class="{{ isActive($page, ['Kalkulator HPP', 'Detail HPP']) }}" href="{{ route('costing.hpp-calculations.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Kalkulator HPP
+                            </a>
+                        </li>
+                        @endif
+                        @can('manage costing parameters')
+                        <li>
+                            <a class="{{ isActive($page, 'Parameter Biaya') }}" href="{{ route('costing.parameters.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Parameter Biaya
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view raw prices')
+                        <li>
+                            <a class="{{ isActive($page, 'Harga Produk') }}" href="{{ route('prices.index', ['tab' => 'produk-jadi']) }}">
+                                <i class="mdi mdi-circle-small"></i> Harga Produk
+                            </a>
+                        </li>
+                        @endcan
+                    </ul>
+                </li>
+                @endif
+
                 <!-- Finance -->
                 @if(auth()->user()->can('view purchase orders in') || auth()->user()->can('view purchase orders out') || auth()->user()->can('view invoices') || auth()->user()->can('view converters') || auth()->user()->can('view cash flows') || auth()->user()->can('view raw prices'))
                     <li class="has_sub">
