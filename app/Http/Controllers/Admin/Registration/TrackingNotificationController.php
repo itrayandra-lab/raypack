@@ -132,11 +132,9 @@ class TrackingNotificationController extends Controller
                     return $html;
                 })
                 ->addColumn('info_notif', function($row) {
-                    $bpomFinal = '-';
-                    $bpomInlineStyle = 'color:#d9534f;font-size:11px;font-style:italic;';
-                    $bpomNoNaInlineStyle = '';
+                    $bpomHtml = '<span style="color:#d9534f;font-size:11px;font-style:italic;">Penamaan BPOM : Belum ada data penamaan</span>';
                     $noNa = '';
-                    
+
                     // Cek apakah status sudah Diterima (APPROVED_REG)
                     $isApproved = false;
                     if ($row->status_notif === 'APPROVED_REG') {
@@ -144,50 +142,51 @@ class TrackingNotificationController extends Controller
                     } elseif ($row->statusNotifAttribute && $row->statusNotifAttribute->code === 'APPROVED_REG') {
                         $isApproved = true;
                     }
-                    
+
+                    // Penamaan pengajuan BPOM dari t_bpom_product + brand
+                    $bpomSubmittedName = '';
+                    if ($row->formula_id && $row->formula) {
+                        $bpomProduct = DB::table('t_bpom_product')
+                            ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
+                            ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
+                            ->where('t_bpom_product.formula_id', $row->formula_id)
+                            ->select('t_bpom_product.product_name', 'm_brand.brand_name')
+                            ->first();
+                        if ($bpomProduct) {
+                            $bpomSubmittedName = trim(strtoupper($bpomProduct->brand_name ?? '') . ' ' . ($bpomProduct->product_name ?? ''));
+                        }
+                    }
+
                     if ($row->formula_id && $row->formula) {
                         if ($isApproved) {
-                            // Sudah Diterima: ambil langsung dari m_products (brand + nama produk + no_bpom)
+                            // Sudah Diterima: cocokkan penamaan BPOM dengan nama produk di m_products
                             if ($row->product) {
-                                $brand = strtoupper($row->product->brand ? $row->product->brand->brand_name : '-');
-                                $product = ucwords(strtolower($row->product->name ?? '-'));
-                                $noNa = $row->product->no_bpom ? $row->product->no_bpom : '';
-                                $bpomFinal = $brand . ' ' . $product;
-                                $bpomInlineStyle = 'color:#5cb85c;font-weight:bold;';
-                                $bpomNoNaInlineStyle = 'color:#333333;font-weight:normal;font-style:italic;font-size:10px;';
-                            } else {
-                                $bpomFinal = 'Penamaan BPOM : Belum ada data penamaan';
-                                $bpomInlineStyle = 'color:#d9534f;font-size:11px;font-style:italic;';
-                                $bpomNoNaInlineStyle = '';
-                                $noNa = '';
+                                $productMasterName = trim(strtoupper($row->product->brand ? $row->product->brand->brand_name : '') . ' ' . ($row->product->name ?? ''));
+                                $noNa = $row->product->no_bpom ?: '';
+
+                                $normalize = function ($value) {
+                                    return mb_strtoupper(preg_replace('/\s+/u', ' ', trim((string) $value)));
+                                };
+
+                                if ($bpomSubmittedName !== '' && $normalize($bpomSubmittedName) === $normalize($productMasterName)) {
+                                    // Nama sama: hijau + ceklis
+                                    $bpomHtml = '<span style="color:#5cb85c;font-weight:bold;">' . e($productMasterName) . ' <i class="fa fa-check-circle"></i></span>';
+                                } elseif ($bpomSubmittedName !== '') {
+                                    // Nama beda: penamaan BPOM merah -> nama produk hijau + ceklis
+                                    $bpomHtml = '<span style="color:#d9534f;font-weight:bold;">' . e($bpomSubmittedName) . '</span>'
+                                        . ' <i class="fa fa-long-arrow-right" style="color:#888;margin:0 4px;" aria-hidden="true"></i> '
+                                        . '<span style="color:#5cb85c;font-weight:bold;">' . e($productMasterName) . ' <i class="fa fa-check-circle"></i></span>';
+                                } else {
+                                    $bpomHtml = '<span style="color:#5cb85c;font-weight:bold;">' . e($productMasterName) . '</span>';
+                                }
                             }
                         } else {
-                            // Belum Diterima: ambil dari t_bpom_product, warna kuning
-                            $bpomProduct = DB::table('t_bpom_product')
-                                ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
-                                ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
-                                ->where('t_bpom_product.formula_id', $row->formula_id)
-                                ->select('t_bpom_product.product_name', 'm_brand.brand_name')
-                                ->first();
-                            if ($bpomProduct) {
-                                $brand = strtoupper($bpomProduct->brand_name);
-                                $product = ucwords(strtolower($bpomProduct->product_name));
+                            // Belum Diterima: tampilkan penamaan pengajuan BPOM (kuning)
+                            if ($bpomSubmittedName !== '') {
                                 $noNa = $row->product && $row->product->no_bpom ? $row->product->no_bpom : '';
-                                $bpomFinal = $brand . ' ' . $product;
-                                $bpomInlineStyle = 'color:#f0ad4e;font-weight:bold;';
-                                $bpomNoNaInlineStyle = 'color:#333333;font-weight:normal;font-style:italic;font-size:10px;';
-                            } else {
-                                $bpomFinal = 'Penamaan BPOM : Belum ada data penamaan';
-                                $bpomInlineStyle = 'color:#d9534f;font-size:11px;font-style:italic;';
-                                $bpomNoNaInlineStyle = '';
-                                $noNa = '';
+                                $bpomHtml = '<span style="color:#f0ad4e;font-weight:bold;">' . e($bpomSubmittedName) . '</span>';
                             }
                         }
-                    } else {
-                        $bpomFinal = 'Penamaan BPOM : Belum ada data penamaan';
-                        $bpomInlineStyle = 'color:#d9534f;font-size:11px;font-style:italic;';
-                        $bpomNoNaInlineStyle = '';
-                        $noNa = '';
                     }
 
                     $manufacture = '-';
@@ -197,9 +196,9 @@ class TrackingNotificationController extends Controller
                     }
                     $applicant = $row->notification_applicant_company ?: '-';
                     $html = '<div class="stack-cell">';
-                    $html .= '<div class="stack-row row-produk-bpom"><span class="stack-value stack-value-bpom font-weight-bold" style="' . $bpomInlineStyle . '">' . e($bpomFinal) . '</span></div>';
+                    $html .= '<div class="stack-row row-produk-bpom"><span class="stack-value stack-value-bpom">' . $bpomHtml . '</span></div>';
                     if ($noNa) {
-                        $html .= '<div class="stack-row row-na"><i class="fa fa-hashtag text-muted" style="margin-right:4px;"></i> <span class="stack-value stack-value-bpom-nona" style="' . $bpomNoNaInlineStyle . '">' . e($noNa) . '</span></div>';
+                        $html .= '<div class="stack-row row-na"><i class="fa fa-hashtag text-muted" style="margin-right:4px;"></i> <span class="stack-value stack-value-bpom-nona" style="color:#333333;font-weight:normal;font-style:italic;font-size:10px;">' . e($noNa) . '</span></div>';
                     }
                     $html .= '<div class="stack-row row-pabrik"><i class="fa fa-building text-muted" style="margin-right:6px;"></i> <span class="stack-value stack-value-pabrik text-muted font-smaller">' . e($manufacture) . '</span></div>';
                     $html .= '<div class="stack-row row-pemohon"><i class="fa fa-user text-muted" style="margin-right:6px;"></i> <span class="stack-value stack-value-pemohon text-muted font-smaller font-italic">' . e($applicant) . '</span></div>';

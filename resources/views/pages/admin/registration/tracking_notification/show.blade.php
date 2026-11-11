@@ -19,66 +19,6 @@
                 </div>
             </div>
             <div class="panel-body">
-                @if(!empty($completeness))
-                <div class="panel panel-default" style="margin-bottom:20px;">
-                    <div class="panel-heading" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;" data-toggle="collapse" data-target="#completenessAccordion">
-                        <h4 class="panel-title" style="margin:0;">
-                            <i class="fa fa-check-square-o"></i> Kelengkapan Data {{ $completeness['source_label'] }}
-                            <i class="fa fa-chevron-down pull-right" id="completenessArrow"></i>
-                        </h4>
-                        <span class="label {{ $completeness['complete'] ? 'label-success' : 'label-warning' }}" style="font-size:12px;padding:6px 10px;">
-                            {{ $completeness['passed'] }}/{{ $completeness['total'] }} Lengkap
-                        </span>
-                    </div>
-                        <div id="completenessAccordion" class="panel-collapse collapse">
-                        <div class="panel-body" style="padding:10px 15px;">
-                            <div class="table-responsive">
-                                <table class="table table-condensed" style="margin-bottom:0;">
-                                    <tbody>
-                                        @foreach($completeness['checks'] as $check)
-                                        <tr class="{{ $check['ok'] ? '' : 'danger' }}">
-                                            <td width="26">
-                                                <i class="fa {{ $check['ok'] ? 'fa-check-circle text-success' : 'fa-times-circle text-danger' }}"></i>
-                                            </td>
-                                            <td width="32%"><strong>{{ $check['label'] }}</strong></td>
-                                            <td>
-                                                @if(!empty($check['file']))
-                                                    @include('pages.admin.registration.tracking_notification.partials.attachment_badge', ['path' => $check['file']])
-                                                @else
-                                                    {{ $check['value'] }}
-                                                @endif
-                                            </td>
-                                        </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            @if($completeness['complete'])
-                                <div class="alert alert-success" style="margin-top:10px;margin-bottom:0;">
-                                    <i class="fa fa-check"></i> Semua data {{ $completeness['source_label'] }} untuk brand ini sudah lengkap.
-                                </div>
-                            @else
-                                <div class="alert alert-warning" style="margin-top:10px;margin-bottom:0;">
-                                    <i class="fa fa-exclamation-triangle"></i>
-                                    <strong>{{ $completeness['total'] - $completeness['passed'] }} data belum lengkap:</strong>
-                                    {{ implode(', ', $completeness['missing']) }}.
-                                    @if($completeness['source_url'])
-                                        <a href="{{ $completeness['source_url'] }}" target="_blank" class="alert-link">
-                                            Buka {{ $completeness['source_label'] }} <i class="fa fa-external-link"></i>
-                                        </a>
-                                    @elseif($completeness['source_index_url'])
-                                        <a href="{{ $completeness['source_index_url'] }}" target="_blank" class="alert-link">
-                                            Buka {{ $completeness['source_label'] }} <i class="fa fa-external-link"></i>
-                                        </a>
-                                    @endif
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-                @endif
-
                 <div class="row">
                     <!-- Left Column: Information -->
                     <div class="col-md-7">
@@ -172,29 +112,62 @@
                         </table>
 
                         @if($bpomData)
+                        @php
+                            $isApprovedNotif = $item->status_notif === 'APPROVED_REG'
+                                || ($item->statusNotifAttribute && $item->statusNotifAttribute->code === 'APPROVED_REG');
+
+                            $bpomSubmittedName = trim(($bpomData['brand_name'] ?? '') . ' ' . ($bpomData['product_name'] ?? ''));
+
+                            $productMasterName = '';
+                            if ($item->product) {
+                                $productMasterName = trim(strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? ''));
+                            }
+
+                            $normalizeBpomName = static function ($value) {
+                                return mb_strtoupper(preg_replace('/\s+/u', ' ', trim((string) $value)));
+                            };
+
+                            $bpomNameMatched = $productMasterName !== ''
+                                && $normalizeBpomName($bpomSubmittedName) === $normalizeBpomName($productMasterName);
+                        @endphp
                         <h4 class="text-primary" style="margin-top: 20px;">Detail Pengajuan Nama BPOM Marketing</h4>
-                        <div class="table-responsive">
-                            <table class="table table-bordered table-sm">
-                                <thead style="background-color: #337ab7;">
-                                    <tr>
-                                        <th style="color:#fff;font-size:13px;">PENAMAAN</th>
-                                        <th style="color:#fff;font-size:13px;">NETTO</th>
-                                        <th style="color:#fff;font-size:13px;">KEMASAN PRIMER</th>
-                                        <th style="color:#fff;font-size:13px;">BENTUK</th>
-                                        <th style="color:#fff;font-size:13px;">WARNA</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td><strong>{{ $bpomData['brand_name'] }} {{ $bpomData['product_name'] }}</strong></td>
-                                        <td>{{ $bpomData['nettos'] }}</td>
-                                        <td>{{ $bpomData['packaging_primer'] }}</td>
-                                        <td>{{ $bpomData['product_form'] }}</td>
-                                        <td>{{ $bpomData['product_color'] }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                        <table class="table table-borderless table-condensed">
+                            <tr>
+                                <td width="35%"><strong>Penamaan</strong></td>
+                                <td width="5%">:</td>
+                                <td>
+                                    @if($isApprovedNotif && $productMasterName !== '' && !$bpomNameMatched)
+                                        <span style="color:#d9534f;font-weight:bold;">{{ $bpomSubmittedName }}</span>
+                                        <i class="fa fa-long-arrow-right" style="color:#888;margin:0 6px;" aria-hidden="true"></i>
+                                        <span style="color:#5cb85c;font-weight:bold;">{{ $productMasterName }} <i class="fa fa-check-circle"></i></span>
+                                    @elseif($isApprovedNotif && $productMasterName !== '')
+                                        <span style="color:#5cb85c;font-weight:bold;">{{ $productMasterName }} <i class="fa fa-check-circle"></i></span>
+                                    @else
+                                        <strong>{{ $bpomSubmittedName }}</strong>
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Netto</strong></td>
+                                <td>:</td>
+                                <td>{{ $bpomData['nettos'] }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Kemasan Primer</strong></td>
+                                <td>:</td>
+                                <td>{{ $bpomData['packaging_primer'] }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Bentuk</strong></td>
+                                <td>:</td>
+                                <td>{{ $bpomData['product_form'] }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Warna</strong></td>
+                                <td>:</td>
+                                <td>{{ $bpomData['product_color'] }}</td>
+                            </tr>
+                        </table>
                         @endif
 
                         @if($item->formula && $item->formula->specification)
@@ -723,12 +696,6 @@ $.ajax({
     });
 });
 
-// Toggle panah accordion kelengkapan data
-$('#completenessAccordion').on('show.bs.collapse', function () {
-    $('#completenessArrow').removeClass('fa-chevron-down').addClass('fa-chevron-up');
-}).on('hide.bs.collapse', function () {
-    $('#completenessArrow').removeClass('fa-chevron-up').addClass('fa-chevron-down');
-});
 </script>
 @endpush
 
