@@ -165,6 +165,7 @@ Route::post('/invoice/{invoiceId}/upload-payment/{token}',  [InvoiceUploadContro
 Route::get('/s/stab/{token}',         [StabilityShareController::class, 'show'])->name('public.stability.share');
 Route::post('/s/stab/{token}/upload', [StabilityShareController::class, 'upload'])->name('public.stability.share.upload')->middleware('throttle:20,1');
 Route::post('/s/stab/{token}/compress', [StabilityShareController::class, 'compress'])->name('public.stability.share.compress')->middleware('throttle:40,1');
+Route::post('/s/stab/{token}/rotate', [StabilityShareController::class, 'rotateImage'])->name('public.stability.share.rotate')->middleware('throttle:40,1');
 
 # Public Dus Sekunder: scan QR label dus tanpa login (1 URL untuk internal & eksternal).
 # Login → redirect ke portal (/portal/ppic/sekunder-label/dus/{uuid}); tanpa login → halaman verifikasi publik (live dari ERP).
@@ -582,6 +583,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::delete('stability-files/{stabilityFile}', [StabilityFileController::class , 'destroy'])->name('stability-files.destroy')->middleware('permission:view stability');
     Route::post('stability-files/{stabilityFile}/update', [StabilityFileController::class , 'update'])->name('stability-files.update')->middleware('permission:view stability');
     Route::post('stability-files/{stabilityFile}/print-visible', [StabilityFileController::class , 'updatePrintVisible'])->name('stability-files.print-visible')->middleware('permission:view stability');
+    Route::post('stability-files/{stabilityFile}/rotate', [StabilityFileController::class , 'rotateImage'])->name('stability-files.rotate')->middleware('permission:view stability');
 
     # Stability Share Link (generate / revoke)
     Route::post('stability-files/share', [StabilityFileController::class , 'share'])->name('stability-files.share')->middleware('permission:view stability');
@@ -1497,18 +1499,19 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/{item}', 'qcShow')->name('show');
         });
 
-        Route::prefix('ruahan-qc')->name('ruahan-qc.')->controller(RuahanQcController::class)->middleware('permission:ppic.produksi.view')->group(function () {
+        Route::prefix('ruahan-qc')->name('ruahan-qc.')->controller(RuahanQcController::class)->middleware('permission:qc.ruahan.view|qc.ruahan.process|qc.ruahan.create|qc.ruahan.edit|qc.ruahan.import|qc.ruahan.export')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/api/specification', 'specification')->name('api.specification');
-            Route::get('/export', 'export')->name('export');
-            Route::get('/template', 'template')->name('template')->middleware('permission:ppic.produksi.update');
-            Route::post('/import', 'import')->name('import')->middleware('permission:ppic.produksi.update');
-            Route::get('/create', 'create')->name('create')->middleware('permission:ppic.produksi.update');
-            Route::post('/', 'store')->name('store')->middleware('permission:ppic.produksi.update');
-            Route::get('/{ruahanQc}/edit', 'edit')->name('edit')->middleware('permission:ppic.produksi.update');
-            Route::put('/{ruahanQc}', 'update')->name('update')->middleware('permission:ppic.produksi.update');
-            Route::get('/{ruahanQc}/recheck', 'recheck')->name('recheck')->middleware('permission:ppic.produksi.update');
-            Route::put('/{ruahanQc}/recheck', 'storeRecheck')->name('recheck-store')->middleware('permission:ppic.produksi.update');
+            Route::get('/api/batches', 'apiBatches')->name('api.batches');
+            Route::get('/export', 'export')->name('export')->middleware('permission:qc.ruahan.process|qc.ruahan.export');
+            Route::get('/template', 'template')->name('template')->middleware('permission:qc.ruahan.process|qc.ruahan.import');
+            Route::post('/import', 'import')->name('import')->middleware('permission:qc.ruahan.process|qc.ruahan.import');
+            Route::get('/create', 'create')->name('create')->middleware('permission:qc.ruahan.process|qc.ruahan.create');
+            Route::post('/', 'store')->name('store')->middleware('permission:qc.ruahan.process|qc.ruahan.create');
+            Route::get('/{ruahanQc}/edit', 'edit')->name('edit')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
+            Route::put('/{ruahanQc}', 'update')->name('update')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
+            Route::get('/{ruahanQc}/recheck', 'recheck')->name('recheck')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
+            Route::put('/{ruahanQc}/recheck', 'storeRecheck')->name('recheck-store')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
             Route::get('/{ruahanQc}', 'show')->name('show');
         });
 

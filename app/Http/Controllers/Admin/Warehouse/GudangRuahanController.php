@@ -114,10 +114,15 @@ class GudangRuahanController extends Controller
             $expiredDate = $base->copy()->day(min(now()->day, $base->daysInMonth));
         }
 
-        $warehouse = Warehouse::where('type', 'Gudang Ruahan')->first();
-        if (!$warehouse) {
-            return back()->withInput()->with('error', 'Warehouse Gudang Ruahan tidak ditemukan. Hubungi admin.');
-        }
+        $warehouse = Warehouse::firstOrCreate(
+            ['type' => 'Gudang Ruahan'],
+            [
+                'wh_name'  => 'Gudang Ruahan',
+                'code_wh'  => 'GD-RUAH',
+                'type'     => 'Gudang Ruahan',
+                'location' => 'Plant',
+            ]
+        );
 
         DB::beginTransaction();
         try {
@@ -152,10 +157,24 @@ class GudangRuahanController extends Controller
             ]);
 
             DB::commit();
+            if ($request->ajax() || $request->wantsJson()) {
+                session()->flash('success', 'Stok Bulk manual berhasil ditambahkan.');
+                return response()->json([
+                    'success'  => true,
+                    'message'  => 'Stok Bulk manual berhasil ditambahkan.',
+                    'redirect' => route('warehouse.gudang-ruahan.index'),
+                ]);
+            }
             return redirect()->route('warehouse.gudang-ruahan.index')
                 ->with('success', 'Stok Bulk manual berhasil ditambahkan.');
         } catch (\Exception $e) {
             DB::rollBack();
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal menambah stok: ' . $e->getMessage(),
+                ], 422);
+            }
             return back()->withInput()->with('error', 'Gagal menambah stok: ' . $e->getMessage());
         }
     }
@@ -429,4 +448,6 @@ class GudangRuahanController extends Controller
 
         return response()->json($reserves);
     }
+
+ 
 }

@@ -1663,6 +1663,7 @@ $(document).ready(function() {
         destroy: (id) => '{{ route("stability-files.destroy", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
         update: (id) => '{{ route("stability-files.update", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
         printVisible: (id) => '{{ route("stability-files.print-visible", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
+        rotate: (id) => '{{ route("stability-files.rotate", ["stabilityFile" => ":id"]) }}'.replace(':id', id),
         share: '{{ route("stability-files.share") }}',
         revoke: '{{ route("stability-files.share-revoke") }}',
         importSources: '{{ route("stability-files.import-sources") }}',
@@ -1745,6 +1746,7 @@ $(document).ready(function() {
                         '<div class="stab-item-size">' + escapeHtml(typeLabel) + ' &middot; ' + size + '</div>' +
                         meta +
                     '</div>' +
+                    (isImg ? '<button type="button" class="btn btn-xs btn-info btn-rotate-saved" data-id="' + f.id + '" data-week="' + detailId + '" title="Putar 90 derajat & simpan ulang"><i class="fa fa-rotate-right"></i></button> ' : '') +
                     '<button type="button" class="btn btn-xs btn-danger btn-delete-file" data-id="' + f.id + '" title="Hapus file">' +
                         '<i class="fa fa-times"></i>' +
                     '</button>' +
@@ -1845,6 +1847,9 @@ $(document).ready(function() {
                 actions += '<button type="button" class="btn btn-xs btn-warning stab-retry" data-seq="' + item.seq + '" title="Coba lagi"><i class="fa fa-refresh"></i></button> ';
                 actions += '<button type="button" class="btn btn-xs btn-default stab-use-original" data-seq="' + item.seq + '" title="Pakai file asli (tanpa kompres)"><i class="fa fa-file-o"></i></button> ';
             }
+            if (item.isImage && item.final) {
+                actions += '<button type="button" class="btn btn-xs btn-info stab-rotate" data-seq="' + item.seq + '" title="Putar 90° & kompres ulang"><i class="fa fa-rotate-right"></i></button> ';
+            }
             actions += '<button type="button" class="btn btn-xs btn-danger stab-remove" data-seq="' + item.seq + '" title="Hapus dari daftar"><i class="fa fa-times"></i></button>';
 
             $box.append('<div class="stab-item">' + left + middle + '<div class="stab-item-action">' + actions + '</div></div>');
@@ -1931,6 +1936,68 @@ $(document).ready(function() {
             renderSelected();
             refreshUploadButton();
         });
+    }
+
+    function rotateItem(item) {
+        if (!item || !item.isImage || !item.final) return;
+        item.status = 'compressing';
+        item.retryable = false;
+        item.errorText = '';
+        renderSelected();
+        refreshUploadButton();
+
+        const srcUrl = item.finalUrl || item.originalUrl;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.naturalHeight;
+                canvas.height = img.naturalWidth;
+                const ctx = canvas.getContext('2d');
+                ctx.translate(canvas.width / 2, canvas.height / 2);
+                ctx.rotate(Math.PI / 2);
+                ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+
+                canvas.toBlob(function(blob) {
+                    if (!blob) {
+                        item.status = 'error';
+                        item.errorText = 'Gagal putar';
+                        item.retryable = true;
+                        renderSelected();
+                        refreshUploadButton();
+                        return;
+                    }
+                    const type = blob.type || 'image/webp';
+                    const ext = type.indexOf('webp') >= 0 ? 'webp' : (type.indexOf('png') >= 0 ? 'png' : 'jpg');
+                    const base = (item.final ? item.final.name : item.original.name).replace(/\.[^.]+$/, '');
+                    const rotated = new File([blob], base + '_rot.' + ext, { type: type });
+                    if (item.finalUrl && item.finalUrl !== item.originalUrl) {
+                        URL.revokeObjectURL(item.finalUrl);
+                    }
+                    item.final = rotated;
+                    item.finalUrl = URL.createObjectURL(rotated);
+                    item.status = 'ready';
+                    item.errorText = '';
+                    renderSelected();
+                    refreshUploadButton();
+                }, 'image/webp', 0.85);
+            } catch (e) {
+                item.status = 'error';
+                item.errorText = 'Gagal putar';
+                item.retryable = true;
+                renderSelected();
+                refreshUploadButton();
+            }
+        };
+        img.onerror = function() {
+            item.status = 'error';
+            item.errorText = 'Gagal baca gambar';
+            item.retryable = true;
+            renderSelected();
+            refreshUploadButton();
+        };
+        img.src = srcUrl;
     }
 
     function removeItem(seq) {
@@ -2258,6 +2325,13 @@ $(document).ready(function() {
         removeItem($(this).data('seq'));
     });
 
+    // Putar gambar hasil kompres 90° dan kompres ulang
+    $(document).on('click', '.stab-rotate', function() {
+        const seq = $(this).data('seq');
+        const item = uploadItems.find(function(it) { return it.seq === seq; });
+        if (item) rotateItem(item);
+    });
+
     // Preview file (sebelum upload) → tampilkan hasil kompres bila ada
     $(document).on('click', '.stab-preview-trigger', function() {
         const seq = $(this).data('seq');
@@ -2366,6 +2440,44 @@ $(document).ready(function() {
             }).catch(function(err) {
                 Swal.fire('Gagal', err.message || 'Terjadi kesalahan saat menghapus.', 'error');
             });
+        });
+    });
+
+    // Putar gambar tersimpan 90° searah jarum jam dan simpan ulang sebagai WebP
+    $(document).on('click', '.btn-rotate-saved', function() {
+        const $btn = $(this);
+        const $icon = $btn.find('i');
+        const fileId = $btn.data('id');
+        const week = $btn.data('week');
+
+        $icon.addClass('fa-spin');
+        $btn.prop('disabled', true);
+
+        fetch(fileRoutes.rotate(fileId), {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' }
+        }).then(function(resp) {
+            return resp.json().then(function(j) { return { ok: resp.ok, body: j }; });
+        }).then(function(res) {
+            const ok = res.ok && res.body && res.body.success;
+            const list = detailFiles[week] || [];
+            if (ok) {
+                list.forEach(function(f) {
+                    if (f.id == fileId) {
+                        f.url = res.body.url + '?t=' + Date.now();
+                        f.size = res.body.size;
+                        f.size_human = res.body.size_human;
+                    }
+                });
+                renderExistingFiles(week);
+                rebuildLampiranTable();
+                updateFileBadge(week);
+            }
+        }).catch(function(err) {
+            // diam saja, tidak ada alert
+        }).finally(function() {
+            $icon.removeClass('fa-spin');
+            $btn.prop('disabled', false);
         });
     });
 
@@ -2515,6 +2627,10 @@ $(document).ready(function() {
             }
             if (detailFiles[detailId]) {
                 detailFiles[detailId] = detailFiles[detailId].filter(function(f) { return f.id !== fileId; });
+            }
+            if (uploadEditFileId == fileId) {
+                uploadEditFileId = null;
+                refreshUploadButton();
             }
             renderExistingFiles(detailId);
             updateFileBadge(detailId);

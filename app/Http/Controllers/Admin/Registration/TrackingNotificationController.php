@@ -53,7 +53,7 @@ class TrackingNotificationController extends Controller
                     $q->select('id', 'formula_no', 'product_name');
                 },
                 'product' => function($q) {
-                    $q->select('id', 'name', 'status', 'no_bpom');
+                    $q->select('id', 'brand_id', 'name', 'status', 'no_bpom');
                 },
                 'product.brand' => function($q) {
                     $q->select('id', 'brand_name');
@@ -92,179 +92,150 @@ class TrackingNotificationController extends Controller
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->filter(function ($query) use ($request) {
-                    if ($request->has('search') && $request->search['value'] != '') {
-                        $searchValue = $request->search['value'];
-                        
-                        $query->where(function($q) use ($searchValue) {
-                            $q->whereHas('purchaseOrder', function($so) use ($searchValue) {
-                                $so->where('po_number', 'like', "%{$searchValue}%")
+                    $searchValue = $request->search['value'] ?? null;
+                    if (!empty($searchValue)) {
+                        $query->where(function ($q) use ($searchValue) {
+                            $q->whereHas('purchaseOrder', function ($po) use ($searchValue) {
+                                $po->where('po_number', 'like', "%{$searchValue}%")
                                    ->orWhere('po_date', 'like', "%{$searchValue}%");
                             })
-                            ->orWhereHas('purchaseOrder.customer', function($cust) use ($searchValue) {
+                            ->orWhereHas('purchaseOrder.customer', function ($cust) use ($searchValue) {
                                 $cust->where('nama_customer', 'like', "%{$searchValue}%")
                                      ->orWhere('greeting', 'like', "%{$searchValue}%");
                             })
-                            ->orWhereHas('formula', function($formula) use ($searchValue) {
+                            ->orWhereHas('purchaseOrder.brand', function ($brand) use ($searchValue) {
+                                $brand->where('brand_name', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhereHas('formula', function ($formula) use ($searchValue) {
                                 $formula->where('formula_no', 'like', "%{$searchValue}%")
                                         ->orWhere('product_name', 'like', "%{$searchValue}%");
                             })
-                            ->orWhere('description', 'like', "%{$searchValue}%");
+                            ->orWhereHas('product', function ($product) use ($searchValue) {
+                                $product->where('name', 'like', "%{$searchValue}%")
+                                        ->orWhere('no_bpom', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhere('na_number', 'like', "%{$searchValue}%")
+                            ->orWhere('description', 'like', "%{$searchValue}%")
+                            ->orWhere('notification_applicant_company', 'like', "%{$searchValue}%");
                         });
                     }
                 })
-                ->addColumn('formula_info', function($row) {
-                    $formulaNo = '-';
-                    $productName = '-';
-                    $brandName = '';
-                    $fullBpomName = '';
-                    
+                ->addColumn('info_formula', function($row) {
+                    $formulaNo = $row->formula ? $row->formula->formula_no : '-';
+                    $formulaProduct = $row->formula ? $row->formula->product_name : '-';
+                    $cust = $row->purchaseOrder && $row->purchaseOrder->customer ? $row->purchaseOrder->customer : null;
+                    $customerName = $cust ? trim(($cust->greeting ?: '') . ' ' . ($cust->nama_customer ?: '')) : '-';
+                    $customerDisplay = mb_strlen($customerName) > 30
+                        ? mb_substr($customerName, 0, 30) . '..'
+                        : $customerName;
+                    $html = '<div class="stack-cell">';
+                    $html .= '<div class="stack-row row-formula"><span class="stack-value stack-value-formula" style="font-weight:bold; color:#007bff;">' . e($formulaNo) . '</span></div>';
+                    $html .= '<div class="stack-row row-produk-formula"><span class="stack-value stack-value-produk" style="font-weight:bold; color:#333333;">' . e($formulaProduct) . '</span></div>';
+                    $html .= '<div class="stack-row row-customer"><i class="fa fa-user text-muted" style="margin-right:6px;"></i> <span class="stack-label" style="font-size:10px;font-weight:600;color:#555;margin-right:14px;">Customer:</span> <span class="stack-value stack-value-customer text-muted font-smaller font-italic" title="' . e($customerName) . '">' . e($customerDisplay) . '</span></div>';
+                    $html .= '</div>';
+                    return $html;
+                })
+                ->addColumn('info_po', function($row) {
+                    $cat = $row->purchaseOrder?->category?->code ?: '-';
+                    $desc = $row->description ?: '-';
+                    $brand = $row->purchaseOrder?->brand?->brand_name ?: '-';
+                    $product = $row->product?->name ?: '-';
+                    $poDate = $row->purchaseOrder?->po_date ? \Carbon\Carbon::parse($row->purchaseOrder->po_date)->translatedFormat('d/m/Y') : '-';
+                    $creator = $row->purchaseOrder?->creator?->name ?: '-';
+                    $poNumber = $row->purchaseOrder?->po_number ?: '-';
+
+                    // Badge kategori dengan template sama persis seperti status_info
+                    $catBadgeClass = 'badge badge-secondary';
+                    switch($cat) {
+                        case 'REG': $catBadgeClass = 'badge badge-info'; break;
+                        case 'HKI': $catBadgeClass = 'badge badge-success'; break;
+                        case 'LEGAL': $catBadgeClass = 'badge badge-warning'; break;
+                        case 'ADMIN': $catBadgeClass = 'badge badge-danger'; break;
+                        case 'UJI': $catBadgeClass = 'badge badge-primary'; break;
+                        case 'HALAL': $catBadgeClass = 'badge badge-success'; break;
+                    }
+
+                    $html = '<div class="stack-cell">';
+                    $html .= '<div class="stack-row row-produk-atas"><span class="stack-value" style="font-weight:bold; color:#007bff;">' . e($brand) . ' ' . e($product) . '</span></div>';
+                    $html .= '<div class="stack-row row-deskripsi"><div style="margin-top:4px;font-size:10px;font-style:italic;color:#3c763d;background:#f0f9ec;border-left:3px solid #5cb85c;padding:3px 8px;border-radius:0 3px 3px 0;"><i class="fa fa-quote-left" style="margin-right:4px;opacity:.6;"></i>' . e($desc) . '</div></div>';
+                    $html .= '<div class="stack-row row-tgl-pembuat"><i class="fa fa-calendar text-muted" style="margin-right:6px;"></i> <span class="stack-value text-muted font-smaller">' . e($poDate) . '</span> <i class="fa fa-user text-muted" style="margin-left:8px;margin-right:6px;"></i> <span class="stack-value text-muted font-smaller font-italic" title="' . e($creator) . '">' . e(strlen($creator) > 18 ? substr($creator, 0, 18) . '..' : $creator) . '</span></div>';
+                    $html .= '<div class="stack-row row-kategori" style="margin-top:6px;"><span class="badge ' . $catBadgeClass . '">' . e($cat) . '</span></div>';
+                    $html .= '</div>';
+                    return $html;
+                })
+                ->addColumn('info_notif', function($row) {
+                    $bpomHtml = '<span style="color:#d9534f;font-size:11px;font-style:italic;">Penamaan BPOM : Belum ada data penamaan</span>';
+                    $noNa = '';
+
+                    // Cek apakah status sudah Diterima (APPROVED_REG)
+                    $isApproved = false;
+                    if ($row->status_notif === 'APPROVED_REG') {
+                        $isApproved = true;
+                    } elseif ($row->statusNotifAttribute && $row->statusNotifAttribute->code === 'APPROVED_REG') {
+                        $isApproved = true;
+                    }
+
+                    // Penamaan pengajuan BPOM dari t_bpom_product + brand
+                    $bpomSubmittedName = '';
                     if ($row->formula_id && $row->formula) {
-                        $formulaNo = $row->formula->formula_no;
-                        
                         $bpomProduct = DB::table('t_bpom_product')
                             ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
                             ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
                             ->where('t_bpom_product.formula_id', $row->formula_id)
                             ->select('t_bpom_product.product_name', 'm_brand.brand_name')
                             ->first();
-                        
                         if ($bpomProduct) {
-                            $brandName = $bpomProduct->brand_name;
-                            $fullBpomName = $brandName . ' ' . $bpomProduct->product_name;
+                            $bpomSubmittedName = trim(strtoupper($bpomProduct->brand_name ?? '') . ' ' . ($bpomProduct->product_name ?? ''));
                         }
                     }
-                    
-                    // Fallback to SO brand if available
-                    if (!$brandName && $row->purchaseOrder && $row->purchaseOrder->brand) {
-                        $brandName = $row->purchaseOrder->brand->brand_name;
-                    }
-                    
-                    // Product Name dari PO item: product_id > description, both = Desc - Product
-                    if ($row->product_id && $row->product) {
-                        $prodDisplay = $row->product->name ?? '-';
-                        if ($row->product->brand) {
-                            $prodDisplay = strtoupper($row->product->brand->brand_name) . ' ' . $prodDisplay;
-                        }
-                        if ($row->description) {
-                            $productName = $row->description . ' - ' . $prodDisplay;
+
+                    if ($row->formula_id && $row->formula) {
+                        if ($isApproved) {
+                            // Sudah Diterima: cocokkan penamaan BPOM dengan nama produk di m_products
+                            if ($row->product) {
+                                $productMasterName = trim(strtoupper($row->product->brand ? $row->product->brand->brand_name : '') . ' ' . ($row->product->name ?? ''));
+                                $noNa = $row->product->no_bpom ?: '';
+
+                                $normalize = function ($value) {
+                                    return mb_strtoupper(preg_replace('/\s+/u', ' ', trim((string) $value)));
+                                };
+
+                                if ($bpomSubmittedName !== '' && $normalize($bpomSubmittedName) === $normalize($productMasterName)) {
+                                    // Nama sama: hijau + ceklis
+                                    $bpomHtml = '<span style="color:#5cb85c;font-weight:bold;">' . e($productMasterName) . ' <i class="fa fa-check-circle"></i></span>';
+                                } elseif ($bpomSubmittedName !== '') {
+                                    // Nama beda: penamaan BPOM merah -> nama produk hijau + ceklis
+                                    $bpomHtml = '<span style="color:#d9534f;font-weight:bold;">' . e($bpomSubmittedName) . '</span>'
+                                        . ' <i class="fa fa-long-arrow-right" style="color:#888;margin:0 4px;" aria-hidden="true"></i> '
+                                        . '<span style="color:#5cb85c;font-weight:bold;">' . e($productMasterName) . ' <i class="fa fa-check-circle"></i></span>';
+                                } else {
+                                    $bpomHtml = '<span style="color:#5cb85c;font-weight:bold;">' . e($productMasterName) . '</span>';
+                                }
+                            }
                         } else {
-                            $productName = $prodDisplay;
+                            // Belum Diterima: tampilkan penamaan pengajuan BPOM (kuning)
+                            if ($bpomSubmittedName !== '') {
+                                $noNa = $row->product && $row->product->no_bpom ? $row->product->no_bpom : '';
+                                $bpomHtml = '<span style="color:#f0ad4e;font-weight:bold;">' . e($bpomSubmittedName) . '</span>';
+                            }
                         }
-                    } elseif ($row->description) {
-                        $productName = $row->description;
-                    }
-                    
-                    $html = '<div style="line-height: 1.8;">';
-                    $isHki = $row->purchaseOrder?->category?->code === 'HKI';
-
-                    // Kategori HKI tidak memiliki No. Formulasi — jangan ditampilkan.
-                    if (!$isHki) {
-                        $html .= '<strong class="text-primary">' . $formulaNo . '</strong><br>';
-                    }
-                    $html .= '<small>' . $productName . '</small>';
-
-                    // Kategori HKI tidak memakai penamaan BPOM; yang dicek adalah Brand
-                    // terhadap data Registrasi HKI (matching by brand).
-                    if ($brandName && !$isHki) {
-                        $html .= '<br><small class="text-muted"><i class="fa fa-tag"></i> Brand: ' . $brandName . '</small>';
                     }
 
-                    if ($isHki) {
-                        $brandId = $row->brand_id ?: $row->purchaseOrder?->brand_id;
-                        $hki = $brandId
-                            ? Hki::with('brand:id,brand_name')
-                                ->where('brand_id', $brandId)
-                                ->orderByDesc('created_at')
-                                ->orderByDesc('id')
-                                ->first()
-                            : null;
-
-                        if ($hki) {
-                            $hkiBrand = $hki->brand?->brand_name ?? $brandName ?? '-';
-                            $html .= '<br><small class="text-success"><i class="fa fa-tag"></i> Brand : ' . e($hkiBrand) . ' <i class="fa fa-check" style="color:#27ae60;"></i></small>';
-                        } else {
-                            $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Belum ada data HKI</small>';
-                        }
-                    } elseif ($fullBpomName) {
-                        $noNa = $row->product && $row->product->no_bpom ? ' | ' . $row->product->no_bpom : '';
-                        $html .= '<br><small class="text-success"><i class="fa fa-file-text-o"></i> Penamaan BPOM : ' . $fullBpomName . $noNa . ' <i class="fa fa-check" style="color:#27ae60;"></i></small>';
-                    } else {
-                        $html .= '<br><small class="text-danger"><i class="fa fa-exclamation-circle"></i> Penamaan BPOM : Belum ada data penamaan</small>';
+                    $manufacture = '-';
+                    if ($row->manufacture_id) {
+                        $m = \App\Models\Company::find($row->manufacture_id);
+                        $manufacture = $m ? $m->code . ' - ' . $m->nama : '-';
                     }
-
+                    $applicant = $row->notification_applicant_company ?: '-';
+                    $html = '<div class="stack-cell">';
+                    $html .= '<div class="stack-row row-produk-bpom"><span class="stack-value stack-value-bpom">' . $bpomHtml . '</span></div>';
+                    if ($noNa) {
+                        $html .= '<div class="stack-row row-na"><i class="fa fa-hashtag text-muted" style="margin-right:4px;"></i> <span class="stack-value stack-value-bpom-nona" style="color:#333333;font-weight:normal;font-style:italic;font-size:10px;">' . e($noNa) . '</span></div>';
+                    }
+                    $html .= '<div class="stack-row row-pabrik"><i class="fa fa-building text-muted" style="margin-right:6px;"></i> <span class="stack-value stack-value-pabrik text-muted font-smaller">' . e($manufacture) . '</span></div>';
+                    $html .= '<div class="stack-row row-pemohon"><i class="fa fa-user text-muted" style="margin-right:6px;"></i> <span class="stack-value stack-value-pemohon text-muted font-smaller font-italic">' . e($applicant) . '</span></div>';
+                    $html .= '<div class="stack-row row-status" style="margin-top:6px;"><span class="stack-value">' . $this->renderStatusBadge($row) . '</span></div>';
                     $html .= '</div>';
-                    return $html;
-                })
-                ->addColumn('category_info', function($row) {
-                    $cat = $row->purchaseOrder?->category;
-                    $po = $row->purchaseOrder;
-                    if (!$cat) return '-';
-                    $colors = [
-                        'LEGAL' => 'info',
-                        'HKI'   => 'success',
-                        'ADMIN' => 'warning',
-                        'UJI'   => 'primary',
-                        'HALAL' => 'success',
-                        'REG'   => 'default',
-                    ];
-                    $color = $colors[$cat->code] ?? 'default';
-                    $badge = '<span class="label label-' . $color . '">' . $cat->code . '</span>';
-                    
-                    // Tambah tanggal PO dan nama pembuat
-                    $poDate = $po?->po_date ? \Carbon\Carbon::parse($po->po_date)->translatedFormat('d M Y') : '-';
-                    $creatorName = $po?->creator?->name ?? '-';
-                    
-                    return $badge . '<br><small class="text-muted">PO Tanggal : ' . $poDate . '</small><br><small class="text-muted">Dibuat Oleh : ' . $creatorName . '</small>';
-                })
-                ->addColumn('status_info', function($row) {
-                    $html = '';
-                    
-                    if (empty($row->status_notif)) {
-                        $html .= '<span class="badge badge-warning">Belum Diproses</span>';
-                    } else {
-                        $statusName = $row->status_notif;
-                        $statusCode = $row->status_notif;
-                        
-                        if ($row->statusNotifAttribute) {
-                            $statusCode = $row->statusNotifAttribute->code;
-                        }
-
-                        // Label bahasa Indonesia
-                        $labelMap = [
-                            'SUBMITTED_REG'     => 'Proses Notif',
-                            'APPROVED_REG'      => 'Diterima',
-                            'REJECTED_REG'      => 'Ditolak',
-                            'REFORMULATION_REG' => 'Reformulasi',
-                            'INCINAME_REG'      => 'Inciname',
-                            'PENDING_REG'       => 'Menunggu',
-                        ];
-                        $statusName = $labelMap[$statusCode] ?? $statusCode;
-                        
-                        $badgeClass = 'badge-secondary';
-                        switch($statusCode) {
-                            case 'SUBMITTED_REG':
-                                $badgeClass = 'badge-info';
-                                break;
-                            case 'APPROVED_REG':
-                                $badgeClass = 'badge-success';
-                                break;
-                            case 'REJECTED_REG':
-                                $badgeClass = 'badge-danger';
-                                break;
-                            case 'REFORMULATION_REG':
-                                $badgeClass = 'badge-warning';
-                                break;
-                            case 'INCINAME_REG':
-                                $badgeClass = 'badge-primary';
-                                break;
-                            case 'PENDING_REG':
-                                $badgeClass = 'badge-default';
-                                break;
-                        }
-                        
-                        $html .= '<span class="badge ' . $badgeClass . '">' . $statusName . '</span>';
-                    }
-                    
                     return $html;
                 })
                 ->addColumn('action', function($row) {
@@ -274,7 +245,7 @@ class TrackingNotificationController extends Controller
                     
                     return $html;
                 })
-                ->rawColumns(['formula_info', 'category_info', 'status_info', 'action'])
+                ->rawColumns(['info_formula', 'info_po', 'info_notif', 'action'])
                 ->make(true);
         }
 
@@ -457,6 +428,7 @@ class TrackingNotificationController extends Controller
             'manufacture_id'                => 'nullable|exists:m_company,id',
             'notification_applicant_company' => 'nullable|string|max:255',
             'status_notif'                  => 'required|string',
+            'nama_produk_final'             => 'nullable|string|max:255',
             'na_number'                     => 'nullable|string|max:100',
             'no_halal'                      => 'nullable|string|max:100',
             'no_kemenkes'                   => 'nullable|string|max:100',
@@ -489,6 +461,7 @@ class TrackingNotificationController extends Controller
             'notification_applicant_company' => $request->notification_applicant_company,
             'status_pembayaran'             => $request->status_pembayaran,
             'status_harga'                  => $request->status_harga,
+            'notes'                         => $request->notes,
         ]);
 
         $messages = [];
@@ -579,7 +552,13 @@ class TrackingNotificationController extends Controller
                 if ($request->notification_applicant_company && (!$product->notification_applicant_company || $product->notification_applicant_company != $request->notification_applicant_company)) {
                     $updateData['notification_applicant_company'] = $request->notification_applicant_company;
                 }
-                
+
+                // Nama Produk Final: user bisa override nama BPOM. Update m_products.name dan catat history.
+                $finalProductName = $request->nama_produk_final ?: null;
+                if ($finalProductName && (!$product->name || $product->name != $finalProductName)) {
+                    $updateData['name'] = $finalProductName;
+                }
+
                 if ($request->status_notif == 'APPROVED_REG' && $product->status != 'Selesai BPOM') {
                     $updateData['status'] = 'Selesai BPOM';
                 }
@@ -594,29 +573,30 @@ class TrackingNotificationController extends Controller
 
                 // m_products = data terakhir; history hanya mencatat data yang berubah
                 $this->recordProductHistory($product, $request, $updateData, $validity['history']);
-            } else {
-                if ($request->status_notif == 'APPROVED_REG' && $request->na_number && $bpomProductName) {
-                    $brand = $item->purchaseOrder->brand;
-                    
-                    if ($brand) {
-                        $validity = $this->buildValidityData($request, null);
-                        $product = Product::create(array_merge([
-                            'brand_id' => $brand->id,
-                            'formulation_id' => $item->formula_id,
-                            'name' => $bpomProductName, 
-                            'no_bpom' => $request->na_number,
-                            'no_halal' => $request->no_halal,
-                            'no_kemenkes' => $request->no_kemenkes,
-                            'pendaftar_bpom' => $company ? $company->nama : null,
-                            'notification_applicant_company' => $request->notification_applicant_company,
-                            'status' => 'Selesai BPOM'
-                        ], $validity['data']));
-                        $messages[] = 'Produk baru berhasil dibuat dengan status "Selesai BPOM"';
+                } else {
+                    if ($request->status_notif == 'APPROVED_REG' && $request->na_number && $bpomProductName) {
+                        $brand = $item->purchaseOrder->brand;
+                        
+                        if ($brand) {
+                            $validity = $this->buildValidityData($request, null);
+                            $finalProductName = $request->nama_produk_final ?: $bpomProductName;
+                            $product = Product::create(array_merge([
+                                'brand_id' => $brand->id,
+                                'formulation_id' => $item->formula_id,
+                                'name' => $finalProductName, 
+                                'no_bpom' => $request->na_number,
+                                'no_halal' => $request->no_halal,
+                                'no_kemenkes' => $request->no_kemenkes,
+                                'pendaftar_bpom' => $company ? $company->nama : null,
+                                'notification_applicant_company' => $request->notification_applicant_company,
+                                'status' => 'Selesai BPOM'
+                            ], $validity['data']));
+                            $messages[] = 'Produk baru berhasil dibuat dengan status "Selesai BPOM"';
 
-                        $this->recordProductHistory($product, $request, [], $validity['history'], true);
+                            $this->recordProductHistory($product, $request, [], $validity['history'], true);
+                        }
                     }
                 }
-            }
 }
 
         // Notify PO creator
@@ -757,4 +737,51 @@ class TrackingNotificationController extends Controller
         }
     }
 
+    private function renderStatusBadge($row): string
+    {
+        if (empty($row->status_notif)) {
+            return '<span class="badge badge-warning">Belum Diproses</span>';
+        }
+
+        $statusName = $row->status_notif;
+        $statusCode = $row->status_notif;
+
+        if ($row->statusNotifAttribute) {
+            $statusCode = $row->statusNotifAttribute->code;
+        }
+
+        $labelMap = [
+            'SUBMITTED_REG'     => 'Proses Notif',
+            'APPROVED_REG'      => 'Diterima',
+            'REJECTED_REG'      => 'Ditolak',
+            'REFORMULATION_REG' => 'Reformulasi',
+            'INCINAME_REG'      => 'Inciname',
+            'PENDING_REG'       => 'Menunggu',
+        ];
+        $statusName = $labelMap[$statusCode] ?? $statusCode;
+
+        $badgeClass = 'badge-secondary';
+        switch($statusCode) {
+            case 'SUBMITTED_REG':
+                $badgeClass = 'badge-info';
+                break;
+            case 'APPROVED_REG':
+                $badgeClass = 'badge-success';
+                break;
+            case 'REJECTED_REG':
+                $badgeClass = 'badge-danger';
+                break;
+            case 'REFORMULATION_REG':
+                $badgeClass = 'badge-warning';
+                break;
+            case 'INCINAME_REG':
+                $badgeClass = 'badge-primary';
+                break;
+            case 'PENDING_REG':
+                $badgeClass = 'badge-default';
+                break;
+        }
+
+        return '<span class="badge ' . $badgeClass . '">' . $statusName . '</span>';
+    }
 }

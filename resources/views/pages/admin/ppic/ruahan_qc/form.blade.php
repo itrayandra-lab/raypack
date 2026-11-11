@@ -25,7 +25,11 @@
                     @csrf
                     @if($isEdit) @method('PUT') @endif
 
-                    @php $selectedBatch = old('batch_no', $ruahan->batch_no ?? ''); @endphp
+                    @php
+                        $selectedBatch = old('batch_no', $ruahan->batch_no ?? '');
+                        $selectedOption = $selectedOption ?? null;
+                        $selectedFormula = $selectedOption['formula_no'] ?? '';
+                    @endphp
                     <div class="row">
                         <div class="col-md-3">
                             <div class="form-group"><label>No. QC (Otomatis)</label><input type="text" class="form-control" value="{{ $qcNo }}" disabled></div>
@@ -35,11 +39,14 @@
                                 @if($isRecheck)
                                 <input type="text" class="form-control" value="{{ $ruahan->batch_no }}" disabled>
                                 @else
-                                <select name="batch_no" id="batch_no" class="form-control" required>
-                                    <option value="">-- Pilih No Batch Produksi --</option>
-                                    @foreach($batchOptions as $opt)
-                                    <option value="{{ $opt['batch_no'] }}" data-product="{{ $opt['product_name'] }}" data-formula="{{ $opt['formula_no'] }}" {{ $selectedBatch === $opt['batch_no'] ? 'selected' : '' }}>{{ $opt['label'] }}</option>
-                                    @endforeach
+                                <select name="batch_no" id="batch_no" class="form-control" required
+                                        data-ajax-url="{{ route('ppic.ruahan-qc.api.batches') }}"
+                                        data-exclude="{{ $selectedBatch }}">
+                                    @if($selectedOption)
+                                    <option value="{{ $selectedOption['batch_no'] }}" selected
+                                            data-product="{{ $selectedOption['product_name'] }}"
+                                            data-formula="{{ $selectedOption['formula_no'] }}">{{ $selectedOption['label'] }}</option>
+                                    @endif
                                 </select>
                                 @endif
                             </div>
@@ -48,7 +55,7 @@
                             <div class="form-group"><label>Nama Produk *</label><input type="text" name="product_name" id="product_name" class="form-control" required value="{{ old('product_name', $ruahan->product_name ?? '') }}" placeholder="Otomatis dari batch produksi" {{ $isRecheck ? 'readonly' : '' }}></div>
                         </div>
                         <div class="col-md-3">
-                            <div class="form-group"><label>Formulasi</label><input type="text" id="formula_no" class="form-control" readonly value="{{ old('formula_no', $batchOptions->firstWhere('batch_no', $selectedBatch)['formula_no'] ?? '') }}" placeholder="Otomatis dari batch produksi"></div>
+                            <div class="form-group"><label>Formulasi</label><input type="text" id="formula_no" class="form-control" readonly value="{{ old('formula_no', $selectedFormula === '-' ? '' : $selectedFormula) }}" placeholder="Otomatis dari batch produksi"></div>
                         </div>
                     </div>
                     <div class="row">
@@ -164,15 +171,85 @@
 @push('scripts')
 <script>
 $(document).ready(function() {
-    $('#batch_no').on('change', function() {
-        var opt = $(this).find('option:selected');
-        var product = opt.data('product') || '';
-        var formula = opt.data('formula') || '';
-        if (product) { $('#product_name').val(product); }
-        $('#formula_no').val(formula === '-' ? '' : formula);
-        var batch = $(this).val();
-        if (batch) { loadSpec(batch); }
-    });
+    var $batchSelect = $('#batch_no');
+
+    // Select2 + infinite scroll: 20 batch per request, lanjut otomatis saat scroll.
+    if ($batchSelect.length && $.fn.select2) {
+        var batchCursor = null;
+        var batchTerm = '';
+
+        $batchSelect.select2({
+            placeholder: '-- Pilih No Batch Produksi --',
+            allowClear: true,
+            width: '100%',
+            minimumInputLength: 0,
+            ajax: {
+                url: $batchSelect.data('ajax-url'),
+                dataType: 'json',
+                delay: 300,
+                cache: false,
+                data: function (params) {
+                    var term = params.term || '';
+                    var page = params.page || 1;
+
+                    // Kata kunci berubah / halaman pertama => mulai dari awal.
+                    if (term !== batchTerm) {
+                        batchTerm = term;
+                        batchCursor = null;
+                        page = 1;
+                    }
+                    if (page === 1) {
+                        batchCursor = null;
+                    }
+
+                    return {
+                        q: term,
+                        page: page,
+                        after: batchCursor || '',
+                        exclude: $batchSelect.data('exclude') || ''
+                    };
+                },
+                processResults: function (data, params) {
+                    params.page = params.page || 1;
+
+                    if (data.results && data.results.length) {
+                        batchCursor = data.results[data.results.length - 1].id;
+                    } else {
+                        batchCursor = null;
+                    }
+
+                    return {
+                        results: data.results || [],
+                        pagination: { more: !!(data.pagination ? data.pagination.more : data.more) }
+                    };
+                }
+            }
+        });
+
+        $batchSelect.on('change', function() {
+            var data = $batchSelect.select2('data')[0] || {};
+            var $opt = $(this).find('option:selected');
+            var product = data.product_name || $opt.data('product') || '';
+            var formula = data.formula_no || $opt.data('formula') || '';
+
+            if (product) { $('#product_name').val(product); }
+            $('#formula_no').val(formula === '-' ? '' : formula);
+
+            var batch = $(this).val();
+            if (batch) { loadSpec(batch); }
+        });
+    } else {
+        $batchSelect.on('change', function() {
+            var opt = $(this).find('option:selected');
+            var product = opt.data('product') || '';
+            var formula = opt.data('formula') || '';
+            if (product) { $('#product_name').val(product); }
+            $('#formula_no').val(formula === '-' ? '' : formula);
+
+            var batch = $(this).val();
+            if (batch) { loadSpec(batch); }
+        });
+    }
 
     function loadSpec(batch) {
         $.get('{{ route('ppic.ruahan-qc.api.specification') }}', { batch_no: batch })

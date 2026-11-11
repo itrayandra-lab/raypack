@@ -81,17 +81,20 @@ class ProductController extends Controller
                         </div>
                     ';
             })
-                ->addColumn('bpom_info', function ($row) {
+->addColumn('bpom_info', function ($row) {
                 $no_bpom = $row->no_bpom ?: '-';
                 $pendaftar = $row->pendaftar_bpom ?: '-';
                 $bpomName = null;
-                if ($row->formulation) {
+                if ($row->status === 'Selesai BPOM') {
+                    // Sudah selesai: ambil nama dari m_products (kolom name)
+                    $bpomName = $row->name ?: null;
+                } elseif ($row->formulation) {
                     $bpomProduct = $row->formulation->bpomProducts->first();
                     if ($bpomProduct && $bpomProduct->product_name) {
                         $bpomName = $bpomProduct->product_name;
                     }
                 }
-                $bpomNameHtml = $bpomName ? '<br><small class="text-muted"><i>Nama BPOM: ' . $bpomName . '</i></small>' : '';
+                $bpomNameHtml = $bpomName ? '<br><small class="text-muted"><i>Name BPOM: ' . $bpomName . '</i></small>' : '';
                 return '
                         <div>
                             <strong>' . $no_bpom . '</strong>
@@ -328,13 +331,15 @@ class ProductController extends Controller
     {
         $product = Product::with(['brand.customer', 'category', 'formulation.bpomProducts', 'variants.uom'])->findOrFail($id);
 
-        $productName = '-';
+        $productName = $product->name ?: '-';
         $bpomName = null;
 
-        if ($product->formulation) {
+        if ($product->status === 'Selesai BPOM') {
+            // Sudah selesai: ambil nama dari m_products (kolom name)
+            $bpomName = $product->name ?: null;
+        } elseif ($product->formulation) {
             $bpomProduct = $product->formulation->bpomProducts->first();
             if ($bpomProduct && $bpomProduct->product_name) {
-                $productName = $bpomProduct->product_name;
                 $bpomName = $bpomProduct->product_name;
             } elseif ($product->formulation->product_name) {
                 $productName = $product->formulation->product_name;
@@ -395,7 +400,10 @@ class ProductController extends Controller
         $page = 'Edit Produk';
 
         $bpomName = null;
-        if ($product->formulation) {
+        if ($product->status === 'Selesai BPOM') {
+            // Sudah selesai: ambil nama dari m_products (kolom name)
+            $bpomName = $product->name ?: null;
+        } elseif ($product->formulation) {
             $bpomProduct = $product->formulation->bpomProducts->first();
             if ($bpomProduct && $bpomProduct->product_name) {
                 $bpomName = $bpomProduct->product_name;

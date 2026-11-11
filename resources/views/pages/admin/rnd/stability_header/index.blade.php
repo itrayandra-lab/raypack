@@ -129,7 +129,7 @@
 
                         <div class="table-responsive">
                             <table id="stability-headers-table" class="table table-striped table-bordered"
-                                style="width:100%; table-layout:fixed;">
+                                style="width:100%; min-width:900px; table-layout:fixed;">
                                 <thead>
                                     <tr>
                                         <th width="5%">No</th>
@@ -310,6 +310,7 @@
                     processing: true,
                     serverSide: true,
                     autoWidth: false,
+                    scrollX: true,
                     searchDelay: 400,
                     ajax: {
                         url: "{{ route('stability-headers.index') }}",

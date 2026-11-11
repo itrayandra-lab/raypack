@@ -126,15 +126,15 @@
                         <option value="REG">REG</option>
                     </select>
                 </div>
-                <div style="margin-bottom: 100px;">
-                    <table id="tracking-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                <div class="table-scroll-wrapper" style="margin-bottom: 100px; overflow-x: auto; display: block;">
+                    <table id="tracking-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:auto; min-width:100%; table-layout:auto;">
                         <thead>
                             <tr>
-                                <th width="5%">No</th>
-                                <th width="40%">Formula & Produk</th>
-                                <th width="10%">Kategori</th>
-                                <th width="25%">Status</th>
-                                <th width="20%">Aksi</th>
+                                <th width="4%">No</th>
+                                <th width="22%" style="background:#eef4fb;text-align:center;">Info Formula</th>
+                                <th width="34%" style="background:#e8f5e9;text-align:center;">Info PO</th>
+                                <th width="30%" style="background:#fff3e0;text-align:center;">Info Notif</th>
+                                <th width="12%">Aksi</th>
                             </tr>
                         </thead>
                     </table>
@@ -223,6 +223,72 @@
 .dataTables_wrapper {
     padding-bottom: 80px;
 }
+.table-scroll-wrapper {
+    overflow-x: auto;
+    display: block;
+    margin-bottom: 100px;
+}
+.table-scroll-wrapper table {
+    width: auto;
+    min-width: 100%;
+    table-layout: auto;
+    white-space: nowrap;
+}
+#tracking-table {
+    width: auto;
+    min-width: 100%;
+    table-layout: auto;
+    white-space: nowrap;
+}
+#tracking-table thead th {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#tracking-table tbody td {
+    font-size: 13px;
+    padding: 8px 6px;
+    vertical-align: top;
+    white-space: nowrap;
+}
+#tracking-table tbody td .row-deskripsi div {
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    max-width: 100%;
+    display: block;
+}
+.stack-cell {
+    line-height: 1.5;
+}
+.stack-row {
+    display: flex;
+    margin-bottom: 5px;
+}
+.stack-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: #555;
+    margin-right: 14px;
+    flex-shrink: 0;
+}
+.stack-value {
+    font-size: 13px;
+    font-weight: 500;
+    color: #333;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    word-break: break-word;
+    white-space: normal;
+    max-width: 100%;
+    display: block;
+}
+.font-smaller {
+    font-size: 11px !important;
+}
 </style>
 @endpush
 
@@ -244,9 +310,9 @@ $(document).ready(function() {
         },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-            { data: 'formula_info', name: 'formula.formula_no', searchable: true },
-            { data: 'category_info', name: 'purchaseOrder.category.code', searchable: true },
-            { data: 'status_info', name: 'status_notif', searchable: false },
+            { data: 'info_formula', name: 'formula.formula_no', searchable: true },
+            { data: 'info_po', name: 'purchaseOrder.category.code', searchable: true },
+            { data: 'info_notif', name: 'status_notif', searchable: true },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],

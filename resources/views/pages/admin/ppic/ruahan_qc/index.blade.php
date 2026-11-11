@@ -42,51 +42,6 @@
     #ruahan-qc-table_paginate .pagination { margin: 0; vertical-align: middle; }
     #ruahan-qc-table_paginate .pagination > li > a { padding: 5px 10px; }
 </style>
-<div class="row" style="margin-bottom:15px;">
-    <div class="col-md-12">
-        <div class="status-nav-wrapper">
-            <ul class="status-nav">
-                <li class="status-item">
-                    <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'all']) }}" class="status-link {{ $statusFilter === 'all' ? 'active' : '' }}" data-status="all">
-                        <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
-                        <div class="status-info"><span class="status-label">Semua</span><span class="status-count">{{ $statusCounts['all'] }}</span></div>
-                    </a>
-                </li>
-                <li class="status-item">
-                    <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'draft']) }}" class="status-link {{ $statusFilter === 'draft' ? 'active' : '' }}" data-status="draft">
-                        <span class="status-icon bg-gray"><i class="fa fa-pencil"></i></span>
-                        <div class="status-info"><span class="status-label">Draft</span><span class="status-count">{{ $statusCounts['draft'] }}</span></div>
-                    </a>
-                </li>
-                <li class="status-item">
-                    <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'pending']) }}" class="status-link {{ $statusFilter === 'pending' ? 'active' : '' }}" data-status="pending">
-                        <span class="status-icon bg-info"><i class="fa fa-hourglass-half"></i></span>
-                        <div class="status-info"><span class="status-label">Pending</span><span class="status-count">{{ $statusCounts['pending'] }}</span></div>
-                    </a>
-                </li>
-                <li class="status-item">
-                    <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'diterima']) }}" class="status-link {{ $statusFilter === 'diterima' ? 'active' : '' }}" data-status="diterima">
-                        <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
-                        <div class="status-info"><span class="status-label">Diterima</span><span class="status-count">{{ $statusCounts['diterima'] }}</span></div>
-                    </a>
-                </li>
-                <li class="status-item">
-                    <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'revisi']) }}" class="status-link {{ $statusFilter === 'revisi' ? 'active' : '' }}" data-status="revisi">
-                        <span class="status-icon bg-warning"><i class="fa fa-repeat"></i></span>
-                        <div class="status-info"><span class="status-label">Revisi</span><span class="status-count">{{ $statusCounts['revisi'] }}</span></div>
-                    </a>
-                </li>
-                <li class="status-item">
-                    <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'ditolak']) }}" class="status-link {{ $statusFilter === 'ditolak' ? 'active' : '' }}" data-status="ditolak">
-                        <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
-                        <div class="status-info"><span class="status-label">Ditolak</span><span class="status-count">{{ $statusCounts['ditolak'] }}</span></div>
-                    </a>
-                </li>
-            </ul>
-        </div>
-    </div>
-</div>
-
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -97,6 +52,46 @@
                 @if(session('success'))
                     <div class="alert alert-success alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>{{ session('success') }}</div>
                 @endif
+                <div class="status-nav-wrapper" style="margin-bottom:10px;">
+                    <ul class="status-nav">
+                        <li class="status-item">
+                            <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'all']) }}" class="status-link {{ $statusFilter === 'all' ? 'active' : '' }}" data-status="all">
+                                <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
+                                <div class="status-info"><span class="status-label">Semua</span><span class="status-count">{{ $statusCounts['all'] }}</span></div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'draft']) }}" class="status-link {{ $statusFilter === 'draft' ? 'active' : '' }}" data-status="draft">
+                                <span class="status-icon bg-gray"><i class="fa fa-pencil"></i></span>
+                                <div class="status-info"><span class="status-label">Draft</span><span class="status-count">{{ $statusCounts['draft'] }}</span></div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'pending']) }}" class="status-link {{ $statusFilter === 'pending' ? 'active' : '' }}" data-status="pending">
+                                <span class="status-icon bg-info"><i class="fa fa-hourglass-half"></i></span>
+                                <div class="status-info"><span class="status-label">Pending</span><span class="status-count">{{ $statusCounts['pending'] }}</span></div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'diterima']) }}" class="status-link {{ $statusFilter === 'diterima' ? 'active' : '' }}" data-status="diterima">
+                                <span class="status-icon bg-success"><i class="fa fa-check"></i></span>
+                                <div class="status-info"><span class="status-label">Diterima</span><span class="status-count">{{ $statusCounts['diterima'] }}</span></div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'revisi']) }}" class="status-link {{ $statusFilter === 'revisi' ? 'active' : '' }}" data-status="revisi">
+                                <span class="status-icon bg-warning"><i class="fa fa-repeat"></i></span>
+                                <div class="status-info"><span class="status-label">Revisi</span><span class="status-count">{{ $statusCounts['revisi'] }}</span></div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="{{ route('ppic.ruahan-qc.index', ['status' => 'ditolak']) }}" class="status-link {{ $statusFilter === 'ditolak' ? 'active' : '' }}" data-status="ditolak">
+                                <span class="status-icon bg-danger"><i class="fa fa-times"></i></span>
+                                <div class="status-info"><span class="status-label">Ditolak</span><span class="status-count">{{ $statusCounts['ditolak'] }}</span></div>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
                 <div class="table-responsive">
                     <table id="ruahan-qc-table" class="table table-bordered table-striped table-hover">
                         <thead>
@@ -115,7 +110,7 @@
         </div>
     </div>
 </div>
-@can('ppic.produksi.update')
+@canany(['qc.ruahan.process', 'qc.ruahan.import'])
 <div class="modal fade" id="importRuahanModal" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
         <form id="import-ruahan-form" enctype="multipart/form-data">
@@ -127,15 +122,12 @@
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info" style="font-size:12px;">
-                        Mirror 5 tabel DB, relasi pakai <code>batch_no</code> (bukan id) — mis. <code>1026 004</code>.<br>
-                        Sheet <code>t_mixing_qc</code>: 1 baris = 1 QC. Wajib: <code>batch_no</code>, <code>product_name</code>, <code>status</code>.<br>
-                        Sheet <code>t_mixing_qc_item</code>: 1 baris = 1 poin 1 batch (9 baris per batch).<br>
-                        Sheet <code>t_mixing_qc_visco</code>: 1 baris = 1 sampel visco (kolom <code>qc_round</code> penanda round).<br>
-                        Sheet <code>t_mixing_qc_record</code>: histori header per round. Wajib: <code>batch_no</code>, <code>qc_round</code>, <code>status</code>.<br>
-                        Sheet <code>t_mixing_qc_item_record</code>: histori poin per round. Wajib: <code>batch_no</code>, <code>qc_round</code>, <code>point_pengecekan</code>.<br>
-                        Batch harus sudah ada di data produksi. Batch yang sudah ada di QC dilewati (skip); histori yang sudah ada tidak diduplikat.<br>
-                        Status QC: <code>draft, pending, diterima, revisi, ditolak</code>.
-                        Status poin: <code>sesuai / tidak_sesuai</code>.
+                        Upload file Excel yang berisi data QC Ruahan.<br>
+                        Pastikan kolom berikut sudah terisi: <b>No Batch</b>, <b>Nama Produk</b>, dan <b>Status QC</b>.<br>
+                        Pastikan batch sudah ada di data produksi sebelum diimport.<br>
+                        Batch yang sudah ada di QC akan dilewati (tidak diduplikat).<br>
+                        Status QC yang diperbolehkan: <b>Draft</b>, <b>Pending</b>, <b>Diterima</b>, <b>Revisi</b>, <b>Ditolak</b>.<br>
+                        Status poin: <b>Sesuai</b> / <b>Tidak Sesuai</b>.
                     </div>
                     <div class="form-group">
                         <label>Pilih File Excel <span class="text-danger">*</span></label>
@@ -163,18 +155,18 @@
 $(document).ready(function () {
     let currentStatus = '{{ $statusFilter }}';
     const exportUrlBase = '{{ route('ppic.ruahan-qc.export') }}';
-    @can('ppic.produksi.update')
-    const batchBaruUrl = '{{ route('ppic.ruahan-qc.create') }}';
-    const templateUrl = '{{ route('ppic.ruahan-qc.template') }}';
+    @canany(['qc.ruahan.process', 'qc.ruahan.import'])
     const importUrl = '{{ route('ppic.ruahan-qc.import') }}';
-    const topLeftBtns = '<a href="' + batchBaruUrl + '" class="btn btn-success btn-sm"><i class="fa fa-plus"></i> Cek Ruahan</a>'
-        + ' <a href="javascript:void(0)" id="btn-export-ruahan" class="btn btn-primary btn-sm"><i class="fa fa-file-excel-o"></i> Export</a>'
-        + ' <a href="' + templateUrl + '" class="btn btn-warning btn-sm"><i class="fa fa-download"></i> Template</a>'
-        + ' <button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#importRuahanModal"><i class="fa fa-upload"></i> Import</button>';
     @else
     const importUrl = '';
-    const topLeftBtns = '<a href="javascript:void(0)" id="btn-export-ruahan" class="btn btn-primary btn-sm"><i class="fa fa-file-excel-o"></i> Export</a>';
-    @endcan
+    @endcanany
+    let topLeftBtns = '<a href="javascript:void(0)" id="btn-export-ruahan" class="btn btn-primary btn-sm"><i class="fa fa-file-excel-o"></i> Export</a>';
+    @canany(['qc.ruahan.process', 'qc.ruahan.create'])
+    topLeftBtns = '<a href="{{ route('ppic.ruahan-qc.create') }}" class="btn btn-success btn-sm"><i class="fa fa-plus"></i> Cek Ruahan</a> ' + topLeftBtns;
+    @endcanany
+    @canany(['qc.ruahan.process', 'qc.ruahan.import'])
+    topLeftBtns = topLeftBtns + ' <button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#importRuahanModal"><i class="fa fa-upload"></i> Import</button>';
+    @endcanany
     const table = $('#ruahan-qc-table').DataTable({
         processing: true,
         serverSide: true,
@@ -241,6 +233,7 @@ $(document).ready(function () {
             success: function (res) {
                 $('#import-ruahan-result').show().html('<div class="alert alert-success">' + res.message + '</div>');
                 table.ajax.reload();
+                setTimeout(function () { location.reload(); }, 800);
             },
             error: function (xhr) {
                 let msg = 'Gagal import.';

@@ -495,7 +495,7 @@ class FormulaController extends Controller
     {
         abort_unless(Auth::user()->can('edit formulas'), 403);
 
-        $formula = Formula::with(['details.ingredientMaster', 'details.function', 'sales', 'sampleRequest.nettoUom'])->findOrFail($id);
+        $formula = Formula::with(['details.ingredientMaster.technicalIngredients', 'details.function', 'sales', 'sampleRequest.nettoUom'])->findOrFail($id);
 
         if ($formula->status === 'draft') {
             abort_unless(Auth::user()->can('edit formulas draft'), 403);
@@ -550,11 +550,18 @@ class FormulaController extends Controller
             })
             ->toArray();
 
+        $detailHalalMap = $formula->details->mapWithKeys(function ($detail) {
+            $technicals = $detail->ingredientMaster?->technicalIngredients ?? collect();
+            $technical = $technicals->firstWhere('supplier_id', $detail->supplier_id) ?: $technicals->first();
+
+            return [$detail->id => $technical && $technical->halal_status === 'Halal'];
+        })->all();
+
         $functions = IngredientFunction::all();
         $uoms = Uom::all();
 
         return view('pages.admin.rnd.formula.edit', compact(
-            'page', 'formula', 'customers', 'rndEmployees', 'companies', 'sampleIngredientIds', 'ingredientStatuses', 'typeStockMap', 'functions', 'uoms'
+            'page', 'formula', 'customers', 'rndEmployees', 'companies', 'sampleIngredientIds', 'ingredientStatuses', 'typeStockMap', 'detailHalalMap', 'functions', 'uoms'
         ));
     }
 
@@ -583,8 +590,15 @@ class FormulaController extends Controller
         $total   = $query->count();
         $results = $query->limit($limit)->offset($offset)->get();
 
+        $halalStatusMap = IngredientsTechnical::whereIn('ingredient_master_id', $results->pluck('id'))
+            ->select('ingredient_master_id', 'type_stock', 'halal_status')
+            ->get()
+            ->groupBy(fn($item) => $item->ingredient_master_id . '|' . ($item->type_stock ?: 'gudang'))
+            ->map(fn($group) => $group->contains(fn($item) => $item->halal_status === 'Halal'))
+            ->all();
+
         return response()->json([
-            'results'    => $results->map(function ($im) {
+            'results'    => $results->map(function ($im) use ($halalStatusMap) {
                 $statusMap = [3 => 'Discontinued', 2 => 'Depleted', 1 => 'Available'];
                 $status = $statusMap[(int) $im->status_priority] ?? null;
 
@@ -594,13 +608,14 @@ class FormulaController extends Controller
                 }
                 $stocks = array_values(array_unique($stocks));
 
-                return array_map(function ($stock) use ($im, $status) {
+                return array_map(function ($stock) use ($im, $status, $halalStatusMap) {
                     return [
                         'id'         => $im->id . '|' . $stock,
                         'text'       => $im->name,
                         'type_stock' => $stock,
                         'is_sample'  => $stock === 'sample',
                         'status'     => $status,
+                        'is_halal'   => $halalStatusMap[$im->id . '|' . $stock] ?? false,
                     ];
                 }, $stocks);
             })->flatten(1),

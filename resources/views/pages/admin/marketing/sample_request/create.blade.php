@@ -21,7 +21,7 @@
                 <h3 class="panel-title">{{ __('page.sample_title_create') }}</h3>
             </div>
             <div class="panel-body">
-                <form action="{{ route('marketing.sample-requests.store') }}" method="POST" enctype="multipart/form-data">
+                <form id="sampleRequestCreateForm" action="{{ route('marketing.sample-requests.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     
                     <!-- Basic Information -->
@@ -357,7 +357,7 @@
                                 <a href="{{ route('marketing.sample-requests.index') }}" class="btn btn-default">
                                     <i class="fa fa-arrow-left"></i> {{ __('page.sample_btn_back') }}
                                 </a>
-                                <button type="submit" class="btn btn-success">
+                                <button type="submit" id="sampleRequestSubmitBtn" class="btn btn-success" data-loading-text="<i class='fa fa-spinner fa-spin'></i> Menyimpan...">
                                     <i class="fa fa-save"></i> {{ __('page.sample_btn_submit') }}
                                 </button>
                             </div>
@@ -538,6 +538,98 @@ $(document).ready(function() {
         });
         $('#netto_value').val(function() {
             return $(this).val().replace(/\./g, '');
+        });
+    });
+
+    // Submit sample request via AJAX + cegah double click
+    let isSubmittingSampleRequest = false;
+
+    $('#sampleRequestCreateForm').on('submit', function(e) {
+        e.preventDefault();
+
+        if (isSubmittingSampleRequest) {
+            return false;
+        }
+
+        const form = this;
+        const submitBtn = $('#sampleRequestSubmitBtn');
+        const originalBtnHtml = submitBtn.html();
+        const loadingStartedAt = Date.now();
+        const minimumLoadingMs = 500;
+
+        const restoreButton = function() {
+            isSubmittingSampleRequest = false;
+            submitBtn.prop('disabled', false)
+                .removeAttr('aria-busy')
+                .html(originalBtnHtml);
+        };
+
+        const afterMinimumLoading = function(callback) {
+            const remaining = Math.max(0, minimumLoadingMs - (Date.now() - loadingStartedAt));
+            window.setTimeout(callback, remaining);
+        };
+
+        isSubmittingSampleRequest = true;
+        submitBtn.prop('disabled', true)
+            .attr('aria-busy', 'true')
+            .html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+        $.ajax({
+            url: $(form).attr('action'),
+            method: 'POST',
+            data: new FormData(form),
+            processData: false,
+            contentType: false,
+            headers: {
+                'Accept': 'application/json'
+            },
+            success: function(response) {
+                if (response.success === false) {
+                    afterMinimumLoading(function() {
+                        restoreButton();
+
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal',
+                            text: response.message || 'Terjadi kesalahan'
+                        });
+                    });
+                    return;
+                }
+
+                afterMinimumLoading(function() {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil',
+                        text: response.message || 'Sample Request berhasil dibuat',
+                        timer: 1200,
+                        showConfirmButton: false
+                    }).then(function() {
+                        window.location.href = response.redirect || "{{ route('marketing.sample-requests.index') }}";
+                    });
+                });
+            },
+            error: function(xhr) {
+                afterMinimumLoading(function() {
+                    restoreButton();
+
+                    let errorMessage = 'Terjadi kesalahan sistem';
+
+                    if (xhr.status === 422 && xhr.responseJSON && xhr.responseJSON.errors) {
+                        errorMessage = Object.values(xhr.responseJSON.errors)
+                            .flat()
+                            .join('<br>');
+                    } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                        errorMessage = xhr.responseJSON.message;
+                    }
+
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Validasi Gagal',
+                        html: errorMessage
+                    });
+                });
+            }
         });
     });
     

@@ -99,6 +99,11 @@ class StabilityHeaderController extends Controller
     private function displayPointLabel(string $label)
     {
         if (preg_match('/^(\d+)\s+minggu$/i', $label, $matches)) {
+            $week = (int) $matches[1];
+            // Minggu ke-8 ke atas: tampilkan sebagai "X minggu" saja, bukan "Minggu Ke-X"
+            if ($week >= 8) {
+                return $week . ' minggu';
+            }
             return 'Minggu Ke-' . $matches[1];
         }
 
@@ -183,12 +188,12 @@ class StabilityHeaderController extends Controller
             return $this->stoppedScheduleInfo($row, $last);
         }
 
-        $days = (StabilityDetail::pointTypeWeeks($nextLabel) - 1) * 7;
+        $nextDays = (StabilityDetail::pointTypeWeeks($nextLabel) - $lastWeeks) * 7;
 
         return [
             'state' => 'next',
             'label' => $nextLabel,
-            'date'  => $baseDate->copy()->addDays($days),
+            'date'  => $baseDate->copy()->addDays($nextDays),
         ];
     }
 
@@ -290,7 +295,11 @@ class StabilityHeaderController extends Controller
                         return '<em class="text-muted" style="font-size:10px;">- Belum ada proses</em>';
                     }
 
-                    $html = '<span class="badge badge-info">Minggu Ke-' . $last->week . '</span>';
+                    $label = filled($last->point_type)
+                        ? $this->displayPointLabel($last->point_type)
+                        : 'Minggu Ke-' . $last->week;
+
+                    $html = '<span class="badge badge-info">' . $label . '</span>';
 
                     if ($last->actual_date) {
                         $html .= '<div style="font-size:11px;color:#6b7c8b;">' . $this->toIndonesianDateWithDay($last->actual_date) . '</div>';

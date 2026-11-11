@@ -249,6 +249,77 @@ class StabilityFileController extends Controller
     }
 
     /**
+     * Putar gambar yang tersimpan 90 derajat searah jarum jam dan simpan ulang sebagai WebP.
+     */
+    public function rotateImage(Request $request, $stabilityFile)
+    {
+        abort_unless(auth()->user()->can('view stability'), 403);
+
+        $file = StabilityDetailFile::findOrFail($stabilityFile);
+
+        if (!$file->is_image || !$file->file_path) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Berkas bukan gambar atau tidak ada berkas yang tersimpan.',
+            ], 422);
+        }
+
+        $disk = Storage::disk('public');
+        if (!$disk->exists($file->file_path)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Berkas gambar tidak ditemukan di storage.',
+            ], 404);
+        }
+
+        $contents = $disk->get($file->file_path);
+        $src = imagecreatefromstring($contents);
+        if (!$src) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal membaca berkas gambar.',
+            ], 422);
+        }
+
+        $rotated = imagerotate($src, 90, 0);
+        if (!$rotated) {
+            imagedestroy($src);
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memutar gambar.',
+            ], 422);
+        }
+
+        ob_start();
+        $ok = imagewebp($rotated, null, 85);
+        $webp = ob_get_clean();
+        imagedestroy($src);
+        imagedestroy($rotated);
+
+        if (!$ok || $webp === false || $webp === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghasilkan gambar hasil rotasi.',
+            ], 422);
+        }
+
+        $disk->put($file->file_path, $webp);
+
+        $file->update([
+            'mime_type' => 'image/webp',
+            'size'      => strlen($webp),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message'   => 'Gambar berhasil diputar dan disimpan ulang.',
+            'url'       => $file->url,
+            'size'      => $file->size,
+            'size_human'=> $file->size_human,
+        ]);
+    }
+
+    /**
      * Generate (atau ambil ulang) link share publik untuk sebuah detail stabtest.
      */
     public function share(Request $request)

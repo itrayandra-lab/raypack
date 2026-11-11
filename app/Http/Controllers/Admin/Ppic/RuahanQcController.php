@@ -42,7 +42,7 @@ class RuahanQcController extends Controller
 
     public function index(Request $request)
     {
-        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export']), 403);
 
         if ($request->ajax()) {
             $statusFilter = $request->get('status', 'all');
@@ -75,7 +75,7 @@ class RuahanQcController extends Controller
                     $btn .= '<button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown"><i class="fa fa-gear"></i> Aksi <span class="caret"></span></button>';
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
                     $btn .= '<li><a href="' . route('ppic.ruahan-qc.show', $r->id) . '"><i class="fa fa-file-text-o"></i> Detail</a></li>';
-                    if (auth()->user()->can('ppic.produksi.update')) {
+                    if (auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit'])) {
                         $btn .= '<li><a href="' . route('ppic.ruahan-qc.edit', $r->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
                         $btn .= '<li><a href="' . route('ppic.ruahan-qc.recheck', $r->id) . '"><i class="fa fa-refresh"></i> Cek Ulang</a></li>';
                     }
@@ -107,20 +107,20 @@ class RuahanQcController extends Controller
 
     public function create()
     {
-        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.create']), 403);
 
         $page = 'QC - Checking Ruahan';
         $qcNo = $this->generateQcNo();
         $ruahan = null;
         $points = self::POINTS;
         $mode = 'create';
-        $batchOptions = $this->availableBatches();
-        return view('pages.admin.ppic.ruahan_qc.form', compact('page', 'qcNo', 'ruahan', 'points', 'batchOptions', 'mode'));
+        $selectedOption = $this->batchOption(old('batch_no'));
+        return view('pages.admin.ppic.ruahan_qc.form', compact('page', 'qcNo', 'ruahan', 'points', 'selectedOption', 'mode'));
     }
 
     public function store(Request $request)
     {
-        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.create']), 403);
 
         $request->validate([
             'batch_no' => ['required', 'string', 'max:100', Rule::exists('t_production_items', 'batch_no'), Rule::unique('t_mixing_qc', 'batch_no')->whereNull('mixing_id')],
@@ -167,7 +167,7 @@ class RuahanQcController extends Controller
 
     public function show(MixingQc $ruahanQc)
     {
-        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export']), 403);
         abort_if($ruahanQc->mixing_id !== null, 404);
 
         $ruahanQc->load(['checker', 'items']);
@@ -202,7 +202,7 @@ class RuahanQcController extends Controller
 
     public function edit(MixingQc $ruahanQc)
     {
-        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
         abort_if($ruahanQc->mixing_id !== null, 404);
 
         $ruahanQc->load(['items']);
@@ -218,13 +218,13 @@ class RuahanQcController extends Controller
         $page = 'QC - Checking Ruahan';
         $points = self::POINTS;
         $mode = 'edit';
-        $batchOptions = $this->availableBatches($ruahanQc->batch_no);
-        return view('pages.admin.ppic.ruahan_qc.form', compact('page', 'points', 'mode') + ['ruahan' => $ruahanQc, 'qcNo' => $ruahanQc->qc_no, 'batchOptions' => $batchOptions]);
+        $selectedOption = $this->batchOption(old('batch_no', $ruahanQc->batch_no));
+        return view('pages.admin.ppic.ruahan_qc.form', compact('page', 'points', 'mode') + ['ruahan' => $ruahanQc, 'qcNo' => $ruahanQc->qc_no, 'selectedOption' => $selectedOption]);
     }
 
     public function update(Request $request, MixingQc $ruahanQc)
     {
-        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
         abort_if($ruahanQc->mixing_id !== null, 404);
 
         $request->validate([
@@ -275,14 +275,14 @@ class RuahanQcController extends Controller
      */
     public function recheck(MixingQc $ruahanQc)
     {
-        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
         abort_if($ruahanQc->mixing_id !== null, 404);
 
         $ruahanQc->load(['items.viscoSamples']);
         $page = 'QC - Checking Ruahan';
         $points = self::POINTS;
         $mode = 'recheck';
-        $batchOptions = $this->availableBatches($ruahanQc->batch_no);
+        $selectedOption = $this->batchOption($ruahanQc->batch_no);
 
         // Form cek ulang = input fresh cek ke-2 dst: hasil + status poin dikosongkan
         // (standar referensi tetap), visco dikosongkan, field header dikosongkan.
@@ -298,7 +298,7 @@ class RuahanQcController extends Controller
         }
         $ruahanQc->status = 'draft';
 
-        return view('pages.admin.ppic.ruahan_qc.form', compact('page', 'points', 'mode', 'batchOptions') + ['ruahan' => $ruahanQc, 'qcNo' => $ruahanQc->qc_no]);
+        return view('pages.admin.ppic.ruahan_qc.form', compact('page', 'points', 'mode', 'selectedOption') + ['ruahan' => $ruahanQc, 'qcNo' => $ruahanQc->qc_no]);
     }
 
     /**
@@ -307,7 +307,7 @@ class RuahanQcController extends Controller
      */
     public function storeRecheck(Request $request, MixingQc $ruahanQc)
     {
-        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
         abort_if($ruahanQc->mixing_id !== null, 404);
 
         $request->validate([
@@ -383,23 +383,17 @@ class RuahanQcController extends Controller
     }
 
     /**
-     * Batch produksi (t_production_items) yang belum pernah di-checking ruahan.
-     * 1 checking = 1 batch: batch yang sudah ada di t_mixing_qc (mixing_id NULL) disembunyikan.
+     * Query dasar daftar batch produksi (t_production_items) + produk/brand/formula.
+     * Dipakai bersama oleh API pencarian (select2) dan prefill batch terpilih.
      */
-    private function availableBatches(?string $includeBatch = null)
+    private function batchesBaseQuery()
     {
-        $usedBatches = MixingQc::whereNull('mixing_id')
-            ->when($includeBatch, fn ($q) => $q->where('batch_no', '!=', $includeBatch))
-            ->pluck('batch_no')
-            ->all();
-
         return ProductionItem::query()
             ->select([
                 'pi.batch_no',
                 'prod.name as product_name',
                 'b.brand_name',
                 DB::raw('COALESCE(f1.formula_no, f2.formula_no) as formula_no'),
-                DB::raw('MAX(pi.created_at) as last_created'),
             ])
             ->from('t_production_items as pi')
             ->join('t_production as p', 'pi.production_id', '=', 'p.id')
@@ -410,20 +404,140 @@ class RuahanQcController extends Controller
             ->leftJoin('t_formula as f2', 'c.formula_id', '=', 'f2.id')
             ->whereNotNull('pi.batch_no')
             ->where('pi.batch_no', '!=', '')
-            ->when(! empty($usedBatches), fn ($q) => $q->whereNotIn('pi.batch_no', $usedBatches))
-            ->groupBy('pi.batch_no', 'prod.name', 'b.brand_name', 'f1.formula_no', 'f2.formula_no')
-            ->orderByDesc('last_created')
-            ->orderByDesc('pi.batch_no')
-            ->get()
-            ->map(function ($item) {
-                $productName = trim(($item->brand_name ?? '') . ' ' . ($item->product_name ?? ''));
-                return [
-                    'batch_no' => $item->batch_no,
-                    'product_name' => $productName !== '' ? $productName : $item->batch_no,
-                    'formula_no' => $item->formula_no ?? '-',
-                    'label' => $item->batch_no . ($productName !== '' ? ' — ' . $productName : ''),
-                ];
+            ->groupBy('pi.batch_no', 'prod.name', 'b.brand_name', 'f1.formula_no', 'f2.formula_no');
+    }
+
+    /**
+     * Query daftar batch_no yang belum pernah di-checking ruahan (sumber keyset pagination).
+     * Sengaja hanya select pi.batch_no + groupBy, tanpa join produk, supaya MySQL bisa
+     * memakai index (batch_no) dan berhenti setelah LIMIT group — aman untuk jutaan baris.
+     */
+    private function batchNosQuery(?string $excludeBatch = null)
+    {
+        return ProductionItem::query()
+            ->from('t_production_items as pi')
+            ->select('pi.batch_no')
+            ->whereNotNull('pi.batch_no')
+            ->where('pi.batch_no', '!=', '')
+            ->whereNotExists(function ($sub) use ($excludeBatch) {
+                $sub->selectRaw('1')
+                    ->from('t_mixing_qc as mq')
+                    ->whereColumn('mq.batch_no', 'pi.batch_no')
+                    ->whereNull('mq.mixing_id')
+                    ->when($excludeBatch !== null && $excludeBatch !== '', fn ($q) => $q->where('mq.batch_no', '!=', $excludeBatch));
             });
+    }
+
+    /**
+     * Data 1 batch untuk prefill select2 (mode edit / validasi gagal).
+     */
+    private function batchOption(?string $batchNo): ?array
+    {
+        if ($batchNo === null || $batchNo === '') {
+            return null;
+        }
+
+        $item = $this->batchesBaseQuery()
+            ->where('pi.batch_no', $batchNo)
+            ->first();
+
+        if (! $item) {
+            return [
+                'batch_no' => $batchNo,
+                'product_name' => '',
+                'formula_no' => '-',
+                'label' => $batchNo,
+            ];
+        }
+
+        $productName = trim(($item->brand_name ?? '') . ' ' . ($item->product_name ?? ''));
+
+        return [
+            'batch_no' => $item->batch_no,
+            'product_name' => $productName !== '' ? $productName : $item->batch_no,
+            'formula_no' => $item->formula_no ?? '-',
+            'label' => $item->batch_no . ($productName !== '' ? ' — ' . $productName : ''),
+        ];
+    }
+
+    /**
+     * GET /ruahan-qc/api/batches?q=...&after=...&page=1&exclude=...
+     * Sumber data select2 "No Batch" — dibatasi 20 baris per request (keyset cursor)
+     * agar tetap ringan walaupun t_production_items berisi jutaan baris.
+     */
+    public function apiBatches(Request $request)
+    {
+        abort_unless(auth()->user()->canAny(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export']), 403);
+
+        $request->validate([
+            'q' => 'nullable|string|max:100',
+            'after' => 'nullable|string|max:100',
+            'exclude' => 'nullable|string|max:100',
+            'page' => 'nullable|integer|min:1',
+        ]);
+
+        $limit = 20;
+        $term = trim((string) $request->input('q'));
+        $after = (string) $request->input('after');
+        $page = max(1, (int) $request->input('page', 1));
+
+        $query = $this->batchNosQuery($request->input('exclude'));
+
+        if ($term !== '') {
+            $like = '%' . addcslashes($term, '%_\\') . '%';
+
+            // Pencarian nama produk / brand butuh join; hanya dipasang saat ada kata kunci.
+            $query->join('t_production as p', 'pi.production_id', '=', 'p.id')
+                ->leftJoin('m_products as prod', 'p.product_id', '=', 'prod.id')
+                ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
+                ->where(function ($sub) use ($like) {
+                    $sub->where('pi.batch_no', 'like', $like)
+                        ->orWhere('prod.name', 'like', $like)
+                        ->orWhere('b.brand_name', 'like', $like);
+                });
+        }
+
+        if ($after !== '') {
+            // Keyset pagination: lanjut dari batch terakhir yang sudah dikirim.
+            $query->where('pi.batch_no', '<', $after);
+        } elseif ($page > 1) {
+            // Fallback offset bila client tidak mengirim cursor.
+            $query->skip(($page - 1) * $limit);
+        }
+
+        $batchNos = $query->groupBy('pi.batch_no')
+            ->orderByDesc('pi.batch_no')
+            ->limit($limit + 1)
+            ->pluck('pi.batch_no');
+
+        $hasMore = $batchNos->count() > $limit;
+        $batchNos = $batchNos->take($limit)->values();
+
+        // Ambil detail (produk/brand/formula) hanya untuk <= 20 batch yang dikirim.
+        $details = $batchNos->isEmpty()
+            ? collect()
+            : $this->batchesBaseQuery()
+                ->whereIn('pi.batch_no', $batchNos->all())
+                ->get()
+                ->keyBy('batch_no');
+
+        $results = $batchNos->map(function ($batchNo) use ($details) {
+            $item = $details->get($batchNo);
+            $productName = trim(($item->brand_name ?? '') . ' ' . ($item->product_name ?? ''));
+
+            return [
+                'id' => $batchNo,
+                'text' => $batchNo . ($productName !== '' ? ' — ' . $productName : ''),
+                'product_name' => $productName !== '' ? $productName : $batchNo,
+                'formula_no' => $item->formula_no ?? '-',
+            ];
+        })->values();
+
+        return response()->json([
+            'results' => $results,
+            'more' => $hasMore,
+            'pagination' => ['more' => $hasMore],
+        ]);
     }
 
     /**
@@ -432,7 +546,7 @@ class RuahanQcController extends Controller
      */
     public function specification(Request $request)
     {
-        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export']), 403);
 
         $request->validate(['batch_no' => 'required|string']);
 
@@ -885,7 +999,7 @@ class RuahanQcController extends Controller
      */
     public function export(Request $request)
     {
-        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.export']), 403);
         $records = $this->exportQuery($request->get('status', 'all'))->get();
         $histories = MixingQcRecord::with('items')->whereNull('mixing_id')
             ->whereIn('batch_no', $records->pluck('batch_no')->all())
@@ -920,7 +1034,7 @@ class RuahanQcController extends Controller
      */
     public function template()
     {
-        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.import']), 403);
         $spreadsheet = new Spreadsheet();
         $sheetQc = $spreadsheet->getActiveSheet();
         $this->writeHeadersToSheet($sheetQc, 't_mixing_qc', self::headerQc());
@@ -1025,7 +1139,7 @@ class RuahanQcController extends Controller
      */
     public function import(Request $request)
     {
-        abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.import']), 403);
         $request->validate(['file' => 'required|file|mimes:xlsx,xls,csv|max:10240']);
 
         $spreadsheet = IOFactory::load($request->file('file')->getRealPath());

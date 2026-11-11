@@ -19,63 +19,6 @@
                 </div>
             </div>
             <div class="panel-body">
-                @if(!empty($completeness))
-                <div class="panel {{ $completeness['complete'] ? 'panel-success' : 'panel-warning' }}" style="margin-bottom:20px;">
-                    <div class="panel-heading" style="display:flex;align-items:center;justify-content:space-between;">
-                        <h4 class="panel-title" style="margin:0;">
-                            <i class="fa fa-check-square-o"></i> Kelengkapan Data {{ $completeness['source_label'] }}
-                        </h4>
-                        <span class="label {{ $completeness['complete'] ? 'label-success' : 'label-warning' }}" style="font-size:12px;padding:6px 10px;">
-                            {{ $completeness['passed'] }}/{{ $completeness['total'] }} Lengkap
-                        </span>
-                    </div>
-                    <div class="panel-body" style="padding:10px 15px;">
-                        <div class="table-responsive">
-                            <table class="table table-condensed" style="margin-bottom:0;">
-                                <tbody>
-                                    @foreach($completeness['checks'] as $check)
-                                    <tr class="{{ $check['ok'] ? '' : 'danger' }}">
-                                        <td width="26">
-                                            <i class="fa {{ $check['ok'] ? 'fa-check-circle text-success' : 'fa-times-circle text-danger' }}"></i>
-                                        </td>
-                                        <td width="32%"><strong>{{ $check['label'] }}</strong></td>
-                                        <td>
-                                            @if(!empty($check['file']))
-                                                @include('pages.admin.registration.tracking_notification.partials.attachment_badge', ['path' => $check['file']])
-                                            @else
-                                                {{ $check['value'] }}
-                                            @endif
-                                        </td>
-                                    </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-
-                        @if($completeness['complete'])
-                            <div class="alert alert-success" style="margin-top:10px;margin-bottom:0;">
-                                <i class="fa fa-check"></i> Semua data {{ $completeness['source_label'] }} untuk brand ini sudah lengkap.
-                            </div>
-                        @else
-                            <div class="alert alert-warning" style="margin-top:10px;margin-bottom:0;">
-                                <i class="fa fa-exclamation-triangle"></i>
-                                <strong>{{ $completeness['total'] - $completeness['passed'] }} data belum lengkap:</strong>
-                                {{ implode(', ', $completeness['missing']) }}.
-                                @if($completeness['source_url'])
-                                    <a href="{{ $completeness['source_url'] }}" target="_blank" class="alert-link">
-                                        Buka {{ $completeness['source_label'] }} <i class="fa fa-external-link"></i>
-                                    </a>
-                                @elseif($completeness['source_index_url'])
-                                    <a href="{{ $completeness['source_index_url'] }}" target="_blank" class="alert-link">
-                                        Buka {{ $completeness['source_label'] }} <i class="fa fa-external-link"></i>
-                                    </a>
-                                @endif
-                            </div>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
                 <div class="row">
                     <!-- Left Column: Information -->
                     <div class="col-md-7">
@@ -106,6 +49,19 @@
                                 <td>:</td>
                                 <td>{{ $item->purchaseOrder && $item->purchaseOrder->brand ? $item->purchaseOrder->brand->brand_name : '-' }}</td>
                             </tr>
+                            <tr>
+                                <td><strong>Deskripsi</strong></td>
+                                <td>:</td>
+                                <td>
+                                    @if($item->description)
+                                        <div style="margin-top:2px;font-size:11px;font-style:italic;color:#3c763d;background:#f0f9ec;border-left:3px solid #5cb85c;padding:4px 8px;border-radius:0 3px 3px 0;">
+                                            <i class="fa fa-quote-left" style="margin-right:4px;opacity:.6;"></i>{{ $item->description }}
+                                        </div>
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                            </tr>
                             @if($item->purchaseOrder && $item->purchaseOrder->note)
                             <tr>
                                 <td><strong>Keterangan</strong></td>
@@ -115,7 +71,7 @@
                             @endif
                         </table>
 
-                        <h4 class="text-primary" style="margin-top: 20px;">{{ $isHki ? 'Informasi Produk' : 'Informasi Formula & Produk' }}</h4>
+                        <h4 class="text-primary" style="margin-top: 20px;">{{ $isHki ? 'Informasi Produk' : 'Info Formula' }}</h4>
                         <table class="table table-borderless table-condensed">
                             @if(!$isHki)
                             <tr>
@@ -131,35 +87,20 @@
                                     <strong class="text-primary">{{ $formulaNo }}</strong>
                                 </td>
                             </tr>
-                            @endif
                             <tr>
-                                <td><strong>Nama Produk</strong></td>
-                                <td>:</td>
+                                <td><strong>Nama Formula</strong></td>
+                                <td width="5%">:</td>
                                 <td>
                                     @php
-                                        $prodDisplay = '';
-                                        if ($item->product) {
-                                            $prodDisplay = strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-');
-                                            if ($item->description) {
-                                                $prodDisplay = $item->description . ' - ' . $prodDisplay;
-                                            }
-                                        } elseif ($item->description) {
-                                            $prodDisplay = $item->description;
+                                        $formulaName = '-';
+                                        if ($item->formula_id && $item->formula) {
+                                            $formulaName = $item->formula->product_name;
                                         }
                                     @endphp
-                                    @if($prodDisplay)
-                                        <strong>{{ $prodDisplay }}</strong>
-                                        @if($item->product && $item->product->no_bpom)
-                                            <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
-                                        @endif
-                                    @else
-                                        <span class="text-muted">-</span>
-                                    @endif
-                                    @if($item->formula)
-                                        <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
-                                    @endif
+                                    <strong>{{ $formulaName }}</strong>
                                 </td>
                             </tr>
+                            @endif
                             @if($isHki)
                             <tr>
                                 <td><strong>Merek</strong></td>
@@ -180,49 +121,66 @@
                                     @endif
                                 </td>
                             </tr>
-                            @else
-                            <tr>
-                                <td><strong>Penamaan BPOM</strong></td>
-                                <td>:</td>
-                                <td>
-                                    @if($bpomData)
-                                        <span class="text-success">
-                                            <i class="fa fa-file-text-o"></i> {{ $bpomData['brand_name'] }} {{ $bpomData['product_name'] }}
-                                        </span>
-                                    @else
-                                        <span class="text-danger">
-                                            <i class="fa fa-exclamation-circle"></i> Belum ada data penamaan
-                                        </span>
-                                    @endif
-                                </td>
-                            </tr>
                             @endif
                         </table>
 
                         @if($bpomData)
-                        <h4 class="text-primary" style="margin-top: 20px;">Detail Penamaan BPOM</h4>
-                        <div class="table-responsive">
-                            <table class="table table-bordered table-sm">
-                                <thead style="background-color: #337ab7;">
-                                    <tr>
-                                        <th style="color:#fff;font-size:13px;">PENAMAAN</th>
-                                        <th style="color:#fff;font-size:13px;">NETTO</th>
-                                        <th style="color:#fff;font-size:13px;">KEMASAN PRIMER</th>
-                                        <th style="color:#fff;font-size:13px;">BENTUK</th>
-                                        <th style="color:#fff;font-size:13px;">WARNA</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td><strong>{{ $bpomData['brand_name'] }} {{ $bpomData['product_name'] }}</strong></td>
-                                        <td>{{ $bpomData['nettos'] }}</td>
-                                        <td>{{ $bpomData['packaging_primer'] }}</td>
-                                        <td>{{ $bpomData['product_form'] }}</td>
-                                        <td>{{ $bpomData['product_color'] }}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                        @php
+                            $isApprovedNotif = $item->status_notif === 'APPROVED_REG'
+                                || ($item->statusNotifAttribute && $item->statusNotifAttribute->code === 'APPROVED_REG');
+
+                            $bpomSubmittedName = trim(($bpomData['brand_name'] ?? '') . ' ' . ($bpomData['product_name'] ?? ''));
+
+                            $productMasterName = '';
+                            if ($item->product) {
+                                $productMasterName = trim(strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? ''));
+                            }
+
+                            $normalizeBpomName = static function ($value) {
+                                return mb_strtoupper(preg_replace('/\s+/u', ' ', trim((string) $value)));
+                            };
+
+                            $bpomNameMatched = $productMasterName !== ''
+                                && $normalizeBpomName($bpomSubmittedName) === $normalizeBpomName($productMasterName);
+                        @endphp
+                        <h4 class="text-primary" style="margin-top: 20px;">Detail Pengajuan Nama BPOM Marketing</h4>
+                        <table class="table table-borderless table-condensed">
+                            <tr>
+                                <td width="35%"><strong>Penamaan</strong></td>
+                                <td width="5%">:</td>
+                                <td>
+                                    @if($isApprovedNotif && $productMasterName !== '' && !$bpomNameMatched)
+                                        <span style="color:#d9534f;font-weight:bold;">{{ $bpomSubmittedName }}</span>
+                                        <i class="fa fa-long-arrow-right" style="color:#888;margin:0 6px;" aria-hidden="true"></i>
+                                        <span style="color:#5cb85c;font-weight:bold;">{{ $productMasterName }} <i class="fa fa-check-circle"></i></span>
+                                    @elseif($isApprovedNotif && $productMasterName !== '')
+                                        <span style="color:#5cb85c;font-weight:bold;">{{ $productMasterName }} <i class="fa fa-check-circle"></i></span>
+                                    @else
+                                        <strong>{{ $bpomSubmittedName }}</strong>
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Netto</strong></td>
+                                <td>:</td>
+                                <td>{{ $bpomData['nettos'] }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Kemasan Primer</strong></td>
+                                <td>:</td>
+                                <td>{{ $bpomData['packaging_primer'] }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Bentuk</strong></td>
+                                <td>:</td>
+                                <td>{{ $bpomData['product_form'] }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Warna</strong></td>
+                                <td>:</td>
+                                <td>{{ $bpomData['product_color'] }}</td>
+                            </tr>
+                        </table>
                         @endif
 
                         @if($item->formula && $item->formula->specification)
@@ -325,6 +283,13 @@
                                 <form id="update-form" enctype="multipart/form-data">
                                     @csrf
                                     
+                                    <div class="form-group">
+                                        <label>Nama Produk Final BPOM</label>
+                                        <input type="text" name="nama_produk_final" id="nama_produk_final" class="form-control" 
+                                               value="{{ old('nama_produk_final', $item->product->name ?? $bpomData['product_name'] ?? '') }}" 
+                                               placeholder="Nama produk final">
+                                    </div>
+
                                     <div class="form-group">
                                         <label>Pabrik/Manufactured</label>
                                         <select name="manufacture_id" id="manufacture_id" class="form-control">
@@ -743,6 +708,7 @@ $.ajax({
         });
     });
 });
+
 </script>
 @endpush
 

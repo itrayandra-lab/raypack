@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class SuratJalanController extends Controller
@@ -72,6 +73,32 @@ class SuratJalanController extends Controller
         $company = $companyId ? Company::find($companyId) : null;
 
         return $company?->code ?: 'LCA';
+    }
+
+    /**
+     * Pastikan kode company pada No. Surat Jalan sama dengan company yang dipilih.
+     * Format nomor: {urut}/SJ-{kategori}/{kode company}/{bulan romawi}/{tahun}.
+     * Nomor manual dengan format bebas tidak dipaksa mengikuti format ini.
+     */
+    private function assertSjCompanyMatches(string $sjNo, ?string $companyId): void
+    {
+        $sjNo = trim($sjNo);
+        if ($sjNo === '') {
+            return;
+        }
+
+        if (!preg_match('#^(\d{3,})/SJ-([A-Za-z0-9]+)/([A-Za-z0-9]+)/([IVX]+)/(\d{4})$#', $sjNo, $matches)) {
+            return;
+        }
+
+        $numberCompanyCode   = strtoupper($matches[3]);
+        $selectedCompanyCode = strtoupper($this->companyCode($companyId));
+
+        if ($numberCompanyCode !== $selectedCompanyCode) {
+            throw ValidationException::withMessages([
+                'sj_no' => "Kode company pada No. Surat Jalan ({$numberCompanyCode}) tidak sesuai dengan company yang dipilih ({$selectedCompanyCode}). Silakan perbaiki nomor surat jalan atau pilih company yang benar.",
+            ]);
+        }
     }
 
     private function buildSjNumber(string $seq, ?string $categoryCode, ?string $companyId, Carbon $date): string
@@ -349,6 +376,12 @@ class SuratJalanController extends Controller
 
         $request->validate($rules);
 
+        // Jangan mentah-mentah menyimpan nomor yang kode company-nya tidak
+        // sesuai dengan company yang dipilih (mis. DIA vs LCA).
+        if ($request->filled('sj_no')) {
+            $this->assertSjCompanyMatches($request->sj_no, $request->company_id);
+        }
+
         $user     = Auth::user();
         $category = SuratJalanCategory::from($request->category_code);
 
@@ -493,6 +526,12 @@ class SuratJalanController extends Controller
             'items.*.qty'         => 'required|numeric|min:0',
             'items.*.uom_id'      => 'nullable|exists:m_uom,id',
         ]);
+
+        // Nomor surat jalan yang diubah manual juga harus memakai kode company
+        // yang sesuai dengan company terpilih.
+        if ($request->filled('sj_no')) {
+            $this->assertSjCompanyMatches($request->sj_no, $request->company_id ?: $delivery->company_id);
+        }
 
         $user = Auth::user();
 

@@ -255,7 +255,7 @@ class SuratJalanPrintFpdf extends Fpdf
         $this->Cell($wNo, 7, 'No', 1, 0, 'C', true);
         $this->Cell($wProduk, 7, 'Nama Barang', 1, 0, 'L', true);
         $this->Cell($wNa, 7, 'No. NA', 1, 0, 'L', true);
-        $this->Cell($wQty, 7, 'Qty', 1, 0, 'C', true);
+        $this->Cell($wQty, 7, 'Qty / Satuan', 1, 0, 'C', true);
         $this->Cell($wBatch, 7, 'No. Batch', 1, 0, 'L', true);
         $this->Cell($wKet, 7, 'Keterangan', 1, 1, 'L', true);
 
@@ -267,6 +267,8 @@ class SuratJalanPrintFpdf extends Fpdf
             $na = $item->na_number ?: '-';
             $qty = (float) $item->qty;
             $qtyFmt = ($qty == floor($qty)) ? number_format($qty, 0, ',', '.') : number_format($qty, 2, ',', '.');
+            $satuan = $item->uom ? ($item->uom->symbol ?: $item->uom->name) : '';
+            $qtyWithSatuan = $qtyFmt . ($satuan ? ' ' . $satuan : '');
             $batch = $item->batch_no ?: '-';
             $ket = $item->keterangan ?? '';
 
@@ -315,9 +317,9 @@ class SuratJalanPrintFpdf extends Fpdf
             $this->SetXY($xNa, $startY + ($actualHeight - $lineH) / 2);
             $this->Cell($wNa, $lineH, $na, 0, 0, 'L');
 
-            // Qty - vertikal center
+            // Qty - vertikal center (dengan satuan)
             $this->SetXY($xQty, $startY + ($actualHeight - $lineH) / 2);
-            $this->Cell($wQty, $lineH, $qtyFmt, 0, 0, 'C');
+            $this->Cell($wQty, $lineH, $qtyWithSatuan, 0, 0, 'C');
 
             // No. Batch - vertikal center
             $this->SetXY($xBatch, $startY + ($actualHeight - $lineH) / 2);

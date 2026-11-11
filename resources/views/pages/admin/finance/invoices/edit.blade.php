@@ -109,6 +109,44 @@
                         </div>
                     </div>
 
+                    {{-- DP / Uang Muka (hanya PROFORMA) --}}
+                    @if($invoice->type === 'PROFORMA')
+                    <div id="proforma-section" class="well well-sm" style="background:#f5faff;border-color:#d0e7ff;">
+                        <h5 style="margin-top:0;"><i class="fa fa-money"></i> Pengaturan Uang Muka (DP)</h5>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Mode DP</label>
+                                    <select name="dp_mode" id="dp_mode" class="form-control">
+                                        <option value="percentage" {{ $invoice->dp_percentage > 0 ? 'selected' : '' }}>Persentase (%)</option>
+                                        <option value="nominal" {{ $invoice->dp_amount > 0 && $invoice->dp_percentage == 0 ? 'selected' : '' }}>Nominal (Rp)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-3" id="dp-pct-group">
+                                <div class="form-group">
+                                    <label>DP Persen</label>
+                                    <div class="input-group">
+                                        <input type="number" name="dp_percentage" id="dp_percentage" class="form-control"
+                                            value="{{ $invoice->dp_percentage }}" min="0" max="100" step="any">
+                                        <span class="input-group-addon">%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3" id="dp-nom-group" {{ $invoice->dp_percentage > 0 ? 'style="display:none;"' : '' }}>
+                                <div class="form-group">
+                                    <label>DP Nominal</label>
+                                    <div class="input-group">
+                                        <span class="input-group-addon">Rp</span>
+                                        <input type="number" name="dp_amount" id="dp_amount_input" class="form-control"
+                                            value="{{ $invoice->dp_amount }}" min="0" step="any">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    @endif
+
                     <div class="row">
                         <div class="col-md-12">
                             <div class="form-group">
@@ -203,6 +241,12 @@
                                     <td><strong>Grand Total</strong></td>
                                     <td class="text-right text-primary" style="font-size:15px;" id="grand-display"><strong>-</strong></td>
                                 </tr>
+                                @if($invoice->type === 'PROFORMA')
+                                <tr id="row-dp" style="display:none;">
+                                    <td>Uang Muka (DP) <span id="dp-pct-label"></span></td>
+                                    <td class="text-right text-info" id="sum-dp">Rp 0</td>
+                                </tr>
+                                @endif
                             </table>
                             <div class="form-group">
                                 <div class="checkbox">
@@ -273,9 +317,13 @@
 $(document).ready(function() {
     var ppnRate   = {{ $ppnRate }};
     var pph23Rate = {{ $pph23Rate }};
+    var invoiceType = '{{ $invoice->type }}';
     var discountAmt  = {{ $invoice->discount_amount ?? 0 }};
     var discountPct  = {{ $invoice->discount_percentage ?? 0 }};
     var discountMode = '{{ ($invoice->discount_percentage ?? 0) > 0 ? "percentage" : "nominal" }}';
+    var dpPct        = {{ $invoice->dp_percentage ?? 0 }};
+    var dpAmt        = {{ $invoice->dp_amount ?? 0 }};
+    var dpMode       = '{{ $invoice->dp_percentage > 0 ? "percentage" : "nominal" }}';
     var rowIdx = {{ $invoice->items->count() }};
 
     if ($.fn.select2) { $('.select2').select2(); }
@@ -284,6 +332,20 @@ $(document).ready(function() {
 
     $(document).on('input', '.item-qty, .item-price', calculateAll);
     $('#ppn_mode, #is_pph23').on('change', calculateAll);
+    $('#dp_mode, #dp_percentage, #dp_amount_input').on('input change', calculateAll);
+
+    // Toggle DP mode groups
+    $('#dp_mode').on('change', function() {
+        dpMode = $(this).val();
+        if (dpMode === 'percentage') {
+            $('#dp-pct-group').show();
+            $('#dp-nom-group').hide();
+        } else {
+            $('#dp-pct-group').hide();
+            $('#dp-nom-group').show();
+        }
+        calculateAll();
+    });
 
     // Discount modal
     $('#btn-discount').on('click', function() {
@@ -319,11 +381,38 @@ $(document).ready(function() {
         });
         var disc      = discountMode === 'percentage' ? subtotal * discountPct / 100 : discountAmt;
         var afterDisc = subtotal - disc;
+
+        // DP (hanya PROFORMA) - sama seperti create: DP dari afterDisc
+        var dpCalculated = 0;
+        if (invoiceType === 'PROFORMA') {
+            if (dpMode === 'percentage') {
+                dpCalculated = afterDisc * ((parseFloat($('#dp_percentage').val().replace(/,/g,'.'))||0) / 100);
+                dpPct = parseFloat($('#dp_percentage').val().replace(/,/g,'.'))||0;
+            } else {
+                dpCalculated = parseFloat($('#dp_amount_input').val().replace(/,/g,'.'))||0;
+                dpAmt = parseFloat($('#dp_amount_input').val().replace(/,/g,'.'))||0;
+            }
+            if (dpCalculated <= 0) {
+                dpCalculated = afterDisc;
+                dpPct = 100;
+                dpMode = 'percentage';
+            }
+            // Normalisasi decimal: 50,00 -> 50
+            dpPct = Math.floor(dpPct);
+            dpAmt = Math.floor(dpCalculated);
+            $('#dp_percentage').val(dpPct);
+            $('#dp_amount_input').val(dpAmt);
+        }
+
+        // PPN pada dasar DP (sama seperti create)
         var isPpn     = $('#ppn_mode').val() === 'ppn';
-        var ppn       = isPpn ? afterDisc * ppnRate / 100 : 0;
+        var ppn       = isPpn && invoiceType === 'PROFORMA' ? dpCalculated * ppnRate / 100 : (isPpn ? afterDisc * ppnRate / 100 : 0);
+
         var isPph23   = $('#is_pph23').is(':checked');
-        var pph23     = isPph23 ? afterDisc * pph23Rate / 100 : 0;
-        var grand     = afterDisc + ppn - pph23;
+        var pph23     = isPph23 && invoiceType === 'PROFORMA' ? dpCalculated * pph23Rate / 100 : (isPph23 ? afterDisc * pph23Rate / 100 : 0);
+
+        // Grand Total = DP + PPN - PPh23 (sama seperti create)
+        var grand     = invoiceType === 'PROFORMA' ? (dpCalculated + ppn - pph23) : (afterDisc + ppn - pph23);
 
         $('#subtotal-display').text('Rp ' + fmt(subtotal));
         if (disc > 0) {
@@ -335,6 +424,14 @@ $(document).ready(function() {
         if (isPpn) { $('#row-ppn').show(); $('#ppn-display').text('Rp ' + fmt(ppn)); } else { $('#row-ppn').hide(); }
         if (isPph23) { $('#row-pph23').show(); $('#pph23-display').text('- Rp ' + fmt(pph23)); } else { $('#row-pph23').hide(); }
         $('#grand-display').html('<strong>Rp ' + fmt(grand) + '</strong>');
+        if (invoiceType === 'PROFORMA') {
+            $('#row-dp').show();
+            var dpLabel = dpMode === 'percentage' ? '(' + dpPct + '%)' : '';
+            $('#dp-pct-label').text(dpLabel);
+            $('#sum-dp').text('Rp ' + fmt(dpCalculated));
+        } else {
+            $('#row-dp').hide();
+        }
     }
 
     function fmt(val) { return parseFloat(val||0).toLocaleString('id-ID', {minimumFractionDigits: 0, maximumFractionDigits: 0}); }
