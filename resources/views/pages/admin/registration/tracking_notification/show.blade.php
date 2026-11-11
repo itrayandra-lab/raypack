@@ -118,7 +118,7 @@
                             @endif
                         </table>
 
-                        <h4 class="text-primary" style="margin-top: 20px;">{{ $isHki ? 'Informasi Produk' : 'Informasi Formula & Produk' }}</h4>
+                        <h4 class="text-primary" style="margin-top: 20px;">{{ $isHki ? 'Informasi Produk' : 'Info Formula' }}</h4>
                         <table class="table table-borderless table-condensed">
                             @if(!$isHki)
                             <tr>
@@ -134,35 +134,20 @@
                                     <strong class="text-primary">{{ $formulaNo }}</strong>
                                 </td>
                             </tr>
-                            @endif
                             <tr>
-                                <td><strong>Nama Produk</strong></td>
-                                <td>:</td>
+                                <td><strong>Nama Formula</strong></td>
+                                <td width="5%">:</td>
                                 <td>
                                     @php
-                                        $prodDisplay = '';
-                                        if ($item->product) {
-                                            $prodDisplay = strtoupper($item->product->brand->brand_name ?? '') . ' ' . ($item->product->name ?? '-');
-                                            if ($item->description) {
-                                                $prodDisplay = $item->description . ' - ' . $prodDisplay;
-                                            }
-                                        } elseif ($item->description) {
-                                            $prodDisplay = $item->description;
+                                        $formulaName = '-';
+                                        if ($item->formula_id && $item->formula) {
+                                            $formulaName = $item->formula->product_name;
                                         }
                                     @endphp
-                                    @if($prodDisplay)
-                                        <strong>{{ $prodDisplay }}</strong>
-                                        @if($item->product && $item->product->no_bpom)
-                                            <br><small class="text-muted">{{ $item->product->no_bpom }}</small>
-                                        @endif
-                                    @else
-                                        <span class="text-muted">-</span>
-                                    @endif
-                                    @if($item->formula)
-                                        <br><small class="text-info"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>
-                                    @endif
+                                    <strong>{{ $formulaName }}</strong>
                                 </td>
                             </tr>
+                            @endif
                             @if($isHki)
                             <tr>
                                 <td><strong>Merek</strong></td>
@@ -179,22 +164,6 @@
                                     @else
                                         <span class="text-danger">
                                             <i class="fa fa-exclamation-circle"></i> Belum ada data HKI
-                                        </span>
-                                    @endif
-                                </td>
-                            </tr>
-                            @else
-                            <tr>
-                                <td><strong>Pengajuan Nama BPOM Marketing</strong></td>
-                                <td>:</td>
-                                <td>
-                                    @if($bpomData)
-                                        <span class="text-success">
-                                            <i class="fa fa-file-text-o"></i> {{ $bpomData['brand_name'] }} {{ $bpomData['product_name'] }}
-                                        </span>
-                                    @else
-                                        <span class="text-danger">
-                                            <i class="fa fa-exclamation-circle"></i> Belum ada data penamaan
                                         </span>
                                     @endif
                                 </td>
