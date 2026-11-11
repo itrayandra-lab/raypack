@@ -312,7 +312,7 @@ $(document).ready(function() {
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'info_formula', name: 'formula.formula_no', searchable: true },
             { data: 'info_po', name: 'purchaseOrder.category.code', searchable: true },
-            { data: 'info_notif', name: 'bpom_final_name_no', searchable: true },
+            { data: 'info_notif', name: 'status_notif', searchable: true },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
         order: [[1, 'desc']],

@@ -91,6 +91,35 @@ class TrackingNotificationController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->filter(function ($query) use ($request) {
+                    $searchValue = $request->search['value'] ?? null;
+                    if (!empty($searchValue)) {
+                        $query->where(function ($q) use ($searchValue) {
+                            $q->whereHas('purchaseOrder', function ($po) use ($searchValue) {
+                                $po->where('po_number', 'like', "%{$searchValue}%")
+                                   ->orWhere('po_date', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhereHas('purchaseOrder.customer', function ($cust) use ($searchValue) {
+                                $cust->where('nama_customer', 'like', "%{$searchValue}%")
+                                     ->orWhere('greeting', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhereHas('purchaseOrder.brand', function ($brand) use ($searchValue) {
+                                $brand->where('brand_name', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhereHas('formula', function ($formula) use ($searchValue) {
+                                $formula->where('formula_no', 'like', "%{$searchValue}%")
+                                        ->orWhere('product_name', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhereHas('product', function ($product) use ($searchValue) {
+                                $product->where('name', 'like', "%{$searchValue}%")
+                                        ->orWhere('no_bpom', 'like', "%{$searchValue}%");
+                            })
+                            ->orWhere('na_number', 'like', "%{$searchValue}%")
+                            ->orWhere('description', 'like', "%{$searchValue}%")
+                            ->orWhere('notification_applicant_company', 'like', "%{$searchValue}%");
+                        });
+                    }
+                })
                 ->addColumn('info_formula', function($row) {
                     $formulaNo = $row->formula ? $row->formula->formula_no : '-';
                     $formulaProduct = $row->formula ? $row->formula->product_name : '-';
