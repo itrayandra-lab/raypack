@@ -388,6 +388,45 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Preview COA PDF -->
+<div class="modal fade" id="coa-pdf-modal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="coa-pdf-title">Preview COA PDF</h5>
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <div class="modal-body" style="padding:0;">
+                <div id="coa-pdf-preview"></div>
+            </div>
+            <div class="modal-footer">
+                <a href="#" id="coa-pdf-download" class="btn btn-danger"><i class="fa fa-download"></i> Download PDF</a>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Preview COA Image -->
+<div class="modal fade" id="coa-image-modal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="coa-image-title">Preview COA Image</h5>
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <div class="modal-body" style="text-align:center;">
+                <img id="coa-image-preview" src="" style="max-width:100%;max-height:70vh;" alt="COA Preview">
+            </div>
+            <div class="modal-footer">
+                <a href="#" id="coa-image-download" class="btn btn-success"><i class="fa fa-download"></i> Download Image</a>
+                <a href="#" id="coa-image-pdf" class="btn btn-primary"><i class="fa fa-file-pdf-o"></i> Download as PDF</a>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -399,13 +438,28 @@ $(function () {
     var page       = 0;
     var lastPage   = 1;
 
-    function renderRow(number, row) {
+    function renderRow(number, row, isNewest) {
         var qty = row.qty_available.toLocaleString('id-ID') + ' ' + (row.uom_symbol || '');
-        var file = row.file_url
-            ? '<a href="' + row.file_url + '" target="_blank" class="btn btn-xs btn-danger"><i class="fa fa-download"></i> COA</a>'
-            : '-';
+        var file = '-';
+        if (row.file_url) {
+            var ext = (row.file_name || '').split('.').pop().toLowerCase();
+            var isPdf = ext === 'pdf';
+            var isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
 
-        return '<tr>' +
+            if (isPdf) {
+                file = '<button type="button" class="btn btn-xs btn-danger coa-pdf" data-url="' + row.file_url + '" data-name="' + (row.file_name || 'COA') + '"><i class="fa fa-download"></i> COA</button>';
+            } else if (isImage) {
+                file = '<button type="button" class="btn btn-xs btn-danger coa-image" data-url="' + row.file_url + '" data-name="' + (row.file_name || 'COA') + '" data-stock="' + row.stock_id + '"><i class="fa fa-download"></i> COA</button>';
+            } else {
+                file = '<a href="' + row.file_url + '" download class="btn btn-xs btn-danger"><i class="fa fa-download"></i> COA</a>';
+            }
+            if (isNewest) {
+                file = '<span class="label label-success" style="margin-right:4px;">Terbaru</span> ' + file;
+            }
+        }
+
+        var rowClass = isNewest ? 'success' : '';
+        return '<tr class="' + rowClass + '">' +
             '<td>' + number + '</td>' +
             '<td>' + (row.batch_number || '-') + '</td>' +
             '<td>' + (row.date_in || '-') + '</td>' +
@@ -450,7 +504,7 @@ $(function () {
                     var start = (page - 1) * pag.per_page;
                     var html = '';
                     $.each(res.data, function (i, row) {
-                        html += renderRow(start + i + 1, row);
+                        html += renderRow(start + i + 1, row, page === 1 && i === 0);
                     });
 
                     if (page === 1) {
@@ -482,6 +536,34 @@ $(function () {
 
     $loadMore.on('click', loadPage);
     loadPage();
+
+    $(document).on('click', '.coa-pdf', function () {
+        var $btn = $(this);
+        openCoaPdfModal($btn.data('url'), $btn.data('name'));
+    });
+
+    $(document).on('click', '.coa-image', function () {
+        var $btn = $(this);
+        openCoaImageModal($btn.data('url'), $btn.data('name'), $btn.data('stock'));
+    });
+
+    function openCoaPdfModal(fileUrl, fileName) {
+        var modal = $('#coa-pdf-modal');
+        modal.find('#coa-pdf-preview').html('<embed src="' + fileUrl + '#toolbar=0&navpanes=0&scrollbar=0" type="application/pdf" width="100%" height="600px">');
+        modal.find('#coa-pdf-download').attr('href', fileUrl).attr('download', fileName);
+        modal.find('#coa-pdf-title').text(fileName);
+        modal.modal('show');
+    }
+
+    function openCoaImageModal(fileUrl, fileName, stockId) {
+        var modal = $('#coa-image-modal');
+        var pdfUrl = "{{ route('ingredients-technical.coa-download', $ingredientsTechnical->id) }}" + '?stock_id=' + stockId + '&action=pdf';
+        modal.find('#coa-image-preview').attr('src', fileUrl);
+        modal.find('#coa-image-download').attr('href', fileUrl).attr('download', fileName);
+        modal.find('#coa-image-pdf').attr('href', pdfUrl).attr('download', fileName.replace(/\.[^/.]+$/, "") + '.pdf');
+        modal.find('#coa-image-title').text(fileName);
+        modal.modal('show');
+    }
 });
 </script>
 @endpush

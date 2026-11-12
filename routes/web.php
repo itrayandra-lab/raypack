@@ -904,6 +904,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('ingredients-technical/{ingredient}/breakdown', [IngredientsTechnicalController::class, 'breakdown'])->name('ingredients-technical.breakdown');
     Route::post('ingredients-technical/{ingredient}/breakdown', [IngredientsTechnicalController::class, 'storeBreakdown'])->name('ingredients-technical.breakdown.store');
     Route::get('ingredients-technical/{ingredientsTechnical}/coa-files', [IngredientsTechnicalController::class, 'getCoaFiles'])->name('ingredients-technical.coa-files')->middleware('permission:view ingredients technical');
+    Route::get('ingredients-technical/{ingredientsTechnical}/coa-download', [IngredientsTechnicalController::class, 'downloadCoa'])->name('ingredients-technical.coa-download')->middleware('permission:view ingredients technical');
     Route::resource('packaging-types', PackagingTypeController::class)->middleware('permission:view packaging types');
     Route::post('packaging-types/{id}/restore',      [PackagingTypeController::class , 'restore'])->name('packaging-types.restore')->middleware('permission:delete packaging types');
     Route::get('packaging-types/{id}/toggle',        [PackagingTypeController::class , 'toggleActive'])->name('packaging-types.toggle-active')->middleware('permission:delete packaging types');
