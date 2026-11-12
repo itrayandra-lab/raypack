@@ -1112,6 +1112,18 @@ class StabilityPrintFpdf extends Fpdf
             return null;
         }
 
+        // GD mengabaikan EXIF Orientation; foto HP lama yang belum dinormalisasi
+        // saat upload akan miring di PDF. Putar sesuai tag (imagerotate = CCW).
+        if (function_exists('exif_read_data') && function_exists('imagerotate')
+            && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['jpg', 'jpeg'], true)) {
+            $orientation = (int) (@exif_read_data($path)['Orientation'] ?? 1);
+            $angle = [3 => 180, 6 => 270, 8 => 90][$orientation] ?? null;
+            if ($angle !== null && ($rot = imagerotate($img, $angle, 0))) {
+                imagedestroy($img);
+                $img = $rot;
+            }
+        }
+
         $w = imagesx($img);
         $h = imagesy($img);
         $maxDim = 1600;
