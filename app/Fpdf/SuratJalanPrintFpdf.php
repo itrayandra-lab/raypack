@@ -17,6 +17,10 @@ class SuratJalanPrintFpdf extends Fpdf
     protected $blue = [0, 84, 150];
     protected $lblue = [210, 230, 245];
     protected $white = [255, 255, 255];
+    protected $headerPath = null;
+    protected $footerPath = null;
+    protected $headerH = 0;
+    protected $footerH = 0;
 
     public function __construct($delivery)
     {
@@ -39,20 +43,82 @@ class SuratJalanPrintFpdf extends Fpdf
             (int) ($hexB + (255 - $hexB) * 0.7),
         ];
 
-        $this->SetMargins(10, 10, 10);
-        $this->SetAutoPageBreak(true, 10);
+        // Header & footer mengikuti letterhead company (kolom letterhead_portrait_header / _footer)
+        $this->headerPath = $this->resolveLetterhead($this->company->letterhead_portrait_header ?? null);
+        $this->footerPath = $this->resolveLetterhead($this->company->letterhead_portrait_footer ?? null);
+        $this->headerH = $this->imageHeightForWidth($this->headerPath, 210);
+        $this->footerH = $this->imageHeightForWidth($this->footerPath, 210);
+
+        $topMargin = $this->headerH > 0 ? $this->headerH + 4 : 10;
+        $bottomMargin = $this->footerH > 0 ? $this->footerH + 4 : 10;
+
+        $this->SetMargins(10, $topMargin, 10);
+        $this->SetAutoPageBreak(true, $bottomMargin);
         $this->AliasNbPages();
         $this->printableWidth = 210 - 10 - 10;
         $this->printW = 210 - $this->lm - $this->rm;
+    }
+
+    public function Header()
+    {
+        if (! $this->headerPath) {
+            return;
+        }
+
+        $this->Image($this->headerPath, 0, 0, 210, $this->headerH);
+
+        // Judul SURAT JALAN di atas letterhead (kanan), seperti COA.
+        $this->SetTextColor(...$this->blue);
+        $this->SetFont('Arial', 'B', 24);
+        $w = 120;
+        $this->SetXY(210 - $this->rm - $w, max(2, $this->headerH / 2 - 6));
+        $this->Cell($w, 12, 'SURAT JALAN', 0, 0, 'R');
+        $this->SetTextColor(0, 0, 0);
+
+        $this->SetY($this->tMargin);
+    }
+
+    public function Footer()
+    {
+        if ($this->footerPath) {
+            $this->Image($this->footerPath, 0, $this->h - $this->footerH, 210, $this->footerH);
+        }
+    }
+
+    protected function resolveLetterhead($relative): ?string
+    {
+        if (empty($relative)) {
+            return null;
+        }
+
+        $path = storage_path('app/public/' . ltrim(str_replace('storage/', '', $relative), '/'));
+
+        return is_file($path) ? $path : null;
+    }
+
+    protected function imageHeightForWidth(?string $path, float $width): float
+    {
+        if (! $path) {
+            return 0.0;
+        }
+
+        $info = @getimagesize($path);
+        if (! $info || empty($info[0])) {
+            return 0.0;
+        }
+
+        return $width * ($info[1] / $info[0]);
     }
 
     public function build()
     {
         $this->AddPage();
 
-        // Header ala invoice: logo + judul biru + garis
-        $this->drawHeader();
-        $sectionY = 37;
+        // Tanpa letterhead: header lama (logo + judul + garis)
+        if (! $this->headerPath) {
+            $this->drawHeader();
+        }
+        $sectionY = $this->headerPath ? $this->tMargin : 37;
 
         $infoH = $this->drawInfoBox($sectionY);
         $this->drawContactDetails($sectionY);
@@ -68,11 +134,6 @@ class SuratJalanPrintFpdf extends Fpdf
         $this->Ln(10);
 
         $this->drawSignatureSection();
-
-        $this->SetY(282);
-        $this->SetFont('Arial', 'I', 7);
-        $this->SetX(10);
-        $this->Cell(100, 4, 'Dicetak pada: ' . now()->format('d/m/Y H:i:s'), 0, 1, 'L');
 
         return $this->Output('S', $this->getFilename());
     }
