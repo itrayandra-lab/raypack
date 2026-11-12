@@ -1513,6 +1513,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::put('/{ruahanQc}', 'update')->name('update')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
             Route::get('/{ruahanQc}/recheck', 'recheck')->name('recheck')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
             Route::put('/{ruahanQc}/recheck', 'storeRecheck')->name('recheck-store')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
+            Route::get('/{ruahanQc}/pdf', 'pdf')->name('pdf')->middleware('permission:qc.ruahan.view|qc.ruahan.process|qc.ruahan.export');
             Route::get('/{ruahanQc}', 'show')->name('show');
         });
 
@@ -1662,6 +1663,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Quality Control
     Route::prefix('qc')->name('qc.')->group(function () {
+        Route::get('po-list', [\App\Http\Controllers\Admin\Qc\QcPoListController::class, 'index'])->name('po-list.index')->middleware('permission:qc.view');
+
         Route::prefix('coa-finished-goods')->name('coa-finished-goods.')->controller(CoaProdukJadiController::class)->group(function () {
             Route::get('/', 'index')->name('index')->middleware('permission:qc.view');
             Route::get('/create', 'create')->name('create')->middleware('permission:qc.process');
