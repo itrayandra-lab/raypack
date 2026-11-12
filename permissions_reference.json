@@ -815,6 +815,20 @@
       ]
     },
     {
+      "group": "Finance - PO Produk",
+      "tabel": "purchase_orders_items",
+      "permissions": [
+        {
+          "name": "view price po product",
+          "tabel": "purchase_orders_items"
+        },
+        {
+          "name": "view qty po product",
+          "tabel": "purchase_orders_items"
+        }
+      ]
+    },
+    {
       "group": "Product Costing",
       "tabel": "t_hpp_calculations",
       "permissions": [

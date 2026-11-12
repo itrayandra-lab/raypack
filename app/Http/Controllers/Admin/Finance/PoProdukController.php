@@ -15,6 +15,9 @@ class PoProdukController extends Controller
     {
         abort_unless(auth()->user()->can('view po product'), 403);
 
+        $canViewQty   = auth()->user()->can('view qty po product');
+        $canViewPrice = auth()->user()->can('view price po product');
+
         if ($request->ajax()) {
             $fgCategoryId = Attribute::where('code', 'FG')->value('id');
 
@@ -27,7 +30,7 @@ class PoProdukController extends Controller
                         ->limit(1)
                 );
 
-            return DataTables::of($query)
+            $dataTable = DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('po_number', fn($r) => $r->purchaseOrder->po_number ?? '-')
                 ->addColumn('po_date_fmt', fn($r) => $r->purchaseOrder->po_date ? Carbon::parse($r->purchaseOrder->po_date)->format('d/m/Y') : '-')
@@ -42,14 +45,6 @@ class PoProdukController extends Controller
                     return $html;
                 })
                 ->addColumn('product_name', fn($r) => $r->product?->name ?? '-')
-                ->addColumn('qty_display', function ($r) {
-                    $qty = (int) $r->qty;
-                    $uom = $r->uom?->symbol ?? $r->uom?->name ?? '';
-                    $uom = str_replace(['gram', 'Gram', 'GRAM'], 'gr', $uom);
-                    return $qty . ' ' . $uom;
-                })
-                ->addColumn('price_fmt', fn($r) => 'Rp' . number_format($r->price_per_qty, 0, ',', '.'))
-                ->addColumn('total_fmt', fn($r) => 'Rp' . number_format($r->price_per_qty * $r->qty, 0, ',', '.'))
                 ->rawColumns(['customer_brand'])
                 ->filter(function ($q) use ($request) {
                     if ($keyword = $request->input('search.value')) {
@@ -60,8 +55,23 @@ class PoProdukController extends Controller
                               ->orWhereHas('product', fn($pq) => $pq->where('name', 'like', "%$keyword%"));
                         });
                     }
-                })
-                ->make(true);
+                });
+
+            if ($canViewQty) {
+                $dataTable->addColumn('qty_display', function ($r) {
+                    $qty = (int) $r->qty;
+                    $uom = $r->uom?->symbol ?? $r->uom?->name ?? '';
+                    $uom = str_replace(['gram', 'Gram', 'GRAM'], 'gr', $uom);
+                    return $qty . ' ' . $uom;
+                });
+            }
+
+            if ($canViewPrice) {
+                $dataTable->addColumn('price_fmt', fn($r) => 'Rp' . number_format($r->price_per_qty, 0, ',', '.'))
+                    ->addColumn('total_fmt', fn($r) => 'Rp' . number_format($r->price_per_qty * $r->qty, 0, ',', '.'));
+            }
+
+            return $dataTable->make(true);
         }
 
         return view('pages.admin.finance.po_produk.index', [

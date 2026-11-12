@@ -17,9 +17,13 @@
                             <th>Tanggal PO</th>
                             <th>Customer / Brand</th>
                             <th>Nama Produk</th>
+                            @can('view qty po product')
                             <th>Qty</th>
+                            @endcan
+                            @can('view price po product')
                             <th>Harga/Qty</th>
                             <th>Total</th>
+                            @endcan
                         </tr>
                     </thead>
                 </table>
@@ -42,9 +46,13 @@ $(document).ready(function () {
             { data: 'po_date_fmt', name: 'purchaseOrder.po_date', orderable: true, searchable: false },
             { data: 'customer_brand', orderable: false, searchable: false },
             { data: 'product_name', name: 'product.name', orderable: true, searchable: false },
+            @can('view qty po product')
             { data: 'qty_display', name: 'qty', orderable: true, searchable: false, className: 'text-right' },
+            @endcan
+            @can('view price po product')
             { data: 'price_fmt', name: 'price_per_qty', orderable: true, searchable: false, className: 'text-right' },
             { data: 'total_fmt', orderable: false, searchable: false, className: 'text-right' },
+            @endcan
         ]
     });
 });

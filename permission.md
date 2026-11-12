@@ -84,6 +84,8 @@
 
 ## Referensi PO Produk
 60. `view po product` - melihat referensi produk
+   - `view price po product` - melihat kolom Harga/Qty dan Total pada referensi PO produk
+   - `view qty po product` - melihat kolom Qty pada referensi PO produk
 
 ## REPORT
 61. `view report sample request` â€” Akses menu Report Sample Request
