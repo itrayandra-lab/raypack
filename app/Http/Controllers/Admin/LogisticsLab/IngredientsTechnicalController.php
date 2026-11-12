@@ -490,6 +490,16 @@ class IngredientsTechnicalController extends Controller
             default => 'application/octet-stream',
         };
 
+        // Foto lama yang masih membawa EXIF Orientation: kirim versi yang sudah lurus.
+        if (in_array($ext, ['jpg', 'jpeg'])) {
+            $straight = \App\Helpers\FileHelper::normalizeJpegPath($filePath);
+            if ($straight) {
+                return response()->download($straight, $fileName, [
+                    'Content-Type' => $mime,
+                ])->deleteFileAfterSend(true);
+            }
+        }
+
         return response()->download($filePath, $fileName, [
             'Content-Type' => $mime,
             'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
