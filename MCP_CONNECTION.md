@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan cara menghubungkan aplikasi AI/MCP client (contoh: OpenCode) ke **Global ERP Server** milik ERP.
 
-Server ini bersifat **read-only** dan menyediakan data R&D: formula, spesifikasi formula, prosedur, verifikasi formulasi, expired product, stability test (termasuk lampiran/foto), request pending, sample request, serta master data ERP: company, divisi, karyawan, user, supplier, ingredient, product (termasuk monitoring product), kategori produk, customer, customer contact, dan brand. Setiap modul mengikuti permission ERP user yang login. Data formula **tidak difilter berdasarkan company**; data sample request dan CRM dibatasi berdasarkan company user.
+Server ini bersifat **read-only** dan menyediakan data R&D: formula, spesifikasi formula, prosedur, verifikasi formulasi, expired product, stability test (termasuk lampiran/foto), request pending, sample request, serta master data ERP: company, divisi, karyawan, user, supplier, ingredient, product (termasuk monitoring product), kategori produk, customer, customer contact, brand, dan stok gudang bahan baku/bahan pengemas (batch, pembelian, pengeluaran, serta status stok per item). Setiap modul mengikuti permission ERP user yang login. Data formula **tidak difilter berdasarkan company**; data sample request dan CRM dibatasi berdasarkan company user.
 
 > Ganti `https://erp.example.com` pada contoh di bawah dengan URL ERP yang diberikan admin.
 > Untuk development lokal, URL yang dipakai saat ini adalah `https://erp_new_latest.test`. URL `.test` hanya bisa diakses dari mesin/hosts yang sesuai.
@@ -38,7 +38,7 @@ User harus:
 
 1. Memiliki akun ERP yang **aktif**.
 2. Bisa login ke ERP melalui browser.
-3. Memiliki minimal satu akses modul RND berikut:
+3. Memiliki minimal satu akses modul berikut:
    - Formula: permission `view formulas` **dan** minimal salah satu permission status:
      - `view formulas draft`
      - `view formulas checking`
@@ -51,6 +51,8 @@ User harus:
    - `view stability` untuk stability test
    - `view pending requests` untuk request pending
    - Sample request: `monitoring all sample requests`, atau `view rnd sample requests`, atau `view marketing sample requests`
+   - Warehouse bahan baku: `wh-ing.stock.view`, `wh-ing.purchase.view`, atau `wh-ing.stock.release`
+   - Warehouse bahan pengemas: `wh-bk.stock.view`, `wh-bk.purchase.view`, atau `wh-bk.stock.release`
 
    Permission `monitoring formulas` (akses Monitoring RND) otomatis memberi akses formula untuk semua status.
 4. Menyetujui halaman consent OAuth saat aplikasi meminta akses.
@@ -66,6 +68,7 @@ Jika user tidak memiliki akses ke suatu modul, koneksi OAuth tetap bisa berhasil
 | Tool | Permission | Parameter | Fungsi |
 |---|---|---|---|
 | `whoami` | Login | Tidak ada | Menampilkan user, role, permission, akses formula, dan akses modul |
+| `get_mcp_tool_catalog` | Login | `search` | Mengembalikan katalog lengkap semua tool MCP yang tersedia, dikelompokkan per kategori, dengan nama tool, deskripsi, dan parameter utama. Gunakan ini untuk menemukan nama tool yang benar sebelum memanggil tool data (bagi klien yang hanya menampilkan 100 tool teratas). |
 | `list_formulas` | Formula | `search`, `status`, `page`, `per_page` | Menampilkan daftar formula |
 | `count_formulas` | Formula | `group_by`, `status`, `year`, `date_from`, `date_to`, `person`, `person_field`, `formulator_id`, `operator_id`, `creator_id`, `customer_id`, `brand_id`, `sample_request_id`, `count_limit` | Menghitung formula dengan SQL `COUNT`/`GROUP BY` tanpa scan baris |
 | `get_formula` | Formula | `formula_id` | Menampilkan detail formula dan komposisi; prosedur hanya disertakan jika user punya `view procedures` |
@@ -107,7 +110,48 @@ Jika user tidak memiliki akses ke suatu modul, koneksi OAuth tetap bisa berhasil
 | `list_brands` | `view brands` | `id`, `name`, `q`, `customer_id`, `page`, `per_page` | Menampilkan daftar brand beserta jumlah customer/contact |
 | `get_brand` | `view brands` | `brand_id` | Menampilkan detail brand, customer pemilik, customer terkait, contact, dan jumlah product |
 
-Catatan akses:
+### Tool warehouse
+
+| Tool | Permission | Parameter | Fungsi |
+|---|---|---|---|
+| `list_raw_material_stocks` | `wh-ing.stock.view` | `id`, `name`, `q`, `item_id`, `supplier_id`, `status_qc`, `item_category`, `item_name`, `source`, `stock_condition`, `stock_threshold`, `date_from`, `date_to`, `include_exhausted`, `page`, `per_page` | Menampilkan batch stok Gudang Bahan Baku beserta nama bahan, supplier, warehouse, UOM, tanggal masuk, expired, qty, status QC, dan referensi PO |
+| `list_raw_material_stock_conditions` | `wh-ing.stock.view` | `q`, `item_id`, `condition`, `threshold`, `page`, `per_page`, `count_only` | Menampilkan agregat stok per bahan baku: total available, total reserved, jumlah batch, dan badge kondisi (Habis/Ada Booking/Ready) |
+| `list_raw_material_purchases` | `wh-ing.purchase.view` | `id`, `name`, `q`, `procurement_order_id`, `po_number`, `po_status`, `supplier_id`, `item_name`, `receive_status`, `date_from`, `date_to`, `page`, `per_page` | Menampilkan item PO bahan baku: nomor/tanggal/status PO, supplier, qty dipesan/diterima/sisa, UOM, dan status penerimaan |
+| `list_raw_material_issues` | `wh-ing.stock.release` | `id`, `name`, `q`, `stock_id`, `supplier_id`, `creator_id`, `item_name`, `product_id`, `date_from`, `date_to`, `page`, `per_page` | Menampilkan pengeluaran bahan baku: batch, nama bahan, supplier, qty keluar, UOM, referensi, tanggal, operator, dan catatan |
+| `list_packaging_stocks` | `wh-bk.stock.view` | `id`, `name`, `q`, `item_id`, `supplier_id`, `status_qc`, `item_category`, `item_name`, `source`, `stock_condition`, `stock_threshold`, `date_from`, `date_to`, `include_exhausted`, `page`, `per_page` | Menampilkan batch stok Gudang Bahan Pengemas beserta nama kemasan (brand, produk, kemasan, netto), supplier, UOM, tanggal masuk, expired, qty, status QC, dan referensi PO |
+| `list_packaging_stock_conditions` | `wh-bk.stock.view` | `q`, `item_id`, `condition`, `threshold`, `page`, `per_page`, `count_only` | Menampilkan agregat stok per tipe kemasan: total available, total reserved, jumlah batch, dan badge kondisi (Habis/Ada Booking/Ready) |
+| `list_packaging_purchases` | `wh-bk.purchase.view` | `id`, `name`, `q`, `procurement_order_id`, `po_number`, `po_status`, `supplier_id`, `item_name`, `receive_status`, `date_from`, `date_to`, `page`, `per_page` | Menampilkan item PO bahan pengemas: nomor/tanggal/status PO, supplier, qty dipesan/diterima/sisa, UOM, dan status penerimaan |
+| `list_packaging_issues` | `wh-bk.stock.release` | `id`, `name`, `q`, `stock_id`, `supplier_id`, `creator_id`, `item_name`, `product_id`, `date_from`, `date_to`, `page`, `per_page` | Menampilkan pengeluaran bahan pengemas: batch, nama kemasan, supplier, qty keluar, UOM, referensi, tanggal, operator, dan catatan |
+
+### Tool PPIC
+
+| Tool | Permission | Parameter | Fungsi |
+|---|---|---|---|
+| `list_ppic_material_checks` | `ppic.material-check.view` | `id`, `po_id`, `po_item_id`, `formula_id`, `uom_id`, `page`, `per_page` | Menampilkan daftar pengecekan kebutuhan bahan baku (PPIC): PO, item PO, formula, jumlah produksi, status booking, dan jumlah detail/cadangan/produksi |
+| `get_ppic_material_check` | `ppic.material-check.view` | `ppic_material_check_id` | Menampilkan detail satu pengecekan bahan baku: PO, formula, detail bahan, cadangan stok, produksi, dan revisi formula |
+| `get_ppic_material_check_chain` | `ppic.material-check.view` | `ppic_material_check_id` | Menampilkan **rantai lengkap end-to-end**: check → PO → customer → supplier → product → brand → formula → bahan baku (dengan ketersediaan stok, kekurangan, status booking, cadangan, dan gerakan stok) → produksi (nomor batch, qty, status produksi) |
+| `list_ppic_material_check_details` | `ppic.material-check.view` | `id`, `check_id`, `ingredient_master_id`, `supplier_id`, `status_ketersediaan`, `rnd_approval_status`, `page`, `per_page` | Menampilkan detail bahan per pengecekan: bahan, persentase, qty kebutuhan, status ketersediaan, selisih kekurangan, cadangan stok, dan persetujuan R&D |
+| `list_ppic_packaging_checks` | `ppic.packaging-check.view` | `id`, `po_id`, `po_item_id`, `formula_id`, `uom_id`, `page`, `per_page` | Menampilkan daftar pengecekan kebutuhan kemasan (PPIC): PO, item PO, customer, product, brand, formula, jumlah produksi, dan status booking |
+| `get_ppic_packaging_check` | `ppic.packaging-check.view` | `ppic_packaging_check_id` | Menampilkan detail satu pengecekan kemasan: PO, customer, product, brand, formula, detail tipe kemasan (stok, cadangan), dan status booking |
+| `list_productions` | `produksi` | `id`, `check_id`, `po_id`, `product_id`, `formula_id`, `category`, `machine_id`, `warehouse_id`, `q`, `page`, `per_page` | Menampilkan daftar produksi: nomor produksi, produk, formula, kategori, mesin, gudang, dan jumlah item |
+| `get_production` | `produksi` | `production_id` | Menampilkan detail satu produksi: PO, produk, formula, mesin, gudang, dan item produksi dengan nomor batch |
+| `list_production_items` | `produksi` | `id`, `production_id`, `batch_no`, `uom_id`, `machine_id`, `status`, `q`, `page`, `per_page` | Menampilkan item produksi: nomor batch, qty, qty diproduksi, qty tolak, tanggal produksi, expired date, mesin, dan status |
+
+Catatan PPIC:
+
+- Tool PPIC memakai permission `ppic.material-check.view` (bahan baku) atau `ppic.packaging-check.view` (kemasan), serta `produksi` untuk modul produksi. Tool hanya didaftarkan jika user memiliki permission terkait.
+- `get_ppic_material_check_chain` adalah tool utama untuk menjawab pertanyaan rantai lengkap: siapa customer, apa formula-nya, apa saja bahan bakunya, apakah stok cukup atau kurang, apakah sudah dibooking PPIC atau belum, apakah sudah diproduksi atau belum, dan nomor batch produksi berapa.
+- `list_production_items` mendukung pencarian prefix `batch_no` dan filter status untuk mengetahui batch produksi tertentu sudah turun atau belum.
+
+Catatan warehouse:
+
+- Tool bahan baku memakai permission `wh-ing.*`; tool bahan pengemas memakai permission `wh-bk.*`. Tool hanya didaftarkan jika user memiliki permission terkait.
+- Daftar stok menyembunyikan batch yang sudah habis secara default. Set `include_exhausted=true` untuk menampilkan semua batch, atau gunakan tool `*_stock_conditions` untuk melihat agregat per item.
+- `stock_condition` menerima `habis`, `ready`, `reserved`, `menipis`, atau `expired`. `condition` pada tool stock condition menerima `habis`, `ready`, `reserved`, atau `menipis`.
+- `receive_status` pada tool pembelian adalah status turunan per item: `Sent` (belum diterima), `Partial`, `Received` (diterima penuh), atau `Return` (PO retur).
+- Tool stok dan pembelian mendukung `count_only`; tool stok dan pembelian juga mendukung `count_by` untuk agregasi SQL. Tool stock condition mendukung `count_only`.
+
+### Catatan akses
 
 - **Formula** tidak difilter berdasarkan company.
 - Modul **sample request** dan **pending request** dibatasi berdasarkan kode company user (prefix 3 karakter pada `no_request`). RND scope juga dapat mencakup prefix `RND`.

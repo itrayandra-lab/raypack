@@ -151,6 +151,11 @@ class GlobalAccess
         return $this->permissions->allows($user, 'ppic.material-check.view');
     }
 
+    public function ppicPackagingChecks(User $user): bool
+    {
+        return $this->permissions->allows($user, 'ppic.packaging-check.view');
+    }
+
     public function packagingTypes(User $user): bool
     {
         return $this->permissions->allows($user, 'view packaging types');
@@ -214,6 +219,36 @@ class GlobalAccess
     public function stocks(User $user): bool
     {
         return $this->permissions->allows($user, 'view stock');
+    }
+
+    public function rawMaterialStocks(User $user): bool
+    {
+        return $this->permissions->allows($user, 'wh-ing.stock.view');
+    }
+
+    public function rawMaterialPurchases(User $user): bool
+    {
+        return $this->permissions->allows($user, 'wh-ing.purchase.view');
+    }
+
+    public function rawMaterialIssues(User $user): bool
+    {
+        return $this->permissions->allows($user, 'wh-ing.stock.release');
+    }
+
+    public function packagingStocks(User $user): bool
+    {
+        return $this->permissions->allows($user, 'wh-bk.stock.view');
+    }
+
+    public function packagingPurchases(User $user): bool
+    {
+        return $this->permissions->allows($user, 'wh-bk.purchase.view');
+    }
+
+    public function packagingIssues(User $user): bool
+    {
+        return $this->permissions->allows($user, 'wh-bk.stock.release');
     }
 
     public function deliveryNotes(User $user): bool
@@ -299,6 +334,7 @@ class GlobalAccess
             'attributes' => $this->attributes($user),
             'materials' => $this->materials($user),
             'ppic_material_checks' => $this->ppicMaterialChecks($user),
+            'ppic_packaging_checks' => $this->ppicPackagingChecks($user),
             'packaging_types' => $this->packagingTypes($user),
             'uoms' => $this->uoms($user),
             'banks' => $this->banks($user),
@@ -312,6 +348,12 @@ class GlobalAccess
             'raw_prices' => $this->rawPrices($user),
             'goods_receipts' => $this->goodsReceipts($user),
             'stocks' => $this->stocks($user),
+            'raw_material_stocks' => $this->rawMaterialStocks($user),
+            'raw_material_purchases' => $this->rawMaterialPurchases($user),
+            'raw_material_issues' => $this->rawMaterialIssues($user),
+            'packaging_stocks' => $this->packagingStocks($user),
+            'packaging_purchases' => $this->packagingPurchases($user),
+            'packaging_issues' => $this->packagingIssues($user),
             'delivery_notes' => $this->deliveryNotes($user),
             'produksi' => $this->produksi($user),
             'hki' => $this->hki($user),

@@ -3,8 +3,11 @@
 namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\CountFormulasTool;
+use App\Mcp\Tools\GetAttributeGroupTool;
+use App\Mcp\Tools\GetAttributeTool;
 use App\Mcp\Tools\GetBankAccountTool;
 use App\Mcp\Tools\GetBankTool;
+use App\Mcp\Tools\GetBpomTool;
 use App\Mcp\Tools\GetBrandContactTool;
 use App\Mcp\Tools\GetBrandTool;
 use App\Mcp\Tools\GetCashFlowTool;
@@ -17,21 +20,25 @@ use App\Mcp\Tools\GetEmployeeInventoryTool;
 use App\Mcp\Tools\GetEmployeeTool;
 use App\Mcp\Tools\GetFormulaDetailTool;
 use App\Mcp\Tools\GetFormulaSpecificationTool;
+use App\Mcp\Tools\GetFormulationVerificationTool;
 use App\Mcp\Tools\GetFormulaTool;
 use App\Mcp\Tools\GetFormulaVerificationLogTool;
-use App\Mcp\Tools\GetFormulationVerificationTool;
 use App\Mcp\Tools\GetGoodsReceiptTool;
+use App\Mcp\Tools\GetGuidanceTool;
 use App\Mcp\Tools\GetHkiTool;
 use App\Mcp\Tools\GetIngredientMasterTool;
 use App\Mcp\Tools\GetIngredientTechnicalTool;
 use App\Mcp\Tools\GetInvoiceItemTool;
 use App\Mcp\Tools\GetInvoiceTool;
 use App\Mcp\Tools\GetMaterialTool;
+use App\Mcp\Tools\GetMcpToolCatalogTool;
 use App\Mcp\Tools\GetNotificationTool;
 use App\Mcp\Tools\GetPackagingMasterTool;
 use App\Mcp\Tools\GetPackagingTypeTool;
 use App\Mcp\Tools\GetPoChangeRequestTool;
+use App\Mcp\Tools\GetPpicMaterialCheckChainTool;
 use App\Mcp\Tools\GetPpicMaterialCheckTool;
+use App\Mcp\Tools\GetPpicPackagingCheckTool;
 use App\Mcp\Tools\GetPriceTool;
 use App\Mcp\Tools\GetProcedureTool;
 use App\Mcp\Tools\GetProcurementOrderAdditionalCostTool;
@@ -42,15 +49,18 @@ use App\Mcp\Tools\GetProductApprovalSignoffTool;
 use App\Mcp\Tools\GetProductApprovalTool;
 use App\Mcp\Tools\GetProductCategoryTool;
 use App\Mcp\Tools\GetProductHistoryTool;
+use App\Mcp\Tools\GetProductionTool;
 use App\Mcp\Tools\GetProductMonitoringTool;
 use App\Mcp\Tools\GetProductTool;
 use App\Mcp\Tools\GetProductVariantTool;
-use App\Mcp\Tools\GetProductionTool;
+use App\Mcp\Tools\GetPrototypeRequestTool;
 use App\Mcp\Tools\GetPurchaseOrderItemTool;
 use App\Mcp\Tools\GetPurchaseOrderTool;
 use App\Mcp\Tools\GetPurchaseRequestItemTool;
 use App\Mcp\Tools\GetPurchaseRequestTool;
 use App\Mcp\Tools\GetResourceMachineTool;
+use App\Mcp\Tools\GetReturBarangItemTool;
+use App\Mcp\Tools\GetReturBarangTool;
 use App\Mcp\Tools\GetSampleRequestTool;
 use App\Mcp\Tools\GetStabilityDetailFileTool;
 use App\Mcp\Tools\GetStabilityDetailTool;
@@ -64,22 +74,19 @@ use App\Mcp\Tools\GetTrackingNotificationTool;
 use App\Mcp\Tools\GetUomTool;
 use App\Mcp\Tools\GetUserTool;
 use App\Mcp\Tools\GetWarehouseTool;
+use App\Mcp\Tools\ListAttributeGroupTool;
+use App\Mcp\Tools\ListAttributeTool;
 use App\Mcp\Tools\ListBankAccountTool;
 use App\Mcp\Tools\ListBankTool;
-use App\Mcp\Tools\ListBrandContactTool;
-use App\Mcp\Tools\ListBrandsTool;
 use App\Mcp\Tools\ListBpomProductNettoTool;
 use App\Mcp\Tools\ListBpomProductTool;
 use App\Mcp\Tools\ListBpomTool;
-use App\Mcp\Tools\GetBpomTool;
+use App\Mcp\Tools\ListBrandContactTool;
+use App\Mcp\Tools\ListBrandsTool;
 use App\Mcp\Tools\ListCashFlowTool;
 use App\Mcp\Tools\ListCompaniesTool;
 use App\Mcp\Tools\ListConverterTool;
 use App\Mcp\Tools\ListCustomerAddressTool;
-use App\Mcp\Tools\ListAttributeGroupTool;
-use App\Mcp\Tools\GetAttributeGroupTool;
-use App\Mcp\Tools\ListAttributeTool;
-use App\Mcp\Tools\GetAttributeTool;
 use App\Mcp\Tools\ListCustomerContactsTool;
 use App\Mcp\Tools\ListCustomersTool;
 use App\Mcp\Tools\ListDeliveryNoteItemTool;
@@ -90,15 +97,14 @@ use App\Mcp\Tools\ListEmployeeInventoryTool;
 use App\Mcp\Tools\ListEmployeesTool;
 use App\Mcp\Tools\ListExpiredProductsTool;
 use App\Mcp\Tools\ListFeedbackRevisionTool;
+use App\Mcp\Tools\ListFillingTool;
 use App\Mcp\Tools\ListFormulaDetailTool;
 use App\Mcp\Tools\ListFormulaSpecificationsTool;
-use App\Mcp\Tools\ListFormulaVerificationLogTool;
 use App\Mcp\Tools\ListFormulasTool;
 use App\Mcp\Tools\ListFormulationVerificationsTool;
-use App\Mcp\Tools\ListFillingTool;
+use App\Mcp\Tools\ListFormulaVerificationLogTool;
 use App\Mcp\Tools\ListGoodsReceiptTool;
 use App\Mcp\Tools\ListGuidanceTool;
-use App\Mcp\Tools\GetGuidanceTool;
 use App\Mcp\Tools\ListHkiClassTool;
 use App\Mcp\Tools\ListHkiTool;
 use App\Mcp\Tools\ListIngredientFunctionsTool;
@@ -112,39 +118,45 @@ use App\Mcp\Tools\ListMaterialTool;
 use App\Mcp\Tools\ListMixingTool;
 use App\Mcp\Tools\ListNotificationReadTool;
 use App\Mcp\Tools\ListNotificationTool;
+use App\Mcp\Tools\ListPackagingIssuesTool;
 use App\Mcp\Tools\ListPackagingMasterTool;
+use App\Mcp\Tools\ListPackagingPurchasesTool;
+use App\Mcp\Tools\ListPackagingStockConditionsTool;
+use App\Mcp\Tools\ListPackagingStocksTool;
 use App\Mcp\Tools\ListPackagingTypeTool;
 use App\Mcp\Tools\ListPendingFormulaRequestsTool;
-use App\Mcp\Tools\ListPrototypeRequestTool;
-use App\Mcp\Tools\GetPrototypeRequestTool;
+use App\Mcp\Tools\ListPoChangeRequestTool;
 use App\Mcp\Tools\ListPpicMaterialCheckDetailTool;
 use App\Mcp\Tools\ListPpicMaterialCheckTool;
-use App\Mcp\Tools\ListPoChangeRequestTool;
+use App\Mcp\Tools\ListPpicPackagingCheckTool;
 use App\Mcp\Tools\ListPriceTool;
+use App\Mcp\Tools\ListProceduresTool;
 use App\Mcp\Tools\ListProcurementOrderAdditionalCostTool;
 use App\Mcp\Tools\ListProcurementOrderItemTool;
 use App\Mcp\Tools\ListProcurementOrderTool;
-use App\Mcp\Tools\ListProductionItemTool;
-use App\Mcp\Tools\ListProductionTool;
 use App\Mcp\Tools\ListProductApprovalAttachmentTool;
 use App\Mcp\Tools\ListProductApprovalSignoffTool;
 use App\Mcp\Tools\ListProductApprovalTool;
 use App\Mcp\Tools\ListProductCategoriesTool;
 use App\Mcp\Tools\ListProductHistoryTool;
-use App\Mcp\Tools\ListProductVariantTool;
+use App\Mcp\Tools\ListProductionItemTool;
+use App\Mcp\Tools\ListProductionTool;
 use App\Mcp\Tools\ListProductsTool;
-use App\Mcp\Tools\ListProceduresTool;
+use App\Mcp\Tools\ListProductVariantTool;
+use App\Mcp\Tools\ListPrototypeRequestTool;
 use App\Mcp\Tools\ListPurchaseOrderItemTool;
 use App\Mcp\Tools\ListPurchaseOrderTool;
 use App\Mcp\Tools\ListPurchaseRequestItemTool;
 use App\Mcp\Tools\ListPurchaseRequestTool;
 use App\Mcp\Tools\ListQcFinishGoodsPpicTool;
 use App\Mcp\Tools\ListQcFinishGoodsTool;
+use App\Mcp\Tools\ListRawMaterialIssuesTool;
+use App\Mcp\Tools\ListRawMaterialPurchasesTool;
+use App\Mcp\Tools\ListRawMaterialStockConditionsTool;
+use App\Mcp\Tools\ListRawMaterialStocksTool;
 use App\Mcp\Tools\ListResourceMachineTool;
 use App\Mcp\Tools\ListReturBarangItemTool;
 use App\Mcp\Tools\ListReturBarangTool;
-use App\Mcp\Tools\GetReturBarangTool;
-use App\Mcp\Tools\GetReturBarangItemTool;
 use App\Mcp\Tools\ListSampleDeliveryItemTool;
 use App\Mcp\Tools\ListSampleDeliveryTool;
 use App\Mcp\Tools\ListSampleRequestsTool;
@@ -172,11 +184,12 @@ use Laravel\Mcp\Server\Attributes\Version;
 
 #[Name('Global ERP Server')]
 #[Version('1.0.0')]
-#[Instructions('Read-only access to ERP data: formulas, formula specifications, procedures, formulation verification, expired products, stability tests with observation weeks and attachments/photos, pending formula requests, sample requests, HKI, BPOM, guidance, tracking notifications, sample deliveries, feedback revisions, and master data (companies, divisions, employees, users, suppliers, ingredients, products with monitoring, product categories, customers, customer contacts, brands, customer addresses, attribute groups, attributes, materials, packaging types, packaging masters, UOMs, banks, bank accounts, warehouses, resource machines, brand contacts). Each module follows the ERP permissions of the authenticated user; tools for modules the user cannot view are not registered. Formula data is not filtered by company. CRM data is limited to the user company access. Sample request modules are limited to the user company codes and module-specific request prefixes. Pagination is capped to protect the ERP database. For "how many" questions use SQL aggregation instead of paging: count_formulas for formula counts, or count_only/count_by on master-data list tools. Person names on formulas use prefix matching.')]
+#[Instructions('Read-only access to ERP data: formulas, formula specifications, procedures, formulation verification, expired products, stability tests with observation weeks and attachments/photos, pending formula requests, sample requests, HKI, BPOM, guidance, tracking notifications, sample deliveries, feedback revisions, and master data (companies, divisions, employees, users, suppliers, ingredients, products with monitoring, product categories, customers, customer contacts, brands, customer addresses, attribute groups, attributes, materials, packaging types, packaging masters, UOMs, banks, bank accounts, warehouses, resource machines, brand contacts). Each module follows the ERP permissions of the authenticated user; tools for modules the user cannot view are not registered. Formula data is not filtered by company. CRM data is limited to the user company access. Sample request modules are limited to the user company codes and module-specific request prefixes. Warehouse tools mirror the portal pages: list_raw_material_stocks, list_raw_material_stock_conditions, list_raw_material_purchases, list_raw_material_issues, list_packaging_stocks, list_packaging_stock_conditions, list_packaging_purchases, and list_packaging_issues. Raw-material tools require wh-ing.* permissions; packaging tools require wh-bk.* permissions. Stock lists hide exhausted batches by default; set include_exhausted=true to include them, or use the stock-condition tools for per-item aggregates. Pagination is capped to protect the ERP database. For "how many" questions use SQL aggregation instead of paging: count_formulas for formula counts, or count_only/count_by on master-data list tools. Person names on formulas use prefix matching.')]
 class GlobalMcpServer extends Server
 {
     protected array $tools = [
         WhoAmITool::class,
+        GetMcpToolCatalogTool::class,
 
         ListFormulasTool::class,
         CountFormulasTool::class,
@@ -305,6 +318,14 @@ class GlobalMcpServer extends Server
         GetStockReserveTool::class,
         ListStockCoaTool::class,
         GetStockCoaTool::class,
+        ListRawMaterialStocksTool::class,
+        ListRawMaterialStockConditionsTool::class,
+        ListRawMaterialPurchasesTool::class,
+        ListRawMaterialIssuesTool::class,
+        ListPackagingStocksTool::class,
+        ListPackagingStockConditionsTool::class,
+        ListPackagingPurchasesTool::class,
+        ListPackagingIssuesTool::class,
         ListReturBarangTool::class,
         GetReturBarangTool::class,
         ListReturBarangItemTool::class,
@@ -319,6 +340,9 @@ class GlobalMcpServer extends Server
 
         ListPpicMaterialCheckTool::class,
         GetPpicMaterialCheckTool::class,
+        GetPpicMaterialCheckChainTool::class,
+        ListPpicPackagingCheckTool::class,
+        GetPpicPackagingCheckTool::class,
         ListPpicMaterialCheckDetailTool::class,
         ListProductionTool::class,
         GetProductionTool::class,

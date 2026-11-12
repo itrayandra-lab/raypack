@@ -1,0 +1,11 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "mcp": {
+    "servers": {
+      "erp-global": {
+        "type": "remote",
+        "url": "https://erp_new_latest.test/mcp"
+      }
+    }
+  }
+}
