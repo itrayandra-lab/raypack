@@ -29,7 +29,7 @@ class CoaImagePrintFpdf extends Fpdf
         $usableH = $pageH - 2 * $pad;
 
         $imgPath = $this->imagePath;
-        $tempRotated = null;
+        $tempRotated = '';
 
         if ($imgPath && is_file($imgPath)) {
             $size = @getimagesize($imgPath);
