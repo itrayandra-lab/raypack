@@ -10,6 +10,7 @@ use App\Models\IngredientFunction;
 use App\Models\IngredientHalalHistory;
 use App\Models\Stock;
 use App\Models\Supplier;
+use App\Fpdf\CoaImagePrintFpdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -418,6 +419,7 @@ class IngredientsTechnicalController extends Controller
             ->whereHas('coa', fn($q) => $q->whereNotNull('file_path'))
             ->with(['coa', 'warehouse', 'uom'])
             ->orderBy('date_in', 'desc')
+            ->orderBy('id', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
         $data = collect($stocks->items())->map(fn($stock) => [
@@ -444,6 +446,53 @@ class IngredientsTechnicalController extends Controller
                 'last_page'    => $stocks->lastPage(),
                 'has_more'     => $stocks->hasMorePages(),
             ],
+        ]);
+    }
+
+    public function downloadCoa(Request $request, IngredientsTechnical $ingredientsTechnical)
+    {
+        $stockId = (int) $request->get('stock_id');
+        $action = $request->get('action', 'download');
+
+        $stock = Stock::where('item_type', 'IngredientsTechnical')
+            ->where('item_id', $ingredientsTechnical->id)
+            ->where('id', $stockId)
+            ->with('coa')
+            ->firstOrFail();
+
+        if (!$stock->coa || !$stock->coa->file_path) {
+            abort(404, 'File COA tidak ditemukan.');
+        }
+
+        $filePath = storage_path('app/public/' . $stock->coa->file_path);
+        if (!is_file($filePath)) {
+            abort(404, 'File COA tidak ditemukan di storage.');
+        }
+
+        $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+        $fileName = basename($stock->coa->file_path);
+
+        if ($action === 'pdf' && in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'])) {
+            $fpdf = new CoaImagePrintFpdf($filePath, pathinfo($fileName, PATHINFO_FILENAME));
+            $pdfContent = $fpdf->build();
+
+            return response($pdfContent)
+                ->header('Content-Type', 'application/pdf')
+                ->header('Content-Disposition', 'attachment; filename="' . $fpdf->getFilename() . '"');
+        }
+
+        $mime = match ($ext) {
+            'pdf' => 'application/pdf',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'gif' => 'image/gif',
+            'webp' => 'image/webp',
+            default => 'application/octet-stream',
+        };
+
+        return response()->download($filePath, $fileName, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
         ]);
     }
 
