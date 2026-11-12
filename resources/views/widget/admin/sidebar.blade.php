@@ -655,7 +655,7 @@
                 @endif --}}
 
                 <!-- Purchasing -->
-                @if(auth()->user()->can('view purchase requests') || auth()->user()->can('view procurement orders'))
+                @if(auth()->user()->can('view purchase requests') || auth()->user()->can('view procurement orders') || auth()->user()->can('view po product'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['Permintaan Pembelian', 'Pesanan Pembelian']) }}">
