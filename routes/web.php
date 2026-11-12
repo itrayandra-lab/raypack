@@ -1513,6 +1513,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::put('/{ruahanQc}', 'update')->name('update')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
             Route::get('/{ruahanQc}/recheck', 'recheck')->name('recheck')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
             Route::put('/{ruahanQc}/recheck', 'storeRecheck')->name('recheck-store')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
+            Route::delete('/{ruahanQc}', 'destroy')->name('destroy')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
+            Route::delete('/{ruahanQc}/round', 'destroyRound')->name('round-destroy')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
             Route::get('/{ruahanQc}/pdf', 'pdf')->name('pdf')->middleware('permission:qc.ruahan.view|qc.ruahan.process|qc.ruahan.export');
             Route::get('/{ruahanQc}', 'show')->name('show');
         });

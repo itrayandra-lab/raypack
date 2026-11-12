@@ -79,6 +79,8 @@ class RuahanQcController extends Controller
                     if (auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit'])) {
                         $btn .= '<li><a href="' . route('ppic.ruahan-qc.edit', $r->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
                         $btn .= '<li><a href="' . route('ppic.ruahan-qc.recheck', $r->id) . '"><i class="fa fa-refresh"></i> Cek Ulang</a></li>';
+                        $btn .= '<li class="divider"></li>';
+                        $btn .= '<li><a href="#" class="btn-delete-ruahan text-danger" data-url="' . route('ppic.ruahan-qc.destroy', $r->id) . '" data-name="' . e($r->qc_no . ' / ' . $r->batch_no) . '"><i class="fa fa-trash"></i> Hapus</a></li>';
                     }
                     $btn .= '</ul></div>';
                     return $btn;
@@ -441,6 +443,90 @@ class RuahanQcController extends Controller
         $this->syncItemsInPlace($ruahanQc, $request);
 
         return redirect()->route('ppic.ruahan-qc.show', $ruahanQc->id)->with('success', 'Hasil cek ulang berhasil disimpan. Hasil sebelumnya tersimpan di riwayat.');
+    }
+
+    /**
+     * Hapus seluruh hasil checking ruahan: header, poin, visco semua round,
+     * dan arsip riwayat semua round untuk batch tersebut.
+     */
+    public function destroy(MixingQc $ruahanQc)
+    {
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
+        abort_if($ruahanQc->mixing_id !== null, 404);
+
+        $qcNo = $ruahanQc->qc_no;
+
+        DB::transaction(function () use ($ruahanQc) {
+            $records = MixingQcRecord::whereNull('mixing_id')->where('batch_no', $ruahanQc->batch_no)->get();
+            MixingQcItemRecord::whereIn('mixing_qc_record_id', $records->pluck('id'))->delete();
+            MixingQcRecord::whereIn('id', $records->pluck('id'))->delete();
+
+            MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)->delete();
+            MixingQcItem::where('mixing_qc_id', $ruahanQc->id)->delete();
+            $ruahanQc->delete();
+        });
+
+        return response()->json(['success' => true, 'message' => "Checking ruahan {$qcNo} beserta seluruh round berhasil dihapus."]);
+    }
+
+    /**
+     * Hapus round berjalan (mis. round 2) dan kembalikan header ke round sebelumnya (round 1)
+     * dari arsip t_mixing_qc_record. Hanya bisa jika ada riwayat.
+     */
+    public function destroyRound(MixingQc $ruahanQc)
+    {
+        abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
+        abort_if($ruahanQc->mixing_id !== null, 404);
+
+        $record = MixingQcRecord::with('items')
+            ->whereNull('mixing_id')
+            ->where('batch_no', $ruahanQc->batch_no)
+            ->orderByDesc('qc_round')
+            ->first();
+
+        if (! $record) {
+            return back()->with('error', 'Tidak ada round sebelumnya. Hapus seluruh record dari daftar jika ingin menghilangkannya.');
+        }
+
+        $deletedRound = $ruahanQc->qc_round;
+
+        DB::transaction(function () use ($ruahanQc, $record) {
+            // Buang visco round yang dihapus (visco round sebelumnya tetap utuh).
+            MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)
+                ->where('qc_round', $ruahanQc->qc_round)->delete();
+
+            // Kembalikan header ke data round sebelumnya.
+            $ruahanQc->update([
+                'qc_round' => $record->qc_round,
+                'quantity_sample' => $record->quantity_sample,
+                'uom' => $record->uom,
+                'kondisi' => $record->kondisi,
+                'aging' => $record->aging,
+                'treatment' => $record->treatment,
+                'note' => $record->note,
+                'catatan' => $record->catatan,
+                'status' => $record->status,
+                'checked_by' => $record->checked_by,
+                'checked_at' => $record->checked_at,
+            ]);
+
+            // Kembalikan hasil & status tiap poin dari arsip.
+            $ruahanQc->load('items');
+            foreach ($ruahanQc->items as $item) {
+                $old = $record->items->firstWhere('point_pengecekan', $item->point_pengecekan);
+                $item->update([
+                    'hasil' => $old?->hasil,
+                    'status' => $old?->status,
+                ]);
+            }
+
+            // Arsip round tsb sudah jadi round berjalan lagi -> hapus dari riwayat.
+            $record->items()->delete();
+            $record->delete();
+        });
+
+        return redirect()->route('ppic.ruahan-qc.show', $ruahanQc->id)
+            ->with('success', "Round {$deletedRound} dihapus. Data kembali ke round {$record->qc_round}.");
     }
 
     /**

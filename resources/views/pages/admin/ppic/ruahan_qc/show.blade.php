@@ -6,6 +6,9 @@
         <div class="panel panel-primary">
             <div class="panel-heading"><h3 class="panel-title">{{ $page }} - {{ $ruahan->qc_no }}</h3></div>
             <div class="panel-body">
+                @if(session('error'))
+                    <div class="alert alert-danger alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>{{ session('error') }}</div>
+                @endif
                 @if(session('success'))
                     <div class="alert alert-success alert-dismissible"><button type="button" class="close" data-dismiss="alert">&times;</button>{{ session('success') }}</div>
                 @endif
@@ -70,6 +73,14 @@
                 @can('ppic.produksi.update')
                 <a href="{{ route('ppic.ruahan-qc.edit', $ruahan->id) }}" class="btn btn-primary"><i class="fa fa-edit"></i> Edit</a>
                 <a href="{{ route('ppic.ruahan-qc.recheck', $ruahan->id) }}" class="btn btn-warning"><i class="fa fa-refresh"></i> Cek Ulang</a>
+                @if(($qcHistory ?? collect())->isNotEmpty())
+                <form action="{{ route('ppic.ruahan-qc.round-destroy', $ruahan->id) }}" method="POST" style="display:inline;"
+                      onsubmit="return confirm('Hapus Round {{ $ruahan->qc_round }}? Data akan kembali ke Round {{ $qcHistory->max('qc_round') }}. Tindakan ini tidak dapat dibatalkan.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger"><i class="fa fa-trash"></i> Hapus Round {{ $ruahan->qc_round }}</button>
+                </form>
+                @endif
                 @endcan
             </div>
         </div>

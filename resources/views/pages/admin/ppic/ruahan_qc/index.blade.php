@@ -210,6 +210,26 @@ $(document).ready(function () {
         table.ajax.reload();
     });
 
+    $(document).on('click', '.btn-delete-ruahan', function (e) {
+        e.preventDefault();
+        const url = $(this).data('url');
+        const name = $(this).data('name');
+        if (!confirm('Hapus checking ruahan ' + name + '?\n\nSEMUA round (termasuk riwayat) yang terkait akan ikut terhapus dan tidak dapat dikembalikan.')) { return; }
+        $.ajax({
+            url: url,
+            method: 'POST',
+            data: { _method: 'DELETE', _token: '{{ csrf_token() }}' },
+            success: function (res) {
+                table.ajax.reload(null, false);
+                alert(res.message || 'Berhasil dihapus.');
+            },
+            error: function (xhr) {
+                console.error('Hapus ruahan gagal', xhr.status, xhr.responseText);
+                alert('Gagal menghapus data (HTTP ' + xhr.status + '). ' + ((xhr.responseJSON && xhr.responseJSON.message) || ''));
+            }
+        });
+    });
+
     $(document).on('click', '#btn-export-ruahan', function () {
         window.location.href = exportUrlBase + '?status=' + currentStatus;
     });
