@@ -1663,7 +1663,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Quality Control
     Route::prefix('qc')->name('qc.')->group(function () {
-        Route::get('po-list', [\App\Http\Controllers\Admin\Qc\QcPoListController::class, 'index'])->name('po-list.index')->middleware('permission:qc.view');
 
         Route::prefix('coa-finished-goods')->name('coa-finished-goods.')->controller(CoaProdukJadiController::class)->group(function () {
             Route::get('/', 'index')->name('index')->middleware('permission:qc.view');
