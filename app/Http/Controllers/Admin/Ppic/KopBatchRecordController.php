@@ -82,6 +82,7 @@ class KopBatchRecordController extends Controller
                     'packaging_line_inspection'    => '<span class="label label-success">Catatan Inspeksi Jalur Pengemasan</span>',
                     'batch_review_record'          => '<span class="label label-info">Catatan Pengkajian Batch</span>',
                     'batch_weighing_record'        => '<span class="label label-danger">Catatan Penimbangan Batch</span>',
+                    'ruahan_testing_record'        => '<span class="label label-success">Catatan Pengujian Produk Ruahan</span>',
                     default                        => '<span class="label label-default">' . $r->type . '</span>',
                 })
                 ->addColumn('is_active_label', fn($r) => $r->is_active
@@ -137,7 +138,7 @@ class KopBatchRecordController extends Controller
 
         $page = 'Kop Batch Record';
         $users = User::orderBy('name')->get(['id', 'name']);
-        $replacesOptions = KopBatchRecord::orderBy('number')->get(['id', 'number']);
+        $replacesOptions = KopBatchRecord::orderBy('number')->get(['id', 'number', 'type']);
         return view('pages.admin.ppic.kop_batch_record.index', compact('page', 'users', 'replacesOptions'));
     }
 
@@ -145,7 +146,7 @@ class KopBatchRecordController extends Controller
     {
         $request->validate([
             'number'          => 'required|string|max:100',
-            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record',
+            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record,ruahan_testing_record',
             'effective_date'  => 'required|date',
             'replaces_id'     => 'nullable|exists:kop_batch_records,id',
             'prepared_by_id'  => 'required|exists:users,id',
@@ -176,7 +177,7 @@ class KopBatchRecordController extends Controller
     {
         $request->validate([
             'number'          => 'required|string|max:100',
-            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record',
+            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record,ruahan_testing_record',
             'effective_date'  => 'required|date',
             'replaces_id'     => 'nullable|exists:kop_batch_records,id',
             'prepared_by_id'  => 'required|exists:users,id',

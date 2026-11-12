@@ -67,6 +67,7 @@
                                         <option value="packaging_line_inspection">Catatan Inspeksi Jalur Pengemasan</option>
                                         <option value="batch_review_record">Catatan Pengkajian Batch</option>
                                         <option value="batch_weighing_record">Catatan Penimbangan Batch</option>
+                                        <option value="ruahan_testing_record">Catatan Pengujian Produk Ruahan</option>
                                     </select>
                                 </div>
                                 <div class="col-md-2">
@@ -191,6 +192,7 @@
                                     <option value="packaging_line_inspection">Catatan Inspeksi Jalur Pengemasan</option>
                                     <option value="batch_review_record">Catatan Pengkajian Batch</option>
                                     <option value="batch_weighing_record">Catatan Penimbangan Batch</option>
+                                    <option value="ruahan_testing_record">Catatan Pengujian Produk Ruahan</option>
                                 </select>
                             </div>
                         </div>
@@ -200,7 +202,7 @@
                                 <select name="replaces_id" class="form-control">
                                     <option value="">-- Tidak Ada --</option>
                                     @foreach($replacesOptions as $opt)
-                                    <option value="{{ $opt->id }}">{{ $opt->number }}</option>
+                                    <option value="{{ $opt->id }}" data-type="{{ $opt->type }}">{{ $opt->number }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -314,6 +316,7 @@
                                     <option value="packaging_line_inspection">Catatan Inspeksi Jalur Pengemasan</option>
                                     <option value="batch_review_record">Catatan Pengkajian Batch</option>
                                     <option value="batch_weighing_record">Catatan Penimbangan Batch</option>
+                                    <option value="ruahan_testing_record">Catatan Pengujian Produk Ruahan</option>
                                 </select>
                             </div>
                         </div>
@@ -323,7 +326,7 @@
                                 <select name="replaces_id" id="edit_replaces_id" class="form-control">
                                     <option value="">-- Tidak Ada --</option>
                                     @foreach($replacesOptions as $opt)
-                                    <option value="{{ $opt->id }}">{{ $opt->number }}</option>
+                                    <option value="{{ $opt->id }}" data-type="{{ $opt->type }}">{{ $opt->number }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -412,6 +415,37 @@ $(document).ready(function() {
 
     $('#createKopModal').on('shown.bs.modal', function () {
         $(this).find('.select2').select2({ width: '100%', dropdownParent: $(this) });
+    });
+
+    // Dropdown "Mengganti": tampilkan semua nomor dokumen (semua tipe).
+    // Jika tipe sudah dipilih, hanya tampilkan dokumen dengan tipe yang sama.
+    const createReplacesSource = $('#createKopModal [name=replaces_id] option[value!=""]').clone();
+    const editReplacesSource = $('#edit_replaces_id option[value!=""]').clone();
+
+    function rebuildReplacesOptions($select, source, type, excludeId, selectedValue) {
+        const keep = selectedValue !== undefined ? String(selectedValue ?? '') : String($select.val() ?? '');
+        $select.empty().append('<option value="">-- Tidak Ada --</option>');
+        source.each(function () {
+            const $opt = $(this);
+            if (excludeId && String($opt.val()) === String(excludeId)) return;
+            if (type && String($opt.data('type')) !== String(type)) return;
+            $select.append($opt.clone());
+        });
+        $select.val(keep);
+        if ($select.val() !== keep) $select.val('');
+        $select.trigger('change');
+    }
+
+    $('#createKopModal [name=type]').on('change', function () {
+        rebuildReplacesOptions($('#createKopModal [name=replaces_id]'), createReplacesSource, $(this).val(), null);
+    });
+
+    $('#edit_type').on('change', function () {
+        rebuildReplacesOptions($('#edit_replaces_id'), editReplacesSource, $(this).val(), $('#edit-kop-form').data('kop-id'));
+    });
+
+    $('#createKopModal').on('show.bs.modal', function () {
+        rebuildReplacesOptions($('#createKopModal [name=replaces_id]'), createReplacesSource, $('#createKopModal [name=type]').val(), null);
     });
 
     $('#editKopModal').on('shown.bs.modal', function () {
@@ -590,13 +624,8 @@ $(document).ready(function() {
         $('#edit_approved_at').val(d.approved_at);
         $('#edit_is_active').prop('checked', d.is_active == '1');
 
-        const replacesSelect = $('#edit_replaces_id');
-        if (!replacesSelect.data('original-html')) {
-            replacesSelect.data('original-html', replacesSelect.html());
-        }
-        replacesSelect.html(replacesSelect.data('original-html'));
-        replacesSelect.find('option[value="' + d.id + '"]').remove();
-        replacesSelect.val(d.replaces_id || '').trigger('change');
+        $('#edit-kop-form').data('kop-id', d.id);
+        rebuildReplacesOptions($('#edit_replaces_id'), editReplacesSource, d.type, d.id, d.replaces_id || '');
 
         $('#edit-kop-form').attr('action', '{{ url('portal/qc/kop-batch-records') }}/' + d.id);
         $('#editKopModal').modal('show');
