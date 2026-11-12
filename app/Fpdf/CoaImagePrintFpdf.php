@@ -87,23 +87,22 @@ class CoaImagePrintFpdf extends Fpdf
      */
     protected function maybeRotateImage(string $path, int $orientation, string &$tempPathOut): ?string
     {
-        $tempPathOut = null;
+        $tempPathOut = '';
 
         $rotateMap = [
-            3 => 180,  // terbalik
+            3 => 180,  // terbalik (upside down)
             6 => 90,   // putar 90 derajat searah jarum jam
             8 => 270,  // putar 270 derajat searah jarum jam (90 berlawanan)
         ];
+
+        error_log('[CoaImagePrintFpdf] maybeRotateImage path=' . $path . ' orientation=' . $orientation);
 
         if (!isset($rotateMap[$orientation])) {
             return null; // 1 = normal, tidak perlu diputar
         }
 
-        if (!function_exists('imagerotate')) {
-            return null;
-        }
-
-        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $angle = $rotateMap[$orientation];
+        $ext   = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $create = match ($ext) {
             'jpg', 'jpeg' => 'imagecreatefromjpeg',
             'png' => 'imagecreatefrompng',
@@ -113,18 +112,34 @@ class CoaImagePrintFpdf extends Fpdf
         };
 
         if (!$create || !function_exists($create)) {
+            error_log('[CoaImagePrintFpdf] imagecreate not available for ext=' . $ext);
             return null;
         }
 
         $src = $create($path);
         if (!$src) {
+            error_log('[CoaImagePrintFpdf] imagecreatefrom failed for path=' . $path);
             return null;
         }
 
-        $angle = $rotateMap[$orientation];
-        $rotated = imagerotate($src, $angle, 0);
+        $rotated = null;
+        $usedFlip = false;
+
+        // Coba imagerotate terlebih dahulu
+        if (function_exists('imagerotate')) {
+            $rotated = imagerotate($src, $angle, 0);
+        }
+
+        // Fallback untuk orientation 3 (180°) kalau imagerotate tidak tersedia/gagal:
+        // imageflip horizontal + vertikal = sama dengan rotate 180
+        if (!$rotated && $orientation === 3 && function_exists('imageflip')) {
+            $rotated = imageflip($src, IMG_FLIP_BOTH);
+            $usedFlip = true;
+        }
+
         if (!$rotated) {
             imagedestroy($src);
+            error_log('[CoaImagePrintFpdf] rotation failed for path=' . $path . ' orientation=' . $orientation);
             return null;
         }
 
@@ -138,6 +153,8 @@ class CoaImagePrintFpdf extends Fpdf
 
         imagedestroy($src);
         imagedestroy($rotated);
+
+        error_log('[CoaImagePrintFpdf] rotation saved=' . ($saved ? 'yes' : 'no') . ' tempPathOut=' . $tempPathOut . ' flip=' . ($usedFlip ? 'yes' : 'no'));
 
         return $saved ? $tempPathOut : null;
     }
