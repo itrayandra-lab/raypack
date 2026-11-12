@@ -813,6 +813,40 @@
           "tabel": "purchase_orders"
         }
       ]
+    },
+    {
+      "group": "Product Costing",
+      "tabel": "t_hpp_calculations",
+      "permissions": [
+        {
+          "name": "view hpp calculations",
+          "tabel": "t_hpp_calculations"
+        },
+        {
+          "name": "create hpp calculations",
+          "tabel": "t_hpp_calculations"
+        },
+        {
+          "name": "edit hpp calculations",
+          "tabel": "t_hpp_calculations"
+        },
+        {
+          "name": "delete hpp calculations",
+          "tabel": "t_hpp_calculations"
+        },
+        {
+          "name": "approve hpp calculations",
+          "tabel": "t_hpp_calculations"
+        },
+        {
+          "name": "override hpp prices",
+          "tabel": "t_hpp_calculations"
+        },
+        {
+          "name": "manage costing parameters",
+          "tabel": "t_costing_parameters"
+        }
+      ]
     }
   ],
   "usage_instructions": {

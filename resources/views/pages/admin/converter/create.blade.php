@@ -30,8 +30,12 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Rate <span class="text-danger">*</span></label>
-                        <input type="number" step="0.0001" name="rate" class="form-control" placeholder="15000.0000" required>
+                        <label>Rate Buy <span class="text-danger">*</span></label>
+                        <input type="text" inputmode="decimal" name="rate_buy" class="form-control rupiah-input" placeholder="18.000" value="{{ old('rate_buy') }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Rate Sell</label>
+                        <input type="text" inputmode="decimal" name="rate_sell" class="form-control rupiah-input" placeholder="18.000" value="{{ old('rate_sell') }}">
                     </div>
                     <div class="form-group">
                         <label>Start Date <span class="text-danger">*</span></label>
@@ -52,3 +56,16 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+// Format input rupiah: 18000 => 18.000, 18000,5 => 18.000,5
+$(document).on('input', '.rupiah-input', function() {
+    var raw = $(this).val().replace(/[^0-9,]/g, '');
+    var parts = raw.split(',');
+    var intPart = parts[0].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    var value = parts.length > 1 ? intPart + ',' + parts.slice(1).join('').substring(0, 6) : intPart;
+    $(this).val(value);
+});
+</script>
+@endpush

@@ -91,8 +91,10 @@ class CoaImagePrintFpdf extends Fpdf
 
         $rotateMap = [
             3 => 180,  // terbalik (upside down)
-            6 => 90,   // putar 90 derajat searah jarum jam
-            8 => 270,  // putar 270 derajat searah jarum jam (90 berlawanan)
+            // imagerotate() memutar BERLAWANAN arah jarum jam. EXIF 6 = perlu diputar 90° CW,
+            // EXIF 8 = perlu diputar 90° CCW.
+            6 => 270,
+            8 => 90,
         ];
 
         error_log('[CoaImagePrintFpdf] maybeRotateImage path=' . $path . ' orientation=' . $orientation);

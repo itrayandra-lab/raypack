@@ -130,6 +130,7 @@ class QcController extends Controller
                     return $stock->ingredientTechnical?->ingredient_name ?? '-';
                 })
                 ->addColumn('date_in_fmt', fn($s) => $s->date_in ? $s->date_in->format('d/m/Y') : '-')
+                ->addColumn('expired_date_fmt', fn($s) => $s->expiry_date ? $s->expiry_date->format('d/m/Y') : '-')
                 ->addColumn('qty_display', function ($stock) {
                     $qty = rtrim(rtrim(number_format($stock->qty_total, 3, '.', ','), '0'), '.');
                     $uom = $stock->uom?->symbol ?? '-';
@@ -137,8 +138,8 @@ class QcController extends Controller
                 })
                 ->addColumn('supplier_name', function ($s) {
                     if (!$s->supplier) return '-';
-                    return $s->supplier->prefix 
-                        ? $s->supplier->prefix . ' ' . $s->supplier->supplier_name 
+                    return $s->supplier->prefix
+                        ? $s->supplier->prefix . ' ' . $s->supplier->supplier_name
                         : $s->supplier->supplier_name;
                 })
                 ->addColumn('status_badge', function ($stock) {
@@ -223,7 +224,9 @@ class QcController extends Controller
         $totalCount = (clone $countQuery)->whereIn('status_qc', ['Check QC', 'Karantina'])->where('qty_total', '>', 0)->count();
 
         $page = $pageTitle;
-        return view('pages.admin.warehouse.qc.antrian', compact('page', 'statusCounts', 'totalCount', 'statusFilter', 'isProdukJadi'));
+        $isBahanBaku = $routeName === 'warehouse.qc.bahan-baku';
+
+        return view('pages.admin.warehouse.qc.antrian', compact('page', 'statusCounts', 'totalCount', 'statusFilter', 'isProdukJadi', 'isBahanBaku'));
 
     }
 

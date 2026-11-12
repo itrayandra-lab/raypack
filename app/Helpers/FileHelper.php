@@ -126,7 +126,14 @@ class FileHelper
             $randomName = $nameFile.'_'.Str::random(12).'.'.$extension;
 
             $disk = Storage::disk('public');
-            $path = $disk->putFileAs($folder, $file, $randomName);
+            $normalized = self::normalizeJpegOrientation($file);
+            try {
+                $path = $disk->putFileAs($folder, $normalized ? new \Illuminate\Http\File($normalized) : $file, $randomName);
+            } finally {
+                if ($normalized && is_file($normalized)) {
+                    @unlink($normalized);
+                }
+            }
 
             $user = Auth::user();
             Log::info('File uploaded', [
@@ -142,6 +149,55 @@ class FileHelper
             self::incrementRateLimit();
             self::checkRateLimit();
             abort(500, $e->getMessage());
+        }
+    }
+
+    /**
+     * Foto HP (JPEG) menyimpan rotasi di tag EXIF Orientation. Browser menghormatinya,
+     * tapi viewer/konverter PDF sering tidak. Di sini rotasi "dipanggang" ke piksel
+     * supaya file tersimpan selalu lurus. Return path temp, atau null jika tak perlu.
+     */
+    private static function normalizeJpegOrientation($file): ?string
+    {
+        return self::normalizeJpegPath($file->getPathname());
+    }
+
+    /** Versi berbasis path (juga dipakai saat download file lama yang masih punya EXIF). */
+    public static function normalizeJpegPath(string $path): ?string
+    {
+        try {
+            $mime = @mime_content_type($path);
+            if (!in_array($mime, ['image/jpeg', 'image/jpg'], true)
+                || !function_exists('exif_read_data')
+                || !function_exists('imagerotate')) {
+                return null;
+            }
+
+            $exif = @exif_read_data($path);
+            $orientation = (int) ($exif['Orientation'] ?? 1);
+            $angle = [3 => 180, 6 => 270, 8 => 90][$orientation] ?? null; // imagerotate = CCW
+            if ($angle === null) {
+                return null;
+            }
+
+            $src = @imagecreatefromjpeg($path);
+            if (!$src) {
+                return null;
+            }
+            $rotated = imagerotate($src, $angle, 0);
+            imagedestroy($src);
+            if (!$rotated) {
+                return null;
+            }
+
+            $tmp = tempnam(sys_get_temp_dir(), 'coa_norm_');
+            $ok = imagejpeg($rotated, $tmp, 92);
+            imagedestroy($rotated);
+
+            return $ok ? $tmp : null;
+        } catch (\Throwable $e) {
+            Log::warning('normalizeJpegOrientation gagal', ['error' => $e->getMessage()]);
+            return null;
         }
     }
 

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CRM\BrandController;
 use App\Http\Controllers\Admin\CRM\CustomerAddressController;
 use App\Http\Controllers\Admin\CRM\CustomerContactController;
 use App\Http\Controllers\Admin\CRM\CustomerController;
+use App\Http\Controllers\Admin\Costing\HppCalculationController;
 use App\Http\Controllers\Admin\DeliveryNote\DeliveryNoteController;
 use App\Http\Controllers\Admin\DeliveryNote\FeedbackController;
 use App\Http\Controllers\Admin\DeliveryNote\MonitorController;
@@ -804,6 +805,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::group(['prefix' => 'prices', 'as' => 'prices.'], function () {
         Route::get('/', [RawHargaController::class, 'index'])->name('index')->middleware('permission:view raw prices');
         Route::get('get-data', [RawHargaController::class, 'getData'])->name('get-data')->middleware('permission:view raw prices');
+        Route::get('currency-options', [RawHargaController::class, 'getCurrencyOptions'])->name('currency-options')->middleware('permission:view raw prices');
         Route::post('import', [RawHargaController::class, 'importExcel'])->name('import')->middleware('permission:create raw prices');
         Route::get('{contextType}/{contextId}', [RawHargaController::class, 'show'])->name('show')->middleware('permission:view raw prices');
         Route::post('{contextType}/{contextId}', [RawHargaController::class, 'store'])->name('store')->middleware('permission:create raw prices');
@@ -1511,6 +1513,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::put('/{ruahanQc}', 'update')->name('update')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
             Route::get('/{ruahanQc}/recheck', 'recheck')->name('recheck')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
             Route::put('/{ruahanQc}/recheck', 'storeRecheck')->name('recheck-store')->middleware('permission:qc.ruahan.process|qc.ruahan.edit');
+            Route::get('/{ruahanQc}/pdf', 'pdf')->name('pdf')->middleware('permission:qc.ruahan.view|qc.ruahan.process|qc.ruahan.export');
             Route::get('/{ruahanQc}', 'show')->name('show');
         });
 
@@ -1622,8 +1625,45 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         });
     });
 
+    # Product Costing
+    Route::prefix('costing')->name('costing.')->group(function () {
+        Route::get('hpp-calculations', [HppCalculationController::class, 'index'])
+            ->name('hpp-calculations.index')->middleware('permission:view hpp calculations|create hpp calculations');
+        Route::get('hpp-calculations/create', [HppCalculationController::class, 'create'])
+            ->name('hpp-calculations.create')->middleware('permission:create hpp calculations');
+        Route::get('formulas/search', [HppCalculationController::class, 'searchFormulas'])
+            ->name('formula-search')->middleware('permission:create hpp calculations');
+        Route::get('customers/search', [HppCalculationController::class, 'searchCustomers'])
+            ->name('customer-search')->middleware('permission:create hpp calculations');
+        Route::get('formulas/{formula}/items', [HppCalculationController::class, 'formulaItems'])
+            ->name('formula-items')->middleware('permission:create hpp calculations');
+        Route::post('hpp-calculations', [HppCalculationController::class, 'store'])
+            ->name('hpp-calculations.store')->middleware('permission:create hpp calculations');
+        Route::get('hpp-calculations/{hppCalculation}/edit', [HppCalculationController::class, 'edit'])
+            ->name('hpp-calculations.edit')->middleware('permission:edit hpp calculations');
+        Route::put('hpp-calculations/{hppCalculation}', [HppCalculationController::class, 'update'])
+            ->name('hpp-calculations.update')->middleware('permission:edit hpp calculations');
+        Route::delete('hpp-calculations/{hppCalculation}', [HppCalculationController::class, 'destroy'])
+            ->name('hpp-calculations.destroy')->middleware('permission:delete hpp calculations');
+        Route::get('hpp-calculations/{hppCalculation}/export/{format}', [HppCalculationController::class, 'export'])
+            ->name('hpp-calculations.export')->middleware('permission:view hpp calculations');
+        Route::post('hpp-calculations/{hppCalculation}/approve', [HppCalculationController::class, 'approve'])
+            ->name('hpp-calculations.approve')->middleware('permission:approve hpp calculations');
+        Route::get('hpp-calculations/{hppCalculation}', [HppCalculationController::class, 'show'])
+            ->name('hpp-calculations.show')->middleware('permission:view hpp calculations');
+        Route::get('parameters', [HppCalculationController::class, 'parameters'])
+            ->name('parameters.index')->middleware('permission:manage costing parameters');
+        Route::post('parameters', [HppCalculationController::class, 'storeParameter'])
+            ->name('parameters.store')->middleware('permission:manage costing parameters');
+        Route::put('parameters/{costingParameter}', [HppCalculationController::class, 'updateParameter'])
+            ->name('parameters.update')->middleware('permission:manage costing parameters');
+        Route::delete('parameters/{costingParameter}', [HppCalculationController::class, 'destroyParameter'])
+            ->name('parameters.destroy')->middleware('permission:manage costing parameters');
+    });
+
     # Quality Control
     Route::prefix('qc')->name('qc.')->group(function () {
+
         Route::prefix('coa-finished-goods')->name('coa-finished-goods.')->controller(CoaProdukJadiController::class)->group(function () {
             Route::get('/', 'index')->name('index')->middleware('permission:qc.view');
             Route::get('/create', 'create')->name('create')->middleware('permission:qc.process');

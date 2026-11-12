@@ -153,6 +153,9 @@
                                 <th>Jenis Gudang</th>
                                 @endunless
                                 <th>Tanggal Masuk</th>
+                                @if($isBahanBaku ?? false)
+                                <th>Expired Date</th>
+                                @endif
                                 <th>Qty Total</th>
                                 @unless($isProdukJadi ?? false)
                                 <th>Supplier</th>
@@ -194,6 +197,9 @@ $(document).ready(function () {
             { data: 'warehouses_category', name: 'warehouses_category' },
             @endunless
             { data: 'date_in_fmt', name: 'date_in' },
+            @if($isBahanBaku ?? false)
+            { data: 'expired_date_fmt', name: 'expiry_date', orderable: false, searchable: false },
+            @endif
             { data: 'qty_display', name: 'qty_total', orderable: false, searchable: false },
             @unless($isProdukJadi ?? false)
             { data: 'supplier_name', name: 'supplier_name' },

@@ -16,6 +16,7 @@ class Price extends Model
         'start_qty',
         'end_qty',
         'price',
+        'currency_code',
         'status',
         'parent_id',
         'created_by',
@@ -25,7 +26,7 @@ class Price extends Model
     protected $casts = [
         'start_qty' => 'decimal:2',
         'end_qty'   => 'decimal:2',
-        'price'     => 'decimal:2',
+        'price'     => 'decimal:3',
     ];
 
     public function context()

@@ -75,6 +75,7 @@ class RuahanQcController extends Controller
                     $btn .= '<button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown"><i class="fa fa-gear"></i> Aksi <span class="caret"></span></button>';
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
                     $btn .= '<li><a href="' . route('ppic.ruahan-qc.show', $r->id) . '"><i class="fa fa-file-text-o"></i> Detail</a></li>';
+                    $btn .= '<li><a href="' . route('ppic.ruahan-qc.pdf', $r->id) . '" target="_blank"><i class="fa fa-file-pdf-o"></i> Export PDF</a></li>';
                     if (auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit'])) {
                         $btn .= '<li><a href="' . route('ppic.ruahan-qc.edit', $r->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
                         $btn .= '<li><a href="' . route('ppic.ruahan-qc.recheck', $r->id) . '"><i class="fa fa-refresh"></i> Cek Ulang</a></li>';
@@ -268,6 +269,66 @@ class RuahanQcController extends Controller
         $this->syncItemsInPlace($ruahanQc, $request);
 
         return redirect()->route('ppic.ruahan-qc.show', $ruahanQc->id)->with('success', 'Record ruahan berhasil diperbarui.');
+    }
+
+    /**
+     * Export PDF hasil QC ruahan. Header dari Kop Batch Record tipe Catatan Pengujian Produk Ruahan,
+     * tanda tangan QC dari user yang mengexport.
+     */
+    public function pdf(MixingQc $ruahanQc)
+    {
+        abort_unless(auth()->user()->canAny(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.export']), 403);
+        abort_if($ruahanQc->mixing_id !== null, 404);
+
+        // Kop: Kop Batch Record aktif bertipe "Catatan Pengujian Produk Ruahan".
+        $kop = \App\Models\KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces',
+        ])->where('is_active', true)->where('type', 'ruahan_testing_record')->latest()->first();
+
+        $ruahanQc->load('items');
+
+        // Baris visco: t_mixing_qc_visco dengan mixing_qc_id dan mixing_qc_item_id yang sama.
+        $viscoByItem = MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)
+            ->orderBy('id')
+            ->get()
+            ->groupBy('mixing_qc_item_id');
+
+        $batch = $this->batchesBaseQuery()->where('pi.batch_no', $ruahanQc->batch_no)->first();
+        $bentuk = $ruahanQc->items->firstWhere('point_pengecekan', 'Bentuk')?->hasil;
+
+        // Standar viskositas dari spesifikasi formula batch: Rotor, Revs, Angle, Visko (range).
+        $spec = ProductionItem::with(['production.formula.specification', 'production.check.formula.specification'])
+            ->where('batch_no', $ruahanQc->batch_no)
+            ->first()?->production?->formula?->specification
+            ?? ProductionItem::with(['production.check.formula.specification'])->where('batch_no', $ruahanQc->batch_no)->first()?->production?->check?->formula?->specification;
+        $viscoStandar = null;
+        if ($spec) {
+            $viscoStandar = implode("\n", [
+                'Rotor : ' . ($spec->viscosity_standard_rotor ?: '-'),
+                'Revs : ' . ($spec->revs_standard ?: '-'),
+                'Angel : ' . ($spec->angle_standard ?: '-'),
+                'Visko : ' . ($spec->range_standard ?: '-'),
+            ]);
+        }
+
+        $info = [
+            'brand' => $batch->brand_name ?? '-',
+            'product' => $batch->product_name ?? $ruahanQc->product_name ?? '-',
+            'bentuk' => $bentuk ?: '-',
+            'quantity' => $ruahanQc->quantity_sample !== null
+                ? trim(number_format((float) $ruahanQc->quantity_sample, 0, ',', '.') . ' ' . ($ruahanQc->uom ?? ''))
+                : '-',
+            'tanggal' => $ruahanQc->created_at?->format('d/m/Y') ?? '-',
+            'visco_standar' => $viscoStandar,
+        ];
+
+        $pdf = new \App\Fpdf\RuahanQcPrintFpdf($ruahanQc, $kop, $info, $ruahanQc->items, $viscoByItem, auth()->user());
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $pdf->getFilename() . '"',
+        ]);
     }
 
     /**

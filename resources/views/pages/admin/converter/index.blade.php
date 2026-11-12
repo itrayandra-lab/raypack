@@ -21,7 +21,8 @@
                             <th>No</th>
                             <th>From Currency</th>
                             <th>To Currency</th>
-                            <th>Rate</th>
+                            <th>Rate Buy</th>
+                            <th>Rate Sell</th>
                             <th>Start Date</th>
                             <th>End Date</th>
                             <th width="100px">Action</th>
@@ -48,7 +49,8 @@ $(document).ready(function() {
             {data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false},
             {data: 'from_currency_name', name: 'from_currency_name'},
             {data: 'to_currency_name', name: 'to_currency_name'},
-            {data: 'rate', name: 'rate'},
+            {data: 'rate_buy', name: 'rate_buy'},
+            {data: 'rate_sell', name: 'rate_sell'},
             {data: 'start_date', name: 'start_date'},
             {data: 'end_date', name: 'end_date'},
             {data: 'action', name: 'action', orderable: false, searchable: false},

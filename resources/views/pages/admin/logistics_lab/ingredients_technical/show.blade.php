@@ -559,7 +559,8 @@ $(function () {
         var modal = $('#coa-image-modal');
         var pdfUrl = "{{ route('ingredients-technical.coa-download', $ingredientsTechnical->id) }}" + '?stock_id=' + stockId + '&action=pdf';
         modal.find('#coa-image-preview').attr('src', fileUrl);
-        modal.find('#coa-image-download').attr('href', fileUrl).attr('download', fileName);
+        var imgDownloadUrl = "{{ route('ingredients-technical.coa-download', $ingredientsTechnical->id) }}" + '?stock_id=' + stockId + '&action=download';
+        modal.find('#coa-image-download').attr('href', imgDownloadUrl).attr('download', fileName);
         modal.find('#coa-image-pdf').attr('href', pdfUrl).attr('download', fileName.replace(/\.[^/.]+$/, "") + '.pdf');
         modal.find('#coa-image-title').text(fileName);
         modal.modal('show');

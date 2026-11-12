@@ -332,9 +332,9 @@ class ProcurementOrderController extends Controller
         $convertersJs = $converters->map(function ($c) {
             return [
                 'id'   => $c->id,
-                'label'=> ($c->fromCurrency?->name ?? '?') . ' (Rp' . number_format($c->rate, 0, '.', '.') . ')',
+                'label'=> ($c->fromCurrency?->name ?? '?') . ' (Rp' . number_format($c->rate_buy, 0, '.', '.') . ')',
                 'code' => $c->fromCurrency?->code ?: $c->fromCurrency?->name,
-                'kurs' => (float) $c->rate,
+                'kurs' => (float) $c->rate_buy,
             ];
         })->values();
 
@@ -1248,9 +1248,9 @@ class ProcurementOrderController extends Controller
         $uomsJs = $uoms->map(fn($u) => ['id' => $u->id, 'text' => $u->symbol])->values();
         $convertersJs = $converters->map(fn($c) => [
             'id'   => $c->id,
-            'label'=> ($c->fromCurrency?->name ?? '?') . ' (Rp' . number_format($c->rate, 0, '.', '.') . ')',
+            'label'=> ($c->fromCurrency?->name ?? '?') . ' (Rp' . number_format($c->rate_buy, 0, '.', '.') . ')',
             'code' => $c->fromCurrency?->code ?: $c->fromCurrency?->name,
-            'kurs' => (float) $c->rate,
+            'kurs' => (float) $c->rate_buy,
         ])->values();
 
         $existingItemsJs = $procurementOrder->items->map(fn($item) => [
