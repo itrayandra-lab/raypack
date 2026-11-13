@@ -13,7 +13,7 @@
                 @endif
                 <div class="row" style="margin-bottom:10px;">
                     <div class="col-md-8">
-                        @can('qc.process')
+                        @can('qc.coa.process')
                         <a href="{{ route('qc.coa-finished-goods.create') }}" class="btn btn-success btn-sm">
                             <i class="fa fa-plus"></i> Buat COA
                         </a>

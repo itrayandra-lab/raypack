@@ -675,6 +675,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/generate-number', [SuratJalanController::class, 'generateNumber'])->name('generate-number');
             Route::get('/search-po', [SuratJalanController::class, 'searchPo'])->name('search-po');
             Route::get('/get-po-detail', [SuratJalanController::class, 'getPoDetail'])->name('get-po-detail');
+            Route::get('/check-po', [SuratJalanController::class, 'checkPo'])->name('check-po');
             Route::get('/get-addresses', [SuratJalanController::class, 'getAddresses'])->name('get-addresses');
             Route::get('/search-items', [SuratJalanController::class, 'searchItems'])->name('search-items');
             Route::get('/search-manual-items', [SuratJalanController::class, 'searchManualItems'])->name('search-manual-items');
@@ -1667,14 +1668,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::prefix('qc')->name('qc.')->group(function () {
 
         Route::prefix('coa-finished-goods')->name('coa-finished-goods.')->controller(CoaProdukJadiController::class)->group(function () {
-            Route::get('/', 'index')->name('index')->middleware('permission:qc.view');
-            Route::get('/create', 'create')->name('create')->middleware('permission:qc.process');
-            Route::post('/', 'store')->name('store')->middleware('permission:qc.process');
-            Route::get('/batch/{item}', 'batchData')->name('batch-data')->middleware('permission:qc.view');
-            Route::get('/{coaProdukJadi}', 'show')->name('show')->middleware('permission:qc.view');
-            Route::get('/{coaProdukJadi}/print', 'print')->name('print')->middleware('permission:qc.view');
-            Route::get('/{coaProdukJadi}/edit', 'edit')->name('edit')->middleware('permission:qc.process');
-            Route::put('/{coaProdukJadi}', 'update')->name('update')->middleware('permission:qc.process');
+            Route::get('/', 'index')->name('index')->middleware('permission:qc.coa.view');
+            Route::get('/create', 'create')->name('create')->middleware('permission:qc.coa.process');
+            Route::post('/', 'store')->name('store')->middleware('permission:qc.coa.process');
+            Route::get('/batch/{item}', 'batchData')->name('batch-data')->middleware('permission:qc.coa.view');
+            Route::get('/{coaProdukJadi}', 'show')->name('show')->middleware('permission:qc.coa.view');
+            Route::get('/{coaProdukJadi}/print', 'print')->name('print')->middleware('permission:qc.coa.view');
+            Route::get('/{coaProdukJadi}/edit', 'edit')->name('edit')->middleware('permission:qc.coa.process');
+            Route::put('/{coaProdukJadi}', 'update')->name('update')->middleware('permission:qc.coa.process');
         });
 
         # Redirect URL lama (Indonesia) ke URL baru (Inggris)

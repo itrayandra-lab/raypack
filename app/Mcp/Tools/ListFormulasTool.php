@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_formulas')]
-#[Description('Lists ERP RND formulas using the same status visibility, search, and ordering as the Formula Datatable. Access is granted by the formula or Monitoring RND permission. Formula data is not filtered by company. This tool is for targeted lookups, not bulk export: per_page is capped and pagination stops after the configured row window.')]
+#[Description('Lists ERP RND formulas using the same status visibility, search, and ordering as the Formula Datatable. Supports filtering by formulator_id (employee record ID from list_employees). Access is granted by the formula or Monitoring RND permission. Formula data is not filtered by company. This tool is for targeted lookups, not bulk export: per_page is capped and pagination stops after the configured row window.')]
 #[IsReadOnly]
 class ListFormulasTool extends Tool
 {
@@ -57,6 +57,8 @@ class ListFormulasTool extends Tool
         $status = (string) ($request->get('status') ?: 'all');
         $search = $request->get('search');
         $search = is_string($search) ? $search : null;
+        $formulatorId = $request->get('formulator_id');
+        $formulatorId = is_numeric($formulatorId) ? (int) $formulatorId : null;
         $window = $this->pagination->resolve($request);
 
         if ($window['error'] !== null) {
@@ -65,7 +67,7 @@ class ListFormulasTool extends Tool
 
         if (filter_var($request->get('count_only'), FILTER_VALIDATE_BOOLEAN)) {
             $total = (int) $this->formulaListQuery
-                ->applyFilters($this->formulaListQuery->baseQuery($user), $status, $search)
+                ->applyFilters($this->formulaListQuery->baseQuery($user), $status, $search, $formulatorId)
                 ->reorder()
                 ->count();
 
@@ -86,12 +88,13 @@ class ListFormulasTool extends Tool
                     'filters' => [
                         'search' => $search,
                         'status' => $status,
+                        'formulator_id' => $formulatorId,
                     ],
                 ],
             ]);
         }
 
-        $paginator = $this->formulaListQuery->paginate($user, $status, $search, $window['page'], $window['per_page']);
+        $paginator = $this->formulaListQuery->paginate($user, $status, $search, $window['page'], $window['per_page'], $formulatorId);
         $counts = $window['page'] === 1 ? $this->formulaListQuery->counts($user) : null;
         $allowedStatuses = $counts['allowed_statuses'] ?? $this->formulaListQuery->allowedStatuses($user);
 
@@ -120,6 +123,7 @@ class ListFormulasTool extends Tool
                 'filters' => [
                     'search' => $search,
                     'status' => $status,
+                    'formulator_id' => $formulatorId,
                 ],
             ],
         ]);
@@ -143,7 +147,9 @@ class ListFormulasTool extends Tool
             'page' => $schema->integer()
                 ->default(1)
                 ->description('Page number, starting at 1. Pages beyond the configured row window are rejected; narrow the search or status filter instead.'),
-            'per_page' => $schema->integer()
+            'formulator_id' => $schema->integer()
+        ->description('Filter by formulator employee ID (m_employee.id, from list_employees).'),
+    'per_page' => $schema->integer()
                 ->default(10)
                 ->description('Rows per page. Capped at the configured maximum (25 by default).'),
         ];

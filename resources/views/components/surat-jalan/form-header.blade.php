@@ -76,6 +76,23 @@
             </div>
         </div>
 
+        <div class="row" id="po-existing-alert-row" style="display:none;">
+            <div class="col-md-12">
+                <div style="display:flex;align-items:flex-start;gap:12px;background:#fff8e6;border:1px solid #f5d78e;border-left:4px solid #f0a500;border-radius:8px;padding:12px 14px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.04);">
+                    <div style="width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:#fef0c7;color:#b7791f;display:flex;align-items:center;justify-content:center;font-size:16px;">
+                        <i class="fa fa-exclamation-triangle"></i>
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-size:13px;font-weight:700;color:#8a5a00;margin-bottom:2px;">PO sudah digunakan di Surat Jalan</div>
+                        <div id="po-existing-alert-text" style="font-size:12px;color:#8a6d3b;line-height:1.5;"></div>
+                    </div>
+                    <button type="button" id="btn-check-po-existing" class="btn btn-warning btn-sm" style="white-space:nowrap;border-radius:6px;font-weight:600;">
+                        <i class="fa fa-search"></i> Cek
+                    </button>
+                </div>
+            </div>
+        </div>
+
         <div class="row">
             <div class="col-md-4">
                 <div class="form-group">
@@ -145,5 +162,20 @@
         </div>
 
         <input type="hidden" id="address_name" name="address_name">
+    </div>
+</div>
+
+<div class="modal fade" id="poExistingModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content" style="border-radius:10px;overflow:hidden;">
+            <div class="modal-header" style="background:#fff;color:#2c3e50;border-bottom:1px solid #e5e5e5;">
+                <button type="button" class="close" data-dismiss="modal" style="color:#333;opacity:.6;">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-file-text-o"></i> Data Surat Jalan <span id="poExistingModalPo" style="color:#b7791f;"></span></h4>
+            </div>
+            <div class="modal-body" id="poExistingModalBody" style="background:#f7f9fb;max-height:70vh;overflow-y:auto;"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
     </div>
 </div>

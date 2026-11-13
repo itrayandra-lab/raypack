@@ -624,6 +624,14 @@ class ProduksiController extends Controller
     public function store(Request $request)
     {
         abort_unless(auth()->user()->can('ppic.produksi.create'), 403);
+        $isSampleRequest = $request->input('category') === ProductionCategory::Sample->value;
+        $batchNoRules = $isSampleRequest
+            ? ['required', 'string', 'max:100']
+            : ['required', 'string', 'regex:/^\d{4}\s\d{3}/'];
+        $expiredDateRules = $isSampleRequest
+            ? ['required', 'string', 'regex:/^\d{4}$/']
+            : ['nullable', 'string', 'max:10'];
+
         $validated = $request->validate([
             'po_items' => 'required|array|min:1',
             'po_items.*.check_id' => 'required|exists:t_ppic_material_check,id',
@@ -642,13 +650,16 @@ class ProduksiController extends Controller
             'notes' => 'nullable|string',
             'category' => ['sometimes', 'required', Rule::enum(ProductionCategory::class)],
             'items' => 'required|array|min:1',
-            'items.*.batch_no' => ['required', 'string', 'regex:/^(0[1-9]|1[0-2])\d{2}\s\d{3}$/'],
+            'items.*.batch_no' => $batchNoRules,
+            'items.*.expired_date' => $expiredDateRules,
             'items.*.qty' => 'required|numeric|min:0',
             'items.*.machine_id' => 'required|exists:m_resource_machine,id',
             'items.*.notes' => 'nullable|string',
             'items.*.production_date' => 'nullable|date',
         ], [
-            'items.*.batch_no.regex' => 'No Batch harus menggunakan format MMYY NNN (contoh: 1026 003).',
+            'items.*.batch_no.regex' => 'No Batch minimal harus diawali 4 digit + spasi + 3 digit (contoh: 1026 003); teks tambahan diperbolehkan.',
+            'items.*.expired_date.required' => 'Expired Date wajib diisi untuk sample (format bulan tahun, contoh: 1128).',
+            'items.*.expired_date.regex' => 'Expired Date harus format bulan tahun 4 digit (MMYY), contoh: 1128.',
         ]);
 
         // Concurrency check: pastikan sisa qty setiap check masih cukup
@@ -701,7 +712,7 @@ class ProduksiController extends Controller
                     'qty_rejected' => 0,
                     'uom_id' => $validated['uom_id'],
                     'production_date' => $item['production_date'] ?? null,
-                    'expired_date' => $this->expiredDateFromBatch($item['batch_no'], $expiredYears),
+                    'expired_date' => $this->resolveExpiredDate($item['batch_no'], $item['expired_date'] ?? null, $expiredYears),
                     'notes' => $item['notes'] ?? null,
                     'machine_id' => $item['machine_id'],
                     'status' => 'pending',
@@ -987,6 +998,14 @@ class ProduksiController extends Controller
     public function update(Request $request, Production $production)
     {
         abort_unless(auth()->user()->can('ppic.produksi.update'), 403);
+        $isSampleRequest = $request->input('category') === ProductionCategory::Sample->value
+            || $production->category === ProductionCategory::Sample;
+        $batchNoRules = $isSampleRequest
+            ? ['required', 'string', 'max:100']
+            : ['required', 'string', 'regex:/^\d{4}\s\d{3}/'];
+        $expiredDateRules = $isSampleRequest
+            ? ['required', 'string', 'regex:/^\d{4}$/']
+            : ['nullable', 'string', 'max:10'];
 
         $validated = $request->validate([
             'po_items' => 'nullable|array',
@@ -1005,12 +1024,15 @@ class ProduksiController extends Controller
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.id' => 'nullable|exists:t_production_items,id',
-            'items.*.batch_no' => ['required', 'string', 'regex:/^(0[1-9]|1[0-2])\d{2}\s\d{3}$/'],
+            'items.*.batch_no' => $batchNoRules,
+            'items.*.expired_date' => $expiredDateRules,
             'items.*.qty' => 'required|numeric|min:0',
             'items.*.machine_id' => 'required|exists:m_resource_machine,id',
             'items.*.production_date' => 'nullable|date',
         ], [
-            'items.*.batch_no.regex' => 'No Batch harus menggunakan format MMYY NNN (contoh: 1026 003).',
+            'items.*.batch_no.regex' => 'No Batch minimal harus diawali 4 digit + spasi + 3 digit (contoh: 1026 003); teks tambahan diperbolehkan.',
+            'items.*.expired_date.required' => 'Expired Date wajib diisi untuk sample (format bulan tahun, contoh: 1128).',
+            'items.*.expired_date.regex' => 'Expired Date harus format bulan tahun 4 digit (MMYY), contoh: 1128.',
         ]);
 
         $production->update([
@@ -1052,7 +1074,7 @@ class ProduksiController extends Controller
                         'qty' => $item['qty'],
                         'machine_id' => $item['machine_id'],
                         'production_date' => $item['production_date'] ?? null,
-                        'expired_date' => $this->expiredDateFromBatch($item['batch_no'], $expiredYears),
+                        'expired_date' => $this->resolveExpiredDate($item['batch_no'], $item['expired_date'] ?? null, $expiredYears),
                         'notes' => $item['notes'] ?? $prodItem->notes,
                         'status' => $item['status'] ?? $prodItem->status,
                     ]);
@@ -1068,7 +1090,7 @@ class ProduksiController extends Controller
                     'uom_id' => $validated['uom_id'],
                     'machine_id' => $item['machine_id'],
                     'production_date' => $item['production_date'] ?? null,
-                    'expired_date' => $this->expiredDateFromBatch($item['batch_no'], $expiredYears),
+                    'expired_date' => $this->resolveExpiredDate($item['batch_no'], $item['expired_date'] ?? null, $expiredYears),
                     'status' => 'pending',
                 ]);
                 $updatedIds[] = $prodItem->id;
@@ -2490,10 +2512,36 @@ class ProduksiController extends Controller
         ]);
     }
 
+    protected function resolveExpiredDate(string $batchNo, ?string $manualExpiry, $expiredYears): ?string
+    {
+        $manualDate = $this->expiredDateFromMmYy($manualExpiry);
+        if ($manualDate !== null) {
+            return $manualDate;
+        }
+
+        return $this->expiredDateFromBatch($batchNo, $expiredYears);
+    }
+
+    protected function expiredDateFromMmYy(?string $value): ?string
+    {
+        if (!preg_match('/^(\d{2})(\d{2})$/', trim((string) $value), $matches)) {
+            return null;
+        }
+
+        $month = (int) $matches[1];
+        if ($month < 1 || $month > 12) {
+            return null;
+        }
+
+        $year = 2000 + (int) $matches[2];
+
+        return \Carbon\Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+    }
+
     protected function expiredDateFromBatch(string $batchNo, $expiredYears): ?string
     {
         $batchNo = trim($batchNo);
-        if (!preg_match('/^(\d{2})(\d{2})\s+(\d{3})$/', $batchNo, $matches) || $expiredYears === null) {
+        if (!preg_match('/^(\d{2})(\d{2})\s+(\d{3})/', $batchNo, $matches) || $expiredYears === null) {
             return null;
         }
 
