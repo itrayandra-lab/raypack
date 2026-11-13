@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Finance;
 use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\CostingParameter;
+use App\Models\MasterData\Attribute;
 use App\Models\Price;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -15,7 +16,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Yajra\DataTables\Facades\DataTables;
 
 class RawHargaController extends Controller
@@ -47,20 +51,19 @@ class RawHargaController extends Controller
         ]);
     }
 
+    /**
+     * Mata uang = sama dengan dropdown "From Currency" di Converter (master attribute group CURRENCY).
+     */
     private function getActiveCurrencyOptions(): array
     {
-        return CostingParameter::query()
-            ->where('parameter_type', 'exchange_rate')
-            ->where('is_active', true)
+        return Attribute::whereHas('group', fn ($q) => $q->where('code', 'CURRENCY'))
             ->orderBy('name')
             ->get()
-            ->map(function (CostingParameter $parameter) {
-                return [
-                    'code' => $parameter->code,
-                    'label' => $parameter->name,
-                ];
-            })
-            ->filter()
+            ->map(fn (Attribute $currency) => [
+                'code' => $currency->code,
+                'label' => $currency->name . ' (' . $currency->code . ')',
+            ])
+            ->filter(fn ($option) => filled($option['code']))
             ->unique('code')
             ->values()
             ->all();
@@ -435,133 +438,317 @@ class RawHargaController extends Controller
         return rtrim(rtrim(number_format((float) $price, 3, ',', '.'), '0'), ',');
     }
 
+    /**
+     * Kolom template & export per kategori harga. Kolom ID diisi saat export;
+     * saat import boleh dikosongkan (item dicari dari kolom lain).
+     */
+    private function priceColumns(string $contextType): array
+    {
+        return match ($contextType) {
+            'product_variant' => ['ID', 'Brand', 'Produk', 'Netto', 'UOM', 'Start Qty', 'End Qty', 'Harga', 'Mata Uang'],
+            'packaging_type' => ['ID', 'Nama Kemasan', 'Brand', 'Produk', 'Netto', 'UOM', 'Supplier', 'Start Qty', 'End Qty', 'Harga', 'Mata Uang'],
+            'ingredients_technical' => ['ID', 'Kode Bahan', 'Nama Bahan', 'Supplier', 'Start Qty', 'End Qty', 'Harga', 'Mata Uang'],
+            default => [],
+        };
+    }
+
+    private function priceSheetTitle(string $contextType): string
+    {
+        return match ($contextType) {
+            'product_variant' => 'Produk Jadi',
+            'packaging_type' => 'Bahan Pengemas',
+            default => 'Bahan Baku',
+        };
+    }
+
+    /**
+     * Semua item master dalam kategori, termasuk yang belum punya harga (kolom harga dibiarkan kosong).
+     * Kolom sama dengan template sehingga bisa di-import lagi.
+     */
+    private function priceExportRows(string $contextType): array
+    {
+        $modelClass = $this->contextMap[$contextType];
+        $pricesByItem = Price::where('context_type', $modelClass)
+            ->where('status', 'active')
+            ->orderBy('start_qty')
+            ->get()
+            ->groupBy('context_id');
+
+        $rows = [];
+        $emit = function (array $prefix, $list) use (&$rows) {
+            if (! $list || $list->isEmpty()) {
+                $rows[] = array_merge($prefix, ['', '', '', '']);
+                return;
+            }
+            foreach ($list as $p) {
+                $rows[] = array_merge($prefix, [(float) $p->start_qty, (float) $p->end_qty, (float) $p->price, $p->currency_code ?: 'IDR']);
+            }
+        };
+
+        if ($contextType === 'product_variant') {
+            foreach (ProductVariant::with(['product.brand', 'uom'])->get() as $item) {
+                $emit([$item->id, $item->product?->brand?->brand_name ?? '', $item->product?->name ?? '', (float) $item->netto, $item->uom?->name ?? ''], $pricesByItem->get($item->id));
+            }
+        } elseif ($contextType === 'packaging_type') {
+            foreach (PackagingType::with(['product.brand', 'uom', 'supplier'])->get() as $item) {
+                $emit([$item->id, $item->package_name ?? '', $item->product?->brand?->brand_name ?? '', $item->product?->name ?? '', (float) $item->netto, $item->uom?->name ?? '', $item->supplier?->full_name ?? ''], $pricesByItem->get($item->id));
+            }
+        } else {
+            foreach (IngredientsTechnical::with('supplier')->get() as $item) {
+                $emit([$item->id, $item->ingredient_code ?? '', $item->ingredient_name ?? '', $item->supplier?->full_name ?? ''], $pricesByItem->get($item->id));
+            }
+        }
+
+        return $rows;
+    }
+
+    public function template(string $contextType)
+    {
+        abort_unless(auth()->user()->can('view raw prices'), 403);
+        abort_unless(isset($this->contextMap[$contextType]), 404);
+
+        $spreadsheet = $this->buildPriceWorkbook([$contextType => []]);
+
+        return $this->sendPriceWorkbook($spreadsheet, 'Template_' . str_replace(' ', '_', $this->priceSheetTitle($contextType)));
+    }
+
+    public function export(Request $request)
+    {
+        abort_unless(auth()->user()->can('view raw prices'), 403);
+
+        $selected = array_values(array_intersect(
+            (array) $request->input('categories', []),
+            array_keys($this->contextMap)
+        ));
+
+        if (! $selected) {
+            return back()->with('error', 'Pilih minimal satu kategori untuk di-export.');
+        }
+
+        $data = [];
+        foreach ($selected as $contextType) {
+            $data[$contextType] = $this->priceExportRows($contextType);
+        }
+
+        $spreadsheet = $this->buildPriceWorkbook($data);
+
+        return $this->sendPriceWorkbook($spreadsheet, 'Export_Harga');
+    }
+
+    /** Satu sheet per kategori, kolom sama dengan template. */
+    private function buildPriceWorkbook(array $dataByContext): Spreadsheet
+    {
+        $spreadsheet = new Spreadsheet();
+        $first = true;
+
+        foreach ($dataByContext as $contextType => $rows) {
+            $columns = $this->priceColumns($contextType);
+            $ws = $first ? $spreadsheet->getActiveSheet() : $spreadsheet->createSheet();
+            $first = false;
+
+            $ws->setTitle($this->priceSheetTitle($contextType));
+            $ws->fromArray($columns, null, 'A1');
+            if ($rows) {
+                $ws->fromArray($rows, null, 'A2', true);
+            }
+
+            $lastCol = Coordinate::stringFromColumnIndex(count($columns));
+            $ws->getStyle("A1:{$lastCol}1")->getFont()->setBold(true);
+            for ($c = 1; $c <= count($columns); $c++) {
+                $ws->getColumnDimensionByColumn($c)->setAutoSize(true);
+            }
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        return $spreadsheet;
+    }
+
+    private function sendPriceWorkbook(Spreadsheet $spreadsheet, string $baseName)
+    {
+        $filename = $baseName . '_' . now()->format('Ymd_His') . '.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    private function parsePriceNumber($raw): ?float
+    {
+        if ($raw === null || $raw === '') return null;
+        if (is_numeric($raw)) return (float) $raw;
+        $clean = str_replace(['.', ' '], '', (string) $raw);
+        $clean = str_replace(',', '.', $clean);
+        return is_numeric($clean) ? (float) $clean : null;
+    }
+
+    /** Cari item master dari baris import. ID diutamakan; bila kosong, pakai kolom nama/kode. */
+    private function resolvePriceItem(string $contextType, callable $get)
+    {
+        $id = (int) $get('ID');
+
+        if ($contextType === 'product_variant') {
+            if ($id) return ProductVariant::find($id) ?: 'ID tidak ditemukan';
+            $brandName = $get('Brand');
+            $productName = $get('Produk');
+            $netto = $this->parsePriceNumber($get('Netto'));
+            $uomName = $get('UOM');
+            if ($productName === '' || $netto === null || $netto <= 0 || $uomName === '') return 'Produk / Netto / UOM wajib diisi (atau isi ID)';
+            $brand = $brandName !== '' ? Brand::where('brand_name', 'like', "%{$brandName}%")->first() : null;
+            $product = Product::when($brand, fn ($q) => $q->where('brand_id', $brand->id))->where('name', 'like', "%{$productName}%")->first();
+            if (! $product) return "Produk '{$productName}' tidak ditemukan";
+            $uom = Uom::where('name', 'like', "%{$uomName}%")->orWhere('symbol', 'like', "%{$uomName}%")->first();
+            if (! $uom) return "UOM '{$uomName}' tidak ditemukan";
+            return ProductVariant::where('product_id', $product->id)->whereRaw('ABS(netto - ?) < 0.001', [$netto])->where('uom_id', $uom->id)->first()
+                ?: "Variant netto {$netto} {$uomName} tidak ditemukan untuk '{$productName}'";
+        }
+
+        if ($contextType === 'packaging_type') {
+            if ($id) return PackagingType::find($id) ?: 'ID tidak ditemukan';
+            $name = $get('Nama Kemasan');
+            if ($name === '') return 'Nama Kemasan wajib diisi (atau isi ID)';
+            $query = PackagingType::where('package_name', $name);
+            $productName = $get('Produk');
+            if ($productName !== '') {
+                $brandName = $get('Brand');
+                $brand = $brandName !== '' ? Brand::where('brand_name', 'like', "%{$brandName}%")->first() : null;
+                $productIds = Product::when($brand, fn ($q) => $q->where('brand_id', $brand->id))->where('name', 'like', "%{$productName}%")->pluck('id');
+                $query->whereIn('product_id', $productIds);
+            }
+            $netto = $this->parsePriceNumber($get('Netto'));
+            if ($netto !== null) $query->whereRaw('ABS(netto - ?) < 0.001', [$netto]);
+            $matches = $query->get();
+            if ($matches->count() === 1) return $matches->first();
+            return $matches->isEmpty() ? "Kemasan '{$name}' tidak ditemukan" : "Kemasan '{$name}' ganda ({$matches->count()} data), isi kolom ID";
+        }
+
+        if ($id) return IngredientsTechnical::find($id) ?: 'ID tidak ditemukan';
+        $code = $get('Kode Bahan');
+        if ($code !== '') {
+            return IngredientsTechnical::where('ingredient_code', $code)->first() ?: "Kode bahan '{$code}' tidak ditemukan";
+        }
+        $name = $get('Nama Bahan');
+        if ($name === '') return 'Kode Bahan atau Nama Bahan wajib diisi (atau isi ID)';
+        $matches = IngredientsTechnical::where('ingredient_name', $name)->get();
+        if ($matches->count() === 1) return $matches->first();
+        return $matches->isEmpty() ? "Bahan '{$name}' tidak ditemukan" : "Bahan '{$name}' ganda, isi kolom Kode Bahan";
+    }
+
     public function importExcel(Request $request)
     {
         abort_unless(auth()->user()->can('create raw prices'), 403);
 
         $request->validate([
             'file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
+            'context_type' => ['required', Rule::in(array_keys($this->contextMap))],
         ]);
 
-        $file = $request->file('file');
-        $spreadsheet = IOFactory::load($file->getRealPath());
-        $sheet = $spreadsheet->getActiveSheet();
-        $rows = $sheet->toArray();
+        $contextType = $request->input('context_type');
+        $spreadsheet = IOFactory::load($request->file('file')->getRealPath());
+        $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
 
         if (count($rows) < 2) {
             return back()->with('error', 'File kosong atau tidak ada data.');
         }
 
-        $userId = Auth::id();
-        $imported = 0;
-        $totalRows = count($rows) - 1; // minus header
-        $rejectedNonFG = 0;
-        $rejectedIncomplete = 0;
-        $rejectedBrand = 0;
-        $rejectedProduct = 0;
-        $rejectedUom = 0;
-        $rejectedVariant = 0;
-        $rejectedDuplicate = 0;
-        $errors = [];
-
-        foreach ($rows as $idx => $row) {
-            if ($idx === 0) continue;
-
-            $category = trim($row[6] ?? '');
-            if ($category !== 'Finish Good' && $category !== 'FG') {
-                $rejectedNonFG++;
-                continue;
+        $header = array_map(fn ($h) => trim((string) $h), $rows[0]);
+        $index = [];
+        foreach ($this->priceColumns($contextType) as $col) {
+            $i = array_search($col, $header, true);
+            if ($i === false) {
+                return back()->with('error', "Kolom '{$col}' tidak ditemukan. Unduh template " . $this->priceSheetTitle($contextType) . ' terbaru.');
             }
-
-            $productName = trim($row[2] ?? '');
-            $brandName = trim($row[5] ?? '');
-            $netto = (float) ($row[8] ?? 0);
-            $uomName = trim($row[9] ?? '');
-            $price = (float) ($row[11] ?? 0);
-
-            if (!$productName || $netto <= 0 || $price <= 0) {
-                $rejectedIncomplete++;
-                $errors[] = "Baris " . ($idx + 1) . ": Data tidak lengkap (produk='{$productName}', netto={$netto}, price={$price}).";
-                continue;
-            }
-
-            $brand = Brand::where('brand_name', 'like', "%{$brandName}%")->first();
-            if (!$brand) {
-                $rejectedBrand++;
-                $errors[] = "Baris " . ($idx + 1) . ": Brand '{$brandName}' tidak ditemukan.";
-                continue;
-            }
-
-            $product = Product::where('brand_id', $brand->id)
-                ->where('name', 'like', "%{$productName}%")
-                ->first();
-            if (!$product) {
-                $rejectedProduct++;
-                $errors[] = "Baris " . ($idx + 1) . ": Produk '{$productName}' tidak ditemukan untuk brand '{$brandName}'.";
-                continue;
-            }
-
-            $uom = Uom::where('name', 'like', "%{$uomName}%")
-                ->orWhere('symbol', 'like', "%{$uomName}%")
-                ->first();
-            if (!$uom) {
-                $rejectedUom++;
-                $errors[] = "Baris " . ($idx + 1) . ": UOM '{$uomName}' tidak ditemukan.";
-                continue;
-            }
-
-            $variant = ProductVariant::where('product_id', $product->id)
-                ->whereRaw('ABS(netto - ?) < 0.001', [$netto])
-                ->where('uom_id', $uom->id)
-                ->first();
-            if (!$variant) {
-                $rejectedVariant++;
-                $errors[] = "Baris " . ($idx + 1) . ": Variant netto {$netto} {$uomName} tidak ditemukan untuk produk '{$productName}'.";
-                continue;
-            }
-
-            $exists = Price::where('context_type', ProductVariant::class)
-                ->where('context_id', $variant->id)
-                ->where('start_qty', 0)
-                ->where('end_qty', 0)
-                ->where('status', 'active')
-                ->exists();
-
-            if ($exists) {
-                $rejectedDuplicate++;
-                $errors[] = "Baris " . ($idx + 1) . ": Sudah ada harga untuk '{$brandName} {$productName} {$netto} {$uomName}'.";
-                continue;
-            }
-
-            Price::create([
-                'context_type' => ProductVariant::class,
-                'context_id'   => $variant->id,
-                'start_qty'    => 0,
-                'end_qty'      => 0,
-                'price'        => $price,
-                'status'       => 'active',
-                'created_by'   => $userId,
-            ]);
-
-            $imported++;
+            $index[$col] = $i;
         }
 
-        $rejected = $totalRows - $imported;
+        $validCurrencies = collect($this->getActiveCurrencyOptions())->pluck('code')->all();
+        $userId = Auth::id();
+        $total = 0;
+        $imported = 0;
+        $updated = 0;
+        $errors = [];
 
-        $report = [
-            'total'          => $totalRows,
-            'imported'       => $imported,
-            'rejected'       => $rejected,
-            'rejectedNonFG'  => $rejectedNonFG,
-            'rejectedIncomplete' => $rejectedIncomplete,
-            'rejectedBrand'  => $rejectedBrand,
-            'rejectedProduct'=> $rejectedProduct,
-            'rejectedUom'    => $rejectedUom,
-            'rejectedVariant'=> $rejectedVariant,
-            'rejectedDuplicate' => $rejectedDuplicate,
-            'errors'         => $errors,
-        ];
+        foreach (array_slice($rows, 1) as $idx => $row) {
+            $rowNo = $idx + 2;
+            if (collect($row)->every(fn ($v) => trim((string) $v) === '')) {
+                continue;
+            }
+            $total++;
 
-        return back()->with('import_report', $report);
+            $get = function (string $col) use ($row, $index) {
+                return isset($index[$col]) ? trim((string) ($row[$index[$col]] ?? '')) : '';
+            };
+
+            // Item tanpa harga (hasil export) dilewati, bukan dianggap error.
+            if ($get('Start Qty') === '' && $get('End Qty') === '' && $get('Harga') === '') {
+                $total--;
+                continue;
+            }
+
+            // Start / End kosong dianggap 0 (harga dasar).
+            $start = $this->parsePriceNumber($get('Start Qty')) ?? 0.0;
+            $end = $this->parsePriceNumber($get('End Qty')) ?? 0.0;
+            $price = $this->parsePriceNumber($get('Harga'));
+            $currency = strtoupper($get('Mata Uang')) ?: 'IDR';
+
+            if ($start === null || $start < 0 || $end === null || $end < $start) {
+                $errors[] = "Baris {$rowNo}: Start Qty / End Qty tidak valid (End Qty harus >= Start Qty).";
+                continue;
+            }
+            if ($price === null || $price < 0) {
+                $errors[] = "Baris {$rowNo}: Harga tidak valid.";
+                continue;
+            }
+            if (! in_array($currency, $validCurrencies, true)) {
+                $errors[] = "Baris {$rowNo}: Mata Uang '{$currency}' tidak ada di master Currency.";
+                continue;
+            }
+
+            $item = $this->resolvePriceItem($contextType, $get);
+            if (! $item instanceof \Illuminate\Database\Eloquent\Model) {
+                $errors[] = "Baris {$rowNo}: {$item}.";
+                continue;
+            }
+
+            try {
+                DB::transaction(function () use ($contextType, $item, $start, $end, $price, $currency, $userId, &$imported, &$updated) {
+                    $modelClass = $this->contextMap[$contextType];
+                    $existing = Price::where('context_type', $modelClass)
+                        ->where('context_id', $item->getKey())
+                        ->where('start_qty', $start)
+                        ->where('end_qty', $end)
+                        ->where('status', 'active')
+                        ->first();
+
+                    if ($existing) {
+                        $existing->update(['price' => $price, 'currency_code' => $currency, 'updated_by' => $userId]);
+                        $updated++;
+                    } else {
+                        Price::create([
+                            'context_type' => $modelClass,
+                            'context_id' => $item->getKey(),
+                            'start_qty' => $start,
+                            'end_qty' => $end,
+                            'price' => $price,
+                            'currency_code' => $currency,
+                            'status' => 'active',
+                            'created_by' => $userId,
+                        ]);
+                        $imported++;
+                    }
+                });
+            } catch (\Throwable $e) {
+                $errors[] = "Baris {$rowNo}: gagal disimpan.";
+            }
+        }
+
+        $message = "Import {$this->priceSheetTitle($contextType)} selesai: {$imported} baru, {$updated} diperbarui, " . count($errors) . " ditolak dari {$total} baris.";
+        $redirect = back();
+
+        if ($errors) {
+            return $redirect->with('success', $message)->with('error', implode(' ', array_slice($errors, 0, 15)) . (count($errors) > 15 ? ' ...' : ''));
+        }
+
+        return $redirect->with('success', $message);
     }
 }

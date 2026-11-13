@@ -100,11 +100,26 @@
                             <a href="#tab-bahan-baku" data-toggle="tab" role="tab">Bahan Baku</a>
                         </li>
                     </ul>
-                    @can('create raw prices')
-                    <button type="button" class="btn btn-success btn-sm pull-right" style="position:absolute; top:0; right:0;" data-toggle="modal" data-target="#modalImport">
-                        <i class="fa fa-upload"></i> Import Excel
-                    </button>
-                    @endcan
+                    <div class="btn-group pull-right" style="position:absolute; top:0; right:0;">
+                        <button type="button" class="btn btn-default btn-sm" data-toggle="modal" data-target="#modalExport">
+                            <i class="fa fa-file-excel-o"></i> Export
+                        </button>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-default btn-sm dropdown-toggle" data-toggle="dropdown">
+                                <i class="fa fa-file-o"></i> Template <span class="caret"></span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-right">
+                                <li><a href="{{ route('prices.template', 'product_variant') }}"><i class="fa fa-download"></i> Produk Jadi</a></li>
+                                <li><a href="{{ route('prices.template', 'packaging_type') }}"><i class="fa fa-download"></i> Bahan Pengemas</a></li>
+                                <li><a href="{{ route('prices.template', 'ingredients_technical') }}"><i class="fa fa-download"></i> Bahan Baku</a></li>
+                            </ul>
+                        </div>
+                        @can('create raw prices')
+                        <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#modalImport">
+                            <i class="fa fa-upload"></i> Import Excel
+                        </button>
+                        @endcan
+                    </div>
                 </div>
 
                 <div class="tab-content">
@@ -199,6 +214,36 @@
 </div>
 @endcanany
 
+<!-- Modal Export Excel -->
+<div class="modal fade" id="modalExport" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <form action="{{ route('prices.export') }}" method="GET">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+                    <h4 class="modal-title"><i class="fa fa-file-excel-o"></i> Export Harga ke Excel</h4>
+                </div>
+                <div class="modal-body">
+                    <p>Pilih kategori yang mau di-export. Setiap kategori menjadi satu sheet.</p>
+                    <label style="display:block; font-weight:normal; cursor:pointer; margin-bottom:8px;">
+                        <input type="checkbox" name="categories[]" value="product_variant" checked style="position:static; opacity:1; margin:0 8px 0 0; vertical-align:middle;"> Produk Jadi
+                    </label>
+                    <label style="display:block; font-weight:normal; cursor:pointer; margin-bottom:8px;">
+                        <input type="checkbox" name="categories[]" value="packaging_type" checked style="position:static; opacity:1; margin:0 8px 0 0; vertical-align:middle;"> Bahan Pengemas
+                    </label>
+                    <label style="display:block; font-weight:normal; cursor:pointer; margin-bottom:8px;">
+                        <input type="checkbox" name="categories[]" value="ingredients_technical" checked style="position:static; opacity:1; margin:0 8px 0 0; vertical-align:middle;"> Bahan Baku
+                    </label>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-download"></i> Export</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Import Excel -->
 <div class="modal fade" id="modalImport" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
@@ -211,20 +256,20 @@
                 </div>
                 <div class="modal-body">
                     <div class="form-group">
+                        <label>Kategori <span class="text-danger">*</span></label>
+                        <select name="context_type" class="form-control" required>
+                            <option value="">-- Pilih kategori --</option>
+                            <option value="product_variant">Produk Jadi</option>
+                            <option value="packaging_type">Bahan Pengemas</option>
+                            <option value="ingredients_technical">Bahan Baku</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label>File Excel (.xlsx/.xls)</label>
                         <input type="file" name="file" class="form-control" accept=".xlsx,.xls,.csv" required>
                     </div>
                     <div class="alert alert-info" style="margin-bottom:0;">
-                        <strong>Format kolom yang dibutuhkan:</strong>
-                        <ul style="margin-top:5px;margin-bottom:0;">
-                            <li><strong>Kolom C</strong> — Produk / Deskripsi</li>
-                            <li><strong>Kolom F</strong> — Brand</li>
-                            <li><strong>Kolom G</strong> — Category (hanya <code>Finish Good</code> / <code>FG</code>)</li>
-                            <li><strong>Kolom I</strong> — Netto</li>
-                            <li><strong>Kolom J</strong> — UOM</li>
-                            <li><strong>Kolom L</strong> — Price</li>
-                        </ul>
-                        <small style="display:block;margin-top:5px;">Sumber: Export Excel dari menu Purchase Order In.</small>
+                        Gunakan template dari tombol <strong>Template</strong> sesuai kategori. Kolom <strong>ID</strong> dari file Export bisa dibiarkan agar data langsung terhubung ke item. Baris dengan Start Qty / End Qty yang sama akan diperbarui, yang lain ditambahkan sebagai harga baru.
                     </div>
                 </div>
                 <div class="modal-footer">

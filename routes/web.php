@@ -807,6 +807,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('get-data', [RawHargaController::class, 'getData'])->name('get-data')->middleware('permission:view raw prices');
         Route::get('currency-options', [RawHargaController::class, 'getCurrencyOptions'])->name('currency-options')->middleware('permission:view raw prices');
         Route::post('import', [RawHargaController::class, 'importExcel'])->name('import')->middleware('permission:create raw prices');
+        Route::get('template/{contextType}', [RawHargaController::class, 'template'])->name('template')->middleware('permission:view raw prices');
+        Route::get('export', [RawHargaController::class, 'export'])->name('export')->middleware('permission:view raw prices');
         Route::get('{contextType}/{contextId}', [RawHargaController::class, 'show'])->name('show')->middleware('permission:view raw prices');
         Route::post('{contextType}/{contextId}', [RawHargaController::class, 'store'])->name('store')->middleware('permission:create raw prices');
         Route::put('{contextType}/{contextId}/{price}', [RawHargaController::class, 'update'])->name('update')->middleware('permission:edit raw prices');
