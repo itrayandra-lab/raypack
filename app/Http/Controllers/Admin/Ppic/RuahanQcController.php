@@ -126,6 +126,7 @@ class RuahanQcController extends Controller
         abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.create']), 403);
 
         $request->validate([
+            'qc_no' => ['required', 'string', 'max:50', Rule::unique('t_mixing_qc', 'qc_no')],
             'batch_no' => ['required', 'string', 'max:100', Rule::exists('t_production_items', 'batch_no'), Rule::unique('t_mixing_qc', 'batch_no')->whereNull('mixing_id')],
             'product_name' => 'required|string|max:255',
             'quantity_sample' => 'nullable|numeric|min:0',
@@ -148,7 +149,7 @@ class RuahanQcController extends Controller
         $qc = MixingQc::create([
             'mixing_id' => null,
             'qc_round' => 1,
-            'qc_no' => $this->generateQcNo(),
+            'qc_no' => trim($request->qc_no),
             'batch_no' => $request->batch_no,
             'product_name' => $request->product_name,
             'quantity_sample' => $request->quantity_sample,
@@ -231,6 +232,7 @@ class RuahanQcController extends Controller
         abort_if($ruahanQc->mixing_id !== null, 404);
 
         $request->validate([
+            'qc_no' => ['required', 'string', 'max:50', Rule::unique('t_mixing_qc', 'qc_no')->ignore($ruahanQc->id)],
             'batch_no' => ['required', 'string', 'max:100', Rule::exists('t_production_items', 'batch_no'), Rule::unique('t_mixing_qc', 'batch_no')->whereNull('mixing_id')->ignore($ruahanQc->id)],
             'product_name' => 'required|string|max:255',
             'quantity_sample' => 'nullable|numeric|min:0',
@@ -250,7 +252,15 @@ class RuahanQcController extends Controller
 
         $isFinal = ! in_array($request->status, ['draft', 'pending']);
 
+        $oldBatch = $ruahanQc->batch_no;
+        $newQcNo = trim($request->qc_no);
+
+        // Arsip riwayat round mengikuti No. QC (dan batch) yang baru.
+        MixingQcRecord::whereNull('mixing_id')->where('batch_no', $oldBatch)
+            ->update(['qc_no' => $newQcNo, 'batch_no' => $request->batch_no]);
+
         $ruahanQc->update([
+            'qc_no' => $newQcNo,
             'batch_no' => $request->batch_no,
             'product_name' => $request->product_name,
             'quantity_sample' => $request->quantity_sample,
@@ -839,37 +849,39 @@ class RuahanQcController extends Controller
         return is_numeric($value) ? $value : null;
     }
 
+    /**
+     * Nomor QC berikutnya: MMYY-Rddd-nnn.
+     * nnn = urutan berjalan dalam bulan (max nnn terakhir + 1), ddd = urutan hari kerja dalam bulan
+     * (sama dengan record yang dibuat hari ini, atau max ddd + 1 jika hari ini belum ada).
+     * Dibaca dari qc_no yang sudah tersimpan, bukan dari jumlah baris, jadi aman terhadap
+     * penghapusan, draft, dan data import.
+     */
     private function generateQcNo(): string
     {
         $now = now();
         $mmyy = $now->format('my');
-        $month = $now->month;
-        $year = $now->year;
+        $prefix = $mmyy . '-R';
 
-        $distinctDates = MixingQc::whereYear('created_at', $year)
-            ->whereMonth('created_at', $month)
-            ->where('status', '!=', 'draft')
-            ->selectRaw('DATE(created_at) as qc_date')
-            ->distinct()
-            ->orderBy('qc_date')
-            ->pluck('qc_date');
+        $rows = MixingQc::where('qc_no', 'like', $prefix . '%')->get(['qc_no', 'created_at']);
 
-        $today = $now->format('Y-m-d');
-        $dayRank = 1;
-        foreach ($distinctDates as $i => $date) {
-            if ($date === $today) {
-                $dayRank = $i + 1;
-                break;
+        $maxSeq = 0;
+        $maxDay = 0;
+        $todayDay = null;
+        foreach ($rows as $r) {
+            if (! preg_match('/^' . preg_quote($mmyy, '/') . '-R(\d+)-(\d+)$/', $r->qc_no, $m)) {
+                continue;
             }
-            $dayRank = $i + 2;
+            $day = (int) $m[1];
+            $maxDay = max($maxDay, $day);
+            $maxSeq = max($maxSeq, (int) $m[2]);
+            if ($r->created_at && $r->created_at->isSameDay($now)) {
+                $todayDay = max($todayDay ?? 0, $day);
+            }
         }
 
-        $totalCount = MixingQc::whereYear('created_at', $year)
-            ->whereMonth('created_at', $month)
-            ->where('status', '!=', 'draft')
-            ->count();
+        $dayRank = $todayDay ?? ($maxDay + 1);
 
-        return sprintf('%s-R%03d-%03d', $mmyy, $dayRank, $totalCount + 1);
+        return sprintf('%s-R%03d-%03d', $mmyy, $dayRank, $maxSeq + 1);
     }
 
     /**

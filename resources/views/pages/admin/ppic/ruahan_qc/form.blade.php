@@ -32,7 +32,15 @@
                     @endphp
                     <div class="row">
                         <div class="col-md-3">
-                            <div class="form-group"><label>No. QC (Otomatis)</label><input type="text" class="form-control" value="{{ $qcNo }}" disabled></div>
+                            @if($isRecheck)
+                            <div class="form-group"><label>No. QC</label><input type="text" class="form-control" value="{{ $qcNo }}" disabled></div>
+                            @else
+                            <div class="form-group @error('qc_no') has-error @enderror"><label>No. QC *</label>
+                                <input type="text" name="qc_no" class="form-control" value="{{ old('qc_no', $qcNo) }}" maxlength="50" required>
+                                @error('qc_no')<span class="help-block">{{ $message }}</span>@enderror
+                                <small class="text-muted">Terisi otomatis berurutan, boleh diubah.</small>
+                            </div>
+                            @endif
                         </div>
                         <div class="col-md-3">
                             <div class="form-group"><label>No Batch *</label>
