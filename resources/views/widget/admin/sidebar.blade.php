@@ -839,7 +839,7 @@
                 @endif
 
                 <!-- Quality Control -->
-                @canany(['qc.view', 'qc.process', 'qc.coa.view', 'qc.coa.process', 'view kop-batch-record', 'qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export'])
+                @canany(['qc.view', 'qc.process', 'coa.produkjadi.view', 'coa.produkjadi.process', 'view kop-batch-record', 'qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'QC - COA Produk Jadi', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Checking Ruahan', 'QC - Filling', 'QC - Sekunder', 'Kop Batch Record']) }}">
@@ -893,10 +893,10 @@
                         </li>
                         @endcan
                         @endcan
-                        @if(auth()->user()->can('qc.view') || auth()->user()->can('qc.coa.view') || auth()->user()->can('view kop-batch-record'))
+                        @if(auth()->user()->can('qc.view') || auth()->user()->can('coa.produkjadi.view') || auth()->user()->can('view kop-batch-record'))
                         <li class="sidebar-label">Dokumen</li>
                         @endif
-                        @can('qc.coa.view')
+                        @can('coa.produkjadi.view')
                         <li>
                             <a class="{{ isActive($page, 'QC - COA Produk Jadi') }}" href="{{ route('qc.coa-finished-goods.index') }}">
                                 <i class="mdi mdi-circle-small"></i> COA Produk Jadi

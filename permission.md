@@ -217,5 +217,5 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 137. `gudang-ruahan.release.delete` — tombol "Hapus" pada riwayat pengeluaran + proses hapus (destroy)
 
 ## QC — COA PRODUK JADI
-138. `qc.coa.view` — akses menu, daftar, detail, data batch, dan cetak/print COA Produk Jadi
-139. `qc.coa.process` — buat (create/store) dan edit/update COA Produk Jadi
+138. `coa.produkjadi.view` — akses menu, daftar, detail, data batch, dan cetak/print COA Produk Jadi
+139. `coa.produkjadi.process` — buat (create/store) dan edit/update COA Produk Jadi

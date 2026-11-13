@@ -1668,14 +1668,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::prefix('qc')->name('qc.')->group(function () {
 
         Route::prefix('coa-finished-goods')->name('coa-finished-goods.')->controller(CoaProdukJadiController::class)->group(function () {
-            Route::get('/', 'index')->name('index')->middleware('permission:qc.coa.view');
-            Route::get('/create', 'create')->name('create')->middleware('permission:qc.coa.process');
-            Route::post('/', 'store')->name('store')->middleware('permission:qc.coa.process');
-            Route::get('/batch/{item}', 'batchData')->name('batch-data')->middleware('permission:qc.coa.view');
-            Route::get('/{coaProdukJadi}', 'show')->name('show')->middleware('permission:qc.coa.view');
-            Route::get('/{coaProdukJadi}/print', 'print')->name('print')->middleware('permission:qc.coa.view');
-            Route::get('/{coaProdukJadi}/edit', 'edit')->name('edit')->middleware('permission:qc.coa.process');
-            Route::put('/{coaProdukJadi}', 'update')->name('update')->middleware('permission:qc.coa.process');
+            Route::get('/', 'index')->name('index')->middleware('permission:coa.produkjadi.view');
+            Route::get('/create', 'create')->name('create')->middleware('permission:coa.produkjadi.process');
+            Route::post('/', 'store')->name('store')->middleware('permission:coa.produkjadi.process');
+            Route::get('/batch/{item}', 'batchData')->name('batch-data')->middleware('permission:coa.produkjadi.view');
+            Route::get('/{coaProdukJadi}', 'show')->name('show')->middleware('permission:coa.produkjadi.view');
+            Route::get('/{coaProdukJadi}/print', 'print')->name('print')->middleware('permission:coa.produkjadi.view');
+            Route::get('/{coaProdukJadi}/edit', 'edit')->name('edit')->middleware('permission:coa.produkjadi.process');
+            Route::put('/{coaProdukJadi}', 'update')->name('update')->middleware('permission:coa.produkjadi.process');
         });
 
         # Redirect URL lama (Indonesia) ke URL baru (Inggris)
