@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Costing;
 
 use App\Http\Controllers\Controller;
+use App\Models\Converter;
 use App\Models\Customer;
 use App\Models\CostingParameter;
 use App\Models\Formula;
@@ -668,7 +669,8 @@ class HppCalculationController extends Controller
                     ], JSON_UNESCAPED_UNICODE));
 
                     $actions = '<div class="btn-group">'
-                        .'<button type="button" class="btn btn-warning btn-xs edit-parameter" data-parameter="'.$payload.'" title="Ubah"><i class="fa fa-edit"></i></button>';
+                        .'<button type="button" class="btn btn-warning btn-xs edit-parameter" data-parameter="'.$payload.'" title="Ubah"><i class="fa fa-edit"></i></button>'
+                        .'<button type="button" class="btn btn-info btn-xs duplicate-parameter" data-parameter="'.$payload.'" title="Duplikat"><i class="fa fa-copy"></i></button>';
 
                     if (! in_array($parameter->code, $systemCodes, true)) {
                         $actions .= '<form action="'.route('costing.parameters.destroy', $parameter).'" method="POST" style="display:inline;" class="delete-parameter-form">'
@@ -732,17 +734,25 @@ class HppCalculationController extends Controller
             ->first();
     }
 
+    /**
+     * Kurs dari Converter (kolom Rate Sell), mata uang asal -> IDR, berlaku hari ini.
+     * Key: kode mata uang asal (mis. USD) => rate_sell.
+     */
     private function activeExchangeRates(): Collection
     {
         $today = now()->toDateString();
 
-        return CostingParameter::query()
-            ->where('parameter_type', 'exchange_rate')
-            ->where('is_active', true)
-            ->where(fn ($query) => $query->whereNull('effective_from')->orWhereDate('effective_from', '<=', $today))
-            ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', $today))
+        return Converter::query()
+            ->with(['fromCurrency', 'toCurrency'])
+            ->whereNotNull('rate_sell')
+            ->whereDate('start_date', '<=', $today)
+            ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $today))
+            ->whereHas('toCurrency', fn ($q) => $q->where('code', 'IDR'))
+            ->orderByDesc('start_date')
             ->get()
-            ->keyBy(fn (CostingParameter $parameter) => strtoupper($parameter->code));
+            ->unique(fn (Converter $converter) => strtoupper((string) $converter->fromCurrency?->code))
+            ->filter(fn (Converter $converter) => filled($converter->fromCurrency?->code))
+            ->keyBy(fn (Converter $converter) => strtoupper($converter->fromCurrency->code));
     }
 
     private function priceInIdr(?Price $price, Collection $exchangeRates): ?float
@@ -756,31 +766,14 @@ class HppCalculationController extends Controller
             return (float) $price->price;
         }
 
-        $exchangeRate = $exchangeRates->get($currencyCode);
-        if (! $exchangeRate) {
-            $legacyCurrencyNames = [
-                'USD' => ['dolar', 'dollar'],
-                'CNY' => ['yuan', 'renminbi'],
-                'EUR' => ['euro'],
-                'JPY' => ['yen'],
-                'MYR' => ['ringgit'],
-                'THB' => ['baht'],
-            ];
-            $acceptedNames = $legacyCurrencyNames[$currencyCode] ?? [];
-            $exchangeRate = $exchangeRates->first(function (CostingParameter $parameter) use ($acceptedNames) {
-                $parameterName = strtolower(trim($parameter->name));
-                $parameterName = preg_replace('/^kurs[\s_-]+/', '', $parameterName);
-
-                return in_array($parameterName, $acceptedNames, true);
-            });
-        }
-        if (! $exchangeRate) {
+        $converter = $exchangeRates->get($currencyCode);
+        if (! $converter) {
             throw ValidationException::withMessages([
-                'items' => "Kurs untuk mata uang {$currencyCode} tidak aktif atau tidak ditemukan. Periksa Parameter Biaya.",
+                'items' => "Kurs untuk mata uang {$currencyCode} ke IDR belum ada atau tidak berlaku hari ini. Periksa menu Converter (Rate Sell).",
             ]);
         }
 
-        return round((float) $price->price * (float) $exchangeRate->value, 4);
+        return round((float) $price->price * (float) $converter->rate_sell, 4);
     }
 
     private function validateParameter(Request $request, ?CostingParameter $parameter = null): array

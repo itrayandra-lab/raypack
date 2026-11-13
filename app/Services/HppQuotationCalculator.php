@@ -30,13 +30,22 @@ class HppQuotationCalculator
 
     public function operationalCosts(): Collection
     {
-        return CostingParameter::query()
+        $costs = CostingParameter::query()
             ->where('parameter_type', 'operational_cost')
             ->where('is_active', true)
             ->whereNotNull('basis_quantity')
             ->orderBy('basis_quantity')
             ->orderBy('id')
             ->get();
+
+        // Nama kolom = nama biaya tanpa angka MOQ di belakang ("Filling 100" -> "Filling").
+        // Nilai tetap dipilih per baris berdasarkan basis_quantity (MOQ).
+        return $costs->each(fn (CostingParameter $cost) => $cost->setAttribute('name', self::costLabel($cost->name)));
+    }
+
+    public static function costLabel(string $name): string
+    {
+        return trim(preg_replace('/\s+[\d.,]+$/', '', $name));
     }
 
     public function moqs(Collection $costs): array
