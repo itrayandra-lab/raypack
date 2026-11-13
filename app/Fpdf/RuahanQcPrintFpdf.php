@@ -39,7 +39,7 @@ class RuahanQcPrintFpdf extends Fpdf
         $this->signer = $signer;
 
         $this->SetMargins(10, 10 + $this->kopH + 6, 10);
-        $this->SetAutoPageBreak(true, 10);
+        $this->SetAutoPageBreak(true, 5);
         $this->AliasNbPages();
     }
 
@@ -253,13 +253,13 @@ class RuahanQcPrintFpdf extends Fpdf
         }
     }
 
-    protected function simpleRow(array $cells, array $widths, float $lineH = 4.5): void
+    protected function simpleRow(array $cells, array $widths, float $lineH = 4): void
     {
         $maxLines = 1;
         foreach ($cells as $i => $value) {
             $maxLines = max($maxLines, $this->getNbLines($widths[$i] - 2, $this->enc((string) $value)));
         }
-        $rowH = max(7, $maxLines * $lineH + 2.5);
+        $rowH = max(5.5, $maxLines * $lineH + 1.5);
         $this->ensureSpace($rowH);
 
         $x = $this->GetX();
@@ -281,12 +281,12 @@ class RuahanQcPrintFpdf extends Fpdf
     {
         $samples = $this->visco->get($item->id, collect());
         $subW = [14, 16, 24, $widths[3] - 54];
-        $subRowH = 7;
+        $subRowH = 5.5;
         $avg = $samples->count() ? $samples->avg('visko') : null;
 
         $standarLines = $this->getNbLines($widths[2] - 2, $this->enc($this->viscoStandar($item)));
-        $hasilH = $subRowH * ($samples->count() + 2) + 2;
-        $rowH = max($standarLines * 4.5 + 3, $hasilH);
+        $hasilH = $subRowH * ($samples->count() + 2) + 1;
+        $rowH = max($standarLines * 4 + 2, $hasilH);
         $this->ensureSpace($rowH);
 
         $x = $this->GetX();
