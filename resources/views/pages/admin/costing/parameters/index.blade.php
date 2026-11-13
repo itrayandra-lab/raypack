@@ -204,6 +204,26 @@ $(document).ready(function () {
         modal.modal('show');
     });
 
+    // Duplikat: isi form tambah dengan data parameter yang ada; kode harus diisi baru.
+    $(document).on('click', '.duplicate-parameter', function () {
+        const data = JSON.parse($(this).attr('data-parameter'));
+        resetParameterForm();
+        $('#parameterModalTitle').text('Duplikat Parameter');
+        $('#parameter_code').val('').prop('readonly', false);
+        $('#parameter-code-help').text('Kode harus unik. Isi kode baru untuk salinan ini.');
+        $('#parameter_name').val(data.name + ' (Salinan)');
+        $('#parameter_type').val(data.parameter_type);
+        $('#parameter_application_stage').val(data.application_stage);
+        $('#parameter_value').val(data.value);
+        $('#parameter_basis_quantity').val(data.basis_quantity ?? '');
+        $('#parameter_is_active').val(data.is_active ? '1' : '0');
+        $('#parameter_method').val('POST');
+        form.attr('action', "{{ route('costing.parameters.store') }}");
+        $('#parameter-submit').html('<i class="fa fa-save"></i> Simpan Salinan');
+        updateValueHelp();
+        modal.modal('show');
+    });
+
     $('#parameter_code').on('input', function () {
         this.value = this.value.toUpperCase();
     });
