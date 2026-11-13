@@ -25,7 +25,7 @@ class RuahanQcPrintFpdf extends Fpdf
     protected ?User $signer;
 
     protected float $fullWidth = 190;
-    protected float $kopH = 52;
+    protected float $kopH = 65;
     protected float $colW = 47.5;
 
     public function __construct(MixingQc $qc, ?KopBatchRecord $kop, array $info, Collection $items, Collection $visco, ?User $signer)
@@ -39,7 +39,7 @@ class RuahanQcPrintFpdf extends Fpdf
         $this->signer = $signer;
 
         $this->SetMargins(10, 10 + $this->kopH + 6, 10);
-        $this->SetAutoPageBreak(true, 14);
+        $this->SetAutoPageBreak(true, 10);
         $this->AliasNbPages();
     }
 
@@ -57,7 +57,7 @@ class RuahanQcPrintFpdf extends Fpdf
         $rA = 14;
         $rB = 10;
         $rC = 6;
-        $rD = 9;
+        $rD = 22; // baris nama + tanda tangan
         $rE = 6;
         $rF = 7;
 
@@ -108,9 +108,21 @@ class RuahanQcPrintFpdf extends Fpdf
         $prepared = $this->kop?->preparedBy?->employee?->name ?? $this->kop?->preparedBy?->name ?? '-';
         $reviewed = $this->kop?->reviewedBy?->employee?->name ?? $this->kop?->reviewedBy?->name ?? '-';
         $approved = $this->kop?->approvedBy?->employee?->name ?? $this->kop?->approvedBy?->name ?? '-';
-        $this->hCell($c[0], $yD, $cw, $rD, $prepared, 7, true);
-        $this->hCell($c[1], $yD, $cw, $rD, $reviewed, 7, true);
-        $this->hCell($c[2], $yD, $cw, $rD, $approved, 7, true);
+        $sigs = [
+            $this->kop?->preparedBy?->employee?->signature,
+            $this->kop?->reviewedBy?->employee?->signature,
+            $this->kop?->approvedBy?->employee?->signature,
+        ];
+        foreach ([$prepared, $reviewed, $approved] as $i => $nm) {
+            $this->Rect($c[$i], $yD, $cw, $rD);
+            $sigPath = $this->signaturePath($sigs[$i]);
+            if ($sigPath) {
+                $this->fitImage($sigPath, $c[$i] + 2, $yD + 1, $cw - 4, $rD - 8);
+            }
+            $this->SetFont('Arial', 'B', 7);
+            $this->SetXY($c[$i], $yD + $rD - 6);
+            $this->Cell($cw, 5, $this->enc($nm), 0, 0, 'C');
+        }
         $this->hCell($c[3], $yD, $cw, $rD, $this->fmtDate($this->kop?->effective_date), 8, false);
 
         // Label tanggal & mengganti (baris E)
@@ -427,19 +439,23 @@ class RuahanQcPrintFpdf extends Fpdf
             'Tolak' => $status === 'ditolak',
         ];
 
+        // Opsi status dibuat berbaris (horizontal): [ ] Lulus   [ ] Pending   [ ] Tolak
+        $x = 16;
+        $rowY = $this->GetY();
         foreach ($options as $label => $checked) {
-            $x = 16;
-            $y = $this->GetY() + 1;
+            $y = $rowY + 1;
             $this->Rect($x, $y, 4, 4);
             if ($checked) {
                 // Karakter '4' pada ZapfDingbats adalah tanda centang.
                 $this->SetFont('ZapfDingbats', '', 10);
                 $this->Text($x + 0.6, $y + 3.3, '4');
             }
-            $this->SetXY($x + 7, $this->GetY());
             $this->SetFont('Arial', '', 9);
-            $this->Cell(40, 6, $label, 0, 1, 'L');
+            $this->SetXY($x + 6, $rowY);
+            $this->Cell(22, 6, $label, 0, 0, 'L');
+            $x += 6 + 22 + 8;
         }
+        $this->SetXY(10, $rowY + 6);
 
         $this->Ln(5);
         $this->SetFont('Arial', 'B', 9);
@@ -466,15 +482,47 @@ class RuahanQcPrintFpdf extends Fpdf
         $this->signBlock(10 + $half, $y, $half, 'Mengetahui:', $apprName, $apprSig);
     }
 
+    /**
+     * Path file tanda tangan. Di DB tersimpan sebagai "storage/signatures/xxx.jpg"
+     * (kadang tanpa awalan "storage/"), jadi awalan dinormalisasi dulu.
+     */
+    protected function signaturePath(?string $sig): ?string
+    {
+        if (! $sig) {
+            return null;
+        }
+        $rel = preg_replace('#^/?(public/)?(storage/)?#', '', ltrim($sig, '/'));
+        $path = storage_path('app/public/' . $rel);
+
+        return is_file($path) ? $path : null;
+    }
+
+    /** Gambar dipasang proporsional di tengah kotak $w x $h. */
+    protected function fitImage(string $path, float $x, float $y, float $w, float $h): void
+    {
+        $info = @getimagesize($path);
+        if (! $info || $info[0] <= 0 || $info[1] <= 0) {
+            return;
+        }
+        $scale = min($w / $info[0], $h / $info[1]);
+        $dw = $info[0] * $scale;
+        $dh = $info[1] * $scale;
+        try {
+            $this->Image($path, $x + ($w - $dw) / 2, $y + ($h - $dh) / 2, $dw, $dh);
+        } catch (\Throwable $e) {
+            // lewati tanda tangan yang gagal dirender
+        }
+    }
+
     protected function signBlock(float $x, float $y, float $w, string $role, string $name, ?string $sigPath): void
     {
         $this->SetFont('Arial', 'B', 9);
         $this->SetXY($x, $y);
         $this->Cell($w, 5, $this->enc($role), 0, 2, 'C');
 
-        $path = $sigPath ? public_path('storage/' . $sigPath) : null;
-        if ($path && file_exists($path)) {
-            $this->Image($path, $x + ($w - 40) / 2, $y + 6, 40, 20);
+        $path = $this->signaturePath($sigPath);
+        if ($path) {
+            $this->fitImage($path, $x + ($w - 40) / 2, $y + 6, 40, 20);
         }
 
         $nameY = $y + 30;
