@@ -21,6 +21,7 @@ class MixingQc extends Model
         'treatment',
         'note',
         'catatan',
+        'tanggal',
         'status',
         'checked_by',
         'checked_at',
@@ -28,6 +29,7 @@ class MixingQc extends Model
 
     protected $casts = [
         'checked_at' => 'datetime',
+        'tanggal'    => 'date:Y-m-d',
         'qc_round'   => 'integer',
     ];
 

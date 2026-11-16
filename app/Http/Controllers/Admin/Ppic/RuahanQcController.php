@@ -35,7 +35,8 @@ class RuahanQcController extends Controller
         'Viscositas',
         'pH',
         'Berat Jenis',
-        'Rotor visco/rpm',
+        'Rotor',
+        'Revs',
         'Torq/Angle',
         'Bau',
     ];
@@ -57,7 +58,7 @@ class RuahanQcController extends Controller
                 ->addColumn('qc_info', fn ($r) => '<strong>' . e($r->qc_no) . '</strong><br><small class="text-muted">' . e($r->batch_no) . '</small>')
                 ->addColumn('produk', fn ($r) => '<strong>' . e($r->product_name ?? '-') . '</strong>')
                 ->addColumn('tgl', function ($r) {
-                    $tgl = $r->checked_at ? $r->checked_at->format('d/m/Y H:i') : $r->created_at->format('d/m/Y H:i');
+                    $tgl = $r->tanggal ? $r->tanggal->format('d/m/Y') : ($r->checked_at ? $r->checked_at->format('d/m/Y H:i') : $r->created_at->format('d/m/Y H:i'));
                     return '<strong>' . e($tgl) . '</strong><br><small class="text-muted">' . e($r->checker?->name ?? '-') . '</small>';
                 })
                 ->addColumn('status', function ($r) {
@@ -136,6 +137,7 @@ class RuahanQcController extends Controller
             'treatment' => 'nullable|string|max:255',
             'note' => 'nullable|string',
             'catatan' => 'nullable|string',
+            'tanggal' => 'nullable|date',
             'status' => 'required|in:draft,pending,diterima,revisi,ditolak',
             'items' => 'nullable|array',
             'items.*.point_pengecekan' => 'required|string',
@@ -159,6 +161,7 @@ class RuahanQcController extends Controller
             'treatment' => $request->treatment,
             'note' => $request->note,
             'catatan' => $request->catatan,
+            'tanggal' => $request->tanggal ?: null,
             'status' => $request->status,
             'checked_by' => $isFinal ? Auth::id() : null,
             'checked_at' => $isFinal ? now() : null,
@@ -242,6 +245,7 @@ class RuahanQcController extends Controller
             'treatment' => 'nullable|string|max:255',
             'note' => 'nullable|string',
             'catatan' => 'nullable|string',
+            'tanggal' => 'nullable|date',
             'status' => 'required|in:draft,pending,diterima,revisi,ditolak',
             'items' => 'nullable|array',
             'items.*.point_pengecekan' => 'required|string',
@@ -270,13 +274,17 @@ class RuahanQcController extends Controller
             'treatment' => $request->treatment,
             'note' => $request->note,
             'catatan' => $request->catatan,
+            'tanggal' => $request->tanggal ?: null,
             'status' => $request->status,
             'checked_by' => $isFinal ? Auth::id() : $ruahanQc->checked_by,
             'checked_at' => $isFinal ? now() : $ruahanQc->checked_at,
         ]);
 
         // Edit = perbaikan tanpa arsip: ganti visco round berjalan (histori round lain utuh).
-        MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)->where('qc_round', $ruahanQc->qc_round)->delete();
+        // Hanya diganti bila form benar-benar mengirim sampel baru; tanpa itu sampel lama dipertahankan.
+        if ($request->filled('visco_samples')) {
+            MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)->where('qc_round', $ruahanQc->qc_round)->delete();
+        }
 
         $this->syncItemsInPlace($ruahanQc, $request);
 
@@ -309,20 +317,18 @@ class RuahanQcController extends Controller
         $batch = $this->batchesBaseQuery()->where('pi.batch_no', $ruahanQc->batch_no)->first();
         $bentuk = $ruahanQc->items->firstWhere('point_pengecekan', 'Bentuk')?->hasil;
 
-        // Standar viskositas dari spesifikasi formula batch: Rotor, Revs, Angle, Visko (range).
-        $spec = ProductionItem::with(['production.formula.specification', 'production.check.formula.specification'])
-            ->where('batch_no', $ruahanQc->batch_no)
-            ->first()?->production?->formula?->specification
-            ?? ProductionItem::with(['production.check.formula.specification'])->where('batch_no', $ruahanQc->batch_no)->first()?->production?->check?->formula?->specification;
-        $viscoStandar = null;
-        if ($spec) {
-            $viscoStandar = implode("\n", [
-                'Rotor : ' . ($spec->viscosity_standard_rotor ?: '-'),
-                'Revs : ' . ($spec->revs_standard ?: '-'),
-                'Angel : ' . ($spec->angle_standard ?: '-'),
-                'Visko : ' . ($spec->range_standard ?: '-'),
-            ]);
-        }
+        // Standar viskositas (Rotor, Revs, Angel, Visko) dari standar tersimpan tiap poin (sama dengan halaman detail).
+        $standarOf = function (string $point) use ($ruahanQc) {
+            $value = trim((string) $ruahanQc->items->firstWhere('point_pengecekan', $point)?->standar);
+
+            return $value !== '' ? $value : '-';
+        };
+        $viscoStandar = implode("\n", [
+            'Rotor : ' . $standarOf('Rotor'),
+            'Revs : ' . $standarOf('Revs'),
+            'Angel : ' . $standarOf('Torq/Angle'),
+            'Visko : ' . ($standarOf('Viscositas') === '-' ? '-' : $standarOf('Viscositas') . ' mPa.s'),
+        ]);
 
         $info = [
             'brand' => $batch->brand_name ?? '-',
@@ -331,7 +337,7 @@ class RuahanQcController extends Controller
             'quantity' => $ruahanQc->quantity_sample !== null
                 ? trim(number_format((float) $ruahanQc->quantity_sample, 0, ',', '.') . ' ' . ($ruahanQc->uom ?? ''))
                 : '-',
-            'tanggal' => $ruahanQc->created_at?->format('d/m/Y') ?? '-',
+            'tanggal' => ($ruahanQc->tanggal ?? $ruahanQc->created_at)?->format('d/m/Y') ?? '-',
             'visco_standar' => $viscoStandar,
         ];
 
@@ -392,6 +398,7 @@ class RuahanQcController extends Controller
             'treatment' => 'nullable|string|max:255',
             'note' => 'nullable|string',
             'catatan' => 'nullable|string',
+            'tanggal' => 'nullable|date',
             'status' => 'required|in:draft,pending,diterima,revisi,ditolak',
             'items' => 'nullable|array',
             'items.*.point_pengecekan' => 'required|string',
@@ -420,6 +427,7 @@ class RuahanQcController extends Controller
             'treatment' => $ruahanQc->treatment,
             'note' => $ruahanQc->note,
             'catatan' => $ruahanQc->catatan,
+            'tanggal' => $ruahanQc->tanggal,
             'status' => $ruahanQc->status,
             'checked_by' => $ruahanQc->checked_by,
             'checked_at' => $ruahanQc->checked_at,
@@ -446,6 +454,7 @@ class RuahanQcController extends Controller
             'treatment' => $request->treatment,
             'note' => $request->note,
             'catatan' => $request->catatan,
+            'tanggal' => $request->tanggal ?: null,
             'status' => $request->status,
             'checked_by' => $isFinal ? Auth::id() : $ruahanQc->checked_by,
             'checked_at' => $isFinal ? now() : $ruahanQc->checked_at,
@@ -516,6 +525,7 @@ class RuahanQcController extends Controller
                 'treatment' => $record->treatment,
                 'note' => $record->note,
                 'catatan' => $record->catatan,
+                'tanggal' => $record->tanggal,
                 'status' => $record->status,
                 'checked_by' => $record->checked_by,
                 'checked_at' => $record->checked_at,
@@ -729,14 +739,51 @@ class RuahanQcController extends Controller
                 'Bentuk' => $spec->form_types ?? '',
                 'Warna' => $spec->color ?? '',
                 'Homogenitas' => $spec->homogeneity ?? '',
-                'Viscositas' => $spec->viscosity_standard_rotor ?? ($spec->revs_standard ?? ''),
+                'Viscositas' => self::normalizeValue('Viscositas', 'standar', $spec->range_standard ?? ''),
                 'pH' => $spec->ph_standard ?? '',
                 'Berat Jenis' => $spec->density_standard ?? '',
-                'Rotor visco/rpm' => $spec->revs_standard ?? '',
+                'Rotor' => $spec->viscosity_standard_rotor ?? '',
+                'Revs' => self::withRpm($spec->revs_standard ?? ''),
                 'Torq/Angle' => $spec->angle_standard ?? '',
                 'Bau' => $spec->odor ?? '',
             ],
         ]);
+    }
+
+    /**
+     * Normalisasi nilai poin sebelum disimpan:
+     * - pH: "5-Jun" (Excel mengubah "5-6" jadi tanggal) dikembalikan ke "5-6".
+     * - Viscositas standar: tanpa satuan "mPa.s" (satuan hanya tampilan).
+     * - Viscositas hasil: tanpa satuan "mPa.s".
+     */
+    public static function normalizeValue(?string $point, string $field, $value)
+    {
+        if ($value === null || ! is_string($value) || trim($value) === '') {
+            return $value;
+        }
+        $key = strtolower(trim((string) $point));
+        if ($key === 'ph') {
+            $months = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'mei' => 5, 'may' => 5, 'jun' => 6, 'jul' => 7,
+                'agu' => 8, 'agt' => 8, 'ags' => 8, 'aug' => 8, 'sep' => 9, 'okt' => 10, 'oct' => 10, 'nov' => 11, 'des' => 12, 'dec' => 12];
+            if (preg_match('/^\s*(\d+)\s*-\s*([a-z]{3})\.?\s*$/i', $value, $m) && isset($months[strtolower($m[2])])) {
+                return $m[1] . '-' . $months[strtolower($m[2])];
+            }
+
+            return trim($value);
+        }
+        if (in_array($key, ['viscositas', 'viskositas'], true)) {
+            return trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', $value));
+        }
+
+        return $value;
+    }
+
+    /** "6" -> "6 rpm"; nilai yang sudah ber-rpm / kosong dibiarkan. */
+    public static function withRpm($value): string
+    {
+        $v = trim((string) $value);
+
+        return ($v === '' || preg_match('/rpm\s*$/i', $v)) ? $v : $v . ' rpm';
     }
 
     private function saveItems(MixingQc $qc, Request $request): void
@@ -750,8 +797,8 @@ class RuahanQcController extends Controller
             $qcItem = MixingQcItem::create([
                 'mixing_qc_id' => $qc->id,
                 'point_pengecekan' => $itemData['point_pengecekan'],
-                'standar' => $itemData['standar'] ?? null,
-                'hasil' => $itemData['hasil'] ?? null,
+                'standar' => self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null),
+                'hasil' => self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null),
                 'status' => $itemData['status'] ?? null,
             ]);
 
@@ -779,16 +826,16 @@ class RuahanQcController extends Controller
             $qcItem = $existing->get($itemData['point_pengecekan']);
             if ($qcItem) {
                 $qcItem->update([
-                    'standar' => $itemData['standar'] ?? null,
-                    'hasil' => $itemData['hasil'] ?? null,
+                    'standar' => self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null),
+                    'hasil' => self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null),
                     'status' => $itemData['status'] ?? null,
                 ]);
             } else {
                 $qcItem = MixingQcItem::create([
                     'mixing_qc_id' => $qc->id,
                     'point_pengecekan' => $itemData['point_pengecekan'],
-                    'standar' => $itemData['standar'] ?? null,
-                    'hasil' => $itemData['hasil'] ?? null,
+                    'standar' => self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null),
+                    'hasil' => self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null),
                     'status' => $itemData['status'] ?? null,
                 ]);
             }
@@ -827,10 +874,8 @@ class RuahanQcController extends Controller
 
         if (! empty($viskoValues)) {
             $avgVisko = array_sum($viskoValues) / count($viskoValues);
-            $formatted = $avgVisko == (int) $avgVisko
-                ? number_format($avgVisko, 0, ',', '.')
-                : rtrim(rtrim(number_format($avgVisko, 3, ',', '.'), '0'), ',');
-            $qcItem->update(['hasil' => $formatted . ' mPa.s']);
+            $formatted = number_format(round($avgVisko), 0, ',', '.');
+            $qcItem->update(['hasil' => $formatted]);
         }
     }
 
@@ -909,6 +954,7 @@ class RuahanQcController extends Controller
             'treatment',
             'note',
             'catatan',
+            'tanggal',
             'status*',
             'tanggal_cek',
             'qc_round',
@@ -952,6 +998,7 @@ class RuahanQcController extends Controller
             'treatment',
             'note',
             'catatan',
+            'tanggal',
             'status*',
             'tanggal_cek',
         ];
@@ -995,6 +1042,7 @@ class RuahanQcController extends Controller
                 $r->treatment,
                 $r->note,
                 $r->catatan,
+                $r->tanggal ? $r->tanggal->format('Y-m-d') : '',
                 $r->status,
                 $r->checked_at ? $r->checked_at->format('Y-m-d H:i') : ($r->created_at ? $r->created_at->format('Y-m-d H:i') : ''),
                 $r->qc_round,
@@ -1068,6 +1116,7 @@ class RuahanQcController extends Controller
                 $h->treatment,
                 $h->note,
                 $h->catatan,
+                $h->tanggal ? $h->tanggal->format('Y-m-d') : '',
                 $h->status,
                 $h->checked_at ? $h->checked_at->format('Y-m-d H:i') : ($h->created_at ? $h->created_at->format('Y-m-d H:i') : ''),
             ];
@@ -1201,9 +1250,10 @@ class RuahanQcController extends Controller
         // Contoh 1 baris agar pengisi tahu format
         $sheetQc->setCellValue('B2', '1026 004');
         $sheetQc->setCellValue('C2', 'Contoh Produk');
-        $sheetQc->setCellValue('K2', 'diterima');
-        $sheetQc->setCellValue('L2', date('Y-m-d H:i'));
-        $sheetQc->setCellValue('M2', 1);
+        $sheetQc->setCellValue('K2', date('Y-m-d'));
+        $sheetQc->setCellValue('L2', 'diterima');
+        $sheetQc->setCellValue('M2', date('Y-m-d H:i'));
+        $sheetQc->setCellValue('N2', 1);
 
         $sheetItem = $spreadsheet->createSheet();
         $this->writeHeadersToSheet($sheetItem, 't_mixing_qc_item', self::headerItem());
@@ -1228,8 +1278,9 @@ class RuahanQcController extends Controller
         $sheetRecord->setCellValue('A2', '1026 004');
         $sheetRecord->setCellValue('B2', 1);
         $sheetRecord->setCellValue('D2', 'Contoh Produk');
-        $sheetRecord->setCellValue('L2', 'revisi');
-        $sheetRecord->setCellValue('M2', date('Y-m-d H:i'));
+        $sheetRecord->setCellValue('L2', date('Y-m-d'));
+        $sheetRecord->setCellValue('M2', 'revisi');
+        $sheetRecord->setCellValue('N2', date('Y-m-d H:i'));
 
         $sheetItemRecord = $spreadsheet->createSheet();
         $this->writeHeadersToSheet($sheetItemRecord, 't_mixing_qc_item_record', self::headerItemRecord());
@@ -1401,6 +1452,7 @@ class RuahanQcController extends Controller
                         'treatment' => $getQc($row, 'treatment'),
                         'note' => $getQc($row, 'note'),
                         'catatan' => $getQc($row, 'catatan'),
+                        'tanggal' => $this->parseTanggal($getQc($row, 'tanggal')),
                         'status' => $status,
                         'checked_by' => $isFinal ? Auth::id() : null,
                         'checked_at' => $isFinal ? ($checkedAt ?? now()) : $checkedAt,
@@ -1458,8 +1510,8 @@ class RuahanQcController extends Controller
                     MixingQcItem::create([
                         'mixing_qc_id' => $qcByBatch[$batchNo]->id,
                         'point_pengecekan' => $point,
-                        'standar' => $getItem($row, 'standar'),
-                        'hasil' => $getItem($row, 'hasil'),
+                        'standar' => self::normalizeValue($point, 'standar', $getItem($row, 'standar')),
+                        'hasil' => self::normalizeValue($point, 'hasil', $getItem($row, 'hasil')),
                         'status' => $this->normalizeItemStatus($getItem($row, 'status')),
                     ]);
                     $itemCreated++;
@@ -1565,12 +1617,10 @@ class RuahanQcController extends Controller
                 ->map(fn ($v) => (float) $v)->filter(fn ($v) => $v > 0)->values();
             if ($vals->isNotEmpty()) {
                 $avg = $vals->sum() / $vals->count();
-                $formatted = $avg == (int) $avg
-                    ? number_format($avg, 0, ',', '.')
-                    : rtrim(rtrim(number_format($avg, 3, ',', '.'), '0'), ',');
+                $formatted = number_format(round($avg), 0, ',', '.');
                 MixingQcItem::where('mixing_qc_id', $qc->id)
                     ->where('point_pengecekan', 'Viscositas')
-                    ->update(['hasil' => $formatted . ' mPa.s']);
+                    ->update(['hasil' => $formatted]);
             }
         }
 
@@ -1645,6 +1695,7 @@ class RuahanQcController extends Controller
                         'treatment' => $getCell($row, $recMap, 'treatment'),
                         'note' => $getCell($row, $recMap, 'note'),
                         'catatan' => $getCell($row, $recMap, 'catatan'),
+                        'tanggal' => $this->parseTanggal($getCell($row, $recMap, 'tanggal')),
                         'status' => $status,
                         'checked_by' => null,
                         'checked_at' => $this->parseCheckedAt($getCell($row, $recMap, 'tanggal_cek')),
@@ -1726,6 +1777,38 @@ class RuahanQcController extends Controller
             return 'tidak_sesuai';
         }
         return null;
+    }
+
+    /** Tanggal import: serial Excel, Y-m-d, d/m/Y atau d-m-Y -> 'Y-m-d' (null bila tidak terbaca). */
+    private function parseTanggal(?string $v): ?string
+    {
+        if ($v === null || trim($v) === '') {
+            return null;
+        }
+        $v = trim($v);
+        if (is_numeric($v)) {
+            try {
+                return \Carbon\Carbon::instance(\PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float) $v))->format('Y-m-d');
+            } catch (\Throwable $e) {
+                return null;
+            }
+        }
+        $datePart = substr($v, 0, 10);
+        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'Y/m/d'] as $format) {
+            try {
+                $d = \Carbon\Carbon::createFromFormat('!' . $format, $datePart);
+                if ($d && $d->format($format) === $datePart) {
+                    return $d->format('Y-m-d');
+                }
+            } catch (\Throwable $e) {
+                // coba format berikutnya
+            }
+        }
+        try {
+            return \Carbon\Carbon::parse($v)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     private function parseCheckedAt(?string $v)

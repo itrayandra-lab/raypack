@@ -134,6 +134,8 @@ Route::get('/po/{po}/customer-sign/{token}',            [PoSignoffController::cl
 # Public Surat Jalan: terima + tanda tangan penerima via kode verifikasi (tanpa login)
 Route::get('/s/sj/{code}',        [SuratJalanController::class, 'publicPage'])->name('public.surat-jalan.receive');
 Route::post('/s/sj/{code}/sign',  [SuratJalanController::class, 'publicSign'])->name('public.surat-jalan.sign')->middleware('throttle:10,1');
+Route::get('/q/{token}', [\App\Http\Controllers\Admin\Costing\QuotationController::class, 'publicPage'])->name('public.quotation');
+Route::post('/q/{token}/items/{item}/feedback', [\App\Http\Controllers\Admin\Costing\QuotationController::class, 'publicFeedback'])->name('public.quotation.feedback')->middleware('throttle:30,1');
 Route::post('/s/sj/{code}/compress-photo', [SuratJalanController::class, 'compressReceiverPhoto'])
     ->name('public.surat-jalan.receive-compress-photo')
     ->middleware('throttle:20,1');
@@ -808,6 +810,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('get-data', [RawHargaController::class, 'getData'])->name('get-data')->middleware('permission:view raw prices');
         Route::get('currency-options', [RawHargaController::class, 'getCurrencyOptions'])->name('currency-options')->middleware('permission:view raw prices');
         Route::post('import', [RawHargaController::class, 'importExcel'])->name('import')->middleware('permission:create raw prices');
+        Route::get('template/{contextType}', [RawHargaController::class, 'template'])->name('template')->middleware('permission:view raw prices');
+        Route::get('export', [RawHargaController::class, 'export'])->name('export')->middleware('permission:view raw prices');
         Route::get('{contextType}/{contextId}', [RawHargaController::class, 'show'])->name('show')->middleware('permission:view raw prices');
         Route::post('{contextType}/{contextId}', [RawHargaController::class, 'store'])->name('store')->middleware('permission:create raw prices');
         Route::put('{contextType}/{contextId}/{price}', [RawHargaController::class, 'update'])->name('update')->middleware('permission:edit raw prices');
@@ -1630,6 +1634,24 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Product Costing
     Route::prefix('costing')->name('costing.')->group(function () {
+        Route::prefix('quotations')->name('quotations.')->controller(\App\Http\Controllers\Admin\Costing\QuotationController::class)->group(function () {
+            Route::get('/', 'index')->name('index')->middleware('permission:view hpp calculations|create hpp calculations');
+            Route::get('/create', 'create')->name('create')->middleware('permission:create hpp calculations');
+            Route::get('/hpp-rows/{hppCalculation}', 'hppRows')->name('hpp-rows')->middleware('permission:create hpp calculations');
+            Route::post('/', 'store')->name('store')->middleware('permission:create hpp calculations');
+            Route::get('/{quotation}', 'show')->name('show')->middleware('permission:view hpp calculations|create hpp calculations');
+            Route::get('/{quotation}/pdf-preview', 'pdfPreview')->name('pdf-preview')->middleware('permission:view hpp calculations|create hpp calculations');
+            Route::get('/{quotation}/pdf', 'pdf')->name('pdf')->middleware('permission:view hpp calculations|create hpp calculations');
+            Route::get('/{quotation}/edit', 'edit')->name('edit')->middleware('permission:create hpp calculations');
+            Route::put('/{quotation}', 'update')->name('update')->middleware('permission:create hpp calculations');
+            Route::post('/{quotation}/items', 'addItem')->name('items.store')->middleware('permission:create hpp calculations');
+            Route::put('/{quotation}/rows', 'updateRows')->name('rows.update')->middleware('permission:create hpp calculations');
+            Route::delete('/{quotation}/items/{item}', 'removeItem')->name('items.destroy')->middleware('permission:create hpp calculations');
+            Route::post('/{quotation}/share', 'share')->name('share')->middleware('permission:create hpp calculations');
+            Route::post('/{quotation}/approve', 'approve')->name('approve')->middleware('permission:approve hpp calculations');
+            Route::post('/{quotation}/revise', 'revise')->name('revise')->middleware('permission:create hpp calculations');
+        });
+
         Route::get('hpp-calculations', [HppCalculationController::class, 'index'])
             ->name('hpp-calculations.index')->middleware('permission:view hpp calculations|create hpp calculations');
         Route::get('hpp-calculations/create', [HppCalculationController::class, 'create'])

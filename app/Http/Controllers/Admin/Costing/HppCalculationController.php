@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Costing;
 
 use App\Http\Controllers\Controller;
+use App\Models\Converter;
 use App\Models\Customer;
 use App\Models\CostingParameter;
 use App\Models\Formula;
@@ -23,6 +24,9 @@ use Yajra\DataTables\Facades\DataTables;
 
 class HppCalculationController extends Controller
 {
+    /** Nilai default kolom Keterangan pada Rincian Harga per MOQ. */
+    public const DEFAULT_KETERANGAN = 'bulk, filling, pack, labeling, inject BN ED, shrink, master box';
+
     public function index()
     {
         abort_unless(
@@ -36,7 +40,7 @@ class HppCalculationController extends Controller
             ->paginate(25);
 
         return view('pages.admin.costing.history.index', [
-            'page' => 'Kalkulator HPP',
+            'page' => 'Perhitungan HPP',
             'calculations' => $calculations,
         ]);
     }
@@ -114,9 +118,7 @@ class HppCalculationController extends Controller
             'quotationNo' => $hppCalculation
                 ? ($hppCalculation->quotation_no ?? '-')
                 : $this->nextQuotationNumber(),
-            'selectedCustomer' => $hppCalculation?->customer
-                ? ['id' => $hppCalculation->customer->id, 'text' => $hppCalculation->customer->full_name]
-                : null,
+            'hppNo' => $hppCalculation?->hpp_no ?? HppCalculation::previewHppNo(),
             'quotationVatStatus' => $hppCalculation?->quotation_vat_status ?? 'non_vat',
             'quotationVatPercentage' => (float) ($hppCalculation?->quotation_vat_percentage
                 ?? $this->activeParameter('VAT_QUOTATION')?->value
@@ -141,6 +143,7 @@ class HppCalculationController extends Controller
                 ? $hppCalculation->quotationRows->map(fn ($row) => [
                     'moq' => (float) $row->moq,
                     'netto_ml' => (float) $row->netto_ml,
+                    'keterangan' => $row->keterangan ?: self::DEFAULT_KETERANGAN,
                 ])->values()
                 : [],
             'canOverridePrice' => auth()->user()->can('override hpp prices'),
@@ -283,12 +286,16 @@ class HppCalculationController extends Controller
             403
         );
 
+        // HPP yang sudah dipakai quotation yang di-ACC tidak boleh diubah; revisi harus memakai salinan.
+        if ($existing && $existing->is_locked) {
+            return back()->withErrors(['items' => "{$existing->hpp_no} sudah terkunci karena dipakai quotation yang disetujui. Buat revisi quotation untuk mengubah HPP."]);
+        }
+
         $canOverride = $request->user()->can('override hpp prices');
         $validated = $request->validate([
             'formula_id' => $existing
                 ? ['nullable', 'integer']
                 : ['required', 'integer', 'exists:t_formula,id'],
-            'customer_id' => ['nullable', 'integer', 'exists:m_customer,id'],
             'vat_status' => ['required', 'in:vat,non_vat'],
             'vat_percentage' => ['required', 'numeric', 'min:0', 'max:100'],
             'addition_input' => ['required', 'string', 'max:50'],
@@ -302,6 +309,7 @@ class HppCalculationController extends Controller
             'quotation_rows' => ['nullable', 'array', 'max:200'],
             'quotation_rows.*.moq' => ['required', 'numeric', 'min:0'],
             'quotation_rows.*.netto_ml' => ['required', 'numeric', 'min:0'],
+            'quotation_rows.*.keterangan' => ['nullable', 'string', 'max:500'],
             'quotation_vat_status' => ['required', 'in:vat,non_vat'],
             'quotation_extra_costs' => ['nullable', 'array', 'max:50'],
             'quotation_extra_costs.*.name' => ['required', 'string', 'max:100'],
@@ -443,7 +451,6 @@ class HppCalculationController extends Controller
             if ($existing) {
                 $calculation = HppCalculation::query()->whereKey($existing->id)->lockForUpdate()->firstOrFail();
                 $calculation->update([
-                    'customer_id' => $validated['customer_id'] ?? null,
                     'quotation_vat_status' => $quotationVatEnabled ? 'vat' : 'non_vat',
                     'quotation_vat_percentage' => $quotationVatRate,
                     'vat_status' => $isVat ? 'vat' : 'non_vat',
@@ -470,8 +477,8 @@ class HppCalculationController extends Controller
                 $calculation = HppCalculation::create([
                     'formula_id' => $formula->id,
                     'formula_number' => $formula->formula_no,
+                    'hpp_no' => HppCalculation::nextHppNo(),
                     'quotation_no' => $this->nextQuotationNumber(),
-                    'customer_id' => $validated['customer_id'] ?? null,
                     'quotation_vat_status' => $quotationVatEnabled ? 'vat' : 'non_vat',
                     'quotation_vat_percentage' => $quotationVatRate,
                     'revision_no' => $revision,
@@ -513,6 +520,7 @@ class HppCalculationController extends Controller
 
                 $rowData = $row;
                 unset($rowData['extra_prices']);
+                $rowData['keterangan'] = trim((string) ($validated['quotation_rows'][$index]['keterangan'] ?? '')) ?: self::DEFAULT_KETERANGAN;
 
                 $calculation->quotationRows()->create($rowData + [
                     'sort_order' => $index,
@@ -570,7 +578,7 @@ class HppCalculationController extends Controller
     {
         abort_unless(auth()->user()->can('view hpp calculations'), 403);
 
-        $hppCalculation->load(['items', 'creator', 'approver', 'quotationRows', 'quotationExtraCosts']);
+        $hppCalculation->load(['formula', 'items', 'creator', 'approver', 'quotationRows', 'quotationExtraCosts']);
 
         return view('pages.admin.costing.history.show', [
             'page' => 'Detail HPP',
@@ -598,6 +606,10 @@ class HppCalculationController extends Controller
     {
         abort_unless(auth()->user()->can('delete hpp calculations'), 403);
 
+        if ($hppCalculation->is_locked) {
+            return redirect()->route('costing.hpp-calculations.index')->with('error', "{$hppCalculation->hpp_no} terkunci dan tidak bisa dihapus.");
+        }
+
         DB::transaction(function () use ($hppCalculation) {
             $calculation = HppCalculation::query()->whereKey($hppCalculation->id)->lockForUpdate()->firstOrFail();
             $this->deleteQuotationPrices($calculation);
@@ -624,6 +636,7 @@ class HppCalculationController extends Controller
                         'tax' => 'Pajak',
                         'exchange_rate' => 'Kurs',
                         'operational_cost' => 'Biaya Operasional',
+                        'quotation' => 'Quotation',
                     ];
 
                     return $types[$parameter->parameter_type] ?? $parameter->parameter_type;
@@ -640,7 +653,7 @@ class HppCalculationController extends Controller
 
                     return match ($parameter->parameter_type) {
                         'tax' => $value.'%',
-                        'exchange_rate', 'operational_cost' => 'Rp '.$value,
+                        'exchange_rate', 'operational_cost', 'quotation' => 'Rp '.$value,
                         default => $value,
                     };
                 })
@@ -668,7 +681,8 @@ class HppCalculationController extends Controller
                     ], JSON_UNESCAPED_UNICODE));
 
                     $actions = '<div class="btn-group">'
-                        .'<button type="button" class="btn btn-warning btn-xs edit-parameter" data-parameter="'.$payload.'" title="Ubah"><i class="fa fa-edit"></i></button>';
+                        .'<button type="button" class="btn btn-warning btn-xs edit-parameter" data-parameter="'.$payload.'" title="Ubah"><i class="fa fa-edit"></i></button>'
+                        .'<button type="button" class="btn btn-info btn-xs duplicate-parameter" data-parameter="'.$payload.'" title="Duplikat"><i class="fa fa-copy"></i></button>';
 
                     if (! in_array($parameter->code, $systemCodes, true)) {
                         $actions .= '<form action="'.route('costing.parameters.destroy', $parameter).'" method="POST" style="display:inline;" class="delete-parameter-form">'
@@ -732,17 +746,25 @@ class HppCalculationController extends Controller
             ->first();
     }
 
+    /**
+     * Kurs dari Converter (kolom Rate Sell), mata uang asal -> IDR, berlaku hari ini.
+     * Key: kode mata uang asal (mis. USD) => rate_sell.
+     */
     private function activeExchangeRates(): Collection
     {
         $today = now()->toDateString();
 
-        return CostingParameter::query()
-            ->where('parameter_type', 'exchange_rate')
-            ->where('is_active', true)
-            ->where(fn ($query) => $query->whereNull('effective_from')->orWhereDate('effective_from', '<=', $today))
-            ->where(fn ($query) => $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', $today))
+        return Converter::query()
+            ->with(['fromCurrency', 'toCurrency'])
+            ->whereNotNull('rate_sell')
+            ->whereDate('start_date', '<=', $today)
+            ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $today))
+            ->whereHas('toCurrency', fn ($q) => $q->where('code', 'IDR'))
+            ->orderByDesc('start_date')
             ->get()
-            ->keyBy(fn (CostingParameter $parameter) => strtoupper($parameter->code));
+            ->unique(fn (Converter $converter) => strtoupper((string) $converter->fromCurrency?->code))
+            ->filter(fn (Converter $converter) => filled($converter->fromCurrency?->code))
+            ->keyBy(fn (Converter $converter) => strtoupper($converter->fromCurrency->code));
     }
 
     private function priceInIdr(?Price $price, Collection $exchangeRates): ?float
@@ -756,31 +778,14 @@ class HppCalculationController extends Controller
             return (float) $price->price;
         }
 
-        $exchangeRate = $exchangeRates->get($currencyCode);
-        if (! $exchangeRate) {
-            $legacyCurrencyNames = [
-                'USD' => ['dolar', 'dollar'],
-                'CNY' => ['yuan', 'renminbi'],
-                'EUR' => ['euro'],
-                'JPY' => ['yen'],
-                'MYR' => ['ringgit'],
-                'THB' => ['baht'],
-            ];
-            $acceptedNames = $legacyCurrencyNames[$currencyCode] ?? [];
-            $exchangeRate = $exchangeRates->first(function (CostingParameter $parameter) use ($acceptedNames) {
-                $parameterName = strtolower(trim($parameter->name));
-                $parameterName = preg_replace('/^kurs[\s_-]+/', '', $parameterName);
-
-                return in_array($parameterName, $acceptedNames, true);
-            });
-        }
-        if (! $exchangeRate) {
+        $converter = $exchangeRates->get($currencyCode);
+        if (! $converter) {
             throw ValidationException::withMessages([
-                'items' => "Kurs untuk mata uang {$currencyCode} tidak aktif atau tidak ditemukan. Periksa Parameter Biaya.",
+                'items' => "Kurs untuk mata uang {$currencyCode} ke IDR belum ada atau tidak berlaku hari ini. Periksa menu Converter (Rate Sell).",
             ]);
         }
 
-        return round((float) $price->price * (float) $exchangeRate->value, 4);
+        return round((float) $price->price * (float) $converter->rate_sell, 4);
     }
 
     private function validateParameter(Request $request, ?CostingParameter $parameter = null): array
@@ -802,7 +807,7 @@ class HppCalculationController extends Controller
                     : []),
             ],
             'name' => ['required', 'string', 'max:100'],
-            'parameter_type' => ['required', Rule::in(['tax', 'exchange_rate', 'operational_cost'])],
+            'parameter_type' => ['required', Rule::in(['tax', 'exchange_rate', 'operational_cost', 'quotation'])],
             'application_stage' => ['required', Rule::in(['hpp', 'quotation', 'both'])],
             'value' => ['required', 'numeric', 'min:0', 'max:99999999999999.9999'],
             'basis_quantity' => ['nullable', 'numeric', 'min:0', 'max:99999999999999.9999'],
@@ -817,7 +822,7 @@ class HppCalculationController extends Controller
         $validated['calculation_type'] = match ($validated['parameter_type']) {
             'tax' => 'percentage',
             'exchange_rate' => 'exchange_rate',
-            'operational_cost' => 'fixed_amount',
+            'operational_cost', 'quotation' => 'fixed_amount',
         };
         $validated['value_text'] = null;
         $validated['currency_code'] = $validated['parameter_type'] === 'operational_cost' ? 'IDR' : null;
@@ -846,7 +851,7 @@ class HppCalculationController extends Controller
         abort_unless(auth()->user()->can('view hpp calculations'), 403);
         abort_unless(in_array($format, ['xlsx', 'pdf'], true), 404);
 
-        $hppCalculation->load('items');
+        $hppCalculation->load(['items', 'formula', 'quotationRows', 'quotationExtraCosts']);
         $filename = 'HPP_'.preg_replace('/[^A-Za-z0-9_-]/', '_', $hppCalculation->formula_number)
             .'_Rev'.$hppCalculation->revision_no;
 
@@ -886,14 +891,16 @@ class HppCalculationController extends Controller
         $pdf->SetMargins(10, 10, 10);
         $pdf->SetAutoPageBreak(true, 12);
         $pdf->AddPage();
+        $num = fn ($v, $d = 4) => rtrim(rtrim(number_format((float) $v, $d, ',', '.'), '0'), ',');
         $encode = fn ($value) => iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $value);
         $pdf->SetFont('Arial', 'B', 14);
         $pdf->Cell(0, 9, $encode('Kalkulasi HPP - '.$hppCalculation->formula_number), 0, 1);
         $pdf->SetFont('Arial', '', 9);
+        $pdf->Cell(0, 6, $encode('Nama Produk: '.($hppCalculation->formula?->product_name ?: '-')), 0, 1);
         $pdf->Cell(0, 6, $encode('Status: '.ucfirst($hppCalculation->status)), 0, 1);
         $pdf->Ln(3);
         $pdf->SetFont('Arial', 'B', 8);
-        foreach ([['No', 10], ['Bahan Baku', 62], ['Supplier', 42], ['%', 17], ['Harga/kg', 28], ['Total/g', 31]] as [$label, $width]) {
+        foreach ([['No', 10], ['Bahan Baku', 54], ['Supplier', 36], ['%', 16], ['Harga/kg', 26], ['Harga/g', 24], ['Total/g', 24]] as [$label, $width]) {
             $pdf->Cell($width, 7, $encode($label), 1);
         }
         $pdf->Ln();
@@ -901,11 +908,12 @@ class HppCalculationController extends Controller
         foreach ($hppCalculation->items as $index => $item) {
             $cells = [
                 [(string) ($index + 1), 10],
-                [mb_substr($item->raw_material_name, 0, 36), 62],
-                [mb_substr($item->supplier_name ?? '-', 0, 24), 42],
-                [number_format((float) $item->percentage, 2, ',', '.'), 17],
-                [number_format((float) $item->price_per_kg, 2, ',', '.'), 28],
-                [number_format((float) $item->total_price, 4, ',', '.'), 31],
+                [mb_substr($item->raw_material_name, 0, 31), 54],
+                [mb_substr($item->supplier_name ?? '-', 0, 20), 36],
+                [$num($item->percentage, 2), 16],
+                [$num($item->price_per_kg, 2), 26],
+                [$num($item->price_per_gram), 24],
+                [$num($item->total_price), 24],
             ];
             foreach ($cells as [$value, $width]) {
                 $pdf->Cell($width, 7, $encode($value), 1);
@@ -920,12 +928,122 @@ class HppCalculationController extends Controller
             'HPP per gram' => $hppCalculation->final_price_per_gram,
         ] as $label => $value) {
             $pdf->Cell(105, 7, $encode($label), 0);
-            $pdf->Cell(0, 7, $encode('Rp '.number_format((float) $value, 4, ',', '.')), 0, 1);
+            $pdf->Cell(0, 7, $encode('Rp '.$num($value)), 0, 1);
+        }
+
+        $quotationRows = $hppCalculation->quotationRows;
+        if ($quotationRows->isNotEmpty()) {
+            $rupiah = fn ($v) => number_format(ceil((float) $v - 1e-9), 0, ',', '.');
+            $showVat = $hppCalculation->quotation_vat_status === 'vat';
+            $extraNames = $hppCalculation->quotationExtraCosts->pluck('name')->unique()->values();
+
+            $columns = [['No', 8, 'C']];
+            $columns[] = ['MOQ (pcs)', 1, 'R'];
+            $columns[] = ['Netto (ml/gr)', 1, 'R'];
+            $columns[] = ['Harga/gr', 1, 'R'];
+            $columns[] = ['Jumlah Netto', 1, 'R'];
+            $columns[] = ['Harga', 1, 'R'];
+            foreach ($extraNames as $name) {
+                $columns[] = [(string) $name, 1, 'R'];
+            }
+            $columns[] = ['Total Price', 1, 'R'];
+            $columns[] = ['Offer Price', 1, 'R'];
+            if ($showVat) {
+                $columns[] = ['VAT', 1, 'R'];
+                $columns[] = ['Inc VAT', 1, 'R'];
+            }
+            $columns[] = ['Keterangan', 2, 'L'];
+
+            // Lebar total 190 mm (A4 portrait - margin); No tetap 8 mm, sisanya dibagi menurut bobot.
+            $weightTotal = collect($columns)->skip(1)->sum(fn ($c) => $c[1]);
+            $unit = (190 - 8) / max($weightTotal, 1);
+            foreach ($columns as $i => $c) {
+                $columns[$i][1] = $i === 0 ? 8 : $c[1] * $unit;
+            }
+
+            $pdf->Ln(6);
+            $pdf->SetFont('Arial', 'B', 11);
+            $pdf->Cell(0, 8, $encode('Rincian Harga per MOQ ('.($showVat ? 'VAT '.$num($hppCalculation->quotation_vat_percentage, 2).'%' : 'Non-VAT').')'), 0, 1);
+            $pdf->SetFont('Arial', 'B', 6);
+            foreach ($columns as [$label, $width]) {
+                $pdf->Cell($width, 7, $encode(mb_substr($label, 0, max(4, (int) ($width / 1.3)))), 1, 0, 'C');
+            }
+            $pdf->Ln();
+            $pdf->SetFont('Arial', '', 6.5);
+            foreach ($quotationRows as $index => $row) {
+                $values = [(string) ($index + 1), $rupiah($row->moq), $rupiah($row->netto_ml), $num($row->hpp_per_gram), $rupiah($row->jumlah_netto)];
+                $values[] = $rupiah($row->harga);
+                foreach ($extraNames as $name) {
+                    $extra = $hppCalculation->quotationExtraCosts->first(fn ($e) => $e->name === $name && abs((float) $e->netto_ml - (float) $row->netto_ml) < 0.0001);
+                    $values[] = $extra ? $rupiah($extra->price) : '-';
+                }
+                $values[] = $rupiah($row->total_price);
+                $values[] = $rupiah($row->offer_price);
+                if ($showVat) {
+                    $values[] = $rupiah($row->vat_amount);
+                    $values[] = $rupiah($row->offer_price_with_vat);
+                }
+                $values[] = (string) ($row->keterangan ?? '-');
+                $lastIndex = count($columns) - 1;
+                $keteranganWidth = $columns[$lastIndex][1];
+                $wrap = function (string $text, float $width) use ($pdf, $encode): array {
+                    $lines = [];
+                    foreach (preg_split('/\r\n|\r|\n/', $text) as $paragraph) {
+                        $current = '';
+                        foreach (preg_split('/\s+/', trim($paragraph)) as $word) {
+                            $candidate = $current === '' ? $word : $current.' '.$word;
+                            if ($pdf->GetStringWidth($encode($candidate)) <= $width - 2) {
+                                $current = $candidate;
+                                continue;
+                            }
+                            if ($current !== '') {
+                                $lines[] = $current;
+                            }
+                            // Kata tunggal yang lebih lebar dari kolom dipecah per karakter.
+                            while ($pdf->GetStringWidth($encode($word)) > $width - 2 && mb_strlen($word) > 1) {
+                                $cut = mb_strlen($word);
+                                while ($cut > 1 && $pdf->GetStringWidth($encode(mb_substr($word, 0, $cut))) > $width - 2) {
+                                    $cut--;
+                                }
+                                $lines[] = mb_substr($word, 0, $cut);
+                                $word = mb_substr($word, $cut);
+                            }
+                            $current = $word;
+                        }
+                        $lines[] = $current;
+                    }
+
+                    return $lines;
+                };
+                $noteLines = $wrap($values[$lastIndex], $keteranganWidth);
+                $lineHeight = 4;
+                $rowHeight = max(7, count($noteLines) * $lineHeight + 3);
+
+                if ($pdf->GetY() + $rowHeight > 285) {
+                    $pdf->AddPage('P');
+                }
+                $x = $pdf->GetX();
+                $y = $pdf->GetY();
+                foreach ($columns as $i => [$label, $width, $align]) {
+                    $pdf->Rect($x, $y, $width, $rowHeight);
+                    if ($i === $lastIndex) {
+                        $pdf->SetXY($x, $y + 1.5);
+                        foreach ($noteLines as $line) {
+                            $pdf->Cell($width, $lineHeight, $encode($line), 0, 2, 'L');
+                        }
+                    } else {
+                        $pdf->SetXY($x, $y + ($rowHeight - 7) / 2);
+                        $pdf->Cell($width, 7, $encode($values[$i]), 0, 0, $align);
+                    }
+                    $x += $width;
+                }
+                $pdf->SetXY(10, $y + $rowHeight);
+            }
         }
 
         return response($pdf->Output('S'), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'.pdf"',
+            'Content-Disposition' => (request()->boolean('download') ? 'attachment' : 'inline').'; filename="'.$filename.'.pdf"',
         ]);
     }
 }

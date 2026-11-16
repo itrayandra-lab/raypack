@@ -1,0 +1,517 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Costing;
+
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Customer;
+use App\Models\Employee;
+use App\Models\HppCalculation;
+use App\Models\Quotation;
+use App\Models\QuotationItem;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
+
+class QuotationController extends Controller
+{
+    public function index(Request $request)
+    {
+        abort_unless(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations'), 403);
+
+        $quotations = Quotation::with('customer')
+            ->withCount('items')
+            ->orderByDesc('created_at')
+            ->paginate(25);
+
+        return view('pages.admin.costing.quotations.index', [
+            'page' => 'Quotation',
+            'quotations' => $quotations,
+        ]);
+    }
+
+    public function create()
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        return $this->renderForm(null);
+    }
+
+    public function edit(Quotation $quotation)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        if ($quotation->isApproved()) {
+            return redirect()->route('costing.quotations.show', $quotation)->with('error', 'Quotation sudah disetujui dan tidak bisa diedit.');
+        }
+
+        return $this->renderForm($quotation);
+    }
+
+    private function renderForm(?Quotation $quotation)
+    {
+        $hppOptions = HppCalculation::query()
+            ->with('formula:id,product_name')
+            ->orderByDesc('id')
+            ->limit(500)
+            ->get(['id', 'hpp_no', 'formula_number', 'formula_id', 'is_locked'])
+            ->map(fn (HppCalculation $h) => [
+                'id' => $h->id,
+                'label' => ($h->hpp_no ?? 'HPP #' . $h->id) . ' - ' . $h->formula_number . ($h->is_locked ? ' (terkunci)' : ''),
+            ])
+            ->values();
+
+        $quotation?->load(['customer', 'items']);
+
+        return view('pages.admin.costing.quotations.create', [
+            'page' => $quotation ? 'Edit Quotation ' . $quotation->label() : 'Buat Quotation',
+            'hppOptions' => $hppOptions,
+            'quotation' => $quotation,
+            'companies' => Company::orderBy('nama')->get(['id', 'nama']),
+            'quotationNotes' => \App\Models\CostingParameter::where('parameter_type', 'quotation')->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'initialNoteIds' => $quotation ? $quotation->notes->pluck('id')->values()->all() : [],
+            'initialCompanyId' => $quotation?->company_id,
+            'initialCustomer' => $quotation?->customer ? ['id' => $quotation->customer->id, 'text' => $quotation->customer->full_name] : null,
+            'initialHppIds' => $quotation ? $quotation->items->pluck('hpp_calculation_id')->values() : [],
+            'initialStatuses' => $quotation ? $quotation->items->pluck('status', 'hpp_calculation_id')->all() : [],
+        ]);
+    }
+
+    /** Ubah quotation draft: customer dan daftar produk diganti sesuai form. */
+    public function update(Request $request, Quotation $quotation)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        if ($quotation->isApproved()) {
+            return back()->with('error', 'Quotation sudah disetujui dan tidak bisa diubah.');
+        }
+
+        $validated = $this->validateQuotationForm($request);
+
+        DB::transaction(function () use ($quotation, $validated) {
+            $quotation->update(['customer_id' => $validated['customer_id'], 'company_id' => $validated['company_id']]);
+            $quotation->notes()->sync($validated['notes'] ?? []);
+            $this->syncQuotationItems($quotation, $validated['items']);
+        });
+
+        return redirect()->route('costing.quotations.show', $quotation)->with('success', 'Quotation diperbarui.');
+    }
+
+    private function validateQuotationForm(Request $request): array
+    {
+        return $request->validate([
+            'customer_id' => ['required', 'integer', 'exists:m_customer,id'],
+            'company_id' => ['required', 'integer', 'exists:m_company,id'],
+            'notes' => ['nullable', 'array'],
+            'notes.*' => ['integer', Rule::exists('t_costing_parameters', 'id')->where('parameter_type', 'quotation')],
+            'items' => ['required', 'array', 'min:1', 'max:100'],
+            'items.*.hpp_calculation_id' => ['required', 'integer', 'exists:t_hpp_calculations,id', 'distinct'],
+            'items.*.status' => ['nullable', Rule::in(['draft', 'disetujui', 'revisi'])],
+            'items.*.status' => ['nullable', Rule::in(['draft', 'disetujui', 'revisi'])],
+            'items.*.item_code' => ['nullable', 'string', 'max:100'],
+            'items.*.rows' => ['nullable', 'array', 'max:200'],
+            'items.*.rows.*.id' => ['required', 'integer', 'exists:t_hpp_quotation_rows,id'],
+            'items.*.rows.*.keterangan' => ['nullable', 'string', 'max:500'],
+        ]);
+    }
+
+    /** Samakan item quotation dengan form: hapus yang hilang, tambah yang baru, simpan Ket. */
+    private function syncQuotationItems(Quotation $quotation, array $items): void
+    {
+        $keepIds = collect($items)->pluck('hpp_calculation_id')->map(fn ($id) => (int) $id);
+        $quotation->items()->whereNotIn('hpp_calculation_id', $keepIds)->delete();
+
+        foreach (array_values($items) as $i => $item) {
+            $hpp = HppCalculation::findOrFail($item['hpp_calculation_id']);
+
+            QuotationItem::updateOrCreate(
+                ['quotation_id' => $quotation->id, 'hpp_calculation_id' => $hpp->id],
+                ['item_code' => $item['item_code'] ?? null, 'keterangan' => null, 'sort_order' => $i + 1, 'status' => $item['status'] ?? 'draft']
+            );
+
+            if (! $hpp->is_locked) {
+                foreach ($item['rows'] ?? [] as $row) {
+                    $hpp->quotationRows()->whereKey($row['id'])->update([
+                        'keterangan' => trim((string) ($row['keterangan'] ?? '')) ?: $this->defaultKeterangan(),
+                    ]);
+                }
+            }
+        }
+    }
+
+    /** Data baris harga per MOQ dari sebuah HPP, untuk form quotation. */
+    public function hppRows(HppCalculation $hppCalculation)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        $hppCalculation->load('formula:id,product_name');
+
+        return response()->json([
+            'hpp_no' => $hppCalculation->hpp_no,
+            'formula_number' => $hppCalculation->formula_number,
+            'product_name' => $hppCalculation->formula?->product_name ?? '-',
+            'is_locked' => (bool) $hppCalculation->is_locked,
+            'rows' => $hppCalculation->quotationRows()->get()->map(fn ($row) => [
+                'id' => $row->id,
+                'moq' => (float) $row->moq,
+                'netto_ml' => (float) $row->netto_ml,
+                'offer_price' => (float) $row->offer_price,
+                'keterangan' => $row->keterangan ?: $this->defaultKeterangan(),
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Buat quotation beserta produknya. Keterangan per baris MOQ disimpan ke baris harga HPP
+     * (hanya untuk HPP yang belum terkunci).
+     */
+    public function store(Request $request)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        $validated = $request->validate([
+            'customer_id' => ['required', 'integer', 'exists:m_customer,id'],
+            'company_id' => ['required', 'integer', 'exists:m_company,id'],
+            'notes' => ['nullable', 'array'],
+            'notes.*' => ['integer', Rule::exists('t_costing_parameters', 'id')->where('parameter_type', 'quotation')],
+            'items' => ['required', 'array', 'min:1', 'max:100'],
+            'items.*.hpp_calculation_id' => ['required', 'integer', 'exists:t_hpp_calculations,id', 'distinct'],
+            'items.*.status' => ['nullable', Rule::in(['draft', 'disetujui', 'revisi'])],
+            'items.*.status' => ['nullable', Rule::in(['draft', 'disetujui', 'revisi'])],
+            'items.*.item_code' => ['nullable', 'string', 'max:100'],
+            'items.*.rows' => ['nullable', 'array', 'max:200'],
+            'items.*.rows.*.id' => ['required', 'integer', 'exists:t_hpp_quotation_rows,id'],
+            'items.*.rows.*.keterangan' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $quotation = DB::transaction(function () use ($validated) {
+            $quotation = Quotation::create([
+                'quotation_no' => $this->nextQuotationNumber(),
+                'revision_no' => 1,
+                'customer_id' => $validated['customer_id'],
+                'company_id' => $validated['company_id'],
+                'status' => 'draft',
+                'created_by' => auth()->id(),
+            ]);
+
+            $quotation->notes()->sync($validated['notes'] ?? []);
+
+            foreach (array_values($validated['items']) as $i => $item) {
+                $hpp = HppCalculation::findOrFail($item['hpp_calculation_id']);
+
+                QuotationItem::create([
+                    'quotation_id' => $quotation->id,
+                    'hpp_calculation_id' => $hpp->id,
+                    'item_code' => $item['item_code'] ?? null,
+                    'keterangan' => null,
+                    'status' => $item['status'] ?? 'draft',
+                    'sort_order' => $i + 1,
+                ]);
+
+                if (! $hpp->is_locked) {
+                    foreach ($item['rows'] ?? [] as $row) {
+                        $hpp->quotationRows()->whereKey($row['id'])->update([
+                            'keterangan' => trim((string) ($row['keterangan'] ?? '')) ?: $this->defaultKeterangan(),
+                        ]);
+                    }
+                }
+            }
+
+            return $quotation;
+        });
+
+        return redirect()->route('costing.quotations.show', $quotation)->with('success', 'Quotation dibuat.');
+    }
+
+    public function show(Quotation $quotation)
+    {
+        abort_unless(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations'), 403);
+
+        $quotation->load(['customer', 'company', 'items.hpp.formula', 'items.hpp.quotationRows']);
+
+        $usedIds = $quotation->items->pluck('hpp_calculation_id');
+        $availableHpp = HppCalculation::query()
+            ->whereNotIn('id', $usedIds)
+            ->when($quotation->revision_no > 1, fn ($q) => $q->where('is_locked', false))
+            ->orderByDesc('id')
+            ->limit(200)
+            ->get(['id', 'hpp_no', 'formula_number', 'is_locked']);
+
+        return view('pages.admin.costing.quotations.show', [
+            'page' => 'Quotation ' . $quotation->label(),
+            'quotation' => $quotation,
+            'availableHpp' => $availableHpp,
+        ]);
+    }
+
+    /** Tambah HPP ke quotation draft. HPP terkunci hanya boleh di quotation baru (revisi 1), tidak di revisi. */
+    public function addItem(Request $request, Quotation $quotation)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        if ($quotation->isApproved()) {
+            return back()->with('error', 'Quotation sudah disetujui dan tidak bisa diubah.');
+        }
+
+        $validated = $request->validate([
+            'hpp_calculation_id' => ['required', 'integer', 'exists:t_hpp_calculations,id'],
+        ]);
+
+        $hpp = HppCalculation::findOrFail($validated['hpp_calculation_id']);
+
+        if ($quotation->revision_no > 1 && $hpp->is_locked) {
+            return back()->with('error', "{$hpp->hpp_no} terkunci. Revisi quotation harus memakai salinan HPP.");
+        }
+
+        QuotationItem::firstOrCreate(
+            ['quotation_id' => $quotation->id, 'hpp_calculation_id' => $hpp->id],
+            ['sort_order' => (int) $quotation->items()->max('sort_order') + 1, 'keterangan' => $this->defaultKeterangan()]
+        );
+
+        return back()->with('success', "{$hpp->hpp_no} ditambahkan.");
+    }
+
+    /** Simpan Ket per baris MOQ untuk HPP yang ada di quotation draft (HPP terkunci tidak diubah). */
+    public function updateRows(Request $request, Quotation $quotation)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        if ($quotation->isApproved()) {
+            return back()->with('error', 'Quotation sudah disetujui dan tidak bisa diubah.');
+        }
+
+        $validated = $request->validate([
+            'rows' => ['nullable', 'array', 'max:2000'],
+            'rows.*.id' => ['required', 'integer', 'exists:t_hpp_quotation_rows,id'],
+            'rows.*.keterangan' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $hppByRow = $quotation->items()->with('hpp.quotationRows')->get()
+            ->flatMap(fn (QuotationItem $item) => $item->hpp->quotationRows->mapWithKeys(fn ($row) => [$row->id => $item->hpp]));
+
+        foreach ($validated['rows'] ?? [] as $row) {
+            $hpp = $hppByRow->get($row['id']);
+            if (! $hpp || $hpp->is_locked) {
+                continue;
+            }
+            $hpp->quotationRows()->whereKey($row['id'])->update([
+                'keterangan' => trim((string) ($row['keterangan'] ?? '')) ?: $this->defaultKeterangan(),
+            ]);
+        }
+
+        return back()->with('success', 'Keterangan diperbarui.');
+    }
+
+    public function removeItem(Quotation $quotation, QuotationItem $item)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+        abort_if($quotation->isApproved() || $item->quotation_id !== $quotation->id, 403);
+
+        $item->delete();
+
+        return back()->with('success', 'Item dihapus dari quotation.');
+    }
+
+    /** ACC: quotation dikunci dan semua HPP di dalamnya ikut terkunci. */
+    public function approve(Quotation $quotation)
+    {
+        abort_unless(auth()->user()->can('approve hpp calculations'), 403);
+
+        if ($quotation->isApproved()) {
+            return back()->with('error', 'Quotation sudah disetujui.');
+        }
+        if ($quotation->items()->count() === 0) {
+            return back()->with('error', 'Quotation belum memiliki produk.');
+        }
+
+        DB::transaction(function () use ($quotation) {
+            $now = now();
+            $quotation->update([
+                'status' => 'approved',
+                'approved_at' => $now,
+                'approved_by' => auth()->id(),
+            ]);
+
+            $hppIds = $quotation->items()->pluck('hpp_calculation_id');
+            HppCalculation::whereIn('id', $hppIds)->update(['is_locked' => true, 'locked_at' => $now]);
+        });
+
+        return back()->with('success', 'Quotation disetujui. HPP di dalamnya sudah terkunci.');
+    }
+
+    /** Revisi: quotation baru (revisi +1) dengan salinan setiap HPP yang bisa diedit. */
+    public function revise(Quotation $quotation)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        if (! $quotation->isApproved()) {
+            return back()->with('error', 'Revisi hanya bisa dibuat dari quotation yang sudah disetujui.');
+        }
+
+        $newRevision = DB::transaction(function () use ($quotation) {
+            $next = (int) Quotation::where('quotation_no', $quotation->quotation_no)->max('revision_no') + 1;
+
+            $revision = Quotation::create([
+                'quotation_no' => $quotation->quotation_no,
+                'revision_no' => $next,
+                'customer_id' => $quotation->customer_id,
+                'company_id' => $quotation->company_id,
+                'status' => 'draft',
+                'created_by' => auth()->id(),
+            ]);
+
+            foreach ($quotation->items()->with('hpp')->get() as $item) {
+                $copy = $item->hpp->duplicateForRevision();
+                QuotationItem::create([
+                    'quotation_id' => $revision->id,
+                    'hpp_calculation_id' => $copy->id,
+                    'item_code' => $item->item_code,
+                    'keterangan' => $item->keterangan,
+                    'sort_order' => $item->sort_order,
+                ]);
+            }
+
+            return $revision;
+        });
+
+        return redirect()->route('costing.quotations.show', $newRevision)->with('success', 'Revisi quotation dibuat dengan salinan HPP baru.');
+    }
+
+    /** Buat (atau tampilkan) link persetujuan customer. Tidak perlu login. */
+    public function share(Quotation $quotation)
+    {
+        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+
+        if (! $quotation->share_token) {
+            $quotation->update(['share_token' => (string) Str::uuid()]);
+        }
+
+        return back()->with('share_url', route('public.quotation', $quotation->share_token));
+    }
+
+    /** Penandatangan surat penawaran: karyawan default (apt. Cahya Khairani Kusumawulan, M.Farm), cadangan pembuat quotation. */
+    private function signerFor(Quotation $quotation): array
+    {
+        $signer = Employee::where('name', 'like', '%CAHYA KHAIRANI%')->first();
+
+        return [
+            $signer?->name ?? $quotation->creator?->employee?->name ?? $quotation->creator?->name ?? '-',
+            $signer?->signature ?? $quotation->creator?->employee?->signature,
+        ];
+    }
+
+    private function loadForPdf(Quotation $quotation): Quotation
+    {
+        abort_unless(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations'), 403);
+
+        return $quotation->load(['customer', 'company', 'creator.employee', 'items.hpp.formula', 'items.hpp.quotationRows', 'notes']);
+    }
+
+    /** Halaman preview PDF: PDF tampil dulu, download lewat tombol. */
+    public function pdfPreview(Quotation $quotation)
+    {
+        $this->loadForPdf($quotation);
+
+        return view('pages.admin.costing.quotations.pdf_preview', [
+            'page' => 'Preview PDF ' . $quotation->label(),
+            'quotation' => $quotation,
+        ]);
+    }
+
+    /** File PDF: inline untuk preview, ?download=1 untuk unduh. */
+    public function pdf(Request $request, Quotation $quotation)
+    {
+        $this->loadForPdf($quotation);
+        [$signerName, $signaturePath] = $this->signerFor($quotation);
+
+        $pdf = new \App\Fpdf\QuotationPrintFpdf($quotation, $signerName, $signaturePath);
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => ($request->boolean('download') ? 'attachment' : 'inline') . '; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
+    /** Halaman publik untuk customer: lihat quotation dan beri feedback per item. */
+    public function publicPage(string $token)
+    {
+        $quotation = Quotation::where('share_token', $token)->firstOrFail();
+        $quotation->load(['customer', 'company', 'creator.employee', 'items.hpp.formula', 'items.hpp.quotationRows']);
+
+        $company = $quotation->company;
+        $letterheadUrl = fn (?string $path) => $path ? asset('storage/' . ltrim(str_replace('storage/', '', $path), '/')) : null;
+
+        [$signerName, $signaturePath] = $this->signerFor($quotation);
+
+        $hexColor = ltrim((string) ($company?->color ?? ''), '#');
+        $companyColor = preg_match('/^[0-9a-fA-F]{6}$/', $hexColor) ? '#' . $hexColor : '#005496';
+
+        return view('pages.public.quotation', [
+            'companyColor' => $companyColor,
+            'quotation' => $quotation,
+            'customerName' => $quotation->customer?->full_name ?? '',
+            'companyName' => $company?->nama ?? '-',
+            'cityDate' => 'Tangerang, ' . $quotation->created_at->locale('id')->isoFormat('D MMMM YYYY'),
+            'letterheadHeader' => $letterheadUrl($company?->letterhead_portrait_header),
+            'signerName' => $signerName,
+            'signatureUrl' => $letterheadUrl($signaturePath),
+        ]);
+    }
+
+    /** Feedback customer untuk satu item: Setuju (nama) atau Revisi (keterangan + nama). */
+    public function publicFeedback(Request $request, string $token, QuotationItem $item)
+    {
+        $quotation = Quotation::where('share_token', $token)->firstOrFail();
+        abort_unless($item->quotation_id === $quotation->id, 404);
+
+        if ($quotation->isApproved()) {
+            return back()->with('error', 'Quotation ini sudah dikonfirmasi dan tidak bisa diubah.');
+        }
+
+        if ($item->status === QuotationItem::STATUS_DISETUJUI) {
+            return back()->with('error', 'Produk ini sudah disetujui dan tidak bisa diberi feedback lagi.');
+        }
+
+        $validated = $request->validate([
+            'decision' => ['required', Rule::in(['setuju', 'revisi'])],
+            'feedback_name' => ['required', 'string', 'max:100'],
+            'feedback_note' => ['required_if:decision,revisi', 'nullable', 'string', 'max:1000'],
+        ], [
+            'feedback_name.required' => 'Nama wajib diisi.',
+            'feedback_note.required_if' => 'Keterangan revisi wajib diisi.',
+        ]);
+
+        $item->update([
+            'status' => $validated['decision'] === 'setuju' ? QuotationItem::STATUS_DISETUJUI : QuotationItem::STATUS_REVISI,
+            'feedback_name' => $validated['feedback_name'],
+            'feedback_note' => $validated['decision'] === 'revisi' ? $validated['feedback_note'] : null,
+            'feedback_at' => now(),
+        ]);
+
+        return back()->with('success', $validated['decision'] === 'setuju'
+            ? 'Terima kasih, produk ini sudah disetujui.'
+            : 'Terima kasih, revisi Anda sudah kami terima.');
+    }
+
+    /** Nomor quotation CS/NNN/ddmmyy, nomor urut reset tiap bulan. */
+    private function nextQuotationNumber(): string
+    {
+        $now = now();
+        $seq = Quotation::query()
+            ->whereYear('created_at', $now->year)
+            ->whereMonth('created_at', $now->month)
+            ->where('quotation_no', 'like', 'CS/%')
+            ->pluck('quotation_no')
+            ->map(fn ($no) => (int) explode('/', $no)[1] ?? 0)
+            ->max() ?? 0;
+
+        return sprintf('CS/%03d/%s', $seq + 1, $now->format('dmy'));
+    }
+
+    private function defaultKeterangan(): string
+    {
+        return 'bulk, filling, pack, labeling, inject BN ED, shrink, master box';
+    }
+}

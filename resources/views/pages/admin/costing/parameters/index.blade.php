@@ -25,7 +25,6 @@
                                 <th>No</th>
                                 <th>Nama Parameter</th>
                                 <th>Jenis</th>
-                                <th>Tahap</th>
                                 <th>Nilai</th>
                                 <th>MOQ</th>
                                 <th>Status</th>
@@ -67,6 +66,7 @@
                             <option value="tax">Pajak</option>
                             <option value="exchange_rate">Kurs</option>
                             <option value="operational_cost">Biaya Operasional</option>
+                            <option value="quotation">Quotation</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -129,7 +129,6 @@ $(document).ready(function () {
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'name', name: 'name' },
             { data: 'type_label', name: 'parameter_type' },
-            { data: 'stage_label', name: 'application_stage' },
             { data: 'value_label', name: 'value' },
             { data: 'basis_quantity_label', name: 'basis_quantity', orderable: false },
             { data: 'status_label', name: 'is_active', orderable: false },
@@ -158,7 +157,8 @@ $(document).ready(function () {
         const helpText = {
             tax: 'Masukkan nilai persentase, misalnya 11 untuk 11%.',
             exchange_rate: 'Masukkan nilai kurs dalam Rupiah, misalnya 18500. Tidak ada konversi otomatis.',
-            operational_cost: 'Masukkan nominal biaya dalam Rupiah.'
+            operational_cost: 'Masukkan nominal biaya dalam Rupiah.',
+            quotation: 'Masukkan nominal biaya dalam Rupiah.'
         };
         $('#parameter-value-help').text(helpText[type] || 'Isi nilai parameter.');
         $('#parameter_value').attr('max', type === 'tax' ? '100' : '');
@@ -200,6 +200,26 @@ $(document).ready(function () {
         $('#parameter_method').val('PUT');
         form.attr('action', "{{ route('costing.parameters.index') }}/" + data.id);
         $('#parameter-submit').html('<i class="fa fa-save"></i> Simpan Perubahan');
+        updateValueHelp();
+        modal.modal('show');
+    });
+
+    // Duplikat: isi form tambah dengan data parameter yang ada; kode harus diisi baru.
+    $(document).on('click', '.duplicate-parameter', function () {
+        const data = JSON.parse($(this).attr('data-parameter'));
+        resetParameterForm();
+        $('#parameterModalTitle').text('Duplikat Parameter');
+        $('#parameter_code').val('').prop('readonly', false);
+        $('#parameter-code-help').text('Kode harus unik. Isi kode baru untuk salinan ini.');
+        $('#parameter_name').val(data.name + ' (Salinan)');
+        $('#parameter_type').val(data.parameter_type);
+        $('#parameter_application_stage').val(data.application_stage);
+        $('#parameter_value').val(data.value);
+        $('#parameter_basis_quantity').val(data.basis_quantity ?? '');
+        $('#parameter_is_active').val(data.is_active ? '1' : '0');
+        $('#parameter_method').val('POST');
+        form.attr('action', "{{ route('costing.parameters.store') }}");
+        $('#parameter-submit').html('<i class="fa fa-save"></i> Simpan Salinan');
         updateValueHelp();
         modal.modal('show');
     });

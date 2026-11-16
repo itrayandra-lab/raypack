@@ -18,7 +18,7 @@
                     <div class="alert alert-danger"><ul style="margin:0;">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>
                 @endif
                 @if($isRecheck)
-                    <div class="alert alert-info"><i class="fa fa-refresh"></i> Cek ulang batch <strong>{{ $ruahan->batch_no }}</strong>: hasil cek saat ini akan diarsipkan ke riwayat, lalu 9 poin diperbarui di baris yang sama. Data batch/header dikunci.</div>
+                    <div class="alert alert-info"><i class="fa fa-refresh"></i> Cek ulang batch <strong>{{ $ruahan->batch_no }}</strong>: hasil cek saat ini akan diarsipkan ke riwayat, lalu 10 poin diperbarui di baris yang sama. Data batch/header dikunci.</div>
                 @endif
 
                 <form method="POST" action="{{ $action }}" id="ruahan-qc-form">
@@ -89,11 +89,17 @@
                         </div>
                     </div>
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group"><label>Note</label><textarea name="note" class="form-control" rows="1">{{ old('note', $ruahan->note ?? '') }}</textarea></div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group"><label>Catatan QC</label><textarea name="catatan" class="form-control" rows="1">{{ old('catatan', $ruahan->catatan ?? '') }}</textarea></div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-group @error('tanggal') has-error @enderror"><label>Tanggal</label>
+                                <input type="date" name="tanggal" class="form-control" value="{{ old('tanggal', $isRecheck || ! $isEdit ? now()->format('Y-m-d') : (($ruahan->tanggal ?? $ruahan->created_at)?->format('Y-m-d') ?? now()->format('Y-m-d'))) }}">
+                                @error('tanggal')<span class="help-block">{{ $message }}</span>@enderror
+                            </div>
                         </div>
                         <div class="col-md-2">
                             <div class="form-group"><label>Status *</label>
@@ -115,7 +121,12 @@
                             <tr>
                                 <td>{{ $i + 1 }}</td>
                                 <td>{{ $name }}<input type="hidden" name="items[{{ $i }}][point_pengecekan]" value="{{ $name }}"></td>
-                                <td><input type="text" name="items[{{ $i }}][standar]" class="form-control standar-input" data-point="{{ $name }}" placeholder="Otomatis dari spesifikasi" value="{{ old('items.'.$i.'.standar', $existing->standar ?? '') }}"></td>
+                                <td>
+                                    <div style="display:flex;align-items:center;gap:6px;">
+                                        <input type="text" name="items[{{ $i }}][standar]" class="form-control standar-input" data-point="{{ $name }}" placeholder="{{ $name === 'Viscositas' ? 'mis. 2500 - 3000' : 'Otomatis dari spesifikasi' }}" value="{{ old('items.'.$i.'.standar', $name === 'Viscositas' ? trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', (string) ($existing->standar ?? ''))) : ($existing->standar ?? '')) }}">
+                                        @if($name === 'Viscositas')<span class="text-muted" style="white-space:nowrap;">mPa.s</span>@endif
+                                    </div>
+                                </td>
                                 <td>
                                     @if($name === 'Viscositas')
                                         <div style="display:flex;align-items:center;gap:6px;">
@@ -290,14 +301,23 @@ function openViscoModal(idx) {
     updateViscoAvg();
     $('#viscoModal').modal('show');
 }
+// Format Indonesia: titik ribuan, koma desimal, tanpa nol di belakang koma.
+function fmtId(v) {
+    if (v === null || v === undefined || v === '') { return ''; }
+    var n = Number(v);
+    if (isNaN(n)) { return String(v); }
+    var parts = n.toFixed(4).replace(/\.?0+$/, '').split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return parts.length > 1 ? parts[0] + ',' + parts[1] : parts[0];
+}
 function addViscoRow(data) {
     data = data || {};
     var no = viscoRowCount + 1;
     var row = '<tr><td>' + no + '</td>' +
-        '<td><input type="text" class="form-control visco-rotor" value="' + (data.rotor || '') + '"></td>' +
-        '<td><input type="text" class="form-control visco-revs" value="' + (data.revs || '') + '"></td>' +
-        '<td><input type="text" class="form-control visco-angle" value="' + (data.angle || '') + '"></td>' +
-        '<td><input type="text" class="form-control visco-value" value="' + (data.visko || '') + '" oninput="updateViscoAvg()"></td>' +
+        '<td><input type="text" class="form-control visco-rotor" value="' + fmtId(data.rotor) + '"></td>' +
+        '<td><input type="text" class="form-control visco-revs" value="' + fmtId(data.revs) + '"></td>' +
+        '<td><input type="text" class="form-control visco-angle" value="' + fmtId(data.angle) + '"></td>' +
+        '<td><input type="text" class="form-control visco-value" value="' + fmtId(data.visko) + '" oninput="updateViscoAvg()"></td>' +
         '<td><button type="button" class="btn btn-danger btn-xs" onclick="removeViscoRow(this)"><i class="fa fa-times"></i></button></td></tr>';
     $('#visco-table-body').append(row);
     viscoRowCount++;
@@ -309,10 +329,7 @@ function removeViscoRow(btn) {
     updateViscoAvg();
 }
 function formatNumber(num) {
-    var parts = num.toFixed(2).split('.');
-    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    if (parts[1] === '00') { return parts[0]; }
-    return parts[0] + ',' + parts[1];
+    return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 function updateViscoAvg() {
     var total = 0, count = 0;
@@ -338,7 +355,7 @@ function saveViscoData() {
     $.each(samples, function(i, s) { var v = parseFloat(s.visko); if (!isNaN(v) && v > 0) { total += v; count++; } });
     var avgFormatted = formatNumber(count > 0 ? total / count : 0);
     $('.visco-hasil-display').each(function() {
-        if ($(this).attr('name').indexOf('items[' + currentViscoIdx + ']') !== -1) { $(this).val(avgFormatted + ' mPa.s'); }
+        if ($(this).attr('name').indexOf('items[' + currentViscoIdx + ']') !== -1) { $(this).val(avgFormatted); }
     });
     $('#visco-summary-' + currentViscoIdx).text(samples.length + ' sampel visco');
     var container = $('#visco-container-' + currentViscoIdx);

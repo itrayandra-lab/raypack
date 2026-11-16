@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 class RuahanQcPrintFpdf extends Fpdf
 {
     /** Poin yang tidak tampil sebagai baris tabel (Bentuk tampil di info, Rotor/Torq ada di baris Viskositas). */
-    public const HIDDEN_POINTS = ['Bentuk', 'Rotor visco/rpm', 'Torq/Angle'];
+    public const HIDDEN_POINTS = ['Bentuk', 'Rotor visco/rpm', 'Rotor', 'Revs', 'Torq/Angle'];
 
     /** Urutan baris tabel di PDF; Viskositas di nomor 4. */
     public const DISPLAY_ORDER = ['Warna', 'Bau', 'pH', 'Viskositas', 'Berat Jenis', 'Homogenitas'];
@@ -41,7 +41,7 @@ class RuahanQcPrintFpdf extends Fpdf
         $this->points = $points;
 
         $this->SetMargins(10, 10 + $this->kopH + 6, 10);
-        $this->SetAutoPageBreak(true, 10);
+        $this->SetAutoPageBreak(true, 5);
         $this->AliasNbPages();
     }
 
@@ -260,13 +260,13 @@ class RuahanQcPrintFpdf extends Fpdf
         }
     }
 
-    protected function simpleRow(array $cells, array $widths, float $lineH = 4.5): void
+    protected function simpleRow(array $cells, array $widths, float $lineH = 4): void
     {
         $maxLines = 1;
         foreach ($cells as $i => $value) {
             $maxLines = max($maxLines, $this->getNbLines($widths[$i] - 2, $this->enc((string) $value)));
         }
-        $rowH = max(7, $maxLines * $lineH + 2.5);
+        $rowH = max(5.5, $maxLines * $lineH + 1.5);
         $this->ensureSpace($rowH);
 
         $x = $this->GetX();
@@ -288,12 +288,12 @@ class RuahanQcPrintFpdf extends Fpdf
     {
         $samples = $this->visco->get($item->id, collect());
         $subW = [14, 16, 24, $widths[3] - 54];
-        $subRowH = 7;
+        $subRowH = 5.5;
         $avg = $samples->count() ? $samples->avg('visko') : null;
 
-        $standarLines = $this->getNbLines($widths[2] - 2, $this->enc($this->viscoStandar($item)));
-        $hasilH = $subRowH * ($samples->count() + 2) + 2;
-        $rowH = max($standarLines * 4.5 + 3, $hasilH);
+        $standarH = $this->standarBlockHeight($widths[2], $this->viscoStandar($item));
+        $hasilH = $subRowH * ($samples->count() + 2) + 1;
+        $rowH = max($standarH + 4, $hasilH);
         $this->ensureSpace($rowH);
 
         $x = $this->GetX();
@@ -334,7 +334,7 @@ class RuahanQcPrintFpdf extends Fpdf
         foreach ($samples as $s) {
             $cy += $subRowH;
             $cx = $startX;
-            $vals = [$this->num($s->rotor), $this->num($s->revs), $this->num($s->angle), $this->num($s->visko, 3)];
+            $vals = [$this->num($s->rotor), $this->num($s->revs), $this->num($s->angle), $this->num($s->visko !== null ? round((float) $s->visko) : null)];
             foreach ($vals as $i => $v) {
                 $this->Rect($cx, $cy, $subW[$i], $subRowH);
                 $this->SetXY($cx, $cy + 1.5);
@@ -347,7 +347,7 @@ class RuahanQcPrintFpdf extends Fpdf
         $this->Rect($startX, $cy, array_sum($subW), $subRowH);
         $this->SetXY($startX, $cy + 1.5);
         $this->SetFont('Times', '', 9);
-        $avgText = $avg !== null ? $this->num($avg, 3) . 'mPa.s' : '-';
+        $avgText = $avg !== null ? $this->num(round((float) $avg)) . ' mPa.s' : '-';
         $this->Cell(array_sum($subW), 4, $this->enc('Rata-rata visco: ' . $avgText), 0, 0, 'L');
 
         $this->SetXY($x, $y + $rowH);
@@ -356,6 +356,23 @@ class RuahanQcPrintFpdf extends Fpdf
     /**
      * Standar berbaris "Label : nilai" rata kiri, label dan titik dua sejajar, blok rata tengah vertikal.
      */
+    /** Tinggi blok standar sesuai cara drawStandarLines menggambar (label + nilai, wrap per baris). */
+    protected function standarBlockHeight(float $w, string $text): float
+    {
+        $lineH = 4.5;
+        $valueW = $w - (3 + 14 + 3) - 2;
+        $this->SetFont('Arial', '', 9);
+        $h = 0.0;
+        foreach (explode("
+", $text) as $line) {
+            $parts = explode(':', $line, 2);
+            $value = count($parts) === 2 ? trim($parts[1]) : trim($line);
+            $h += max(1, $this->getNbLines($valueW, $this->enc($value))) * $lineH;
+        }
+
+        return $h;
+    }
+
     protected function drawStandarLines(float $x, float $y, float $w, float $rowH, string $text): void
     {
         $lineH = 4.5;
@@ -400,7 +417,7 @@ class RuahanQcPrintFpdf extends Fpdf
     {
         $months = [
             'jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'mei' => 5, 'may' => 5,
-            'jun' => 6, 'jul' => 7, 'agu' => 8, 'aug' => 8, 'sep' => 9,
+            'jun' => 6, 'jul' => 7, 'agu' => 8, 'agt' => 8, 'ags' => 8, 'aug' => 8, 'sep' => 9,
             'okt' => 10, 'oct' => 10, 'nov' => 11, 'des' => 12, 'dec' => 12,
         ];
 
@@ -425,7 +442,7 @@ class RuahanQcPrintFpdf extends Fpdf
         return $this->isViscosity($name) ? 'Viskositas' : $name;
     }
 
-    /** Standar viskositas: dari spesifikasi formula (Rotor/Revs/Angle/Visko), cadangan standar tersimpan. */
+    /** Standar viskositas: Rotor/Revs/Angel/Visko dari standar tersimpan tiap poin, cadangan standar poin Viscositas. */
     protected function viscoStandar($item): string
     {
         return $this->info['visco_standar'] ?? ($item->standar ?? '-');

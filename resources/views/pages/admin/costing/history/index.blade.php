@@ -1,6 +1,6 @@
 @extends('layouts.admin.app')
 
-@section('title', 'Kalkulator HPP')
+@section('title', 'Perhitungan HPP')
 
 @section('content')
 @php
@@ -11,7 +11,7 @@
         @if(session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
         <div class="panel panel-primary">
             <div class="panel-heading clearfix">
-                <h3 class="panel-title pull-left">Kalkulator HPP</h3>
+                <h3 class="panel-title pull-left">Perhitungan HPP</h3>
                 @can('create hpp calculations')
                     <a class="btn btn-success pull-right" href="{{ route('costing.hpp-calculations.create') }}"><i class="fa fa-calculator"></i> Hitung HPP</a>
                 @endcan
@@ -19,16 +19,16 @@
             <div class="panel-body">
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped">
-                        <thead><tr><th>No</th><th>No Quotation</th><th>Formulasi</th><th>Produk</th><th>Customer</th><th>HPP/gram</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+                        <thead><tr><th>No</th><th>No HPP</th><th>Formulasi</th><th>Produk</th><th>HPP/gram</th><th>Status HPP</th><th>Tanggal</th><th>Aksi</th></tr></thead>
                         <tbody>
                         @forelse($calculations as $calculation)
                             <tr>
                                 <td>{{ $calculations->firstItem() + $loop->index }}</td>
-                                <td>{{ $calculation->quotation_no ?? '-' }}</td>
+                                <td>{{ $calculation->hpp_no ?? '-' }}</td>
                                 <td>{{ $calculation->formula_number }}</td>
                                 <td>{{ $calculation->formula?->product_name ?? '-' }}</td>
-                                <td>{{ $calculation->customer?->full_name ?? '-' }}</td>
                                 <td>Rp {{ $formatNumber($calculation->final_price_per_gram) }}</td>
+                                <td>{!! $calculation->is_locked ? '<span class="label label-danger">Terkunci</span>' : ($calculation->status === 'approved' ? '<span class="label label-success">Disetujui</span>' : '<span class="label label-warning">Draft</span>') !!}</td>
                                 <td>{{ $calculation->created_at->format('d/m/Y') }}</td>
                                 <td>
                                     <div class="btn-group">

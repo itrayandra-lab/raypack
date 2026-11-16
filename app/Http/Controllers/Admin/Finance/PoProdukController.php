@@ -59,10 +59,8 @@ class PoProdukController extends Controller
 
             if ($canViewQty) {
                 $dataTable->addColumn('qty_display', function ($r) {
-                    $qty = (int) $r->qty;
-                    $uom = $r->uom?->symbol ?? $r->uom?->name ?? '';
-                    $uom = str_replace(['gram', 'Gram', 'GRAM'], 'gr', $uom);
-                    return $qty . ' ' . $uom;
+                    // Qty PO produk dihitung dalam pcs, bukan satuan produk.
+                    return (int) $r->qty . ' pcs';
                 });
             }
 
