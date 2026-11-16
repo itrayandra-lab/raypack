@@ -13,6 +13,7 @@ class HppQuotationRow extends Model
         'hpp_calculation_id',
         'moq',
         'netto_ml',
+        'keterangan',
         'hpp_per_gram',
         'jumlah_netto',
         'costs',

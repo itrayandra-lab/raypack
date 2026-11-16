@@ -25,7 +25,6 @@
                                 <th>No</th>
                                 <th>Nama Parameter</th>
                                 <th>Jenis</th>
-                                <th>Tahap</th>
                                 <th>Nilai</th>
                                 <th>MOQ</th>
                                 <th>Status</th>
@@ -67,6 +66,7 @@
                             <option value="tax">Pajak</option>
                             <option value="exchange_rate">Kurs</option>
                             <option value="operational_cost">Biaya Operasional</option>
+                            <option value="quotation">Quotation</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -129,7 +129,6 @@ $(document).ready(function () {
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'name', name: 'name' },
             { data: 'type_label', name: 'parameter_type' },
-            { data: 'stage_label', name: 'application_stage' },
             { data: 'value_label', name: 'value' },
             { data: 'basis_quantity_label', name: 'basis_quantity', orderable: false },
             { data: 'status_label', name: 'is_active', orderable: false },
@@ -158,7 +157,8 @@ $(document).ready(function () {
         const helpText = {
             tax: 'Masukkan nilai persentase, misalnya 11 untuk 11%.',
             exchange_rate: 'Masukkan nilai kurs dalam Rupiah, misalnya 18500. Tidak ada konversi otomatis.',
-            operational_cost: 'Masukkan nominal biaya dalam Rupiah.'
+            operational_cost: 'Masukkan nominal biaya dalam Rupiah.',
+            quotation: 'Masukkan nominal biaya dalam Rupiah.'
         };
         $('#parameter-value-help').text(helpText[type] || 'Isi nilai parameter.');
         $('#parameter_value').attr('max', type === 'tax' ? '100' : '');

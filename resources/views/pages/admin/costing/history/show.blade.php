@@ -160,7 +160,8 @@
             <div class="panel-heading">
                 <div class="hpp-header-content">
                     <div class="hpp-heading">
-                        <h3 class="panel-title">Detail HPP — {{ $calculation->formula_number }}{{ $calculation->quotation_no ? ' · '.$calculation->quotation_no : '' }}</h3>
+                        <h3 class="panel-title">Detail HPP — {{ $calculation->formula_number }}{{ $calculation->hpp_no ? ' · '.$calculation->hpp_no : '' }}</h3>
+                        <div><strong>Produk:</strong> {{ $calculation->formula?->product_name ?: '-' }}</div>
                         <small>Revisi {{ $calculation->revision_no }} · Dibuat {{ $calculation->created_at->format('d/m/Y H:i') }}</small>
                     </div>
                     <div class="hpp-actions">
@@ -176,7 +177,7 @@
                             <a class="btn btn-success btn-sm" href="{{ route('costing.hpp-calculations.export', [$calculation, 'xlsx']) }}">
                                 <i class="fa fa-file-excel-o"></i> Excel
                             </a>
-                            <a class="btn btn-danger btn-sm" href="{{ route('costing.hpp-calculations.export', [$calculation, 'pdf']) }}">
+                            <a class="btn btn-danger btn-sm" href="{{ route('costing.hpp-calculations.export', [$calculation, 'pdf']) }}" target="_blank" rel="noopener">
                                 <i class="fa fa-file-pdf-o"></i> PDF
                             </a>
                         </div>
@@ -339,6 +340,7 @@
                                     <th class="hpp-number">VAT</th>
                                     <th class="hpp-number">Inc VAT</th>
                                 @endif
+                                <th class="hpp-number" style="text-align:left;">Keterangan</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -365,6 +367,7 @@
                                         <td class="hpp-number">{{ $rupiah($row->vat_amount) }}</td>
                                         <td class="hpp-number"><strong>{{ $rupiah($row->offer_price_with_vat) }}</strong></td>
                                     @endif
+                                    <td class="hpp-number" style="text-align:left;white-space:normal;min-width:200px;">{{ $row->keterangan ?? '-' }}</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="20" class="text-center text-muted">Belum ada rincian harga per MOQ.</td></tr>

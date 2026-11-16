@@ -11,7 +11,7 @@
         <div class="panel panel-primary">
             <div class="panel-heading clearfix">
                 <h3 class="panel-title pull-left">{{ $editingCalculation ? 'Edit HPP' : 'Hitung HPP' }}</h3>
-                <a class="btn btn-default btn-sm pull-right" href="{{ route('costing.hpp-calculations.index') }}">Kembali ke Kalkulator HPP</a>
+                <a class="btn btn-default btn-sm pull-right" href="{{ route('costing.hpp-calculations.index') }}">Kembali ke Perhitungan HPP</a>
             </div>
 
             <div class="panel-body">
@@ -27,14 +27,6 @@
                 <h4>Informasi Perhitungan</h4>
                 <div class="row">
                     <div class="col-md-4 form-group">
-                        <label for="customer_id">Customer</label>
-                        <select name="customer_id" id="customer_id" class="form-control">
-                            @if($selectedCustomer)
-                                <option value="{{ $selectedCustomer['id'] }}" selected>{{ $selectedCustomer['text'] }}</option>
-                            @endif
-                        </select>
-                    </div>
-                    <div class="col-md-4 form-group">
                         <label for="formula_id">Nomor Formula <span class="text-danger">*</span></label>
                         @if($editingCalculation)
                             <input type="text" class="form-control" value="{{ $editingCalculation->formula_number }}{{ $selectedFormula && $selectedFormula->product_name ? ' - '.$selectedFormula->product_name : '' }}" readonly>
@@ -47,24 +39,24 @@
                             </select>
                         @endif
                     </div>
-                    <div class="col-md-4 form-group">
-                        <label for="quotation_no_display">No Quotation</label>
-                        <input type="text" id="quotation_no_display" class="form-control" value="{{ $quotationNo }}" readonly>
+                    <div class="col-md-2 form-group">
+                        <label for="hpp_no_display">No HPP</label>
+                        <input type="text" id="hpp_no_display" class="form-control" value="{{ $hppNo }}" readonly>
                     </div>
-                </div>
-                <div class="row">
-                    <div class="col-md-4 form-group">
-                        <label>Status PPN</label>
-                        <div style="padding-top: 7px;">
-                            <label class="radio-inline"><input type="radio" name="vat_status" value="vat" {{ $vatStatus === 'vat' ? 'checked' : '' }}> Dengan PPN</label>
-                            <label class="radio-inline"><input type="radio" name="vat_status" value="non_vat" {{ $vatStatus === 'non_vat' ? 'checked' : '' }}> Non-PPN</label>
+                    <div class="col-md-2 form-group">
+                        <label for="vat_toggle">PPN</label>
+                        <div style="padding-top: 4px;">
+                            <label class="switch-inline" style="cursor:pointer; margin:0;">
+                                <input type="checkbox" id="vat_toggle" {{ $vatStatus === 'vat' ? 'checked' : '' }}> <span id="vat_toggle_label">{{ $vatStatus === 'vat' ? 'On' : 'Off' }}</span>
+                            </label>
                         </div>
+                        <input type="hidden" name="vat_status" id="vat_status_input" value="{{ $vatStatus === 'vat' ? 'vat' : 'non_vat' }}">
                     </div>
-                    <div class="col-md-4 form-group">
+                    <div class="col-md-2 form-group">
                         <label for="vat_percentage">PPN (%)</label>
-                        <input type="number" step="0.01" min="0" max="100" name="vat_percentage" id="vat_percentage" class="form-control" value="{{ $vatPercentage }}" required>
+                        <input type="number" step="0.01" min="0" max="100" name="vat_percentage" id="vat_percentage" class="form-control" value="{{ $vatStatus === 'vat' ? $vatPercentage : 0 }}" {{ $vatStatus === 'vat' ? '' : 'readonly' }} required>
                     </div>
-                    <div class="col-md-4 form-group">
+                    <div class="col-md-2 form-group">
                         <label for="addition_input">Pertambahan</label>
                         <input type="text" name="addition_input" id="addition_input" class="form-control" value="{{ $defaultAdditionInput }}" placeholder="2 atau 200%" required>
                     </div>
@@ -102,7 +94,7 @@
                         </table>
                     </div>
                 </div>
-                <h4>Rincian Harga per MOQ</h4>
+                <h4>Price per MOQ</h4>
                 @if(empty($quotationMoqs))
                     <div class="alert alert-warning">
                         Belum ada parameter biaya dengan MOQ. Tambahkan di menu Parameter Biaya (isi MOQ / Basis Quantity).
@@ -110,8 +102,8 @@
                 @endif
                 <div class="row">
                     <div class="col-md-6 form-group">
-                        <label>VAT</label>
                         <div style="padding-top: 7px;">
+                            <strong style="margin-right: 12px;">VAT</strong>
                             <label class="radio-inline"><input type="radio" name="quotation_vat_status" value="vat" {{ $quotationVatStatus === 'vat' ? 'checked' : '' }}> VAT ({{ $quotationVatPercentage }}%)</label>
                             <label class="radio-inline"><input type="radio" name="quotation_vat_status" value="non_vat" {{ $quotationVatStatus === 'non_vat' ? 'checked' : '' }}> Non-VAT</label>
                         </div>
@@ -174,7 +166,7 @@
                     </div>
                 </div>
 
-                <h5><strong>Quotation Price per MOQ</strong></h5>
+                <h5><strong>Price per MOQ</strong></h5>
                 <div class="table-responsive">
                     <table class="table table-bordered table-striped" id="quotation-rows">
                         <thead></thead>
@@ -346,7 +338,7 @@ $(function () {
             materialsCost += Math.ceil((safeNumber(current.find('.percentage-input').val()) / 100) * Math.ceil(price / 1000));
         });
 
-        const isVat = $('input[name="vat_status"]:checked').val() === 'vat';
+        const isVat = $('#vat_status_input').val() === 'vat';
         const vatAmount = isVat ? Math.ceil(materialsCost * (safeNumber($('#vat_percentage').val()) / 100)) : 0;
         const base = materialsCost + vatAmount;
         const addition = $('#addition_input').val().trim().replace(',', '.');
@@ -393,7 +385,8 @@ $(function () {
     function readQuotationRows() {
         return $('#quotation-rows tbody tr').map((_, tr) => ({
             moq: Number($(tr).find('.quotation-moq').val()),
-            netto: $(tr).find('.quotation-netto').val()
+            netto: $(tr).find('.quotation-netto').val(),
+            keterangan: $(tr).find('.quotation-keterangan').val()
         })).get();
     }
 
@@ -411,10 +404,11 @@ $(function () {
             <th>Total Price</th>
             <th>Offer Price</th>
             ${vat ? '<th>VAT</th><th>Inc VAT</th>' : ''}
+            <th>Keterangan</th>
             <th></th>
         </tr>`;
         $('#quotation-rows thead').html(head);
-        $('#quotation-rows tfoot td').attr('colspan', 9 + quotationCostNames.length + activeExtras().length + (vat ? 2 : 0));
+        $('#quotation-rows tfoot td').attr('colspan', 10 + quotationCostNames.length + activeExtras().length + (vat ? 2 : 0));
 
         const tbody = $('#quotation-rows tbody').empty();
         rows.forEach((row, index) => {
@@ -437,6 +431,7 @@ $(function () {
                     <td class="text-right quotation-total"></td>
                     <td class="text-right quotation-offer"></td>
                     ${vatCells}
+                    <td><input type="text" maxlength="500" class="form-control input-sm quotation-keterangan" style="min-width:220px;" name="quotation_rows[${index}][keterangan]" value="${escapeHtml(row.keterangan ?? '')}"></td>
                     <td class="text-center"><button type="button" class="btn btn-danger btn-xs remove-quotation" title="Hapus"><i class="fa fa-times"></i></button></td>
                 </tr>`);
         });
@@ -551,7 +546,7 @@ $(function () {
 
     $('#add-quotation-row').on('click', () => {
         const rows = readQuotationRows();
-        rows.push({ moq: quotationMoqs[0] ?? 0, netto: '' });
+        rows.push({ moq: quotationMoqs[0] ?? 0, netto: '', keterangan: 'bulk, filling, pack, labeling, inject BN ED, shrink, master box' });
         renderQuotationTable(rows);
     });
     $('#quotation-rows').on('click', '.remove-quotation', function () {
@@ -587,7 +582,7 @@ $(function () {
     $('#extras-toggle').prop('checked', quotationExtras.length > 0);
     $('#extras-wrapper').toggle(extrasEnabled());
     renderQuotationExtras();
-    renderQuotationTable(initialQuotationRows.map(row => ({ moq: row.moq, netto: row.netto_ml })));
+    renderQuotationTable(initialQuotationRows.map(row => ({ moq: row.moq, netto: row.netto_ml, keterangan: row.keterangan })));
 
     $('#add-item').on('click', () => addRow());
     $('#hpp-items').on('change', '.material-select', function () {
@@ -607,30 +602,24 @@ $(function () {
         renumber();
         recalculate();
     });
-    $('#vat_percentage, #addition_input, input[name="vat_status"]').on('input change', recalculate);
+    // Toggle PPN: On = form aktif dengan 11 (atau nilai terakhir); Off = nonaktif dengan 0.
+    function applyVatToggle() {
+        const on = $('#vat_toggle').is(':checked');
+        $('#vat_status_input').val(on ? 'vat' : 'non_vat');
+        $('#vat_toggle_label').text(on ? 'On' : 'Off');
+        const $vat = $('#vat_percentage');
+        if (on) {
+            $vat.prop('readonly', false);
+            if (!safeNumber($vat.val())) $vat.val(11);
+        } else {
+            $vat.prop('readonly', true).val(0);
+        }
+        recalculate();
+    }
+    $('#vat_toggle').on('change', applyVatToggle);
+    $('#vat_percentage, #addition_input').on('input change', recalculate);
     $('#hpp-form').on('submit', function () {
         $('#hpp-items .price-input').trigger('input');
-    });
-    // Dropdown customer: format "panggilan + nama", 20 data per halaman, load berikutnya saat di-scroll.
-    $('#customer_id').select2({
-        width: '100%',
-        allowClear: true,
-        placeholder: 'Cari atau pilih customer',
-        minimumInputLength: 0,
-        ajax: {
-            url: @json(route('costing.customer-search')),
-            dataType: 'json',
-            delay: 250,
-            data: params => ({
-                q: params.term || '',
-                page: params.page || 1
-            }),
-            processResults: (data, params) => {
-                params.page = params.page || 1;
-                return { results: data.results, pagination: data.pagination };
-            },
-            cache: true
-        }
     });
     @if(!$editingCalculation)
     $('#formula_id').select2({
