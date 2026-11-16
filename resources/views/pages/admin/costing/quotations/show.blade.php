@@ -20,6 +20,7 @@
                 </h3>
                 <div class="pull-right">
                     <a class="btn btn-default btn-sm" href="{{ route('costing.quotations.index') }}">Kembali</a>
+                    <a class="btn btn-danger btn-sm" href="{{ route('costing.quotations.pdf-preview', $quotation) }}"><i class="fa fa-file-pdf-o"></i> Preview PDF</a>
                     <form method="POST" action="{{ route('costing.quotations.share', $quotation) }}" style="display:inline">
                         @csrf
                         <button class="btn btn-info btn-sm"><i class="fa fa-link"></i> Bagikan Link</button>

@@ -390,6 +390,50 @@ class QuotationController extends Controller
         return back()->with('share_url', route('public.quotation', $quotation->share_token));
     }
 
+    /** Penandatangan surat penawaran: karyawan default (apt. Cahya Khairani Kusumawulan, M.Farm), cadangan pembuat quotation. */
+    private function signerFor(Quotation $quotation): array
+    {
+        $signer = Employee::where('name', 'like', '%CAHYA KHAIRANI%')->first();
+
+        return [
+            $signer?->name ?? $quotation->creator?->employee?->name ?? $quotation->creator?->name ?? '-',
+            $signer?->signature ?? $quotation->creator?->employee?->signature,
+        ];
+    }
+
+    private function loadForPdf(Quotation $quotation): Quotation
+    {
+        abort_unless(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations'), 403);
+
+        return $quotation->load(['customer', 'company', 'creator.employee', 'items.hpp.formula', 'items.hpp.quotationRows', 'notes']);
+    }
+
+    /** Halaman preview PDF: PDF tampil dulu, download lewat tombol. */
+    public function pdfPreview(Quotation $quotation)
+    {
+        $this->loadForPdf($quotation);
+
+        return view('pages.admin.costing.quotations.pdf_preview', [
+            'page' => 'Preview PDF ' . $quotation->label(),
+            'quotation' => $quotation,
+        ]);
+    }
+
+    /** File PDF: inline untuk preview, ?download=1 untuk unduh. */
+    public function pdf(Request $request, Quotation $quotation)
+    {
+        $this->loadForPdf($quotation);
+        [$signerName, $signaturePath] = $this->signerFor($quotation);
+
+        $pdf = new \App\Fpdf\QuotationPrintFpdf($quotation, $signerName, $signaturePath);
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => ($request->boolean('download') ? 'attachment' : 'inline') . '; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
     /** Halaman publik untuk customer: lihat quotation dan beri feedback per item. */
     public function publicPage(string $token)
     {
@@ -399,10 +443,7 @@ class QuotationController extends Controller
         $company = $quotation->company;
         $letterheadUrl = fn (?string $path) => $path ? asset('storage/' . ltrim(str_replace('storage/', '', $path), '/')) : null;
 
-        // Penandatang surat penawaran: karyawan default (apt. Cahya Khairani Kusumawulan, M.Farm).
-        $signer = Employee::where('name', 'like', '%CAHYA KHAIRANI%')->first();
-        $signerName = $signer?->name ?? $quotation->creator?->employee?->name ?? $quotation->creator?->name ?? '-';
-        $signaturePath = $signer?->signature ?? $quotation->creator?->employee?->signature;
+        [$signerName, $signaturePath] = $this->signerFor($quotation);
 
         $hexColor = ltrim((string) ($company?->color ?? ''), '#');
         $companyColor = preg_match('/^[0-9a-fA-F]{6}$/', $hexColor) ? '#' . $hexColor : '#005496';

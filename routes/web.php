@@ -1640,6 +1640,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/hpp-rows/{hppCalculation}', 'hppRows')->name('hpp-rows')->middleware('permission:create hpp calculations');
             Route::post('/', 'store')->name('store')->middleware('permission:create hpp calculations');
             Route::get('/{quotation}', 'show')->name('show')->middleware('permission:view hpp calculations|create hpp calculations');
+            Route::get('/{quotation}/pdf-preview', 'pdfPreview')->name('pdf-preview')->middleware('permission:view hpp calculations|create hpp calculations');
+            Route::get('/{quotation}/pdf', 'pdf')->name('pdf')->middleware('permission:view hpp calculations|create hpp calculations');
             Route::get('/{quotation}/edit', 'edit')->name('edit')->middleware('permission:create hpp calculations');
             Route::put('/{quotation}', 'update')->name('update')->middleware('permission:create hpp calculations');
             Route::post('/{quotation}/items', 'addItem')->name('items.store')->middleware('permission:create hpp calculations');
