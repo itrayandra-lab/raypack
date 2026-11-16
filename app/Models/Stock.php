@@ -266,6 +266,12 @@ class Stock extends Model
         return $this->hasOne(StockCoa::class, 'stock_id');
     }
 
+    public function qcInspection()
+    {
+        return $this->hasOne(MixingQc::class, 'context_id')
+            ->where('t_quality_check.context_type', MixingQc::CONTEXT_STOCK);
+    }
+
     /**
      * Item retur barang yang mengacu batch ini (barang diretur ke supplier).
      */

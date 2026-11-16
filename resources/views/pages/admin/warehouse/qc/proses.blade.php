@@ -28,15 +28,44 @@
 .qty-validation.text-danger {
     color: #a94442;
 }
+.inspection-card {
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 16px;
+    margin: 5px 0 20px;
+    background: #fff;
+}
+.inspection-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.inspection-head h4 { margin: 0; font-size: 16px; }
+.inspection-qcno strong { margin-left: 6px; font-size: 15px; }
+.inspection-table { margin-bottom: 15px; }
+.inspection-table thead th { background: #bfbfbf; vertical-align: middle; }
+.inspection-table td { vertical-align: middle; }
+.coa-box {
+    background: #f9f9f9;
+    border-left: 3px solid #ccc;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    color: #999;
+}
+.coa-box.coa-has { border-left-color: #5bc0de; background: #f5f5f5; color: #555; }
+.coa-box i { margin-right: 6px; }
 </style>
 @endpush
 
 @section('content')
 <div class="row">
-    <div class="col-md-8 col-md-offset-2">
+    <div class="col-md-12">
         <div class="panel panel-primary">
             <div class="panel-heading">
-                <h3 class="panel-title">Proses Quality Control</h3>
+                <h3 class="panel-title">Proses Quality Control - {{ $stock->batch_number }}</h3>
             </div>
             <div class="panel-body">
 
@@ -156,92 +185,149 @@
                 <form id="form-qc" enctype="multipart/form-data">
                     @csrf
 
-                    <div class="form-group" id="group-qty-sampling">
-                        <label>Qty Sampling</label>
-                        <div class="input-group">
-                            <input type="number" name="qty_sampling" id="qty-sampling" class="form-control"
-                                   step="1" min="0" onwheel="this.blur()"
-                                   placeholder="Kosongkan jika tidak ada sampling">
-                            <span class="input-group-btn">
-                                <select name="uom_sampling" id="uom-sampling" class="form-control" style="height: 34px; width: 80px; border-left: 1px solid #ccc;">
-                                    @if($stock->original_uom_id && $stock->converted_uom_id && $stock->original_uom_id != $stock->converted_uom_id)
-                                        {{-- Ada konversi: tampilkan kedua satuan --}}
-                                        <option value="{{ $stock->convertedUom?->symbol ?? 'gr' }}" data-factor="1" selected>
-                                            {{ $stock->convertedUom?->symbol ?? 'gr' }}
-                                        </option>
-                                        <option value="{{ $stock->originalUom?->symbol ?? 'kg' }}" data-factor="{{ $stock->originalUom?->symbol == 'kg' || $stock->originalUom?->symbol == 'L' ? '1000' : '1' }}">
-                                            {{ $stock->originalUom?->symbol ?? 'kg' }}
-                                        </option>
-                                    @else
-                                        {{-- Tidak ada konversi: hanya satu satuan --}}
-                                        <option value="{{ $stock->uom?->symbol ?? 'pcs' }}" data-factor="1" selected>
-                                            {{ $stock->uom?->symbol ?? 'pcs' }}
-                                        </option>
-                                    @endif
-                                </select>
-                            </span>
+                    {{-- Aksi utama: sampling + status --}}
+                    <div class="row">
+                        @if($stock->item_type !== 'FinishGoodItem')
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>No. QC</label>
+                                <input type="text" class="form-control" value="{{ $qcNo }}" readonly>
+                                @unless($inspection)
+                                    <small class="text-muted">Ditetapkan saat hasil disimpan.</small>
+                                @endunless
+                            </div>
                         </div>
-                        <input type="hidden" name="qty_sampling_converted" id="qty-sampling-converted" value="0">
-                        <span class="help-block">Jumlah qty yang diambil sebagai sampel (opsional).</span>
-                        <div id="qty-validation" class="qty-validation"></div>
-                    </div>
-
-                    <div class="form-group" id="group-status">
-                        <label>Status QC <span class="text-danger">*</span></label>
-                        <select name="status" id="status" class="form-control" required>
-                            <option value="">-- Pilih Status --</option>
-                            <option value="Release" {{ $stock->status_qc == 'Release' ? 'selected' : '' }}>Release</option>
-                            <option value="Tolak" {{ $stock->status_qc == 'Tolak' ? 'selected' : '' }}>Tolak</option>
-                            <option value="Karantina" {{ $stock->status_qc == 'Karantina' ? 'selected' : '' }}>Karantina</option>
-                        </select>
-                        @if(in_array($stock->status_qc, ['Karantina', 'Check QC']))
-                            <small class="text-info"><i class="fa fa-info-circle"></i> Status saat ini: <strong>{{ $stock->status_qc }}</strong>. Anda bisa mengubahnya.</small>
                         @endif
+                        <div class="col-md-5">
+                            <div class="form-group" id="group-qty-sampling">
+                                <label>Qty Sampling</label>
+                                <div class="input-group">
+                                    <input type="number" name="qty_sampling" id="qty-sampling" class="form-control"
+                                           step="1" min="0" onwheel="this.blur()"
+                                           placeholder="Kosongkan jika tidak ada sampling">
+                                    <span class="input-group-btn">
+                                        <select name="uom_sampling" id="uom-sampling" class="form-control" style="height: 34px; width: 80px; border-left: 1px solid #ccc;">
+                                            @if($stock->original_uom_id && $stock->converted_uom_id && $stock->original_uom_id != $stock->converted_uom_id)
+                                                <option value="{{ $stock->convertedUom?->symbol ?? 'gr' }}" data-factor="1" selected>
+                                                    {{ $stock->convertedUom?->symbol ?? 'gr' }}
+                                                </option>
+                                                <option value="{{ $stock->originalUom?->symbol ?? 'kg' }}" data-factor="{{ $stock->originalUom?->symbol == 'kg' || $stock->originalUom?->symbol == 'L' ? '1000' : '1' }}">
+                                                    {{ $stock->originalUom?->symbol ?? 'kg' }}
+                                                </option>
+                                            @else
+                                                <option value="{{ $stock->uom?->symbol ?? 'pcs' }}" data-factor="1" selected>
+                                                    {{ $stock->uom?->symbol ?? 'pcs' }}
+                                                </option>
+                                            @endif
+                                        </select>
+                                    </span>
+                                </div>
+                                <input type="hidden" name="qty_sampling_converted" id="qty-sampling-converted" value="0">
+                                <span class="help-block">Jumlah qty yang diambil sebagai sampel (opsional).</span>
+                                <div id="qty-validation" class="qty-validation"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group" id="group-status">
+                                <label>Status QC / Hasil Pemeriksaan <span class="text-danger">*</span></label>
+                                <select name="status" id="status" class="form-control" required>
+                                    <option value="">-- Pilih Status --</option>
+                                    <option value="Release" {{ $stock->status_qc == 'Release' ? 'selected' : '' }}>Release (Lulus)</option>
+                                    <option value="Tolak" {{ $stock->status_qc == 'Tolak' ? 'selected' : '' }}>Tolak</option>
+                                    <option value="Karantina" {{ $stock->status_qc == 'Karantina' ? 'selected' : '' }}>Karantina (Pending)</option>
+                                </select>
+                                @if(in_array($stock->status_qc, ['Karantina', 'Check QC']))
+                                    <span class="help-block text-info"><i class="fa fa-info-circle"></i> Status saat ini: <strong>{{ $stock->status_qc }}</strong>. Anda bisa mengubahnya.</span>
+                                @endif
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="form-group" id="group-notes">
-                        <label>Catatan</label>
-                        <textarea name="notes" id="notes" class="form-control" rows="3"
-                                  placeholder="Catatan hasil QC (opsional)..."></textarea>
-                    </div>
-
-                    <div class="form-group" id="group-coa-file">
-                        <label>Upload COA (Certificate of Analysis)</label>
-                        
-                        @if($stock->coa)
-                            <div style="background: #f5f5f5; border-left: 3px solid #5bc0de; padding: 10px 12px; margin-bottom: 10px;">
-                                @php
-                                    $ext = pathinfo($stock->coa->file_path, PATHINFO_EXTENSION);
-                                    $icon = $ext === 'pdf' ? 'fa-file-pdf-o' : 'fa-file-image-o';
-                                @endphp
-                                <i class="fa {{ $icon }}" style="color: #5bc0de; margin-right: 6px;"></i>
-                                <strong>COA:</strong>
-                                <a href="{{ asset('storage/' . $stock->coa->file_path) }}" target="_blank" style="margin-left: 6px;">
-                                    <i class="fa fa-external-link"></i> Lihat File
+                    {{-- Lembar pemeriksaan --}}
+                    @if($stock->item_type !== 'FinishGoodItem')
+                    <div class="inspection-card" id="group-inspection">
+                        <div class="inspection-head">
+                            <h4><i class="fa fa-clipboard"></i> Lembar Pemeriksaan <small class="text-muted">{{ $qcNo }}</small></h4>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-bordered inspection-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:50px;" class="text-center">No.</th>
+                                        <th style="width:22%;">Tes</th>
+                                        <th>Spesifikasi</th>
+                                        <th>Hasil</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach($testRows as $i => $row)
+                                        <tr>
+                                            <td class="text-center">{{ $i + 1 }}</td>
+                                            <td>{{ $row['tes'] }}</td>
+                                            <td><input type="text" name="tests[{{ $i }}][spesifikasi]" class="form-control" value="{{ $row['spesifikasi'] }}" maxlength="255"></td>
+                                            <td><input type="text" name="tests[{{ $i }}][hasil]" class="form-control" value="{{ $row['hasil'] }}" maxlength="255"></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Kesimpulan</label>
+                            <textarea name="kesimpulan" class="form-control" rows="3" placeholder="Kesimpulan pemeriksaan...">{{ $inspection?->kesimpulan }}</textarea>
+                        </div>
+                        @if($inspection)
+                            <div style="margin-top: 12px;">
+                                <a href="{{ route('warehouse.qc.pdf', $stock) }}" target="_blank" class="btn btn-default btn-sm">
+                                    <i class="fa fa-file-pdf-o"></i> Preview / Cetak PDF
                                 </a>
-                                <span style="color: #999; font-size: 12px; margin-left: 8px;">(upload baru akan mengganti)</span>
-                            </div>
-                        @else
-                            <div style="background: #f9f9f9; border-left: 3px solid #ccc; padding: 10px 12px; margin-bottom: 10px; color: #999;">
-                                <i class="fa fa-file-o" style="margin-right: 6px;"></i>
-                                <strong>COA:</strong> Belum ada COA yang diupload
                             </div>
                         @endif
-                        
-                        <input type="file" name="coa_file" id="coa-file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
-                        <span class="help-block">Format: PDF, JPG, PNG — Maks 5MB</span>
+                    </div>
+                    @endif
+
+                    {{-- Catatan + COA --}}
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group" id="group-notes">
+                                <label>Catatan</label>
+                                <textarea name="notes" id="notes" class="form-control" rows="4"
+                                          placeholder="Catatan hasil QC (opsional)...">{{ $inspection?->note }}</textarea>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group" id="group-coa-file">
+                                <label>Upload COA (Certificate of Analysis)</label>
+                                @if($stock->coa)
+                                    @php
+                                        $ext = pathinfo($stock->coa->file_path, PATHINFO_EXTENSION);
+                                        $icon = $ext === 'pdf' ? 'fa-file-pdf-o' : 'fa-file-image-o';
+                                    @endphp
+                                    <div class="coa-box coa-has">
+                                        <i class="fa {{ $icon }}"></i>
+                                        <a href="{{ asset('storage/' . $stock->coa->file_path) }}" target="_blank">
+                                            <i class="fa fa-external-link"></i> Lihat COA
+                                        </a>
+                                        <span class="text-muted">(upload baru akan mengganti)</span>
+                                    </div>
+                                @else
+                                    <div class="coa-box">
+                                        <i class="fa fa-file-o"></i> Belum ada COA yang diupload
+                                    </div>
+                                @endif
+                                <input type="file" name="coa_file" id="coa-file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+                                <span class="help-block">Format: PDF, JPG, PNG — Maks 5MB</span>
+                            </div>
+                        </div>
                     </div>
 
                     <hr>
-                    <div class="row">
-                        <div class="col-md-12">
-                            <a href="{{ url()->previous() }}" class="btn btn-default">
-                                <i class="fa fa-arrow-left"></i> Kembali
-                            </a>
-                            <button type="submit" class="btn btn-primary" id="btn-submit">
-                                <i class="fa fa-check"></i> Simpan Hasil QC
-                            </button>
-                        </div>
+                    <div class="text-right">
+                        <a href="{{ url()->previous() }}" class="btn btn-default">
+                            <i class="fa fa-arrow-left"></i> Kembali
+                        </a>
+                        <button type="submit" class="btn btn-primary" id="btn-submit">
+                            <i class="fa fa-check"></i> Simpan Hasil QC
+                        </button>
                     </div>
                 </form>
 

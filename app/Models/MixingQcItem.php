@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class MixingQcItem extends Model
 {
-    protected $table = 't_mixing_qc_item';
+    protected $table = 't_quality_check_item';
 
     protected $fillable = [
         'mixing_qc_id',

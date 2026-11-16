@@ -103,8 +103,8 @@ class MixingController extends Controller
                 ])
                 ->selectSub(function ($q) {
                     $q->selectRaw('COUNT(*)')
-                        ->from('t_mixing_qc')
-                        ->whereColumn('mixing_id', 'm.id')
+                        ->from('t_quality_check')
+                        ->where('type', 'MIXING')->whereColumn('context_id', 'm.id')
                         ->where('status', 'revisi');
                 }, 'qc_revisi_count')
                 ->from('t_production_items as pi')
@@ -348,7 +348,7 @@ class MixingController extends Controller
             if ($missingTrackIds->isNotEmpty()) {
                 foreach ($missingTrackIds as $procId) {
                     MixingProcedureTracking::create([
-                        'mixing_id'    => $mixing->id,
+                        ...MixingQc::mixingContext($mixing->id),
                         'procedure_id' => $procId,
                         'is_done'      => false,
                     ]);
@@ -509,7 +509,7 @@ class MixingController extends Controller
             if ($missingTrackIds->isNotEmpty()) {
                 foreach ($missingTrackIds as $procId) {
                     MixingProcedureTracking::create([
-                        'mixing_id'    => $mixing->id,
+                        ...MixingQc::mixingContext($mixing->id),
                         'procedure_id' => $procId,
                         'is_done'      => false,
                     ]);
@@ -668,7 +668,7 @@ class MixingController extends Controller
             if ($missingTrackIds->isNotEmpty()) {
                 foreach ($missingTrackIds as $procId) {
                     MixingProcedureTracking::create([
-                        'mixing_id'    => $mixing->id,
+                        ...MixingQc::mixingContext($mixing->id),
                         'procedure_id' => $procId,
                         'is_done'      => false,
                     ]);
@@ -808,7 +808,7 @@ class MixingController extends Controller
         if ($formula) {
             foreach ($formula->procedures as $proc) {
                 MixingProcedureTracking::create([
-                    'mixing_id'    => $mixing->id,
+                    ...MixingQc::mixingContext($mixing->id),
                     'procedure_id' => $proc->id,
                     'is_done'      => false,
                 ]);
@@ -1463,7 +1463,7 @@ class MixingController extends Controller
         $month = $now->month;
         $year = $now->year;
 
-        $distinctDates = MixingQc::whereYear('created_at', $year)
+        $distinctDates = MixingQc::whereIn('type', ['BULK', 'MIXING'])->whereYear('created_at', $year)
             ->whereMonth('created_at', $month)
             ->where('status', '!=', 'draft')
             ->selectRaw('DATE(created_at) as qc_date')
@@ -1481,7 +1481,7 @@ class MixingController extends Controller
             $dayRank = $i + 2;
         }
 
-        $totalCount = MixingQc::whereYear('created_at', $year)
+        $totalCount = MixingQc::whereIn('type', ['BULK', 'MIXING'])->whereYear('created_at', $year)
             ->whereMonth('created_at', $month)
             ->where('status', '!=', 'draft')
             ->count();
@@ -1536,7 +1536,7 @@ class MixingController extends Controller
 
             // Buat record header
             $record = MixingQcRecord::create([
-                'mixing_id'      => $mixing->id,
+                ...MixingQc::mixingContext($mixing->id),
                 'qc_round'       => $nextRound,
                 'qc_no'          => $existingQc->qc_no,
                 'batch_no'       => $existingQc->batch_no,
@@ -1591,7 +1591,7 @@ class MixingController extends Controller
                 $firstRecord = $mixing->qcRecords()->orderBy('qc_round')->first();
                 $qcNo = $firstRecord?->qc_no ?? $this->generateQcNo();
                 $qc = MixingQc::create([
-                    'mixing_id'    => $mixing->id,
+                    ...MixingQc::mixingContext($mixing->id),
                     'qc_no'        => $qcNo,
                     'batch_no'     => $item->batch_no,
                     'product_name' => $poItem?->product?->name ?? ($poItem?->product?->brand?->brand_name ?? '') . ' ' . ($poItem?->product?->name ?? ''),
@@ -1764,7 +1764,7 @@ class MixingController extends Controller
                 ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
                 ->leftJoin('t_mixing as m', 'm.production_item_id', '=', 'pi.id')
                 ->leftJoin('users as op', 'm.operator_id', '=', 'op.id')
-                ->leftJoin('t_mixing_qc as q', 'q.mixing_id', '=', 'm.id')
+                ->leftJoin('t_quality_check as q', fn ($j) => $j->on('q.context_id', '=', 'm.id')->where('q.type', '=', 'MIXING'))
                 ->whereNotNull('m.id')
                 ->when($statusFilter !== 'all', fn($q) => $q->where('m.status', $statusFilter))
                 ->orderByDesc('pi.created_at');

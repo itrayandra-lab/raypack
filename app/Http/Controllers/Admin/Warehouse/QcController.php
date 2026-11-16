@@ -6,6 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Stock;
 use App\Models\StockCoa;
+use App\Models\MixingQc;
+use App\Models\MixingQcItem;
+use Illuminate\Support\Facades\DB;
+use App\Fpdf\QcInspectionPrintFpdf;
 use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -246,7 +250,80 @@ class QcController extends Controller
 
         $page = 'QC - Antrian';
 
-        return view('pages.admin.warehouse.qc.proses', compact('stock', 'page', 'lastSampling'));
+        $inspection = $stock->qcInspection()->with('items')->first();
+        $qcNo = $inspection?->qc_no ?? MixingQc::nextStockQcNo();
+        $testRows = ($inspection ?? new MixingQc)->stockRows();
+
+        return view('pages.admin.warehouse.qc.proses', compact('stock', 'page', 'lastSampling', 'inspection', 'qcNo', 'testRows'));
+    }
+
+    /** Cetak lembar pemeriksaan bahan baku (preview inline, ?download=1 untuk unduh). */
+    public function pdf(Stock $stock)
+    {
+        abort_unless(auth()->user()->canAny(['qc.view', 'qc.process']), 403);
+        $inspection = $stock->qcInspection()->with('items')->first();
+        abort_unless($inspection, 404, 'Pemeriksaan belum disimpan.');
+        $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'supplier', 'uom', 'convertedUom']);
+
+        $pdf = new QcInspectionPrintFpdf($stock, $inspection);
+        $content = $pdf->build();
+        $disposition = request()->boolean('download') ? 'attachment' : 'inline';
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => $disposition . '; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
+    /** Simpan/ubah hasil pemeriksaan ke t_quality_check (+ t_quality_check_item) dengan context_type = Stock. */
+    private function saveInspection(Request $request, Stock $stock): void
+    {
+        $tests = (array) $request->input('tests', []);
+
+        // Tanpa isian pemeriksaan (alur lama) dan belum pernah disimpan: jangan buat record / nomor QC.
+        $filled = collect($tests)->flatten()->filter(fn ($v) => trim((string) $v) !== '')->isNotEmpty()
+            || trim((string) $request->input('kesimpulan')) !== ''
+            || trim((string) $request->input('notes')) !== '';
+        if (! $filled && ! $stock->qcInspection()->exists()) {
+            return;
+        }
+
+        $statusMap = ['Release' => 'diterima', 'Tolak' => 'ditolak', 'Karantina' => 'pending'];
+        $name = match ($stock->item_type) {
+            'PackagingType' => $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : null,
+            default => $stock->ingredientTechnical?->ingredient_name ?? $stock->produk_label,
+        };
+
+        DB::transaction(function () use ($request, $stock, $tests, $statusMap, $name) {
+            $qc = $stock->qcInspection()->first() ?? new MixingQc([
+                'type' => $stock->item_type === 'PackagingType' ? MixingQc::TYPE_PACKAGING : MixingQc::TYPE_RAW_MATERIAL,
+                'context_type' => MixingQc::CONTEXT_STOCK,
+                'context_id' => $stock->id,
+                'qc_no' => MixingQc::nextStockQcNo(),
+            ]);
+            $qc->fill([
+                'batch_no' => $stock->batch_number,
+                'product_name' => $name,
+                'quantity_sample' => $stock->qty_total,
+                'uom' => $stock->convertedUom?->symbol ?? $stock->uom?->symbol,
+                'catatan' => $request->input('kesimpulan'),
+                'note' => $request->input('notes'),
+                'tanggal' => $stock->date_in,
+                'status' => $statusMap[$request->status] ?? 'pending',
+                'checked_by' => Auth::id(),
+                'checked_at' => now(),
+            ])->save();
+
+            foreach (MixingQc::STOCK_TESTS as $i => $tes) {
+                MixingQcItem::updateOrCreate(
+                    ['mixing_qc_id' => $qc->id, 'point_pengecekan' => $tes],
+                    [
+                        'standar' => trim((string) ($tests[$i]['spesifikasi'] ?? '')) ?: null,
+                        'hasil' => trim((string) ($tests[$i]['hasil'] ?? '')) ?: null,
+                    ]
+                );
+            }
+        });
     }
 
     /**
@@ -264,6 +341,11 @@ class QcController extends Controller
             'uom_sampling'     => 'nullable|string',
             'qty_sampling_converted' => 'nullable|numeric|min:0',
             'coa_file'         => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'tests'            => 'nullable|array',
+            'tests.*.spesifikasi' => 'nullable|string|max:255',
+            'tests.*.hasil'    => 'nullable|string|max:255',
+            'kesimpulan'       => 'nullable|string',
+            'notes'            => 'nullable|string',
         ]);
 
         $userId = Auth::id();
@@ -303,6 +385,17 @@ class QcController extends Controller
 
             // Update status QC
             $this->stockService->updateQcStatus($stock, $request->status, $userId);
+
+            // Lembar pemeriksaan (spesifikasi & hasil manual)
+            if ($stock->item_type !== 'FinishGoodItem') {
+                // Dipisah dari alur utama: kegagalan simpan lembar tidak boleh membatalkan
+                // sampling/status yang sudah diproses (bisa memicu sampling ganda saat disubmit ulang).
+                try {
+                    $this->saveInspection($request, $stock);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
 
             // Upload COA jika ada file
             if ($request->hasFile('coa_file')) {

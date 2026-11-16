@@ -1308,6 +1308,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/finish-goods',     'antrian')->name('produk-jadi')->middleware('permission:qc.view');
         Route::get('/proses/{stock}',   'prosesQc')->name('proses')->middleware('permission:qc.process');
         Route::post('/update/{stock}',  'updateQc')->name('update')->middleware('permission:qc.process');
+        Route::get('/proses/{stock}/pdf', 'pdf')->name('pdf');
         Route::get('/riwayat',          'riwayat')->name('riwayat')->middleware('permission:qc.view');
     });
 

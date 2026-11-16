@@ -24,7 +24,7 @@ use Yajra\DataTables\Facades\DataTables;
 
 /**
  * Checking Ruahan — mandiri (batch baru), pakai tabel mixing-qc existing.
- * Penanda record ruahan: t_mixing_qc.mixing_id IS NULL.
+ * Penanda record ruahan: t_quality_check.type = 'BULK'.
  */
 class RuahanQcController extends Controller
 {
@@ -49,7 +49,7 @@ class RuahanQcController extends Controller
             $statusFilter = $request->get('status', 'all');
 
             $query = MixingQc::query()->with('checker')
-                ->whereNull('mixing_id')
+                ->where('type', 'BULK')
                 ->when($statusFilter !== 'all', fn ($q) => $q->where('status', $statusFilter))
                 ->orderByDesc('created_at');
 
@@ -95,7 +95,7 @@ class RuahanQcController extends Controller
         }
 
         $statusFilter = $request->get('status', 'all');
-        $base = MixingQc::whereNull('mixing_id');
+        $base = MixingQc::where('type', 'BULK');
         $statusCounts = [
             'all' => (clone $base)->count(),
             'draft' => (clone $base)->where('status', 'draft')->count(),
@@ -127,8 +127,8 @@ class RuahanQcController extends Controller
         abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.create']), 403);
 
         $request->validate([
-            'qc_no' => ['required', 'string', 'max:50', Rule::unique('t_mixing_qc', 'qc_no')],
-            'batch_no' => ['required', 'string', 'max:100', Rule::exists('t_production_items', 'batch_no'), Rule::unique('t_mixing_qc', 'batch_no')->whereNull('mixing_id')],
+            'qc_no' => ['required', 'string', 'max:50', Rule::unique('t_quality_check', 'qc_no')],
+            'batch_no' => ['required', 'string', 'max:100', Rule::exists('t_production_items', 'batch_no'), Rule::unique('t_quality_check', 'batch_no')->where('type', 'BULK')],
             'product_name' => 'required|string|max:255',
             'quantity_sample' => 'nullable|numeric|min:0',
             'uom' => 'nullable|string|max:50',
@@ -149,7 +149,7 @@ class RuahanQcController extends Controller
         $isFinal = ! in_array($request->status, ['draft', 'pending']);
 
         $qc = MixingQc::create([
-            'mixing_id' => null,
+            ...MixingQc::bulkContext((string) $request->batch_no),
             'qc_round' => 1,
             'qc_no' => trim($request->qc_no),
             'batch_no' => $request->batch_no,
@@ -175,7 +175,7 @@ class RuahanQcController extends Controller
     public function show(MixingQc $ruahanQc)
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export']), 403);
-        abort_if($ruahanQc->mixing_id !== null, 404);
+        abort_if($ruahanQc->type !== 'BULK', 404);
 
         $ruahanQc->load(['checker', 'items']);
         $page = 'QC - Checking Ruahan';
@@ -196,7 +196,7 @@ class RuahanQcController extends Controller
             return rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ',');
         };
         $qcHistory = MixingQcRecord::with(['items', 'checker'])
-            ->whereNull('mixing_id')
+            ->where('type', 'BULK')
             ->where('batch_no', $ruahanQc->batch_no)
             ->orderBy('qc_round')
             ->get();
@@ -210,7 +210,7 @@ class RuahanQcController extends Controller
     public function edit(MixingQc $ruahanQc)
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
-        abort_if($ruahanQc->mixing_id !== null, 404);
+        abort_if($ruahanQc->type !== 'BULK', 404);
 
         $ruahanQc->load(['items']);
         $ruahanQc->items->each(function ($it) use ($ruahanQc) {
@@ -232,11 +232,11 @@ class RuahanQcController extends Controller
     public function update(Request $request, MixingQc $ruahanQc)
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
-        abort_if($ruahanQc->mixing_id !== null, 404);
+        abort_if($ruahanQc->type !== 'BULK', 404);
 
         $request->validate([
-            'qc_no' => ['required', 'string', 'max:50', Rule::unique('t_mixing_qc', 'qc_no')->ignore($ruahanQc->id)],
-            'batch_no' => ['required', 'string', 'max:100', Rule::exists('t_production_items', 'batch_no'), Rule::unique('t_mixing_qc', 'batch_no')->whereNull('mixing_id')->ignore($ruahanQc->id)],
+            'qc_no' => ['required', 'string', 'max:50', Rule::unique('t_quality_check', 'qc_no')->ignore($ruahanQc->id)],
+            'batch_no' => ['required', 'string', 'max:100', Rule::exists('t_production_items', 'batch_no'), Rule::unique('t_quality_check', 'batch_no')->where('type', 'BULK')->ignore($ruahanQc->id)],
             'product_name' => 'required|string|max:255',
             'quantity_sample' => 'nullable|numeric|min:0',
             'uom' => 'nullable|string|max:50',
@@ -260,12 +260,13 @@ class RuahanQcController extends Controller
         $newQcNo = trim($request->qc_no);
 
         // Arsip riwayat round mengikuti No. QC (dan batch) yang baru.
-        MixingQcRecord::whereNull('mixing_id')->where('batch_no', $oldBatch)
-            ->update(['qc_no' => $newQcNo, 'batch_no' => $request->batch_no]);
+        MixingQcRecord::where('type', 'BULK')->where('batch_no', $oldBatch)
+            ->update(['qc_no' => $newQcNo, 'batch_no' => $request->batch_no, 'context_id' => MixingQc::bulkContext((string) $request->batch_no)['context_id']]);
 
         $ruahanQc->update([
             'qc_no' => $newQcNo,
             'batch_no' => $request->batch_no,
+            'context_id' => MixingQc::bulkContext((string) $request->batch_no)['context_id'],
             'product_name' => $request->product_name,
             'quantity_sample' => $request->quantity_sample,
             'uom' => $request->uom,
@@ -298,7 +299,7 @@ class RuahanQcController extends Controller
     public function pdf(MixingQc $ruahanQc)
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.export']), 403);
-        abort_if($ruahanQc->mixing_id !== null, 404);
+        abort_if($ruahanQc->type !== 'BULK', 404);
 
         // Kop: Kop Batch Record aktif bertipe "Catatan Pengujian Produk Ruahan".
         $kop = \App\Models\KopBatchRecord::with([
@@ -355,7 +356,7 @@ class RuahanQcController extends Controller
     public function recheck(MixingQc $ruahanQc)
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
-        abort_if($ruahanQc->mixing_id !== null, 404);
+        abort_if($ruahanQc->type !== 'BULK', 404);
 
         $ruahanQc->load(['items.viscoSamples']);
         $page = 'QC - Checking Ruahan';
@@ -387,7 +388,7 @@ class RuahanQcController extends Controller
     public function storeRecheck(Request $request, MixingQc $ruahanQc)
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
-        abort_if($ruahanQc->mixing_id !== null, 404);
+        abort_if($ruahanQc->type !== 'BULK', 404);
 
         $request->validate([
             'quantity_sample' => 'nullable|numeric|min:0',
@@ -409,12 +410,12 @@ class RuahanQcController extends Controller
         $ruahanQc->load('items');
 
         // Round yang diarsipkan = posisi cek saat ini; header naik ke round berikutnya.
-        $maxRecordRound = MixingQcRecord::whereNull('mixing_id')->where('batch_no', $ruahanQc->batch_no)->max('qc_round') ?? 0;
+        $maxRecordRound = MixingQcRecord::where('type', 'BULK')->where('batch_no', $ruahanQc->batch_no)->max('qc_round') ?? 0;
         $archiveRound = max($ruahanQc->qc_round, $maxRecordRound + 1);
         $newRound = $archiveRound + 1;
 
         $record = MixingQcRecord::create([
-            'mixing_id' => null,
+            ...MixingQc::bulkContext((string) $ruahanQc->batch_no),
             'qc_round' => $archiveRound,
             'qc_no' => $ruahanQc->qc_no,
             'batch_no' => $ruahanQc->batch_no,
@@ -471,12 +472,12 @@ class RuahanQcController extends Controller
     public function destroy(MixingQc $ruahanQc)
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
-        abort_if($ruahanQc->mixing_id !== null, 404);
+        abort_if($ruahanQc->type !== 'BULK', 404);
 
         $qcNo = $ruahanQc->qc_no;
 
         DB::transaction(function () use ($ruahanQc) {
-            $records = MixingQcRecord::whereNull('mixing_id')->where('batch_no', $ruahanQc->batch_no)->get();
+            $records = MixingQcRecord::where('type', 'BULK')->where('batch_no', $ruahanQc->batch_no)->get();
             MixingQcItemRecord::whereIn('mixing_qc_record_id', $records->pluck('id'))->delete();
             MixingQcRecord::whereIn('id', $records->pluck('id'))->delete();
 
@@ -495,10 +496,10 @@ class RuahanQcController extends Controller
     public function destroyRound(MixingQc $ruahanQc)
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit']), 403);
-        abort_if($ruahanQc->mixing_id !== null, 404);
+        abort_if($ruahanQc->type !== 'BULK', 404);
 
         $record = MixingQcRecord::with('items')
-            ->whereNull('mixing_id')
+            ->where('type', 'BULK')
             ->where('batch_no', $ruahanQc->batch_no)
             ->orderByDesc('qc_round')
             ->first();
@@ -590,7 +591,7 @@ class RuahanQcController extends Controller
                 $sub->selectRaw('1')
                     ->from('t_mixing_qc as mq')
                     ->whereColumn('mq.batch_no', 'pi.batch_no')
-                    ->whereNull('mq.mixing_id')
+                    ->where('mq.type', 'BULK')
                     ->when($excludeBatch !== null && $excludeBatch !== '', fn ($q) => $q->where('mq.batch_no', '!=', $excludeBatch));
             });
     }
@@ -1018,7 +1019,7 @@ class RuahanQcController extends Controller
     private function exportQuery(?string $statusFilter)
     {
         return MixingQc::query()->with(['items', 'checker'])
-            ->whereNull('mixing_id')
+            ->where('type', 'BULK')
             ->when($statusFilter && $statusFilter !== 'all', fn ($q) => $q->where('status', $statusFilter))
             ->orderByDesc('created_at');
     }
@@ -1209,7 +1210,7 @@ class RuahanQcController extends Controller
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.export']), 403);
         $records = $this->exportQuery($request->get('status', 'all'))->get();
-        $histories = MixingQcRecord::with('items')->whereNull('mixing_id')
+        $histories = MixingQcRecord::with('items')->where('type', 'BULK')
             ->whereIn('batch_no', $records->pluck('batch_no')->all())
             ->orderBy('batch_no')->orderBy('qc_round')->get();
 
@@ -1423,7 +1424,7 @@ class RuahanQcController extends Controller
                 $errors[] = "t_mixing_qc baris {$rowNo}: batch '{$batchNo}' tidak ditemukan di data produksi.";
                 continue;
             }
-            if (MixingQc::whereNull('mixing_id')->where('batch_no', $batchNo)->exists()) {
+            if (MixingQc::where('type', 'BULK')->where('batch_no', $batchNo)->exists()) {
                 $skipped++;
                 continue;
             }
@@ -1439,7 +1440,7 @@ class RuahanQcController extends Controller
                     $qtyRaw = $getQc($row, 'quantity_sample');
                     $roundRaw = $getQc($row, 'qc_round');
                     return MixingQc::create([
-                        'mixing_id' => null,
+                        ...MixingQc::bulkContext((string) $batchNo),
                         'qc_round' => is_numeric($roundRaw) && (int) $roundRaw > 0 ? (int) $roundRaw : 1,
                         'qc_no' => $qcNo,
                         'batch_no' => $batchNo,
@@ -1536,7 +1537,7 @@ class RuahanQcController extends Controller
 
         // Resolver header: baru dibuat di file ini ATAU sudah ada di DB (untuk histori/record).
         $resolveQc = function (string $batchNo) use ($qcByBatch): ?MixingQc {
-            return $qcByBatch[$batchNo] ?? MixingQc::whereNull('mixing_id')->where('batch_no', $batchNo)->first();
+            return $qcByBatch[$batchNo] ?? MixingQc::where('type', 'BULK')->where('batch_no', $batchNo)->first();
         };
 
         // Sheet visco: batch_no sebagai pengganti mixing_qc_id / mixing_qc_item_id
@@ -1675,14 +1676,14 @@ class RuahanQcController extends Controller
                         continue;
                     }
                     $key = $batchNo . '|' . $round;
-                    $existing = MixingQcRecord::whereNull('mixing_id')->where('batch_no', $batchNo)->where('qc_round', $round)->first();
+                    $existing = MixingQcRecord::where('type', 'BULK')->where('batch_no', $batchNo)->where('qc_round', $round)->first();
                     if ($existing) {
                         $recordByKey[$key] = $existing;
                         continue;
                     }
                     $qtyRaw = $getCell($row, $recMap, 'quantity_sample');
                     $recordByKey[$key] = MixingQcRecord::create([
-                        'mixing_id' => null,
+                        ...MixingQc::bulkContext((string) $batchNo),
                         'qc_round' => $round,
                         'qc_no' => $getCell($row, $recMap, 'qc_no') ?? $qc->qc_no,
                         'batch_no' => $batchNo,
@@ -1730,7 +1731,7 @@ class RuahanQcController extends Controller
                         continue;
                     }
                     $key = $batchNo . '|' . $round;
-                    $record = $recordByKey[$key] ?? MixingQcRecord::whereNull('mixing_id')->where('batch_no', $batchNo)->where('qc_round', $round)->first();
+                    $record = $recordByKey[$key] ?? MixingQcRecord::where('type', 'BULK')->where('batch_no', $batchNo)->where('qc_round', $round)->first();
                     if (! $record) {
                         $skipped++;
                         $errors[] = "t_mixing_qc_item_record baris {$rowNo}: histori round {$round} batch '{$batchNo}' tidak ditemukan (isi sheet t_mixing_qc_record dulu).";
