@@ -134,6 +134,8 @@ class ProduksiController extends Controller
 
             // Cache daftar PO per production (untuk merge multi-PO) agar tidak N+1 berulang.
             $mergedPoCache = [];
+            // Cache daftar formula PO terverifikasi RND per production (dari t_production_po_items)
+            $mergedCheckFormulaCache = [];
 
             return DataTables::of($query)
                 ->addIndexColumn()
@@ -205,16 +207,47 @@ class ProduksiController extends Controller
                     $html .= '</div>';
                     return $html;
                 })
-                ->addColumn('product_info', function($pi) use ($fmtQty) {
+                ->addColumn('product_info', function($pi) use ($fmtQty, &$mergedCheckFormulaCache) {
                     $productName = ($pi->brand_name ? $pi->brand_name . ' ' : '') . ($pi->product_name ?? '-');
                     $formulaNo = $pi->formula_no ?? '-';
                     $oriUom = $pi->uom_symbol ?? 'gr';
                     $netto = $pi->production_netto ? $fmtQty($pi->production_netto) . ' ' . $oriUom : '';
                     $expiredDate = $pi->expired_date ? date('my', strtotime($pi->expired_date)) : '-';
+
+                    // Validasi: bandingkan formula produksi vs formula PO yang terverifikasi RND
+                    // Formula RND yang sudah diverifikasi diambil dari t_purchase_orders_items.status_verif = 'VERIFIED_FORM'
+                    $warning = '';
+                    $prodFormulaNo = trim((string) ($pi->formula_no ?? ''));
+
+                    if (!array_key_exists($pi->production_id, $mergedCheckFormulaCache)) {
+                        $rndFormulas = DB::table('t_production_po_items as ppi')
+                            ->join('t_ppic_material_check as c2', 'ppi.check_id', '=', 'c2.id')
+                            ->join('t_purchase_orders_items as poi', 'c2.po_item_id', '=', 'poi.id')
+                            ->join('t_formula as f2', 'poi.formula_id', '=', 'f2.id')
+                            ->where('ppi.production_id', $pi->production_id)
+                            ->where('poi.status_verif', 'VERIFIED_FORM')
+                            ->pluck('f2.formula_no')
+                            ->unique()
+                            ->values()
+                            ->all();
+                        $mergedCheckFormulaCache[$pi->production_id] = $rndFormulas;
+                    }
+                    $rndFormulas = $mergedCheckFormulaCache[$pi->production_id];
+                    $different = array_values(array_filter($rndFormulas, fn($f) => trim((string) $f) !== $prodFormulaNo));
+
+                    if ($prodFormulaNo !== '' && !empty($different)) {
+                        $warning = '<div style="margin-top:4px;font-size:10px;line-height:1.4;color:#d9534f;background:#fdf0ef;border:1px solid #e0b4b4;border-radius:3px;padding:3px 6px;">'
+                            . '<strong>⚠ Formula Beda</strong><br>'
+                            . 'Produksi: ' . e($prodFormulaNo) . '<br>'
+                            . 'RND: ' . e(implode(', ', $different))
+                            . '</div>';
+                    }
+
                     return '<div style="line-height:1.6">'
                         . '<strong>' . e($productName) . ($netto ? ' ' . e($netto) : '') . '</strong><br>'
                         . '<small class="text-muted">' . e($formulaNo) . '</small><br>'
                         . '<small class="text-muted">ED: ' . e($expiredDate) . '</small>'
+                        . $warning
                         . '</div>';
                 })
                 ->addColumn('setup_produksi', function($pi) {

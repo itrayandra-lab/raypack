@@ -23,12 +23,13 @@ class RuahanQcPrintFpdf extends Fpdf
     protected Collection $items;
     protected Collection $visco;
     protected ?User $signer;
+    protected array $points;
 
     protected float $fullWidth = 190;
     protected float $kopH = 65;
     protected float $colW = 47.5;
 
-    public function __construct(MixingQc $qc, ?KopBatchRecord $kop, array $info, Collection $items, Collection $visco, ?User $signer)
+    public function __construct(MixingQc $qc, ?KopBatchRecord $kop, array $info, Collection $items, Collection $visco, ?User $signer, array $points = [])
     {
         parent::__construct('P', 'mm', 'A4');
         $this->qc = $qc;
@@ -37,6 +38,7 @@ class RuahanQcPrintFpdf extends Fpdf
         $this->items = $items;
         $this->visco = $visco;
         $this->signer = $signer;
+        $this->points = $points;
 
         $this->SetMargins(10, 10 + $this->kopH + 6, 10);
         $this->SetAutoPageBreak(true, 10);
@@ -214,29 +216,34 @@ class RuahanQcPrintFpdf extends Fpdf
         $widths = [10, 42, 58, 80];
         $this->tableHeader($widths);
 
+        $names = ! empty($this->points)
+            ? $this->points
+            : $this->items->pluck('point_pengecekan')->all();
+
         $n = 0;
-        $points = $this->items
-            ->reject(fn ($item) => in_array($item->point_pengecekan, self::HIDDEN_POINTS, true))
-            ->sortBy(function ($item) {
-                $pos = array_search($this->canonicalPoint($item->point_pengecekan), self::DISPLAY_ORDER, true);
-
-                return $pos === false ? 99 : $pos;
-            });
-
-        foreach ($points as $item) {
+        foreach ($names as $name) {
+            $item = $this->items->firstWhere('point_pengecekan', $name);
             $n++;
-            if ($this->isViscosity($item->point_pengecekan)) {
-                $this->viscosityRow($n, $item, $widths);
+            $pointName = $item->point_pengecekan ?? $name;
+
+            if ($this->isViscosity($pointName)) {
+                if ($item) {
+                    $this->viscosityRow($n, $item, $widths);
+                } else {
+                    $this->simpleRow([$n, $name, '-', '-'], $widths);
+                }
                 continue;
             }
 
-            $isPh = strtolower(trim((string) $item->point_pengecekan)) === 'ph';
+            $isPh = strtolower(trim((string) $pointName)) === 'ph';
+            $standar = $item->standar ?? '-';
+            $hasil = $item->hasil ?? '-';
 
             $this->simpleRow([
                 $n,
-                $item->point_pengecekan,
-                $isPh ? $this->fixPhDate($item->standar ?? '-') : ($item->standar ?? '-'),
-                $isPh ? $this->fixPhDate($item->hasil ?? '-') : ($item->hasil ?? '-'),
+                $pointName,
+                $isPh ? $this->fixPhDate($standar) : $standar,
+                $isPh ? $this->fixPhDate($hasil) : $hasil,
             ], $widths);
         }
 
