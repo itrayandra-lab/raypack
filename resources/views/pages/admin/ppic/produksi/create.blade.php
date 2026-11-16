@@ -835,7 +835,7 @@ $(document).ready(function () {
     var formulaExpiredYears = null;
 
     function formatBatchExpiry(batchNo) {
-        var match = String(batchNo || '').trim().match(/^(\d{2})(\d{2})\s+(\d{3})$/);
+        var match = String(batchNo || '').trim().match(/^(\d{2})(\d{2})\s+(\d{3})/);
         var years = parseInt(formulaExpiredYears, 10);
         if (!match || !Number.isInteger(years)) return '';
 
@@ -847,7 +847,8 @@ $(document).ready(function () {
     }
 
     function updateBatchExpiry($row) {
-        $row.find('.batch-expired-display').val(formatBatchExpiry($row.find('.batch-no').val()));
+        var calculated = formatBatchExpiry($row.find('.batch-no').val());
+        if (calculated) $row.find('.batch-expired-display').val(calculated);
     }
 
     function renderBatches(items, defaultMachineId, expiredYears) {
@@ -873,7 +874,7 @@ $(document).ready(function () {
             var row = '<tr>' +
                 '<td class="text-center">' + item.index + '</td>' +
                 '<td><input type="text" name="items[' + item.index + '][batch_no]" class="form-control input-sm batch-no" value="' + batchNo + '"></td>' +
-                '<td><input type="text" class="form-control input-sm batch-expired-display" value="' + formatBatchExpiry(batchNo) + '" readonly></td>' +
+                '<td><input type="text" name="items[' + item.index + '][expired_date]" class="form-control input-sm batch-expired-display" value="' + formatBatchExpiry(batchNo) + '" placeholder="MMYY"></td>' +
                 '<td><input type="number" step="0.001" name="items[' + item.index + '][qty]" class="form-control input-sm batch-kg" value="' + fmt(item.qty_kg) + '" min="0" style="width:90px"></td>' +
                 '<td><input type="text" class="form-control input-sm batch-unit" value="' + fmt(qtyUnit) + '" readonly style="width:80px"></td>' +
                 '<td>' + machineSelect + '</td>' +

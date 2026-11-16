@@ -72,10 +72,14 @@ class FormulaListQuery
             ->orderBy('created_at', 'desc');
     }
 
-    public function applyFilters(Builder $query, ?string $statusFilter = null, ?string $search = null): Builder
+    public function applyFilters(Builder $query, ?string $statusFilter = null, ?string $search = null, ?int $formulatorId = null): Builder
     {
         if ($statusFilter !== null && $statusFilter !== '' && $statusFilter !== 'all') {
             $query->where('status', $statusFilter);
+        }
+
+        if ($formulatorId !== null) {
+            $query->where('formulator_id', $formulatorId);
         }
 
         if ($search !== null && $search !== '') {
@@ -100,9 +104,10 @@ class FormulaListQuery
         ?string $statusFilter = null,
         ?string $search = null,
         int $page = 1,
-        int $perPage = 10
+        int $perPage = 10,
+        ?int $formulatorId = null
     ): LengthAwarePaginator {
-        return $this->applyFilters($this->baseQuery($user), $statusFilter, $search)
+        return $this->applyFilters($this->baseQuery($user), $statusFilter, $search, $formulatorId)
             ->paginate($perPage, ['*'], 'page', $page);
     }
 

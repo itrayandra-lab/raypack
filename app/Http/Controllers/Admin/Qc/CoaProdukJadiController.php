@@ -35,7 +35,7 @@ class CoaProdukJadiController extends Controller
 
     public function index(Request $request)
     {
-        abort_unless(auth()->user()->can('qc.view'), 403);
+        abort_unless(auth()->user()->can('coa.produkjadi.view'), 403);
 
         if ($request->ajax()) {
             $query = CoaProdukJadi::query()->with('creator')->orderByDesc('created_at');
@@ -48,7 +48,7 @@ class CoaProdukJadiController extends Controller
                 ->addColumn('qc', fn ($r) => e($r->creator?->name ?? '-'))
                 ->addColumn('action', function ($r) {
                     $btn = '<a href="' . route('qc.coa-finished-goods.show', $r) . '" class="btn btn-info btn-xs"><i class="fa fa-eye"></i> Lihat</a> ';
-                    if (auth()->user()->can('qc.process')) {
+                    if (auth()->user()->can('coa.produkjadi.process')) {
                         $btn .= '<a href="' . route('qc.coa-finished-goods.edit', $r) . '" class="btn btn-warning btn-xs"><i class="fa fa-edit"></i> Edit</a> ';
                     }
                     $btn .= '<a href="' . route('qc.coa-finished-goods.print', $r) . '" class="btn btn-default btn-xs" target="_blank"><i class="fa fa-print"></i> Cetak</a>';
@@ -69,7 +69,7 @@ class CoaProdukJadiController extends Controller
 
     public function create()
     {
-        abort_unless(auth()->user()->can('qc.process'), 403);
+        abort_unless(auth()->user()->can('coa.produkjadi.process'), 403);
 
         $page = 'QC - COA Produk Jadi';
         $batches = $this->availableProductionItems();
@@ -79,7 +79,7 @@ class CoaProdukJadiController extends Controller
 
     public function batchData(ProductionItem $item)
     {
-        abort_unless(auth()->user()->can('qc.view'), 403);
+        abort_unless(auth()->user()->can('coa.produkjadi.view'), 403);
 
         $qc = $this->acceptedRuahanQc($item->batch_no);
         abort_if(! $qc, 404, 'Batch belum memiliki hasil Checking Ruahan berstatus diterima.');
@@ -140,7 +140,7 @@ class CoaProdukJadiController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(auth()->user()->can('qc.process'), 403);
+        abort_unless(auth()->user()->can('coa.produkjadi.process'), 403);
 
         $validated = $request->validate($this->validationRules());
 
@@ -217,7 +217,7 @@ class CoaProdukJadiController extends Controller
 
     public function show(CoaProdukJadi $coaProdukJadi)
     {
-        abort_unless(auth()->user()->can('qc.view'), 403);
+        abort_unless(auth()->user()->can('coa.produkjadi.view'), 403);
 
         $coa = $coaProdukJadi->load('items');
         $page = 'QC - COA Produk Jadi';
@@ -227,7 +227,7 @@ class CoaProdukJadiController extends Controller
 
     public function print(Request $request, CoaProdukJadi $coaProdukJadi)
     {
-        abort_unless(auth()->user()->can('qc.view'), 403);
+        abort_unless(auth()->user()->can('coa.produkjadi.view'), 403);
 
         $coa = $coaProdukJadi->load(['items', 'creator']);
 
@@ -255,7 +255,7 @@ class CoaProdukJadiController extends Controller
 
     public function edit(CoaProdukJadi $coaProdukJadi)
     {
-        abort_unless(auth()->user()->can('qc.process'), 403);
+        abort_unless(auth()->user()->can('coa.produkjadi.process'), 403);
 
         $page = 'QC - COA Produk Jadi';
         $coa = $coaProdukJadi->load('items');
@@ -265,7 +265,7 @@ class CoaProdukJadiController extends Controller
 
     public function update(Request $request, CoaProdukJadi $coaProdukJadi)
     {
-        abort_unless(auth()->user()->can('qc.process'), 403);
+        abort_unless(auth()->user()->can('coa.produkjadi.process'), 403);
 
         $validated = $request->validate($this->validationRules(false));
 

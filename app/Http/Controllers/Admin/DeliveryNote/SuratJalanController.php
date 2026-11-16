@@ -708,6 +708,70 @@ class SuratJalanController extends Controller
         ]);
     }
 
+    public function checkPo(Request $request)
+    {
+        $request->validate([
+            'po_id' => 'required|exists:t_purchase_orders,id',
+        ]);
+
+        $query = DeliveryNote::with([
+            'customer:id,nama_customer,greeting',
+            'company:id,code,nama',
+            'po:id,po_number',
+            'items.uom:id,symbol,name',
+        ])->where('po_id', $request->po_id);
+
+        if ($request->filled('exclude_id')) {
+            $query->where('id', '!=', $request->exclude_id);
+        }
+
+        $count = (clone $query)->count();
+        $deliveries = (clone $query)
+            ->orderByDesc('delivery_date')
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get([
+                'id', 'sj_no', 'delivery_date', 'status', 'category_code',
+                'customer_id', 'company_id', 'po_id', 'delivery_address',
+                'receiver_name', 'note',
+            ]);
+
+        return response()->json([
+            'success'   => true,
+            'exists'    => $count > 0,
+            'count'     => $count,
+            'po_number' => PurchaseOrder::where('id', $request->po_id)->value('po_number'),
+            'deliveries' => $deliveries->map(fn ($d) => [
+                'id'             => $d->id,
+                'sj_no'          => $d->sj_no,
+                'delivery_date'  => $d->delivery_date ? $d->delivery_date->format('d/m/Y') : '-',
+                'status'         => $d->status,
+                'status_label'   => $d->status_label,
+                'category_code'  => $d->category_code instanceof SuratJalanCategory
+                    ? $d->category_code->value
+                    : $d->category_code,
+                'category_label' => $d->category_label,
+                'customer_name'  => $d->customer?->full_name ?? '-',
+                'company_name'   => trim(($d->company?->code ? $d->company->code . ' - ' : '') . ($d->company?->nama ?? '')),
+                'po_number'      => $d->po?->po_number ?? '-',
+                'receiver_name'  => $d->receiver_name,
+                'delivery_address' => $d->delivery_address,
+                'items'          => $d->items->map(fn ($item) => [
+                    'row_number'     => $item->row_number,
+                    'nama_produk'    => $item->nama_produk,
+                    'na_number'      => $item->na_number,
+                    'qty_po'         => $item->qty_po !== null ? (float) $item->qty_po : null,
+                    'qty'            => (float) $item->qty,
+                    'qty_dispatched' => $item->qty_dispatched !== null ? (float) $item->qty_dispatched : null,
+                    'uom'            => $item->uom?->symbol ?: ($item->uom?->name ?? ''),
+                    'batch_no'       => $item->batch_no,
+                    'keterangan'     => $item->keterangan,
+                ])->values(),
+                'url'            => route('surat-jalan.show', $d->id),
+            ])->values(),
+        ]);
+    }
+
     public function getAddresses(Request $request)
     {
         $request->validate(['customer_id' => 'required|exists:m_customer,id']);

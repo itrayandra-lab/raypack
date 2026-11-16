@@ -10,12 +10,15 @@
         targetRow: null,
         submitting: false,
         editAddressId: @json($d ? $d->customer_address_id : null),
+        deliveryId: @json($d ? $d->id : null),
+        poExistingData: null,
     };
 
     var SJRoute = {
         generateNumber: @json(route('surat-jalan.generate-number')),
         searchPo: @json(route('surat-jalan.search-po')),
         getPoDetail: @json(route('surat-jalan.get-po-detail')),
+        checkPo: @json(route('surat-jalan.check-po')),
         getAddresses: @json(route('surat-jalan.get-addresses')),
         storeAddress: @json(route('customer-addresses.store')),
         getProductions: @json(route('surat-jalan.get-productions')),
@@ -98,6 +101,116 @@
             $('#sj_no').val(res.sj_no || '');
             $('#sj_no_manual').val('0');
         });
+    }
+
+    function escapeHtml(value) {
+        return $('<div>').text(value === null || value === undefined ? '' : value).html();
+    }
+
+    function poFmtQty(value) {
+        if (value === null || value === undefined || value === '') return '-';
+        var n = parseFloat(value);
+        return isNaN(n) ? '-' : n.toLocaleString('id-ID', { maximumFractionDigits: 3 });
+    }
+
+    function poStatusBadge(status, label) {
+        var classes = {
+            draft: 'label-default',
+            warehouse: 'label-info',
+            qc: 'label-primary',
+            driver: 'label-warning',
+            received: 'label-success',
+            pending: 'label-default',
+            cancelled: 'label-danger'
+        };
+        return '<span class="label ' + (classes[status] || 'label-default') + '">'
+            + escapeHtml(label || status || '-') + '</span>';
+    }
+
+    function hidePoExistingAlert() {
+        $('#po-existing-alert-row').hide();
+        $('#po-existing-alert-text').empty();
+        SJ.poExistingData = null;
+    }
+
+    function checkPoExisting(poId) {
+        if (!poId) {
+            hidePoExistingAlert();
+            return;
+        }
+
+        $.getJSON(SJRoute.checkPo, { po_id: poId, exclude_id: SJ.deliveryId || '' })
+            .done(function (res) {
+                if (!res.success || !res.exists) {
+                    hidePoExistingAlert();
+                    return;
+                }
+
+                SJ.poExistingData = res;
+                var first = (res.deliveries || [])[0] || {};
+                var text = '<strong>' + escapeHtml(first.sj_no) + '</strong>'
+                    + ' &middot; ' + escapeHtml(first.delivery_date)
+                    + ' &middot; ' + poStatusBadge(first.status, first.status_label);
+
+                if (res.count > 1) {
+                    text += ' <span class="text-muted">dan ' + (res.count - 1) + ' surat jalan lainnya</span>';
+                }
+
+                text += '<br><span style="font-size:11px;">Klik <strong>Cek</strong> untuk melihat rincian barang dan qty.</span>';
+                $('#po-existing-alert-text').html(text);
+                $('#po-existing-alert-row').show();
+            })
+            .fail(hidePoExistingAlert);
+    }
+
+    function renderPoExistingModal() {
+        var res = SJ.poExistingData;
+        if (!res || !res.deliveries || !res.deliveries.length) return;
+
+        $('#poExistingModalPo').text(res.po_number ? '— ' + res.po_number : '');
+
+        var html = '';
+        res.deliveries.forEach(function (d) {
+            var itemRows = (d.items || []).map(function (item, i) {
+                return '<tr>'
+                    + '<td class="text-center">' + escapeHtml(item.row_number || (i + 1)) + '</td>'
+                    + '<td><strong>' + escapeHtml(item.nama_produk || '-') + '</strong>'
+                    + (item.na_number ? '<br><small class="text-muted">NA: ' + escapeHtml(item.na_number) + '</small>' : '')
+                    + '</td>'
+                    + '<td class="text-right">' + poFmtQty(item.qty_po) + '</td>'
+                    + '<td class="text-right">' + poFmtQty(item.qty) + '</td>'
+                    + '<td class="text-right">' + poFmtQty(item.qty_dispatched) + '</td>'
+                    + '<td>' + escapeHtml(item.uom || '-') + '</td>'
+                    + '<td>' + escapeHtml(item.batch_no || '-') + '</td>'
+                    + '<td>' + escapeHtml(item.keterangan || '-') + '</td>'
+                    + '</tr>';
+            }).join('');
+
+            if (!itemRows) {
+                itemRows = '<tr><td colspan="8" class="text-center text-muted">Tidak ada item.</td></tr>';
+            }
+
+            html += '<div style="background:#fff;border:1px solid #e1e6ec;border-radius:8px;margin-bottom:14px;overflow:hidden;">'
+                + '<div style="padding:10px 12px;background:#eef4f8;border-bottom:1px solid #e1e6ec;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;">'
+                + '<div><div style="font-size:14px;font-weight:700;color:#2c3e50;">' + escapeHtml(d.sj_no) + '</div>'
+                + '<div style="font-size:11px;color:#6b7c8d;">' + escapeHtml(d.delivery_date) + ' &middot; '
+                + escapeHtml(d.customer_name || '-') + ' &middot; ' + escapeHtml(d.company_name || '-') + '</div></div>'
+                + '<div>' + poStatusBadge(d.status, d.status_label) + '</div>'
+                + '</div>'
+                + '<div class="table-responsive"><table class="table table-bordered table-condensed" style="margin-bottom:0;font-size:12px;">'
+                + '<thead><tr style="background:#f8fafc;">'
+                + '<th style="width:32px;">#</th><th>Produk</th>'
+                + '<th class="text-right">Qty PO</th><th class="text-right">Qty SJ</th><th class="text-right">Qty Keluar</th>'
+                + '<th>UOM</th><th>Batch</th><th>Keterangan</th></tr></thead>'
+                + '<tbody>' + itemRows + '</tbody></table></div>'
+                + '<div style="padding:8px 12px;font-size:11px;color:#6b7c8d;border-top:1px solid #eef1f4;">'
+                + 'Penerima: ' + escapeHtml(d.receiver_name || '-')
+                + (d.delivery_address ? ' &middot; Alamat: ' + escapeHtml(d.delivery_address) : '')
+                + '</div></div>';
+        });
+
+        $('#poExistingModalBody').html(html);
+        $('#poExistingModal').modal('show');
     }
 
     function renumberRows() {
@@ -505,10 +618,13 @@
             });
         });
 
+        $('#btn-check-po-existing').on('click', renderPoExistingModal);
+
         $('#po_id').on('change', function () {
             var poId = $(this).val();
             $('#product_select').val(null).trigger('change');
             syncAddressMode();
+            checkPoExisting(poId);
             if (!poId) {
                 $('#po_date').val('');
                 refreshNumber();

@@ -85,7 +85,7 @@
 
                 <a href="{{ route('qc.coa-finished-goods.index') }}" class="btn btn-default"><i class="fa fa-arrow-left"></i> Kembali</a>
                 <a href="{{ route('qc.coa-finished-goods.print', $coa) }}" target="_blank" class="btn btn-default"><i class="fa fa-print"></i> Cetak COA</a>
-                @can('qc.process')
+                @can('coa.produkjadi.process')
                 <a href="{{ route('qc.coa-finished-goods.edit', $coa) }}" class="btn btn-primary"><i class="fa fa-edit"></i> Edit</a>
                 @endcan
             </div>

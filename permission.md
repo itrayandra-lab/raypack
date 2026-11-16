@@ -215,3 +215,7 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 135. `gudang-ruahan.release` — menu & halaman Pengeluaran Gudang Ruahan + tombol "Proses Keluar" (keluar stok)
 136. `gudang-ruahan.release.edit` — tombol "Edit" pada riwayat pengeluaran + halaman edit & simpan perubahan (update)
 137. `gudang-ruahan.release.delete` — tombol "Hapus" pada riwayat pengeluaran + proses hapus (destroy)
+
+## QC — COA PRODUK JADI
+138. `coa.produkjadi.view` — akses menu, daftar, detail, data batch, dan cetak/print COA Produk Jadi
+139. `coa.produkjadi.process` — buat (create/store) dan edit/update COA Produk Jadi
