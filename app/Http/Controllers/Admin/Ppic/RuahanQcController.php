@@ -35,7 +35,8 @@ class RuahanQcController extends Controller
         'Viscositas',
         'pH',
         'Berat Jenis',
-        'Rotor visco/rpm',
+        'Rotor',
+        'Revs',
         'Torq/Angle',
         'Bau',
     ];
@@ -276,7 +277,10 @@ class RuahanQcController extends Controller
         ]);
 
         // Edit = perbaikan tanpa arsip: ganti visco round berjalan (histori round lain utuh).
-        MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)->where('qc_round', $ruahanQc->qc_round)->delete();
+        // Hanya diganti bila form benar-benar mengirim sampel baru; tanpa itu sampel lama dipertahankan.
+        if ($request->filled('visco_samples')) {
+            MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)->where('qc_round', $ruahanQc->qc_round)->delete();
+        }
 
         $this->syncItemsInPlace($ruahanQc, $request);
 
@@ -308,20 +312,18 @@ class RuahanQcController extends Controller
         $batch = $this->batchesBaseQuery()->where('pi.batch_no', $ruahanQc->batch_no)->first();
         $bentuk = $ruahanQc->items->firstWhere('point_pengecekan', 'Bentuk')?->hasil;
 
-        // Standar viskositas dari spesifikasi formula batch: Rotor, Revs, Angle, Visko (range).
-        $spec = ProductionItem::with(['production.formula.specification', 'production.check.formula.specification'])
-            ->where('batch_no', $ruahanQc->batch_no)
-            ->first()?->production?->formula?->specification
-            ?? ProductionItem::with(['production.check.formula.specification'])->where('batch_no', $ruahanQc->batch_no)->first()?->production?->check?->formula?->specification;
-        $viscoStandar = null;
-        if ($spec) {
-            $viscoStandar = implode("\n", [
-                'Rotor : ' . ($spec->viscosity_standard_rotor ?: '-'),
-                'Revs : ' . ($spec->revs_standard ?: '-'),
-                'Angel : ' . ($spec->angle_standard ?: '-'),
-                'Visko : ' . ($spec->range_standard ?: '-'),
-            ]);
-        }
+        // Standar viskositas (Rotor, Revs, Angel, Visko) dari standar tersimpan tiap poin (sama dengan halaman detail).
+        $standarOf = function (string $point) use ($ruahanQc) {
+            $value = trim((string) $ruahanQc->items->firstWhere('point_pengecekan', $point)?->standar);
+
+            return $value !== '' ? $value : '-';
+        };
+        $viscoStandar = implode("\n", [
+            'Rotor : ' . $standarOf('Rotor'),
+            'Revs : ' . $standarOf('Revs'),
+            'Angel : ' . $standarOf('Torq/Angle'),
+            'Visko : ' . ($standarOf('Viscositas') === '-' ? '-' : $standarOf('Viscositas') . ' mPa.s'),
+        ]);
 
         $info = [
             'brand' => $batch->brand_name ?? '-',
@@ -728,14 +730,51 @@ class RuahanQcController extends Controller
                 'Bentuk' => $spec->form_types ?? '',
                 'Warna' => $spec->color ?? '',
                 'Homogenitas' => $spec->homogeneity ?? '',
-                'Viscositas' => $spec->viscosity_standard_rotor ?? ($spec->revs_standard ?? ''),
+                'Viscositas' => self::normalizeValue('Viscositas', 'standar', $spec->range_standard ?? ''),
                 'pH' => $spec->ph_standard ?? '',
                 'Berat Jenis' => $spec->density_standard ?? '',
-                'Rotor visco/rpm' => $spec->revs_standard ?? '',
+                'Rotor' => $spec->viscosity_standard_rotor ?? '',
+                'Revs' => self::withRpm($spec->revs_standard ?? ''),
                 'Torq/Angle' => $spec->angle_standard ?? '',
                 'Bau' => $spec->odor ?? '',
             ],
         ]);
+    }
+
+    /**
+     * Normalisasi nilai poin sebelum disimpan:
+     * - pH: "5-Jun" (Excel mengubah "5-6" jadi tanggal) dikembalikan ke "5-6".
+     * - Viscositas standar: tanpa satuan "mPa.s" (satuan hanya tampilan).
+     * - Viscositas hasil: tanpa satuan "mPa.s".
+     */
+    public static function normalizeValue(?string $point, string $field, $value)
+    {
+        if ($value === null || ! is_string($value) || trim($value) === '') {
+            return $value;
+        }
+        $key = strtolower(trim((string) $point));
+        if ($key === 'ph') {
+            $months = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'mei' => 5, 'may' => 5, 'jun' => 6, 'jul' => 7,
+                'agu' => 8, 'agt' => 8, 'ags' => 8, 'aug' => 8, 'sep' => 9, 'okt' => 10, 'oct' => 10, 'nov' => 11, 'des' => 12, 'dec' => 12];
+            if (preg_match('/^\s*(\d+)\s*-\s*([a-z]{3})\.?\s*$/i', $value, $m) && isset($months[strtolower($m[2])])) {
+                return $m[1] . '-' . $months[strtolower($m[2])];
+            }
+
+            return trim($value);
+        }
+        if (in_array($key, ['viscositas', 'viskositas'], true)) {
+            return trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', $value));
+        }
+
+        return $value;
+    }
+
+    /** "6" -> "6 rpm"; nilai yang sudah ber-rpm / kosong dibiarkan. */
+    public static function withRpm($value): string
+    {
+        $v = trim((string) $value);
+
+        return ($v === '' || preg_match('/rpm\s*$/i', $v)) ? $v : $v . ' rpm';
     }
 
     private function saveItems(MixingQc $qc, Request $request): void
@@ -749,8 +788,8 @@ class RuahanQcController extends Controller
             $qcItem = MixingQcItem::create([
                 'mixing_qc_id' => $qc->id,
                 'point_pengecekan' => $itemData['point_pengecekan'],
-                'standar' => $itemData['standar'] ?? null,
-                'hasil' => $itemData['hasil'] ?? null,
+                'standar' => self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null),
+                'hasil' => self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null),
                 'status' => $itemData['status'] ?? null,
             ]);
 
@@ -778,16 +817,16 @@ class RuahanQcController extends Controller
             $qcItem = $existing->get($itemData['point_pengecekan']);
             if ($qcItem) {
                 $qcItem->update([
-                    'standar' => $itemData['standar'] ?? null,
-                    'hasil' => $itemData['hasil'] ?? null,
+                    'standar' => self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null),
+                    'hasil' => self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null),
                     'status' => $itemData['status'] ?? null,
                 ]);
             } else {
                 $qcItem = MixingQcItem::create([
                     'mixing_qc_id' => $qc->id,
                     'point_pengecekan' => $itemData['point_pengecekan'],
-                    'standar' => $itemData['standar'] ?? null,
-                    'hasil' => $itemData['hasil'] ?? null,
+                    'standar' => self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null),
+                    'hasil' => self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null),
                     'status' => $itemData['status'] ?? null,
                 ]);
             }
@@ -826,10 +865,8 @@ class RuahanQcController extends Controller
 
         if (! empty($viskoValues)) {
             $avgVisko = array_sum($viskoValues) / count($viskoValues);
-            $formatted = $avgVisko == (int) $avgVisko
-                ? number_format($avgVisko, 0, ',', '.')
-                : rtrim(rtrim(number_format($avgVisko, 3, ',', '.'), '0'), ',');
-            $qcItem->update(['hasil' => $formatted . ' mPa.s']);
+            $formatted = number_format(round($avgVisko), 0, ',', '.');
+            $qcItem->update(['hasil' => $formatted]);
         }
     }
 
@@ -1457,8 +1494,8 @@ class RuahanQcController extends Controller
                     MixingQcItem::create([
                         'mixing_qc_id' => $qcByBatch[$batchNo]->id,
                         'point_pengecekan' => $point,
-                        'standar' => $getItem($row, 'standar'),
-                        'hasil' => $getItem($row, 'hasil'),
+                        'standar' => self::normalizeValue($point, 'standar', $getItem($row, 'standar')),
+                        'hasil' => self::normalizeValue($point, 'hasil', $getItem($row, 'hasil')),
                         'status' => $this->normalizeItemStatus($getItem($row, 'status')),
                     ]);
                     $itemCreated++;
@@ -1564,12 +1601,10 @@ class RuahanQcController extends Controller
                 ->map(fn ($v) => (float) $v)->filter(fn ($v) => $v > 0)->values();
             if ($vals->isNotEmpty()) {
                 $avg = $vals->sum() / $vals->count();
-                $formatted = $avg == (int) $avg
-                    ? number_format($avg, 0, ',', '.')
-                    : rtrim(rtrim(number_format($avg, 3, ',', '.'), '0'), ',');
+                $formatted = number_format(round($avg), 0, ',', '.');
                 MixingQcItem::where('mixing_qc_id', $qc->id)
                     ->where('point_pengecekan', 'Viscositas')
-                    ->update(['hasil' => $formatted . ' mPa.s']);
+                    ->update(['hasil' => $formatted]);
             }
         }
 

@@ -1,6 +1,40 @@
 @extends('layouts.admin.app')
 @section('title', $page)
 @section('content')
+@php
+    // Excel mengubah "6-8" menjadi tanggal "6-Agt"; kembalikan ke rentang angka.
+    $fixPhDate = function ($value) {
+        $months = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'mei' => 5, 'may' => 5, 'jun' => 6, 'jul' => 7,
+            'agu' => 8, 'agt' => 8, 'ags' => 8, 'aug' => 8, 'sep' => 9, 'okt' => 10, 'oct' => 10, 'nov' => 11, 'des' => 12, 'dec' => 12];
+        if ($value !== null && preg_match('/^\s*(\d+)\s*-\s*([a-z]{3})\.?\s*$/i', $value, $m) && isset($months[strtolower($m[2])])) {
+            return $m[1] . '-' . $months[strtolower($m[2])];
+        }
+
+        return $value ?? '-';
+    };
+    $showStandar = function ($it) use ($fixPhDate) {
+        if (! $it) {
+            return '-';
+        }
+        if (in_array(strtolower(trim((string) $it->point_pengecekan)), ['viscositas', 'viskositas'], true)) {
+            $v = trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', (string) $it->standar));
+
+            return $v === '' ? '-' : $v . ' mPa.s';
+        }
+
+        return $fixPhDate($it->standar);
+    };
+    // Hasil Viscositas tersimpan sebagai angka saja (data lama mungkin masih ber-"mPa.s"); satuan mPa.s hanya tampilan.
+    $roundViscoHasil = function ($hasil) {
+        if ($hasil !== null && preg_match('/^\s*([\d.,]+)\s*(?:mPa\.s)?\s*$/i', $hasil, $m)) {
+            $n = (float) str_replace(',', '.', str_replace('.', '', $m[1]));
+
+            return number_format(round($n), 0, ',', '.') . ' mPa.s';
+        }
+
+        return $hasil ?? '-';
+    };
+@endphp
 <div class="row">
     <div class="col-md-12">
         <div class="panel panel-primary">
@@ -46,9 +80,9 @@
                                 <tr>
                                     <td class="text-center">{{ $i + 1 }}</td>
                                     <td>{{ $name }}</td>
-                                    <td>{{ $it->standar ?? '-' }}</td>
+                                    <td>{{ $showStandar($it) }}</td>
                                     <td>
-                                        <strong>{{ $it->hasil ?? '-' }}</strong>
+                                        <strong>{{ $it->point_pengecekan === 'Viscositas' ? $roundViscoHasil($it->hasil) : ($it->hasil ?? '-') }}</strong>
                                         @if($name === 'Viscositas' && $it && $it->viscoSamples->isNotEmpty())
                                         <div style="margin-top:6px;font-size:11px;">
                                             @foreach($it->viscoSamples as $j => $vs)
@@ -70,6 +104,9 @@
                 </div>
 
                 <a href="{{ route('ppic.ruahan-qc.index') }}" class="btn btn-default"><i class="fa fa-arrow-left"></i> Kembali</a>
+                @canany(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.export'])
+                <a href="{{ route('ppic.ruahan-qc.pdf', $ruahan->id) }}" class="btn btn-danger" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> Print PDF</a>
+                @endcanany
                 @can('ppic.produksi.update')
                 <a href="{{ route('ppic.ruahan-qc.edit', $ruahan->id) }}" class="btn btn-primary"><i class="fa fa-edit"></i> Edit</a>
                 <a href="{{ route('ppic.ruahan-qc.recheck', $ruahan->id) }}" class="btn btn-warning"><i class="fa fa-refresh"></i> Cek Ulang</a>
@@ -133,9 +170,9 @@
                                     <tr>
                                         <td class="text-center">{{ $i + 1 }}</td>
                                         <td>{{ $name }}</td>
-                                        <td>{{ $it->standar ?? '-' }}</td>
+                                        <td>{{ $showStandar($it) }}</td>
                                         <td>
-                                            <strong>{{ $it->hasil ?? '-' }}</strong>
+                                            <strong>{{ $it->point_pengecekan === 'Viscositas' ? $roundViscoHasil($it->hasil) : ($it->hasil ?? '-') }}</strong>
                                             @if($name === 'Viscositas')
                                             @php $histVisco = $viscoByRound[$rec->qc_round] ?? collect(); @endphp
                                             @if($histVisco->isNotEmpty())
