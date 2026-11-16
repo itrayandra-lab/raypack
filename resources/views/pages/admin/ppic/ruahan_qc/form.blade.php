@@ -89,11 +89,17 @@
                         </div>
                     </div>
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group"><label>Note</label><textarea name="note" class="form-control" rows="1">{{ old('note', $ruahan->note ?? '') }}</textarea></div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group"><label>Catatan QC</label><textarea name="catatan" class="form-control" rows="1">{{ old('catatan', $ruahan->catatan ?? '') }}</textarea></div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-group @error('tanggal') has-error @enderror"><label>Tanggal</label>
+                                <input type="date" name="tanggal" class="form-control" value="{{ old('tanggal', $isRecheck || ! $isEdit ? now()->format('Y-m-d') : (($ruahan->tanggal ?? $ruahan->created_at)?->format('Y-m-d') ?? now()->format('Y-m-d'))) }}">
+                                @error('tanggal')<span class="help-block">{{ $message }}</span>@enderror
+                            </div>
                         </div>
                         <div class="col-md-2">
                             <div class="form-group"><label>Status *</label>

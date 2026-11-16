@@ -52,6 +52,7 @@
                             <tr><th style="width:130px;">No. QC</th><td><strong>{{ $ruahan->qc_no }}</strong> <span class="label label-info">Cek #{{ $ruahan->qc_round }}</span></td></tr>
                             <tr><th>No. Batch</th><td><strong>{{ $ruahan->batch_no }}</strong></td></tr>
                             <tr><th>Produk</th><td>{{ $ruahan->product_name }}</td></tr>
+                            <tr><th>Tanggal</th><td>{{ ($ruahan->tanggal ?? $ruahan->created_at)?->format('d/m/Y') ?? '-' }}</td></tr>
                             <tr><th>QTY Sampel</th><td>{{ $ruahan->quantity_sample !== null ? $fmt($ruahan->quantity_sample) : '-' }} {{ $ruahan->uom ?? '' }}</td></tr>
                             <tr><th>No. Formulasi</th><td>{{ $formulaNo }}</td></tr>
                             <tr><th>Checker</th><td>{{ $ruahan->checker?->name ?? '-' }} | {{ $ruahan->checked_at ? $ruahan->checked_at->format('d/m/Y H:i') : $ruahan->created_at->format('d/m/Y H:i') }}</td></tr>
@@ -148,6 +149,7 @@
                                 <div class="col-md-6">
                                     <table class="table table-bordered table-condensed" style="margin-bottom:0;">
                                         <tr><th style="width:130px;">No. QC</th><td><strong>{{ $rec->qc_no }}</strong></td></tr>
+                                        <tr><th>Tanggal</th><td>{{ ($rec->tanggal ?? $rec->created_at)?->format('d/m/Y') ?? '-' }}</td></tr>
                                         <tr><th>QTY Sampel</th><td>{{ $rec->quantity_sample !== null ? $fmt($rec->quantity_sample) : '-' }} {{ $rec->uom ?? '' }}</td></tr>
                                         <tr><th>Kondisi</th><td>{{ $rec->kondisi ?? '-' }}</td></tr>
                                         <tr><th>Aging</th><td>{{ $rec->aging ?? '-' }}</td></tr>

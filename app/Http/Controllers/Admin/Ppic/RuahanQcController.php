@@ -58,7 +58,7 @@ class RuahanQcController extends Controller
                 ->addColumn('qc_info', fn ($r) => '<strong>' . e($r->qc_no) . '</strong><br><small class="text-muted">' . e($r->batch_no) . '</small>')
                 ->addColumn('produk', fn ($r) => '<strong>' . e($r->product_name ?? '-') . '</strong>')
                 ->addColumn('tgl', function ($r) {
-                    $tgl = $r->checked_at ? $r->checked_at->format('d/m/Y H:i') : $r->created_at->format('d/m/Y H:i');
+                    $tgl = $r->tanggal ? $r->tanggal->format('d/m/Y') : ($r->checked_at ? $r->checked_at->format('d/m/Y H:i') : $r->created_at->format('d/m/Y H:i'));
                     return '<strong>' . e($tgl) . '</strong><br><small class="text-muted">' . e($r->checker?->name ?? '-') . '</small>';
                 })
                 ->addColumn('status', function ($r) {
@@ -137,6 +137,7 @@ class RuahanQcController extends Controller
             'treatment' => 'nullable|string|max:255',
             'note' => 'nullable|string',
             'catatan' => 'nullable|string',
+            'tanggal' => 'nullable|date',
             'status' => 'required|in:draft,pending,diterima,revisi,ditolak',
             'items' => 'nullable|array',
             'items.*.point_pengecekan' => 'required|string',
@@ -160,6 +161,7 @@ class RuahanQcController extends Controller
             'treatment' => $request->treatment,
             'note' => $request->note,
             'catatan' => $request->catatan,
+            'tanggal' => $request->tanggal ?: null,
             'status' => $request->status,
             'checked_by' => $isFinal ? Auth::id() : null,
             'checked_at' => $isFinal ? now() : null,
@@ -243,6 +245,7 @@ class RuahanQcController extends Controller
             'treatment' => 'nullable|string|max:255',
             'note' => 'nullable|string',
             'catatan' => 'nullable|string',
+            'tanggal' => 'nullable|date',
             'status' => 'required|in:draft,pending,diterima,revisi,ditolak',
             'items' => 'nullable|array',
             'items.*.point_pengecekan' => 'required|string',
@@ -271,6 +274,7 @@ class RuahanQcController extends Controller
             'treatment' => $request->treatment,
             'note' => $request->note,
             'catatan' => $request->catatan,
+            'tanggal' => $request->tanggal ?: null,
             'status' => $request->status,
             'checked_by' => $isFinal ? Auth::id() : $ruahanQc->checked_by,
             'checked_at' => $isFinal ? now() : $ruahanQc->checked_at,
@@ -332,7 +336,7 @@ class RuahanQcController extends Controller
             'quantity' => $ruahanQc->quantity_sample !== null
                 ? trim(number_format((float) $ruahanQc->quantity_sample, 0, ',', '.') . ' ' . ($ruahanQc->uom ?? ''))
                 : '-',
-            'tanggal' => $ruahanQc->created_at?->format('d/m/Y') ?? '-',
+            'tanggal' => ($ruahanQc->tanggal ?? $ruahanQc->created_at)?->format('d/m/Y') ?? '-',
             'visco_standar' => $viscoStandar,
         ];
 
@@ -393,6 +397,7 @@ class RuahanQcController extends Controller
             'treatment' => 'nullable|string|max:255',
             'note' => 'nullable|string',
             'catatan' => 'nullable|string',
+            'tanggal' => 'nullable|date',
             'status' => 'required|in:draft,pending,diterima,revisi,ditolak',
             'items' => 'nullable|array',
             'items.*.point_pengecekan' => 'required|string',
@@ -421,6 +426,7 @@ class RuahanQcController extends Controller
             'treatment' => $ruahanQc->treatment,
             'note' => $ruahanQc->note,
             'catatan' => $ruahanQc->catatan,
+            'tanggal' => $ruahanQc->tanggal,
             'status' => $ruahanQc->status,
             'checked_by' => $ruahanQc->checked_by,
             'checked_at' => $ruahanQc->checked_at,
@@ -447,6 +453,7 @@ class RuahanQcController extends Controller
             'treatment' => $request->treatment,
             'note' => $request->note,
             'catatan' => $request->catatan,
+            'tanggal' => $request->tanggal ?: null,
             'status' => $request->status,
             'checked_by' => $isFinal ? Auth::id() : $ruahanQc->checked_by,
             'checked_at' => $isFinal ? now() : $ruahanQc->checked_at,
@@ -517,6 +524,7 @@ class RuahanQcController extends Controller
                 'treatment' => $record->treatment,
                 'note' => $record->note,
                 'catatan' => $record->catatan,
+                'tanggal' => $record->tanggal,
                 'status' => $record->status,
                 'checked_by' => $record->checked_by,
                 'checked_at' => $record->checked_at,
@@ -945,6 +953,7 @@ class RuahanQcController extends Controller
             'treatment',
             'note',
             'catatan',
+            'tanggal',
             'status*',
             'tanggal_cek',
             'qc_round',
@@ -988,6 +997,7 @@ class RuahanQcController extends Controller
             'treatment',
             'note',
             'catatan',
+            'tanggal',
             'status*',
             'tanggal_cek',
         ];
@@ -1031,6 +1041,7 @@ class RuahanQcController extends Controller
                 $r->treatment,
                 $r->note,
                 $r->catatan,
+                $r->tanggal ? $r->tanggal->format('Y-m-d') : '',
                 $r->status,
                 $r->checked_at ? $r->checked_at->format('Y-m-d H:i') : ($r->created_at ? $r->created_at->format('Y-m-d H:i') : ''),
                 $r->qc_round,
@@ -1104,6 +1115,7 @@ class RuahanQcController extends Controller
                 $h->treatment,
                 $h->note,
                 $h->catatan,
+                $h->tanggal ? $h->tanggal->format('Y-m-d') : '',
                 $h->status,
                 $h->checked_at ? $h->checked_at->format('Y-m-d H:i') : ($h->created_at ? $h->created_at->format('Y-m-d H:i') : ''),
             ];
@@ -1237,9 +1249,10 @@ class RuahanQcController extends Controller
         // Contoh 1 baris agar pengisi tahu format
         $sheetQc->setCellValue('B2', '1026 004');
         $sheetQc->setCellValue('C2', 'Contoh Produk');
-        $sheetQc->setCellValue('K2', 'diterima');
-        $sheetQc->setCellValue('L2', date('Y-m-d H:i'));
-        $sheetQc->setCellValue('M2', 1);
+        $sheetQc->setCellValue('K2', date('Y-m-d'));
+        $sheetQc->setCellValue('L2', 'diterima');
+        $sheetQc->setCellValue('M2', date('Y-m-d H:i'));
+        $sheetQc->setCellValue('N2', 1);
 
         $sheetItem = $spreadsheet->createSheet();
         $this->writeHeadersToSheet($sheetItem, 't_mixing_qc_item', self::headerItem());
@@ -1264,8 +1277,9 @@ class RuahanQcController extends Controller
         $sheetRecord->setCellValue('A2', '1026 004');
         $sheetRecord->setCellValue('B2', 1);
         $sheetRecord->setCellValue('D2', 'Contoh Produk');
-        $sheetRecord->setCellValue('L2', 'revisi');
-        $sheetRecord->setCellValue('M2', date('Y-m-d H:i'));
+        $sheetRecord->setCellValue('L2', date('Y-m-d'));
+        $sheetRecord->setCellValue('M2', 'revisi');
+        $sheetRecord->setCellValue('N2', date('Y-m-d H:i'));
 
         $sheetItemRecord = $spreadsheet->createSheet();
         $this->writeHeadersToSheet($sheetItemRecord, 't_mixing_qc_item_record', self::headerItemRecord());
@@ -1437,6 +1451,7 @@ class RuahanQcController extends Controller
                         'treatment' => $getQc($row, 'treatment'),
                         'note' => $getQc($row, 'note'),
                         'catatan' => $getQc($row, 'catatan'),
+                        'tanggal' => $this->parseTanggal($getQc($row, 'tanggal')),
                         'status' => $status,
                         'checked_by' => $isFinal ? Auth::id() : null,
                         'checked_at' => $isFinal ? ($checkedAt ?? now()) : $checkedAt,
@@ -1679,6 +1694,7 @@ class RuahanQcController extends Controller
                         'treatment' => $getCell($row, $recMap, 'treatment'),
                         'note' => $getCell($row, $recMap, 'note'),
                         'catatan' => $getCell($row, $recMap, 'catatan'),
+                        'tanggal' => $this->parseTanggal($getCell($row, $recMap, 'tanggal')),
                         'status' => $status,
                         'checked_by' => null,
                         'checked_at' => $this->parseCheckedAt($getCell($row, $recMap, 'tanggal_cek')),
@@ -1760,6 +1776,38 @@ class RuahanQcController extends Controller
             return 'tidak_sesuai';
         }
         return null;
+    }
+
+    /** Tanggal import: serial Excel, Y-m-d, d/m/Y atau d-m-Y -> 'Y-m-d' (null bila tidak terbaca). */
+    private function parseTanggal(?string $v): ?string
+    {
+        if ($v === null || trim($v) === '') {
+            return null;
+        }
+        $v = trim($v);
+        if (is_numeric($v)) {
+            try {
+                return \Carbon\Carbon::instance(\PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float) $v))->format('Y-m-d');
+            } catch (\Throwable $e) {
+                return null;
+            }
+        }
+        $datePart = substr($v, 0, 10);
+        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'Y/m/d'] as $format) {
+            try {
+                $d = \Carbon\Carbon::createFromFormat('!' . $format, $datePart);
+                if ($d && $d->format($format) === $datePart) {
+                    return $d->format('Y-m-d');
+                }
+            } catch (\Throwable $e) {
+                // coba format berikutnya
+            }
+        }
+        try {
+            return \Carbon\Carbon::parse($v)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     private function parseCheckedAt(?string $v)
