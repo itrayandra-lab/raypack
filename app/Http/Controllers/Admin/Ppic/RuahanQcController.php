@@ -29,16 +29,12 @@ use Yajra\DataTables\Facades\DataTables;
 class RuahanQcController extends Controller
 {
     public const POINTS = [
-        'Bentuk',
         'Warna',
-        'Homogenitas',
-        'Viscositas',
-        'pH',
-        'Berat Jenis',
-        'Rotor',
-        'Revs',
-        'Torq/Angle',
         'Bau',
+        'pH',
+        'Viscositas',
+        'Berat Jenis',
+        'Homogenitas',
     ];
 
     public function index(Request $request)

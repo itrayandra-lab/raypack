@@ -11,12 +11,6 @@ use Illuminate\Support\Collection;
 
 class RuahanQcPrintFpdf extends Fpdf
 {
-    /** Poin yang tidak tampil sebagai baris tabel (Bentuk tampil di info, Rotor/Torq ada di baris Viskositas). */
-    public const HIDDEN_POINTS = ['Bentuk', 'Rotor visco/rpm', 'Rotor', 'Revs', 'Torq/Angle'];
-
-    /** Urutan baris tabel di PDF; Viskositas di nomor 4. */
-    public const DISPLAY_ORDER = ['Warna', 'Bau', 'pH', 'Viskositas', 'Berat Jenis', 'Homogenitas'];
-
     protected MixingQc $qc;
     protected ?KopBatchRecord $kop;
     protected array $info;
