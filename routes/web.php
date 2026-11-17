@@ -1635,21 +1635,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # Product Costing
     Route::prefix('costing')->name('costing.')->group(function () {
         Route::prefix('quotations')->name('quotations.')->controller(\App\Http\Controllers\Admin\Costing\QuotationController::class)->group(function () {
-            Route::get('/', 'index')->name('index')->middleware('permission:view hpp calculations|create hpp calculations');
-            Route::get('/create', 'create')->name('create')->middleware('permission:create hpp calculations');
-            Route::get('/hpp-rows/{hppCalculation}', 'hppRows')->name('hpp-rows')->middleware('permission:create hpp calculations');
-            Route::post('/', 'store')->name('store')->middleware('permission:create hpp calculations');
-            Route::get('/{quotation}', 'show')->name('show')->middleware('permission:view hpp calculations|create hpp calculations');
-            Route::get('/{quotation}/pdf-preview', 'pdfPreview')->name('pdf-preview')->middleware('permission:view hpp calculations|create hpp calculations');
-            Route::get('/{quotation}/pdf', 'pdf')->name('pdf')->middleware('permission:view hpp calculations|create hpp calculations');
-            Route::get('/{quotation}/edit', 'edit')->name('edit')->middleware('permission:create hpp calculations');
-            Route::put('/{quotation}', 'update')->name('update')->middleware('permission:create hpp calculations');
-            Route::post('/{quotation}/items', 'addItem')->name('items.store')->middleware('permission:create hpp calculations');
-            Route::put('/{quotation}/rows', 'updateRows')->name('rows.update')->middleware('permission:create hpp calculations');
-            Route::delete('/{quotation}/items/{item}', 'removeItem')->name('items.destroy')->middleware('permission:create hpp calculations');
-            Route::post('/{quotation}/share', 'share')->name('share')->middleware('permission:create hpp calculations');
-            Route::post('/{quotation}/approve', 'approve')->name('approve')->middleware('permission:approve hpp calculations');
-            Route::post('/{quotation}/revise', 'revise')->name('revise')->middleware('permission:create hpp calculations');
+            Route::get('/', 'index')->name('index')->middleware('permission:view quotations|create quotations|edit quotations|approve quotations');
+            Route::get('/create', 'create')->name('create')->middleware('permission:create quotations');
+            Route::get('/hpp-rows/{hppCalculation}', 'hppRows')->name('hpp-rows')->middleware('permission:create quotations');
+            Route::post('/', 'store')->name('store')->middleware('permission:create quotations');
+            Route::get('/{quotation}', 'show')->name('show')->middleware('permission:view quotations|create quotations|edit quotations|approve quotations');
+            Route::get('/{quotation}/pdf-preview', 'pdfPreview')->name('pdf-preview')->middleware('permission:view quotations|create quotations|edit quotations|approve quotations');
+            Route::get('/{quotation}/pdf', 'pdf')->name('pdf')->middleware('permission:view quotations|create quotations|edit quotations|approve quotations');
+            Route::get('/{quotation}/edit', 'edit')->name('edit')->middleware('permission:edit quotations');
+            Route::put('/{quotation}', 'update')->name('update')->middleware('permission:edit quotations');
+            Route::post('/{quotation}/items', 'addItem')->name('items.store')->middleware('permission:edit quotations');
+            Route::put('/{quotation}/rows', 'updateRows')->name('rows.update')->middleware('permission:edit quotations');
+            Route::delete('/{quotation}/items/{item}', 'removeItem')->name('items.destroy')->middleware('permission:edit quotations');
+            Route::post('/{quotation}/share', 'share')->name('share')->middleware('permission:edit quotations');
+            Route::post('/{quotation}/approve', 'approve')->name('approve')->middleware('permission:approve quotations');
+            Route::post('/{quotation}/revise', 'revise')->name('revise')->middleware('permission:create quotations');
         });
 
         Route::get('hpp-calculations', [HppCalculationController::class, 'index'])

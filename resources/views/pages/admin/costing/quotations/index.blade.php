@@ -10,7 +10,7 @@
         <div class="panel panel-primary">
             <div class="panel-heading clearfix">
                 <h3 class="panel-title pull-left">Quotation</h3>
-                @can('create hpp calculations')
+                @can('create quotations')
                     <a class="btn btn-success btn-sm pull-right" href="{{ route('costing.quotations.create') }}"><i class="fa fa-plus"></i> Buat Quotation</a>
                 @endcan
             </div>
@@ -27,7 +27,14 @@
                                 <td>{{ $q->items_count }}</td>
                                 <td><span class="label {{ $q->status === 'approved' ? 'label-success' : 'label-warning' }}">{{ $q->status === 'approved' ? 'Disetujui' : 'Draft' }}</span></td>
                                 <td>{{ $q->created_at->format('d/m/Y H:i') }}</td>
-                                <td class="text-nowrap"><a class="btn btn-info btn-xs" href="{{ route('costing.quotations.show', $q) }}">Detail</a>@if($q->status !== 'approved') <a class="btn btn-warning btn-xs" href="{{ route('costing.quotations.edit', $q) }}"><i class="fa fa-edit"></i> Edit</a>@endif</td>
+                                <td class="text-nowrap">
+                                    <a class="btn btn-info btn-xs" href="{{ route('costing.quotations.show', $q) }}">Detail</a>
+                                    @can('edit quotations')
+                                        @if($q->status !== 'approved')
+                                            <a class="btn btn-warning btn-xs" href="{{ route('costing.quotations.edit', $q) }}"><i class="fa fa-edit"></i> Edit</a>
+                                        @endif
+                                    @endcan
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="7" class="text-center text-muted">Belum ada quotation.</td></tr>

@@ -219,3 +219,20 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 ## QC — COA PRODUK JADI
 138. `coa.produkjadi.view` — akses menu, daftar, detail, data batch, dan cetak/print COA Produk Jadi
 139. `coa.produkjadi.process` — buat (create/store) dan edit/update COA Produk Jadi
+
+## PRODUCT COSTING — HPP & HARGA PRODUK
+140. `view hpp calculations` — akses menu Perhitungan HPP (sidebar Manajemen Biaya); daftar, detail, dan export HPP
+141. `create hpp calculations` — buat HPP baru (create/store), pencarian formula & customer
+142. `edit hpp calculations` — mengedit perhitungan HPP
+143. `delete hpp calculations` — menghapus perhitungan HPP
+144. `approve hpp calculations` — approve perhitungan HPP
+145. `override hpp prices` — override harga pada perhitungan HPP
+146. `manage costing parameters` — akses menu Parameter Biaya (sidebar Manajemen Biaya); create/edit/delete parameter biaya
+147. `view raw prices` — akses menu Harga Produk (sidebar Manajemen Biaya) + halaman & data harga (index, detail, export, template)
+
+## QUOTATION
+148. `view quotations` — akses menu Quotation (sidebar Manajemen Biaya); daftar, detail, preview PDF, dan cetak PDF quotation
+149. `create quotations` — buat quotation baru (create/store), ambil baris HPP (hpp-rows), dan ajukan revisi quotation
+150. `edit quotations` — edit/update quotation, tambah/hapus item, update baris harga, dan bagikan link quotation
+151. `approve quotations` — approve/ACC quotation (`POST /portal/costing/quotations/{quotation}/approve`)
+
