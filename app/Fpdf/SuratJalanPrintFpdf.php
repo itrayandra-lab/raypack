@@ -135,6 +135,10 @@ class SuratJalanPrintFpdf extends Fpdf
 
         $this->drawSignatureSection();
 
+        $this->Ln(5);
+
+        $this->drawNoteSection();
+
         return $this->Output('S', $this->getFilename());
     }
 
@@ -541,6 +545,30 @@ class SuratJalanPrintFpdf extends Fpdf
             return file_exists($p) ? $p : null;
         }
         return null;
+    }
+
+    protected function drawNoteSection()
+    {
+        $delivery = $this->delivery;
+        
+        // Jika tidak ada note, skip
+        if (empty($delivery->note)) {
+            return;
+        }
+
+        $boxX = $this->lm;
+        $boxW = $this->printW;
+
+        $this->SetFont('Arial', 'B', 9);
+        $this->SetTextColor(0, 0, 0);
+        $this->SetX($boxX);
+        $this->Cell($boxW, 6, 'NOTE:', 0, 1, 'L');
+
+        $this->SetFont('Arial', '', 8);
+        $this->SetX($boxX);
+        
+        // MultiCell untuk note yang bisa multi-baris, tanpa border
+        $this->MultiCell($boxW, 5, $delivery->note, 0, 'L');
     }
 
 }
