@@ -20,6 +20,7 @@ class StabilityHeader extends Model
         'overall_status',
         'final_conclusion',
         'rnd_note',
+        'test_summary',
         'completion_date',
         'created_by',
         'updated_by',

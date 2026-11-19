@@ -550,7 +550,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('stability-headers/create', [StabilityHeaderController::class , 'create'])->name('stability-headers.create');
     Route::get('stability-headers/search-employees', [StabilityHeaderController::class , 'searchEmployees'])->name('stability-headers.search-employees');
     Route::get('stability-headers/status-counts', [StabilityHeaderController::class , 'getStatusCounts'])->name('stability-headers.status-counts')->middleware('permission:view stability');
-    Route::get('stability-headers/template', [StabilityHeaderController::class , 'template'])->name('stability-headers.template')->middleware('permission:view stability');
+    Route::get('stability-headers/jadwal', [StabilityHeaderController::class , 'jadwal'])->name('stability-headers.jadwal')->middleware('permission:view stability');
+    Route::get('stability-headers/template',[StabilityHeaderController::class , 'template'])->name('stability-headers.template')->middleware('permission:view stability');
     Route::get('stability-headers/export', [StabilityHeaderController::class , 'export'])->name('stability-headers.export')->middleware('permission:export stability');
     Route::post('stability-headers/import', [StabilityHeaderController::class , 'import'])->name('stability-headers.import')->middleware('permission:import stability');
     Route::get('stability-headers/{stabilityHeader}/print', [StabilityHeaderController::class , 'printPdf'])->name('stability-headers.print')->middleware('permission:view stability');
