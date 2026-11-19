@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin\RnD;
 
 use App\Http\Controllers\Controller;
+use App\Models\Brand;
+use App\Models\Customer;
 use App\Models\Division;
 use App\Models\Formula;
 use App\Models\FormulaVerificationLog;
@@ -79,6 +81,37 @@ class FormulationVerificationController extends Controller
                 }
             }
 
+            if ($request->filled('formula_no')) {
+                $query->whereHas('formula', function($q) use ($request) {
+                    $q->where('formula_no', 'like', "%{$request->formula_no}%");
+                });
+            }
+
+            if ($request->filled('product_name')) {
+                $search = "%{$request->product_name}%";
+                $query->where(function($q) use ($search) {
+                    $q->whereHas('product', function($p) use ($search) {
+                        $p->where('name', 'like', $search);
+                    })
+                    ->orWhereHas('formula', function($f) use ($search) {
+                        $f->where('product_name', 'like', $search);
+                    })
+                    ->orWhere('description', 'like', $search);
+                });
+            }
+
+            if ($request->filled('customer_id')) {
+                $query->whereHas('purchaseOrder.customer', function($q) use ($request) {
+                    $q->where('id', $request->customer_id);
+                });
+            }
+
+            if ($request->filled('brand_id')) {
+                $query->whereHas('purchaseOrder.brand', function($q) use ($request) {
+                    $q->where('id', $request->brand_id);
+                });
+            }
+
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->filter(function ($query) use ($request) {
@@ -107,18 +140,6 @@ class FormulationVerificationController extends Controller
                             })
                             ->orWhere('description', 'like', "%{$searchValue}%");
                         });
-
-                        // Filter by brand (from purchase order brand or product brand)
-                        if ($request->has('brand') && $request->brand !== '') {
-                            $query->where(function($q) use ($searchValue) {
-                                $q->whereHas('purchaseOrder.brand', function($brand) use ($searchValue) {
-                                    $brand->where('brand_name', 'like', "%{$searchValue}%");
-                                })
-                                ->orWhereHas('product.brand', function($brand) use ($searchValue) {
-                                    $brand->where('brand_name', 'like', "%{$searchValue}%");
-                                });
-                            });
-                        }
                     }
                 })
                 ->addColumn('item_info', function($row) {
@@ -324,9 +345,12 @@ class FormulationVerificationController extends Controller
 
         $statusCounts = $this->getStatusCounts();
         $totalCount = $statusCounts['pending'] + $statusCounts['verified'] + $statusCounts['canceled'];
+
+        $customers = Customer::orderBy('nama_customer')->get(['id', 'nama_customer', 'greeting']);
+        $brands = Brand::orderBy('brand_name')->get(['id', 'brand_name']);
         
         $page = 'Verifikasi Formulasi';
-        return view('pages.admin.rnd.formulation_verification.index', compact('page', 'statusCounts', 'totalCount'));
+        return view('pages.admin.rnd.formulation_verification.index', compact('page', 'statusCounts', 'totalCount', 'customers', 'brands'));
     }
 
     public function getStatusCounts()
