@@ -257,6 +257,11 @@ $(document).ready(function() {
             var batch = $(this).val();
             if (batch) { loadSpec(batch); }
         });
+
+        // Dari joblist Draft: batch sudah terpilih -> isi produk, formula dan standar otomatis.
+        @if(($mode ?? '') === 'create')
+        if ($batchSelect.val()) { $batchSelect.trigger('change'); }
+        @endif
     } else {
         $batchSelect.on('change', function() {
             var opt = $(this).find('option:selected');

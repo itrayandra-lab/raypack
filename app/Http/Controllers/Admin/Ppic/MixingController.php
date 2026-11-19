@@ -1622,7 +1622,7 @@ class MixingController extends Controller
         if ($request->filled('items')) {
             foreach ($request->items as $idx => $itemData) {
                 $qcItem = MixingQcItem::create([
-                    'mixing_qc_id'     => $qc->id,
+                    'quality_check_id'     => $qc->id,
                     'point_pengecekan' => $itemData['point_pengecekan'],
                     'standar'          => $itemData['standar'] ?? null,
                     'hasil'            => $itemData['hasil'] ?? null,

@@ -42,6 +42,7 @@ class MixingQc extends Model
         'type',
         'context_type',
         'context_id',
+        'po_item_id',
         'qc_round',
         'qc_no',
         'batch_no',
@@ -77,7 +78,7 @@ class MixingQc extends Model
 
     public function items()
     {
-        return $this->hasMany(MixingQcItem::class, 'mixing_qc_id');
+        return $this->hasMany(MixingQcItem::class, 'quality_check_id');
     }
 
     public function viscoSamples()
@@ -85,36 +86,123 @@ class MixingQc extends Model
         return $this->hasMany(MixingQcVisco::class, 'mixing_qc_id');
     }
 
-    /** Kesimpulan pemeriksaan stok disimpan di kolom catatan. */
+    /** Kesimpulan pemeriksaan stok disimpan di kolom note (Keterangan); data lama ada di catatan. */
     public function getKesimpulanAttribute(): ?string
     {
-        return $this->catatan;
+        return $this->note ?: $this->catatan;
     }
 
-    /** 7 baris tes sesuai urutan STOCK_TESTS (standar = spesifikasi). */
+    /** Tes tetap untuk pemeriksaan produk jadi. */
+    public const FINISHED_GOOD_TESTS = [
+        'Bentuk', 'Warna', 'Bau', 'pH',
+        'Kesesuaian No Batch', 'Kesesuaian POM NA', 'Kesesuaian Berat Netto', 'Kesesuaian Stiker',
+    ];
+
+    /** Tes kemasan dikelompokkan per bagian (baris judul kuning di lembar). */
+    private const PACKAGING_PARTS = ['Warna', 'Dimensi (cm)', 'Berat (gr)', 'Jenis Bahan'];
+    public const PACKAGING_SECTIONS = [
+        'WADAH' => ['Bentuk', 'Warna', 'Dimensi (cm)', 'Berat (gr)', 'Netto', 'Jenis Bahan', 'Tes Kebocoran', 'Kesesuaian Tutup'],
+        'TUTUP' => self::PACKAGING_PARTS,
+        'INNER' => self::PACKAGING_PARTS,
+        'RUBBER' => self::PACKAGING_PARTS,
+        'PUMP' => self::PACKAGING_PARTS,
+        'RING' => self::PACKAGING_PARTS,
+        'PIPET/SELANG' => self::PACKAGING_PARTS,
+        'APLIKATOR' => self::PACKAGING_PARTS,
+        'KEBERSIHAN KEMASAN' => ['Kebersihan luar kemasan', 'Kebersihan dalam kemasan', 'Kekuatan printing *khusus kemasan yang di printing', 'Bau'],
+    ];
+
+    /** Kunci penyimpanan satu poin kemasan (nama poin berulang antar bagian). */
+    private static function packagingKey(string $section, string $tes): string
+    {
+        return $section . ' - ' . $tes;
+    }
+
+    /** Daftar kunci poin sesuai jenis lembar (urutan = urutan baris). */
+    public function tests(): array
+    {
+        if ($this->type === self::TYPE_PACKAGING) {
+            $keys = [];
+            foreach (self::PACKAGING_SECTIONS as $section => $list) {
+                foreach ($list as $tes) {
+                    $keys[] = self::packagingKey($section, $tes);
+                }
+            }
+
+            return $keys;
+        }
+
+        return $this->type === self::TYPE_FINISHED_GOOD ? self::FINISHED_GOOD_TESTS : self::STOCK_TESTS;
+    }
+
+    /** Baris tes sesuai urutan tests() (standar = spesifikasi); kemasan membawa section + nomor per bagian. */
     public function stockRows(): array
     {
         $saved = $this->exists ? $this->items->keyBy('point_pengecekan') : collect();
+        $rows = [];
 
-        return array_map(fn ($t) => [
-            'tes' => $t,
-            'spesifikasi' => $saved[$t]->standar ?? '',
-            'hasil' => $saved[$t]->hasil ?? '',
-        ], self::STOCK_TESTS);
+        if ($this->type === self::TYPE_PACKAGING) {
+            foreach (self::PACKAGING_SECTIONS as $section => $list) {
+                foreach ($list as $n => $tes) {
+                    $key = self::packagingKey($section, $tes);
+                    $rows[] = [
+                        'section' => $section,
+                        'no' => $n + 1,
+                        'tes' => $tes,
+                        'spesifikasi' => $saved[$key]->standar ?? '',
+                        'hasil' => $saved[$key]->hasil ?? '',
+                        'status' => $saved[$key]->status ?? '',
+                    ];
+                }
+            }
+
+            return $rows;
+        }
+
+        foreach ($this->tests() as $i => $t) {
+            $rows[] = [
+                'section' => null,
+                'no' => $i + 1,
+                'tes' => $t,
+                'spesifikasi' => $saved[$t]->standar ?? '',
+                'hasil' => $saved[$t]->hasil ?? '',
+                'status' => $saved[$t]->status ?? '',
+            ];
+        }
+
+        return $rows;
     }
 
-    /** Nomor QC bahan baku: MMYY-Addd-nnn (ddd = urutan hari dalam bulan, nnn = urutan dalam bulan). */
-    public static function nextStockQcNo(): string
+    /**
+     * Huruf nomor QC per jenis pemeriksaan (tiap huruf punya urutan sendiri):
+     * A bahan baku, R ruahan, J produk jadi, kemasan: P primer, S setiker, T unit box.
+     */
+    public static function qcLetterForStock(Stock $stock): string
     {
+        if ($stock->item_type === 'FinishGoodItem') {
+            return 'J';
+        }
+        if ($stock->item_type === 'PackagingType') {
+            // Default Primer (P); petugas bisa mengganti ke S / T di halaman Proses QC.
+            return 'P';
+        }
+
+        return 'A';
+    }
+
+    /** Nomor QC: MMYY-<huruf>ddd-nnn (ddd = urutan hari dalam bulan, nnn = urutan dalam bulan, per huruf). */
+    public static function nextStockQcNo(string $letter = 'A'): string
+    {
+        $letter = strtoupper($letter);
         $now = now();
         $mmyy = $now->format('my');
-        $rows = static::withoutGlobalScopes()->where('qc_no', 'like', $mmyy . '-A%')->get(['qc_no', 'created_at']);
+        $rows = static::withoutGlobalScopes()->where('qc_no', 'like', $mmyy . '-' . $letter . '%')->get(['qc_no', 'created_at']);
 
         $maxSeq = 0;
         $maxDay = 0;
         $todayDay = null;
         foreach ($rows as $r) {
-            if (! preg_match('/^' . $mmyy . '-A(\d+)-(\d+)$/', $r->qc_no, $m)) {
+            if (! preg_match('/^' . $mmyy . '-' . $letter . '(\d+)-(\d+)$/', $r->qc_no, $m)) {
                 continue;
             }
             $maxDay = max($maxDay, (int) $m[1]);
@@ -124,6 +212,6 @@ class MixingQc extends Model
             }
         }
 
-        return sprintf('%s-A%03d-%03d', $mmyy, $todayDay ?? ($maxDay + 1), $maxSeq + 1);
+        return sprintf('%s-%s%03d-%03d', $mmyy, $letter, $todayDay ?? ($maxDay + 1), $maxSeq + 1);
     }
 }

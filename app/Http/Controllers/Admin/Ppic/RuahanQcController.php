@@ -29,39 +29,74 @@ use Yajra\DataTables\Facades\DataTables;
 class RuahanQcController extends Controller
 {
     public const POINTS = [
-        'Bentuk',
         'Warna',
-        'Homogenitas',
-        'Viscositas',
-        'pH',
-        'Berat Jenis',
-        'Rotor',
-        'Revs',
-        'Torq/Angle',
         'Bau',
+        'pH',
+        'Viscositas',
+        'Berat Jenis',
+        'Homogenitas',
     ];
 
     public function index(Request $request)
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export']), 403);
 
+        // Joblist QC ruahan: setiap no batch produksi (PPIC > Produksi) otomatis tampil sebagai Draft
+        // sampai ada record t_quality_check type BULK. Satu baris per no batch.
+        $listQuery = function () {
+            return DB::table('t_production_items as pi')
+                ->joinSub(
+                    DB::table('t_production_items')->whereNotNull('batch_no')->where('batch_no', '!=', '')->selectRaw('MIN(id) as id')->groupBy('batch_no'),
+                    'm',
+                    'm.id', '=', 'pi.id'
+                )
+                ->join('t_production as p', 'pi.production_id', '=', 'p.id')
+                ->leftJoin('m_products as prod', 'p.product_id', '=', 'prod.id')
+                ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
+                ->leftJoin('t_quality_check as q', function ($j) {
+                    $j->on('q.batch_no', '=', 'pi.batch_no')->where('q.type', 'BULK');
+                })
+                ->leftJoin('users as cu', 'q.checked_by', '=', 'cu.id');
+        };
+        $applyStatus = function ($query, string $status) {
+            if ($status === 'draft') {
+                $query->where(fn ($w) => $w->whereNull('q.id')->orWhere('q.status', 'draft'));
+            } elseif ($status !== 'all') {
+                $query->where('q.status', $status);
+            }
+
+            return $query;
+        };
+
         if ($request->ajax()) {
             $statusFilter = $request->get('status', 'all');
 
-            $query = MixingQc::query()->with('checker')
-                ->where('type', 'BULK')
-                ->when($statusFilter !== 'all', fn ($q) => $q->where('status', $statusFilter))
-                ->orderByDesc('created_at');
+            $query = $applyStatus($listQuery(), $statusFilter)
+                ->select([
+                    'pi.id as pi_id', 'pi.batch_no', 'prod.name as product_name', 'b.brand_name',
+                    'q.id as qc_id', 'q.qc_no', 'q.status as qc_status', 'q.tanggal', 'q.checked_at',
+                    'q.product_name as qc_product_name', 'cu.name as checker_name',
+                ])
+                ->orderByDesc('pi.id');
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->addColumn('qc_info', fn ($r) => '<strong>' . e($r->qc_no) . '</strong><br><small class="text-muted">' . e($r->batch_no) . '</small>')
-                ->addColumn('produk', fn ($r) => '<strong>' . e($r->product_name ?? '-') . '</strong>')
+                ->addColumn('qc_info', fn ($r) => '<strong>' . e($r->qc_no ?: '-') . '</strong><br><small class="text-muted">' . e($r->batch_no) . '</small>')
+                ->addColumn('produk', function ($r) {
+                    $nama = $r->qc_product_name ?: trim(($r->brand_name ? $r->brand_name . ' ' : '') . ($r->product_name ?? '-'));
+
+                    return '<strong>' . e($nama) . '</strong>';
+                })
                 ->addColumn('tgl', function ($r) {
-                    $tgl = $r->tanggal ? $r->tanggal->format('d/m/Y') : ($r->checked_at ? $r->checked_at->format('d/m/Y H:i') : $r->created_at->format('d/m/Y H:i'));
-                    return '<strong>' . e($tgl) . '</strong><br><small class="text-muted">' . e($r->checker?->name ?? '-') . '</small>';
+                    if (! $r->qc_id) {
+                        return '<span class="text-muted">-</span>';
+                    }
+                    $tgl = $r->tanggal ? \Carbon\Carbon::parse($r->tanggal)->format('d/m/Y') : ($r->checked_at ? \Carbon\Carbon::parse($r->checked_at)->format('d/m/Y H:i') : '-');
+
+                    return '<strong>' . e($tgl) . '</strong><br><small class="text-muted">' . e($r->checker_name ?? '-') . '</small>';
                 })
                 ->addColumn('status', function ($r) {
+                    $status = $r->qc_id ? $r->qc_status : 'draft';
                     $map = [
                         'draft' => 'label-default',
                         'pending' => 'label-info',
@@ -69,56 +104,154 @@ class RuahanQcController extends Controller
                         'revisi' => 'label-warning',
                         'ditolak' => 'label-danger',
                     ];
-                    return '<span class="label ' . ($map[$r->status] ?? 'label-default') . '">' . strtoupper($r->status) . '</span>';
+
+                    return '<span class="label ' . ($map[$status] ?? 'label-default') . '">' . strtoupper($status) . '</span>';
                 })
                 ->addColumn('action', function ($r) {
                     $btn = '<div class="btn-group">';
                     $btn .= '<button type="button" class="btn btn-info btn-xs dropdown-toggle" data-toggle="dropdown"><i class="fa fa-gear"></i> Aksi <span class="caret"></span></button>';
                     $btn .= '<ul class="dropdown-menu dropdown-menu-right">';
-                    $btn .= '<li><a href="' . route('ppic.ruahan-qc.show', $r->id) . '"><i class="fa fa-file-text-o"></i> Detail</a></li>';
-                    $btn .= '<li><a href="' . route('ppic.ruahan-qc.pdf', $r->id) . '" target="_blank"><i class="fa fa-file-pdf-o"></i> Export PDF</a></li>';
+
+                    // Belum ada record: joblist Draft -> tinggal Proses QC (form batch sudah terisi).
+                    if (! $r->qc_id) {
+                        $btn .= '<li><a href="' . route('ppic.ruahan-qc.batch-detail', ['batch_no' => $r->batch_no]) . '"><i class="fa fa-file-text-o"></i> Detail</a></li>';
+                        $btn .= '<li><a href="' . route('ppic.ruahan-qc.batch-pdf', ['batch_no' => $r->batch_no]) . '" target="_blank"><i class="fa fa-file-pdf-o"></i> Export PDF</a></li>';
+                        if (auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.create'])) {
+                            $btn .= '<li><a href="' . route('ppic.ruahan-qc.create', ['batch_no' => $r->batch_no]) . '"><i class="fa fa-flask"></i> Proses QC</a></li>';
+                        }
+
+                        return $btn . '</ul></div>';
+                    }
+
+                    $btn .= '<li><a href="' . route('ppic.ruahan-qc.show', $r->qc_id) . '"><i class="fa fa-file-text-o"></i> Detail</a></li>';
+                    $btn .= '<li><a href="' . route('ppic.ruahan-qc.pdf', $r->qc_id) . '" target="_blank"><i class="fa fa-file-pdf-o"></i> Export PDF</a></li>';
                     if (auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.edit'])) {
-                        $btn .= '<li><a href="' . route('ppic.ruahan-qc.edit', $r->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
-                        $btn .= '<li><a href="' . route('ppic.ruahan-qc.recheck', $r->id) . '"><i class="fa fa-refresh"></i> Cek Ulang</a></li>';
+                        $btn .= '<li><a href="' . route('ppic.ruahan-qc.edit', $r->qc_id) . '"><i class="fa fa-edit"></i> ' . ($r->qc_status === 'draft' ? 'Proses QC' : 'Edit') . '</a></li>';
+                        $btn .= '<li><a href="' . route('ppic.ruahan-qc.recheck', $r->qc_id) . '"><i class="fa fa-refresh"></i> Cek Ulang</a></li>';
                         $btn .= '<li class="divider"></li>';
-                        $btn .= '<li><a href="#" class="btn-delete-ruahan text-danger" data-url="' . route('ppic.ruahan-qc.destroy', $r->id) . '" data-name="' . e($r->qc_no . ' / ' . $r->batch_no) . '"><i class="fa fa-trash"></i> Hapus</a></li>';
+                        $btn .= '<li><a href="#" class="btn-delete-ruahan text-danger" data-url="' . route('ppic.ruahan-qc.destroy', $r->qc_id) . '" data-name="' . e(($r->qc_no ?: '-') . ' / ' . $r->batch_no) . '"><i class="fa fa-trash"></i> Hapus</a></li>';
                     }
                     $btn .= '</ul></div>';
+
                     return $btn;
                 })
-                ->filterColumn('qc_info', function ($query, $keyword) {
-                    $query->where(fn ($q) => $q->where('qc_no', 'like', "%{$keyword}%")->orWhere('batch_no', 'like', "%{$keyword}%"));
-                })
-                ->filterColumn('produk', fn ($query, $keyword) => $query->where('product_name', 'like', "%{$keyword}%"))
+                ->filterColumn('qc_info', fn ($q, $k) => $q->where(fn ($w) => $w->where('q.qc_no', 'like', "%{$k}%")->orWhere('pi.batch_no', 'like', "%{$k}%")))
+                ->filterColumn('produk', fn ($q, $k) => $q->where(fn ($w) => $w->where('q.product_name', 'like', "%{$k}%")->orWhere('prod.name', 'like', "%{$k}%")->orWhere('b.brand_name', 'like', "%{$k}%")))
                 ->rawColumns(['qc_info', 'produk', 'tgl', 'status', 'action'])
                 ->make(true);
         }
 
         $statusFilter = $request->get('status', 'all');
-        $base = MixingQc::where('type', 'BULK');
         $statusCounts = [
-            'all' => (clone $base)->count(),
-            'draft' => (clone $base)->where('status', 'draft')->count(),
-            'pending' => (clone $base)->where('status', 'pending')->count(),
-            'diterima' => (clone $base)->where('status', 'diterima')->count(),
-            'revisi' => (clone $base)->where('status', 'revisi')->count(),
-            'ditolak' => (clone $base)->where('status', 'ditolak')->count(),
+            'all' => $listQuery()->count(),
+            'draft' => $applyStatus($listQuery(), 'draft')->count(),
+            'pending' => $applyStatus($listQuery(), 'pending')->count(),
+            'diterima' => $applyStatus($listQuery(), 'diterima')->count(),
+            'revisi' => $applyStatus($listQuery(), 'revisi')->count(),
+            'ditolak' => $applyStatus($listQuery(), 'ditolak')->count(),
         ];
 
         $page = 'QC - Checking Ruahan';
         return view('pages.admin.ppic.ruahan_qc.index', compact('page', 'statusCounts', 'statusFilter'));
     }
 
+    /** Export PDF batch Draft (belum dicek): lembar kosong berisi data batch, siap diisi. */
+    public function batchPdf(Request $request)
+    {
+        abort_unless(auth()->user()->canAny(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.export']), 403);
+
+        $batchNo = trim((string) $request->query('batch_no'));
+        $existing = MixingQc::where('type', 'BULK')->where('batch_no', $batchNo)->first();
+        if ($existing) {
+            return redirect()->route('ppic.ruahan-qc.pdf', $existing->id);
+        }
+
+        $batch = $this->batchesBaseQuery()->where('pi.batch_no', $batchNo)->first();
+        abort_unless($batch, 404);
+
+        $kop = \App\Models\KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces',
+        ])->where('is_active', true)->where('type', 'ruahan_testing_record')->latest()->first();
+
+        // Record sementara (tidak disimpan) agar layout PDF sama dengan hasil QC.
+        $qc = new MixingQc([
+            'type' => 'BULK',
+            'batch_no' => $batchNo,
+            'product_name' => $batch->product_name,
+            'qc_round' => 1,
+            'status' => 'draft',
+        ]);
+        $qc->setRelation('items', collect());
+
+        $info = [
+            'brand' => $batch->brand_name ?? '-',
+            'product' => $batch->product_name ?? '-',
+            'bentuk' => '-',
+            'quantity' => '-',
+            'tanggal' => '-',
+            'visco_standar' => "Rotor : -\nRevs : -\nAngel : -\nVisko : -",
+        ];
+
+        $pdf = new \App\Fpdf\RuahanQcPrintFpdf($qc, $kop, $info, collect(), collect(), auth()->user(), self::POINTS);
+        $content = $pdf->build();
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="QC_Ruahan_' . preg_replace('/[^A-Za-z0-9_-]/', '_', $batchNo) . '.pdf"',
+        ]);
+    }
+
+    /** Detail batch yang belum dicek (Draft): informasi batch produksi + tombol Proses QC. */
+    public function batchDetail(Request $request)
+    {
+        abort_unless(auth()->user()->canAny(['qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export']), 403);
+
+        $batchNo = trim((string) $request->query('batch_no'));
+        $existing = MixingQc::where('type', 'BULK')->where('batch_no', $batchNo)->first();
+        if ($existing) {
+            return redirect()->route('ppic.ruahan-qc.show', $existing->id);
+        }
+
+        $batch = DB::table('t_production_items as pi')
+            ->join('t_production as p', 'pi.production_id', '=', 'p.id')
+            ->leftJoin('m_products as prod', 'p.product_id', '=', 'prod.id')
+            ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
+            ->leftJoin('t_ppic_material_check as c', 'p.check_id', '=', 'c.id')
+            ->leftJoin('t_formula as f1', 'p.formula_id', '=', 'f1.id')
+            ->leftJoin('t_formula as f2', 'c.formula_id', '=', 'f2.id')
+            ->where('pi.batch_no', $batchNo)
+            ->orderBy('pi.id')
+            ->select([
+                'pi.batch_no', 'pi.production_date', 'pi.expired_date', 'p.production_no',
+                'prod.name as product_name', 'b.brand_name', 'prod.no_bpom',
+                DB::raw('COALESCE(f1.formula_no, f2.formula_no) as formula_no'),
+            ])->first();
+        abort_unless($batch, 404);
+
+        $page = 'QC - Checking Ruahan';
+
+        return view('pages.admin.ppic.ruahan_qc.batch_detail', compact('page', 'batch'));
+    }
+
     public function create()
     {
         abort_unless(auth()->user()->canAny(['qc.ruahan.process', 'qc.ruahan.create']), 403);
+
+        // Dari joblist Draft (?batch_no=...): batch sudah terisi; bila record sudah ada, lanjut ke edit.
+        $prefill = trim((string) request('batch_no'));
+        if ($prefill !== '') {
+            $existing = MixingQc::where('type', 'BULK')->where('batch_no', $prefill)->first();
+            if ($existing) {
+                return redirect()->route('ppic.ruahan-qc.edit', $existing->id);
+            }
+        }
 
         $page = 'QC - Checking Ruahan';
         $qcNo = $this->generateQcNo();
         $ruahan = null;
         $points = self::POINTS;
         $mode = 'create';
-        $selectedOption = $this->batchOption(old('batch_no'));
+        $selectedOption = $this->batchOption(old('batch_no', $prefill !== '' ? $prefill : null));
         return view('pages.admin.ppic.ruahan_qc.form', compact('page', 'qcNo', 'ruahan', 'points', 'selectedOption', 'mode'));
     }
 
@@ -308,8 +441,9 @@ class RuahanQcController extends Controller
 
         $ruahanQc->load('items');
 
-        // Baris visco: t_mixing_qc_visco dengan mixing_qc_id dan mixing_qc_item_id yang sama.
+        // Baris visco round terkini (sama seperti halaman detail), dikelompokkan per item.
         $viscoByItem = MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)
+            ->where('qc_round', $ruahanQc->qc_round)
             ->orderBy('id')
             ->get()
             ->groupBy('mixing_qc_item_id');
@@ -341,7 +475,7 @@ class RuahanQcController extends Controller
             'visco_standar' => $viscoStandar,
         ];
 
-        $pdf = new \App\Fpdf\RuahanQcPrintFpdf($ruahanQc, $kop, $info, $ruahanQc->items, $viscoByItem, auth()->user());
+        $pdf = new \App\Fpdf\RuahanQcPrintFpdf($ruahanQc, $kop, $info, $ruahanQc->items, $viscoByItem, auth()->user(), self::POINTS);
         $content = $pdf->build();
 
         return response($content, 200, [
@@ -482,7 +616,7 @@ class RuahanQcController extends Controller
             MixingQcRecord::whereIn('id', $records->pluck('id'))->delete();
 
             MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)->delete();
-            MixingQcItem::where('mixing_qc_id', $ruahanQc->id)->delete();
+            MixingQcItem::where('quality_check_id', $ruahanQc->id)->delete();
             $ruahanQc->delete();
         });
 
@@ -786,6 +920,23 @@ class RuahanQcController extends Controller
         return ($v === '' || preg_match('/rpm\s*$/i', $v)) ? $v : $v . ' rpm';
     }
 
+    /** Ada sampel viscositas yang terisi pada poin ini. */
+    private function hasViscoData($samples): bool
+    {
+        if (! is_array($samples)) {
+            return false;
+        }
+        foreach ($samples as $s) {
+            foreach (['visko', 'rotor', 'revs', 'angle'] as $k) {
+                if (MixingQcItem::clean($s[$k] ?? null) !== null) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private function saveItems(MixingQc $qc, Request $request): void
     {
         $viscoSamples = $request->input('visco_samples', []);
@@ -794,12 +945,21 @@ class RuahanQcController extends Controller
         }
 
         foreach ($request->items as $idx => $itemData) {
+            $standar = MixingQcItem::clean(self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null));
+            $hasil = MixingQcItem::clean(self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null));
+            $status = MixingQcItem::clean($itemData['status'] ?? null);
+
+            // Poin tanpa standar, hasil, status (dan tanpa sampel visco) tidak disimpan.
+            if (MixingQcItem::isBlank($standar, $hasil, $status) && ! $this->hasViscoData($viscoSamples[$idx] ?? null)) {
+                continue;
+            }
+
             $qcItem = MixingQcItem::create([
-                'mixing_qc_id' => $qc->id,
+                'quality_check_id' => $qc->id,
                 'point_pengecekan' => $itemData['point_pengecekan'],
-                'standar' => self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null),
-                'hasil' => self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null),
-                'status' => $itemData['status'] ?? null,
+                'standar' => $standar,
+                'hasil' => $hasil,
+                'status' => $status,
             ]);
 
             if (isset($viscoSamples[$idx]) && is_array($viscoSamples[$idx])) {
@@ -810,7 +970,8 @@ class RuahanQcController extends Controller
 
     /**
      * Update poin di baris yang sama (dicocokkan per point_pengecekan),
-     * tanpa membuat baris baru di t_mixing_qc_item.
+     * tanpa membuat baris baru di t_quality_check_item.
+     * Poin yang menjadi kosong seluruhnya (standar, hasil, status) dihapus barisnya.
      * Visco selalu jadi baris baru (id header + round) — tidak pernah dihapus.
      */
     private function syncItemsInPlace(MixingQc $qc, Request $request): void
@@ -823,20 +984,29 @@ class RuahanQcController extends Controller
         $existing = $qc->items()->get()->keyBy('point_pengecekan');
 
         foreach ($request->items as $idx => $itemData) {
+            $standar = MixingQcItem::clean(self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null));
+            $hasil = MixingQcItem::clean(self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null));
+            $status = MixingQcItem::clean($itemData['status'] ?? null);
             $qcItem = $existing->get($itemData['point_pengecekan']);
+            $hasVisco = $this->hasViscoData($viscoSamples[$idx] ?? null);
+
+            if (MixingQcItem::isBlank($standar, $hasil, $status) && ! $hasVisco) {
+                // Kosong semua: tidak disimpan. Bila punya visco lama, baris dipertahankan agar visco tidak yatim.
+                if ($qcItem && ! MixingQcVisco::where('mixing_qc_item_id', $qcItem->id)->exists()) {
+                    $qcItem->delete();
+                }
+                continue;
+            }
+
             if ($qcItem) {
-                $qcItem->update([
-                    'standar' => self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null),
-                    'hasil' => self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null),
-                    'status' => $itemData['status'] ?? null,
-                ]);
+                $qcItem->update(['standar' => $standar, 'hasil' => $hasil, 'status' => $status]);
             } else {
                 $qcItem = MixingQcItem::create([
-                    'mixing_qc_id' => $qc->id,
+                    'quality_check_id' => $qc->id,
                     'point_pengecekan' => $itemData['point_pengecekan'],
-                    'standar' => self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null),
-                    'hasil' => self::normalizeValue($itemData['point_pengecekan'], 'hasil', $itemData['hasil'] ?? null),
-                    'status' => $itemData['status'] ?? null,
+                    'standar' => $standar,
+                    'hasil' => $hasil,
+                    'status' => $status,
                 ]);
             }
 
@@ -1507,33 +1677,26 @@ class RuahanQcController extends Controller
                         continue;
                     }
                     $seenPoint[$dupKey] = true;
+                    $iStandar = MixingQcItem::clean(self::normalizeValue($point, 'standar', $getItem($row, 'standar')));
+                    $iHasil = MixingQcItem::clean(self::normalizeValue($point, 'hasil', $getItem($row, 'hasil')));
+                    $iStatus = MixingQcItem::clean($this->normalizeItemStatus($getItem($row, 'status')));
+                    // Poin tanpa standar, hasil, status tidak disimpan.
+                    if (MixingQcItem::isBlank($iStandar, $iHasil, $iStatus)) {
+                        continue;
+                    }
                     MixingQcItem::create([
-                        'mixing_qc_id' => $qcByBatch[$batchNo]->id,
+                        'quality_check_id' => $qcByBatch[$batchNo]->id,
                         'point_pengecekan' => $point,
-                        'standar' => self::normalizeValue($point, 'standar', $getItem($row, 'standar')),
-                        'hasil' => self::normalizeValue($point, 'hasil', $getItem($row, 'hasil')),
-                        'status' => $this->normalizeItemStatus($getItem($row, 'status')),
+                        'standar' => $iStandar,
+                        'hasil' => $iHasil,
+                        'status' => $iStatus,
                     ]);
                     $itemCreated++;
                 }
             }
         }
 
-        // Lengkapi 9 poin yang tidak ada barisnya agar konsisten dengan input manual
-        foreach ($qcByBatch as $batchNo => $qc) {
-            $have = MixingQcItem::where('mixing_qc_id', $qc->id)->pluck('point_pengecekan')->all();
-            foreach (self::POINTS as $point) {
-                if (! in_array($point, $have, true)) {
-                    MixingQcItem::create([
-                        'mixing_qc_id' => $qc->id,
-                        'point_pengecekan' => $point,
-                        'standar' => null,
-                        'hasil' => null,
-                        'status' => null,
-                    ]);
-                }
-            }
-        }
+        // Poin kosong (standar, hasil, status semuanya kosong) sengaja tidak dibuat.
 
         // Resolver header: baru dibuat di file ini ATAU sudah ada di DB (untuk histori/record).
         $resolveQc = function (string $batchNo) use ($qcByBatch): ?MixingQc {
@@ -1574,10 +1737,14 @@ class RuahanQcController extends Controller
                     if ($rotor === null && $revs === null && $angle === null && $visko === null) {
                         continue;
                     }
-                    $viscoItem = MixingQcItem::where('mixing_qc_id', $qc->id)
+                    $viscoItem = MixingQcItem::where('quality_check_id', $qc->id)
                         ->where('point_pengecekan', 'Viscositas')->first();
                     if (! $viscoItem) {
-                        continue;
+                        // Poin Viscositas kosong tidak disimpan; dibuat saat ada data visco.
+                        $viscoItem = MixingQcItem::create([
+                            'quality_check_id' => $qc->id,
+                            'point_pengecekan' => 'Viscositas',
+                        ]);
                     }
                     $roundRaw = $getVisco($row, 'qc_round');
                     $round = is_numeric($roundRaw) && (int) $roundRaw > 0 ? (int) $roundRaw : $qc->qc_round;
@@ -1618,7 +1785,7 @@ class RuahanQcController extends Controller
             if ($vals->isNotEmpty()) {
                 $avg = $vals->sum() / $vals->count();
                 $formatted = number_format(round($avg), 0, ',', '.');
-                MixingQcItem::where('mixing_qc_id', $qc->id)
+                MixingQcItem::where('quality_check_id', $qc->id)
                     ->where('point_pengecekan', 'Viscositas')
                     ->update(['hasil' => $formatted]);
             }

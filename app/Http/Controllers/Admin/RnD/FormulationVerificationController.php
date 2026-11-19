@@ -107,6 +107,18 @@ class FormulationVerificationController extends Controller
                             })
                             ->orWhere('description', 'like', "%{$searchValue}%");
                         });
+
+                        // Filter by brand (from purchase order brand or product brand)
+                        if ($request->has('brand') && $request->brand !== '') {
+                            $query->where(function($q) use ($searchValue) {
+                                $q->whereHas('purchaseOrder.brand', function($brand) use ($searchValue) {
+                                    $brand->where('brand_name', 'like', "%{$searchValue}%");
+                                })
+                                ->orWhereHas('product.brand', function($brand) use ($searchValue) {
+                                    $brand->where('brand_name', 'like', "%{$searchValue}%");
+                                });
+                            });
+                        }
                     }
                 })
                 ->addColumn('item_info', function($row) {

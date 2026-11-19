@@ -68,6 +68,9 @@
                                         <option value="batch_review_record">Catatan Pengkajian Batch</option>
                                         <option value="batch_weighing_record">Catatan Penimbangan Batch</option>
                                         <option value="ruahan_testing_record">Catatan Pengujian Produk Ruahan</option>
+                                        <option value="finished_good_testing_record">Catatan Pengujian Produk Jadi</option>
+                                        <option value="raw_material_testing_record">Catatan Pengujian Bahan Baku</option>
+                                        <option value="packaging_material_testing_record">Catatan Pengujian Bahan Pengemas</option>
                                     </select>
                                 </div>
                                 <div class="col-md-2">
@@ -193,6 +196,9 @@
                                     <option value="batch_review_record">Catatan Pengkajian Batch</option>
                                     <option value="batch_weighing_record">Catatan Penimbangan Batch</option>
                                     <option value="ruahan_testing_record">Catatan Pengujian Produk Ruahan</option>
+                                    <option value="finished_good_testing_record">Catatan Pengujian Produk Jadi</option>
+                                    <option value="raw_material_testing_record">Catatan Pengujian Bahan Baku</option>
+                                    <option value="packaging_material_testing_record">Catatan Pengujian Bahan Pengemas</option>
                                 </select>
                             </div>
                         </div>
@@ -317,6 +323,9 @@
                                     <option value="batch_review_record">Catatan Pengkajian Batch</option>
                                     <option value="batch_weighing_record">Catatan Penimbangan Batch</option>
                                     <option value="ruahan_testing_record">Catatan Pengujian Produk Ruahan</option>
+                                    <option value="finished_good_testing_record">Catatan Pengujian Produk Jadi</option>
+                                    <option value="raw_material_testing_record">Catatan Pengujian Bahan Baku</option>
+                                    <option value="packaging_material_testing_record">Catatan Pengujian Bahan Pengemas</option>
                                 </select>
                             </div>
                         </div>

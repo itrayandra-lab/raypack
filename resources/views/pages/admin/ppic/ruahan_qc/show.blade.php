@@ -83,7 +83,7 @@
                                     <td>{{ $name }}</td>
                                     <td>{{ $showStandar($it) }}</td>
                                     <td>
-                                        <strong>{{ $it->point_pengecekan === 'Viscositas' ? $roundViscoHasil($it->hasil) : ($it->hasil ?? '-') }}</strong>
+                                        <strong>{{ $it?->point_pengecekan === 'Viscositas' ? $roundViscoHasil($it->hasil) : ($it?->hasil ?? '-') }}</strong>
                                         @if($name === 'Viscositas' && $it && $it->viscoSamples->isNotEmpty())
                                         <div style="margin-top:6px;font-size:11px;">
                                             @foreach($it->viscoSamples as $j => $vs)
@@ -93,8 +93,8 @@
                                         @endif
                                     </td>
                                     <td>
-                                        @if(($it->status ?? '') === 'sesuai') <span class="label label-success">Sesuai</span>
-                                        @elseif(($it->status ?? '') === 'tidak_sesuai') <span class="label label-danger">Tidak Sesuai</span>
+                                        @if(($it?->status ?? '') === 'sesuai') <span class="label label-success">Sesuai</span>
+                                        @elseif(($it?->status ?? '') === 'tidak_sesuai') <span class="label label-danger">Tidak Sesuai</span>
                                         @else <span class="label label-default">-</span> @endif
                                     </td>
                                 </tr>
@@ -174,7 +174,7 @@
                                         <td>{{ $name }}</td>
                                         <td>{{ $showStandar($it) }}</td>
                                         <td>
-                                            <strong>{{ $it->point_pengecekan === 'Viscositas' ? $roundViscoHasil($it->hasil) : ($it->hasil ?? '-') }}</strong>
+                                            <strong>{{ $it?->point_pengecekan === 'Viscositas' ? $roundViscoHasil($it->hasil) : ($it?->hasil ?? '-') }}</strong>
                                             @if($name === 'Viscositas')
                                             @php $histVisco = $viscoByRound[$rec->qc_round] ?? collect(); @endphp
                                             @if($histVisco->isNotEmpty())
@@ -187,8 +187,8 @@
                                             @endif
                                         </td>
                                         <td>
-                                            @if(($it->status ?? '') === 'sesuai') <span class="label label-success">Sesuai</span>
-                                            @elseif(($it->status ?? '') === 'tidak_sesuai') <span class="label label-danger">Tidak Sesuai</span>
+                                            @if(($it?->status ?? '') === 'sesuai') <span class="label label-success">Sesuai</span>
+                                            @elseif(($it?->status ?? '') === 'tidak_sesuai') <span class="label label-danger">Tidak Sesuai</span>
                                             @else <span class="label label-default">-</span> @endif
                                         </td>
                                     </tr>

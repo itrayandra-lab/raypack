@@ -861,6 +861,28 @@
           "tabel": "t_costing_parameters"
         }
       ]
+    },
+    {
+      "group": "Quotation",
+      "tabel": "t_quotations",
+      "permissions": [
+        {
+          "name": "view quotations",
+          "tabel": "t_quotations"
+        },
+        {
+          "name": "create quotations",
+          "tabel": "t_quotations"
+        },
+        {
+          "name": "edit quotations",
+          "tabel": "t_quotations"
+        },
+        {
+          "name": "approve quotations",
+          "tabel": "t_quotations"
+        }
+      ]
     }
   ],
   "usage_instructions": {

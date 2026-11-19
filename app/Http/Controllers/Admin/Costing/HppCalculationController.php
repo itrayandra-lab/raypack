@@ -27,21 +27,68 @@ class HppCalculationController extends Controller
     /** Nilai default kolom Keterangan pada Rincian Harga per MOQ. */
     public const DEFAULT_KETERANGAN = 'bulk, filling, pack, labeling, inject BN ED, shrink, master box';
 
-    public function index()
+    public function index(Request $request)
     {
         abort_unless(
             auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations'),
             403
         );
 
-        $calculations = HppCalculation::with(['creator', 'formula', 'customer'])
-            ->withCount('items')
-            ->orderByDesc('created_at')
-            ->paginate(25);
+        if ($request->ajax()) {
+            $query = HppCalculation::query()
+                ->select('t_hpp_calculations.*')
+                ->with(['formula']);
+
+            if (!$request->filled('order.0.column')) {
+                $query->orderByDesc('t_hpp_calculations.created_at')->orderByDesc('t_hpp_calculations.id');
+            }
+
+            $formatNumber = fn ($value) => rtrim(rtrim(number_format((float) $value, 4, ',', '.'), '0'), ',');
+            $user = auth()->user();
+
+            return DataTables::eloquent($query)
+                ->filter(function ($instance) use ($request) {
+                    $search = $request->input('search.value');
+
+                    if (blank($search)) {
+                        return;
+                    }
+
+                    $instance->where(function ($q) use ($search) {
+                        $q->where('t_hpp_calculations.hpp_no', 'like', "%{$search}%")
+                            ->orWhere('t_hpp_calculations.formula_number', 'like', "%{$search}%")
+                            ->orWhereHas('formula', fn ($f) => $f->where('product_name', 'like', "%{$search}%"));
+                    });
+                })
+                ->addIndexColumn()
+                ->addColumn('hpp_no_display', fn ($c) => e($c->hpp_no ?? '-'))
+                ->addColumn('product_name', fn ($c) => e($c->formula?->product_name ?? '-'))
+                ->addColumn('price_display', fn ($c) => 'Rp ' . $formatNumber($c->final_price_per_gram))
+                ->addColumn('status_label', fn ($c) => $c->is_locked
+                    ? '<span class="label label-danger">Terkunci</span>'
+                    : ($c->status === 'approved'
+                        ? '<span class="label label-success">Disetujui</span>'
+                        : '<span class="label label-warning">Draft</span>'))
+                ->addColumn('tanggal', fn ($c) => $c->created_at->format('d/m/Y'))
+                ->addColumn('action', function ($c) use ($user) {
+                    $html = '<div class="btn-group"><a class="btn btn-info btn-xs" href="' . route('costing.hpp-calculations.show', $c) . '">Detail</a>';
+                    if ($user->can('edit hpp calculations')) {
+                        $html .= '<a class="btn btn-warning btn-xs" href="' . route('costing.hpp-calculations.edit', $c) . '" title="Edit"><i class="fa fa-edit"></i></a>';
+                    }
+                    if ($user->can('delete hpp calculations')) {
+                        $html .= '<form method="POST" action="' . route('costing.hpp-calculations.destroy', $c) . '" style="display:inline" onsubmit="return confirm(\'Hapus perhitungan HPP ini?\')">'
+                            . csrf_field() . method_field('DELETE')
+                            . '<button class="btn btn-danger btn-xs" type="submit" title="Hapus"><i class="fa fa-trash"></i></button></form>';
+                    }
+
+                    return $html . '</div>';
+                })
+                ->rawColumns(['status_label', 'action'])
+                ->make(true);
+        }
 
         return view('pages.admin.costing.history.index', [
             'page' => 'Perhitungan HPP',
-            'calculations' => $calculations,
         ]);
     }
 

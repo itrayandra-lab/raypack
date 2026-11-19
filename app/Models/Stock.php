@@ -121,21 +121,12 @@ class Stock extends Model
     public function getQcStatusDisplayAttribute(): string
     {
         if ($this->item_type === 'FinishGoodItem') {
-            // Stok dari sekunder selalu Release; stok manual ikuti status_qc.
-            return $this->productionItem ? 'Release' : ($this->status_qc ?? 'Check QC');
-        }
-
-        if (!$this->isProdukJadi()) {
+            // Status mengikuti alur QC (Check QC -> Karantina -> Release/Tolak),
+            // tetapi tidak membatasi penerimaan maupun pengeluaran stok.
             return $this->status_qc ?? 'Check QC';
         }
 
-        $map = [
-            'diluluskan'  => 'Release',
-            'dikarantina' => 'Karantina',
-            'ditolak'     => 'Tolak',
-        ];
-
-        return $map[optional($this->qcFinishGoods)->conclusion] ?? 'Check QC';
+        return $this->status_qc ?? 'Check QC';
     }
 
     /**
@@ -144,7 +135,13 @@ class Stock extends Model
      */
     public function canReleaseManually(): bool
     {
-        return $this->qc_status_display === 'Release';
+        return $this->ignoresQcGate() || $this->qc_status_display === 'Release';
+    }
+
+    /** Produk jadi: status QC hanya catatan, tidak menahan stok. */
+    public function ignoresQcGate(): bool
+    {
+        return $this->item_type === 'FinishGoodItem';
     }
 
     public function getProdukCategoryAttribute(): ?string
@@ -243,12 +240,6 @@ class Stock extends Model
     public function isFromSekunder(): bool
     {
         return $this->sekunderBoxes()->exists();
-    }
-
-    // Hasil QC sekunder untuk produk jadi (t_qc_finish_goods)
-    public function qcFinishGoods()
-    {
-        return $this->hasOne(QcFinishGoods::class, 'production_item_id', 'item_id');
     }
 
     public function movements()

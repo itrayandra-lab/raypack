@@ -61,7 +61,7 @@ class SplitRuahanQcRotorRevs extends Command
                 if ($revs) {
                     $revs->update($revsData);
                 } else {
-                    MixingQcItem::create(['mixing_qc_id' => $qc->id, 'point_pengecekan' => 'Revs'] + $revsData);
+                    MixingQcItem::create(['quality_check_id' => $qc->id, 'point_pengecekan' => 'Revs'] + $revsData);
                 }
             });
 

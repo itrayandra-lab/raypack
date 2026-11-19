@@ -81,6 +81,10 @@
                                 <span>{{ $stock->batch_number }}</span>
                             </div>
                             <div class="info-item">
+                                <strong>Supplier:</strong>
+                                <span>{{ $stock->supplier ? trim(($stock->supplier->prefix ? $stock->supplier->prefix . ' ' : '') . $stock->supplier->supplier_name) : '-' }}</span>
+                            </div>
+                            <div class="info-item">
                                 <strong>Nama Item:</strong>
                                 <span>
                                     @if($stock->item_type === 'PackagingType')
@@ -187,18 +191,32 @@
 
                     {{-- Aksi utama: sampling + status --}}
                     <div class="row">
-                        @if($stock->item_type !== 'FinishGoodItem')
-                        <div class="col-md-3">
+                        @if($isPackaging ?? false)
+                        <div class="col-md-2">
                             <div class="form-group">
-                                <label>No. QC</label>
-                                <input type="text" class="form-control" value="{{ $qcNo }}" readonly>
-                                @unless($inspection)
-                                    <small class="text-muted">Ditetapkan saat hasil disimpan.</small>
-                                @endunless
+                                <label>Type</label>
+                                <select name="qc_type" id="qc-type" class="form-control">
+                                    <option value="P" {{ ($qcType ?? 'P') === 'P' ? 'selected' : '' }}>P - Primer</option>
+                                    <option value="S" {{ ($qcType ?? 'P') === 'S' ? 'selected' : '' }}>S - Setiker</option>
+                                    <option value="T" {{ ($qcType ?? 'P') === 'T' ? 'selected' : '' }}>T - Unit Box</option>
+                                </select>
                             </div>
                         </div>
                         @endif
-                        <div class="col-md-5">
+                        <div class="col-md-2">
+                            <div class="form-group">
+                                <label>No. QC</label>
+                                <input type="text" class="form-control" id="qc-no-input" value="{{ $qcNo }}" readonly>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="form-group">
+                                <label>Tanggal</label>
+                                <input type="date" name="tanggal" class="form-control"
+                                       value="{{ old('tanggal', ($inspection?->tanggal ?? now())->format('Y-m-d')) }}">
+                            </div>
+                        </div>
+                        <div class="{{ ($isPackaging ?? false) ? 'col-md-3' : 'col-md-4' }}">
                             <div class="form-group" id="group-qty-sampling">
                                 <label>Qty Sampling</label>
                                 <div class="input-group">
@@ -207,27 +225,29 @@
                                            placeholder="Kosongkan jika tidak ada sampling">
                                     <span class="input-group-btn">
                                         <select name="uom_sampling" id="uom-sampling" class="form-control" style="height: 34px; width: 80px; border-left: 1px solid #ccc;">
-                                            @if($stock->original_uom_id && $stock->converted_uom_id && $stock->original_uom_id != $stock->converted_uom_id)
-                                                <option value="{{ $stock->convertedUom?->symbol ?? 'gr' }}" data-factor="1" selected>
-                                                    {{ $stock->convertedUom?->symbol ?? 'gr' }}
-                                                </option>
-                                                <option value="{{ $stock->originalUom?->symbol ?? 'kg' }}" data-factor="{{ $stock->originalUom?->symbol == 'kg' || $stock->originalUom?->symbol == 'L' ? '1000' : '1' }}">
-                                                    {{ $stock->originalUom?->symbol ?? 'kg' }}
-                                                </option>
-                                            @else
-                                                <option value="{{ $stock->uom?->symbol ?? 'pcs' }}" data-factor="1" selected>
-                                                    {{ $stock->uom?->symbol ?? 'pcs' }}
-                                                </option>
-                                            @endif
+                                            @php
+                                                // Satuan sampling: satuan dasar stok, pasangannya ml<->gr (dianggap 1:1), dan satuan asal bila lebih besar.
+                                                $baseSym = $stock->convertedUom?->symbol ?? $stock->uom?->symbol ?? 'pcs';
+                                                $sampUoms = [[$baseSym, 1]];
+                                                if (in_array($baseSym, ['ml', 'gr'], true)) {
+                                                    $sampUoms[] = [$baseSym === 'ml' ? 'gr' : 'ml', 1];
+                                                }
+                                                $origSym = $stock->originalUom?->symbol;
+                                                if ($stock->original_uom_id && $stock->converted_uom_id && $stock->original_uom_id != $stock->converted_uom_id && $origSym) {
+                                                    $sampUoms[] = [$origSym, in_array($origSym, ['kg', 'L'], true) ? 1000 : 1];
+                                                }
+                                            @endphp
+                                            @foreach($sampUoms as $k => [$sym, $factor])
+                                                <option value="{{ $sym }}" data-factor="{{ $factor }}" {{ $k === 0 ? 'selected' : '' }}>{{ $sym }}</option>
+                                            @endforeach
                                         </select>
                                     </span>
                                 </div>
                                 <input type="hidden" name="qty_sampling_converted" id="qty-sampling-converted" value="0">
-                                <span class="help-block">Jumlah qty yang diambil sebagai sampel (opsional).</span>
                                 <div id="qty-validation" class="qty-validation"></div>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="{{ ($isPackaging ?? false) ? 'col-md-3' : 'col-md-4' }}">
                             <div class="form-group" id="group-status">
                                 <label>Status QC / Hasil Pemeriksaan <span class="text-danger">*</span></label>
                                 <select name="status" id="status" class="form-control" required>
@@ -236,15 +256,11 @@
                                     <option value="Tolak" {{ $stock->status_qc == 'Tolak' ? 'selected' : '' }}>Tolak</option>
                                     <option value="Karantina" {{ $stock->status_qc == 'Karantina' ? 'selected' : '' }}>Karantina (Pending)</option>
                                 </select>
-                                @if(in_array($stock->status_qc, ['Karantina', 'Check QC']))
-                                    <span class="help-block text-info"><i class="fa fa-info-circle"></i> Status saat ini: <strong>{{ $stock->status_qc }}</strong>. Anda bisa mengubahnya.</span>
-                                @endif
                             </div>
                         </div>
                     </div>
 
                     {{-- Lembar pemeriksaan --}}
-                    @if($stock->item_type !== 'FinishGoodItem')
                     <div class="inspection-card" id="group-inspection">
                         <div class="inspection-head">
                             <h4><i class="fa fa-clipboard"></i> Lembar Pemeriksaan <small class="text-muted">{{ $qcNo }}</small></h4>
@@ -257,15 +273,26 @@
                                         <th style="width:22%;">Tes</th>
                                         <th>Spesifikasi</th>
                                         <th>Hasil</th>
+                                        <th style="width:160px;">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($testRows as $i => $row)
+                                        @if(!empty($row['section']) && ($i === 0 || $testRows[$i - 1]['section'] !== $row['section']))
+                                            <tr><td colspan="5" class="text-center" style="background:#ffff00;font-weight:bold;">{{ $row['section'] }}</td></tr>
+                                        @endif
                                         <tr>
-                                            <td class="text-center">{{ $i + 1 }}</td>
+                                            <td class="text-center">{{ $row['no'] ?? ($i + 1) }}</td>
                                             <td>{{ $row['tes'] }}</td>
                                             <td><input type="text" name="tests[{{ $i }}][spesifikasi]" class="form-control" value="{{ $row['spesifikasi'] }}" maxlength="255"></td>
                                             <td><input type="text" name="tests[{{ $i }}][hasil]" class="form-control" value="{{ $row['hasil'] }}" maxlength="255"></td>
+                                            <td>
+                                                <select name="tests[{{ $i }}][status]" class="form-control">
+                                                    <option value="">-</option>
+                                                    <option value="sesuai" {{ ($row['status'] ?? '') === 'sesuai' ? 'selected' : '' }}>Sesuai</option>
+                                                    <option value="tidak_sesuai" {{ ($row['status'] ?? '') === 'tidak_sesuai' ? 'selected' : '' }}>Tidak Sesuai</option>
+                                                </select>
+                                            </td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -273,7 +300,7 @@
                         </div>
                         <div class="form-group" style="margin-bottom: 0;">
                             <label>Kesimpulan</label>
-                            <textarea name="kesimpulan" class="form-control" rows="3" placeholder="Kesimpulan pemeriksaan...">{{ $inspection?->kesimpulan }}</textarea>
+                            <textarea name="kesimpulan" class="form-control" rows="3" placeholder="Kesimpulan pemeriksaan...">{{ old('kesimpulan', $inspection?->kesimpulan) }}</textarea>
                         </div>
                         @if($inspection)
                             <div style="margin-top: 12px;">
@@ -283,17 +310,9 @@
                             </div>
                         @endif
                     </div>
-                    @endif
 
-                    {{-- Catatan + COA --}}
+                    {{-- COA --}}
                     <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group" id="group-notes">
-                                <label>Catatan</label>
-                                <textarea name="notes" id="notes" class="form-control" rows="4"
-                                          placeholder="Catatan hasil QC (opsional)...">{{ $inspection?->note }}</textarea>
-                            </div>
-                        </div>
                         <div class="col-md-6">
                             <div class="form-group" id="group-coa-file">
                                 <label>Upload COA (Certificate of Analysis)</label>
@@ -342,6 +361,16 @@
 $(document).ready(function () {
     const stockId = {{ $stock->id }};
     const qtyTotal = parseFloat({{ $stock->qty_total }});
+
+    @if($isPackaging ?? false)
+    // Ganti type kemasan -> pratinjau nomor QC sesuai huruf (nomor final dibuat saat disimpan).
+    const qcNos = @json($qcNos);
+    $('#qc-type').on('change', function () {
+        const no = qcNos[$(this).val()] || '';
+        $('#qc-no-input').val(no);
+        $('.inspection-head small.text-muted').text(no);
+    });
+    @endif
     const convertedUomSymbol = "{{ $stock->convertedUom?->symbol ?? $stock->uom?->symbol ?? 'gr' }}";
 
     // Function untuk convert qty berdasarkan satuan yang dipilih
