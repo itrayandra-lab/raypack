@@ -20,6 +20,80 @@
                 </div>
             </div>
             <div class="panel-body">
+                <div class="panel-group" id="filter-accordion">
+                  <div class="panel panel-default">
+                    <div class="panel-heading" style="cursor:pointer" data-toggle="collapse" data-parent="#filter-accordion" data-target="#filter-collapse">
+                        <h4 class="panel-title"><i class="fa fa-filter"></i> Filter Invoice <small class="text-muted">(klik untuk buka/tutup)</small></h4>
+                    </div>
+                    <div id="filter-collapse" class="panel-collapse collapse">
+                  <div class="panel-body" id="filter-panel">
+                    <div class="row">
+                        <div class="col-md-3 form-group">
+                            <label>No Invoice</label>
+                            <input type="text" id="f_invoice_no" class="form-control input-sm" placeholder="Cari no invoice...">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>No PO</label>
+                            <input type="text" id="f_po" class="form-control input-sm" placeholder="Cari no PO...">
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Supplier</label>
+                            <select id="f_supplier" class="form-control input-sm">
+                                <option value="">Semua Supplier</option>
+                                @foreach($suppliers as $s)
+                                    <option value="{{ $s->id }}">{{ $s->supplier_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-3 form-group">
+                            <label>Customer</label>
+                            <input type="text" id="f_customer" class="form-control input-sm" placeholder="Nama / kode customer...">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-2 form-group">
+                            <label>Tipe</label>
+                            <select id="f_type" class="form-control input-sm">
+                                <option value="">Semua</option>
+                                <option value="PROFORMA">Proforma</option>
+                                <option value="FINAL">Final</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label>PPN</label>
+                            <select id="f_ppn" class="form-control input-sm">
+                                <option value="">Semua</option>
+                                <option value="1">PPN</option>
+                                <option value="0">Non PPN</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label>Status Bayar</label>
+                            <select id="f_status" class="form-control input-sm">
+                                <option value="">Semua</option>
+                                <option value="lunas">Lunas</option>
+                                <option value="sebagian">Sebagian</option>
+                                <option value="belum">Belum Bayar</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label>Tanggal Awal</label>
+                            <input type="date" id="f_tgl_awal" class="form-control input-sm">
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label>Tanggal Akhir</label>
+                            <input type="date" id="f_tgl_akhir" class="form-control input-sm">
+                        </div>
+                        <div class="col-md-2 form-group">
+                            <label>&nbsp;</label><br>
+                            <button type="button" id="btn-apply-filter" class="btn btn-primary btn-sm"><i class="fa fa-search"></i> Terapkan</button>
+                            <button type="button" id="btn-reset-filter" class="btn btn-default btn-sm"><i class="fa fa-refresh"></i> Reset</button>
+                        </div>
+                    </div>
+                  </div>
+                    </div>
+                  </div>
+                </div>
                 <div class="table-responsive">
                     <table id="invoice-table" class="table table-striped table-bordered dt-responsive" cellspacing="0" width="100%">
                         <thead>
@@ -229,8 +303,14 @@
         var table = $('#invoice-table').DataTable({
             processing: true,
             serverSide: true,
+            order: [[2, 'desc']],
             ajax: {
                 url: "{{ route('invoices.index') }}",
+                data: function(d) {
+                    $('#filter-panel input, #filter-panel select').each(function() {
+                        d[this.id] = $(this).val();
+                    });
+                },
                 error: function(xhr, error, code) {
                     console.log('Ajax error:', xhr.responseText);
                     Swal.fire({
@@ -244,27 +324,35 @@
                 {data: 'DT_RowIndex',  name: 'DT_RowIndex', orderable: false, searchable: false, width: '40px'},
                 {data: 'invoice_no',   name: 't_invoices.invoice_no'},
                 {data: 'col_tanggal',  name: 't_invoices.created_at', orderable: true, searchable: false},
-                {data: 'col_status',   name: 't_invoices.type', orderable: false, searchable: false},
-                {data: 'col_po',       name: 't_purchase_orders.po_number', orderable: false, searchable: true},
-                {data: 'col_supplier', name: 'm_supplier.supplier_name', orderable: false, searchable: true},
-                {data: 'col_customer', name: 'm_customer.nama_customer', orderable: false, searchable: true},
-                {data: 'col_tagihan',  name: 't_invoices.grand_total', orderable: false, searchable: false},
+                {data: 'col_status',   name: 't_invoices.type', orderable: true, searchable: false},
+                {data: 'col_po',       name: 't_purchase_orders.po_number', orderable: true, searchable: true},
+                {data: 'col_supplier', name: 'm_supplier.supplier_name', orderable: true, searchable: true},
+                {data: 'col_customer', name: 'm_customer.nama_customer', orderable: true, searchable: true},
+                {data: 'col_tagihan',  name: 't_invoices.grand_total', orderable: true, searchable: false},
                 {data: 'action',       name: 'action', orderable: false, searchable: false, width: '80px'}
             ]
         });
 
         // Filter events
         var filterTimer;
-        $('#filter-po, #filter-supplier').on('keyup', function() {
+        $('#filter-panel input[type=text]').on('keyup', function() {
             clearTimeout(filterTimer);
             filterTimer = setTimeout(function() {
                 table.ajax.reload();
             }, 400);
         });
 
+        $('#filter-panel select, #filter-panel input[type=date]').on('change', function() {
+            table.ajax.reload();
+        });
+
+        $('#btn-apply-filter').on('click', function() {
+            table.ajax.reload();
+        });
+
         $('#btn-reset-filter').on('click', function() {
-            $('#filter-po').val('');
-            $('#filter-supplier').val('');
+            $('#filter-panel input').val('');
+            $('#filter-panel select').val('');
             table.ajax.reload();
         });
 
