@@ -451,7 +451,7 @@
                                                 $no_booking = $br['no_booking'] ?? false;
                                                 $kebutuhan = $br['kebutuhan'] ?? 0;
                                                 $weighedQty = (float)($br['weighed_qty'] ?? 0);
-                                                $consumedQty = $br['_consumed_qty'] ?? ($reserveId && isset($consumedQtyMap[$reserveId]) ? $consumedQtyMap[$reserveId] : null);
+                                                $consumedQty = isset($br['_consumed_qty']) ? (float) $br['_consumed_qty'] : null;
                                                 $isWeighed = $weighedQty > 0;
                                                 $defaultQty = $isWeighed ? $weighedQty : $qty;
                                                 if ($consumedQty !== null) {

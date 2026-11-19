@@ -29,6 +29,7 @@ use App\Models\StockReserve;
 use App\Models\Warehouse;
 use App\Services\MaterialRequirementService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -1197,6 +1198,7 @@ class ProduksiController extends Controller
             $reserves = \App\Models\StockReserve::whereIn('ppic_material_check_id', $allCheckIds)
                 ->where('status', '!=', 'Cancelled')
                 ->with('stock.ingredientTechnical.ingredientMaster', 'stock.uom', 'stock.originalUom')
+                ->orderBy('id')
                 ->get();
             $reservesByIng = $reserves->groupBy('stock.ingredientTechnical.ingredient_master_id');
 
@@ -1212,46 +1214,39 @@ class ProduksiController extends Controller
                 ->where('qty_actual', '>', 0)
                 ->pluck('qty_actual', 'stock_id');
 
-            // Per-detail batch rows keyed by formula detail ID — merge by batch_number
-            foreach ($formulaDetails as $fd) {
-                $ingId = $fd->ingredient_master_id;
-                $ingReserves = $reservesByIng->get($ingId, collect());
-                $grouped = $ingReserves->groupBy(fn($r) => $r->stock?->batch_number ?? '-');
-                $rows = $grouped->map(function ($group) use ($ingId, $unlimitedIngIds, $weighedByStock) {
-                    $first = $group->first();
-                    $s = $first->stock;
-                    $origSymbol = $s?->originalUom?->symbol ?? 'gr';
-                    $origTotal  = (float)($s?->original_qty ?? 0);
-                    $convTotal  = (float)($s?->converted_qty ?? 1);
-                    $origAvail  = $convTotal > 0 ? round(($origTotal / $convTotal) * (float)($s?->qty_available ?? 0), 3) : 0;
-                    $totalQty   = $group->sum(fn($r) => (float)($r->qty_number ?? 0));
-                    $reserveIds = $group->pluck('id')->filter()->values()->toArray();
-                    $totalWeighed = 0;
-                    foreach ($group as $r) {
-                        $totalWeighed += (float)($weighedByStock->get($r->stock_id) ?? 0);
-                    }
-                    return [
-                        'batch_no'        => $s?->batch_number ?? '-',
-                        'qty'             => $totalQty,
-                        'stock_id'        => $first->stock_id,
-                        'reserve_id'      => count($reserveIds) === 1 ? $reserveIds[0] : null,
-                        'reserve_ids'     => $reserveIds,
-                        'qty_available'   => (float)($s?->qty_available ?? 0),
-                        'qty_total'       => (float)($s?->qty_total ?? 0),
-                        'orig_available'  => $origAvail,
-                        'orig_total'      => $origTotal,
-                        'orig_uom_symbol' => $origSymbol,
-                        'is_unlimited'    => in_array($ingId, $unlimitedIngIds),
-                        'weighed_qty'     => $totalWeighed,
-                    ];
-                })->filter(fn($r) => $r['batch_no'] !== '-' && $r['qty'] > 0)
-                  ->values()
-                  ->toArray();
-                $detailBatchRows[$fd->id] = $rows;
-                foreach ($rows as $row) {
-                    $allBatchItems[] = $row;
+            // Consumed qty per reserve (sudah diturunkan ke gudang)
+            $consumedQtyMap = [];
+            $consumedReserveIds = $reserves->where('status', 'Consumed')
+                ->pluck('id')
+                ->map(fn($v) => (int) $v)
+                ->values()
+                ->toArray();
+            if (!empty($consumedReserveIds)) {
+                $movements = \App\Models\StockMovement::whereIn('stock_reserve_id', $consumedReserveIds)
+                    ->where('movement_type', 'Keluar')
+                    ->selectRaw('stock_reserve_id, SUM(converted_qty) as total_qty')
+                    ->groupBy('stock_reserve_id')
+                    ->pluck('total_qty', 'stock_reserve_id');
+                foreach ($movements as $rid => $qty) {
+                    $consumedQtyMap[(int) $rid] = (float) $qty;
                 }
             }
+
+            $totalProduksiGram = (float) ($prod->total_production ?? 0) > 0
+                ? (float) $prod->total_production
+                : (float) ($item->qty ?? 0);
+
+            // Booking dialokasikan berurutan per baris formula, sehingga bahan
+            // yang muncul di beberapa baris tidak menampilkan qty booking yang
+            // sama berulang kali.
+            $detailBatchRows = $this->allocateReserveRowsByFormulaDetail(
+                $formulaDetails,
+                $reservesByIng,
+                $totalProduksiGram,
+                $weighedByStock,
+                $unlimitedIngIds,
+                $consumedQtyMap
+            );
 
             // Formula details without booking → read-only rows
             $ingMasterIds = $formulaDetails->pluck('ingredient_master_id')->filter()->unique()->values()->toArray();
@@ -1276,9 +1271,6 @@ class ProduksiController extends Controller
                             $totalAvail += (float) ($stockAvail->get($ti->id) ?? 0);
                         }
                     }
-                    $totalProduksiGram = (float) ($prod->total_production ?? 0) > 0
-                        ? (float) $prod->total_production
-                        : (float) ($item->qty ?? 0);
                     $kebutuhan = round($totalProduksiGram * (float) $fd->percentage / 100, 3);
                     $detailBatchRows[$fd->id] = [[
                         'batch_no'        => '-',
@@ -1298,66 +1290,158 @@ class ProduksiController extends Controller
                 }
             }
 
-            // Determine consumed reserves (sudah diturunkan ke gudang)
-            $allReserveIds = collect($allBatchItems)->pluck('reserve_id')->filter()->unique()->values()->toArray();
-            // Also collect all reserve_ids from merged groups (reserve_ids array)
-            $allReserveIdsMerged = collect($allBatchItems)
-                ->flatMap(fn($item) => isset($item['reserve_ids']) ? $item['reserve_ids'] : ($item['reserve_id'] ? [$item['reserve_id']] : []))
-                ->filter()->unique()->values()->toArray();
-            $allReserveIds = array_unique(array_merge($allReserveIds, $allReserveIdsMerged));
-            if (count($allReserveIds)) {
-                $consumedReserves = \App\Models\StockReserve::whereIn('id', $allReserveIds)
-                    ->where('status', 'Consumed')
-                    ->pluck('id')
-                    ->map(fn($v) => (int) $v)
-                    ->values()
-                    ->toArray();
-                if (count($consumedReserves)) {
-                    $movements = \App\Models\StockMovement::whereIn('stock_reserve_id', $consumedReserves)
-                        ->where('movement_type', 'Keluar')
-                        ->selectRaw('stock_reserve_id, SUM(converted_qty) as total_qty')
-                        ->groupBy('stock_reserve_id')
-                        ->pluck('total_qty', 'stock_reserve_id');
-                    foreach ($movements as $rid => $qty) {
-                        $consumedQtyMap[(int) $rid] = (float) $qty;
-                    }
-                }
-            }
-
-            // Apply merged consumed qty to batch rows (sum all reserves in each group)
-            foreach ($allBatchItems as &$batchItem) {
-                $rids = $batchItem['reserve_ids'] ?? ($batchItem['reserve_id'] ? [$batchItem['reserve_id']] : []);
-                $totalConsumed = 0;
-                foreach ($rids as $rid) {
-                    if (isset($consumedQtyMap[(int) $rid])) {
-                        $totalConsumed += $consumedQtyMap[(int) $rid];
-                    }
-                }
-                if ($totalConsumed > 0) {
-                    $batchItem['_consumed_qty'] = $totalConsumed;
-                }
-            }
-            unset($batchItem);
-
-            foreach ($detailBatchRows as &$rows) {
-                foreach ($rows as &$row) {
-                    $rids = $row['reserve_ids'] ?? ($row['reserve_id'] ? [$row['reserve_id']] : []);
-                    $totalConsumed = 0;
-                    foreach ($rids as $rid) {
-                        if (isset($consumedQtyMap[(int) $rid])) {
-                            $totalConsumed += $consumedQtyMap[(int) $rid];
-                        }
-                    }
-                    if ($totalConsumed > 0) {
-                        $row['_consumed_qty'] = $totalConsumed;
-                    }
-                }
-            }
-            unset($row, $rows);
+            // Flatten allocated batch rows for consumers that need the full list.
+            $allBatchItems = collect($detailBatchRows)->flatten(1)->values()->all();
         }
 
         $page = 'PPIC - Detail Batch';
         return view('pages.admin.ppic.produksi.show-item', compact('page', 'item', 'kgFactor', 'uomSymbol', 'machines', 'check', 'formulaDetails', 'detailBatchRows', 'allBatchItems', 'consumedQtyMap'));
+    }
+
+    /**
+     * Allocate booked quantities to formula detail rows in formula order.
+     *
+     * StockReserve rows only reference the ingredient, not the formula detail.
+     * Without this allocation the same total booking is shown on every row
+     * that uses the ingredient (for example PUROLAN in phase A and phase E).
+     * Each formula detail consumes up to its own requirement from the booking
+     * pool, and the remaining quantity continues to the next duplicate row.
+     *
+     * @param  Collection  $formulaDetails
+     * @param  Collection  $reservesByIng   Reserves grouped by ingredient_master_id
+     * @param  float       $totalProduksiGram
+     * @param  Collection  $weighedByStock  qty_actual keyed by stock_id
+     * @param  array       $unlimitedIngIds
+     * @param  array       $consumedQtyMap  Released qty keyed by stock_reserve_id
+     * @return array<int, array<int, array<string, mixed>>> Batch rows keyed by formula detail ID
+     */
+    private function allocateReserveRowsByFormulaDetail(
+        Collection $formulaDetails,
+        Collection $reservesByIng,
+        float $totalProduksiGram,
+        Collection $weighedByStock,
+        array $unlimitedIngIds,
+        array $consumedQtyMap
+    ): array {
+        $segmentsByIngredient = [];
+
+        foreach ($reservesByIng as $ingredientId => $ingReserves) {
+            $segments = [];
+            $byBatch = $ingReserves->groupBy(fn($r) => $r->stock?->batch_number ?? '-');
+
+            foreach ($byBatch as $batchNo => $group) {
+                if ($batchNo === '-') {
+                    continue;
+                }
+
+                foreach ($group as $reserve) {
+                    $qty = (float) ($reserve->qty_number ?? 0);
+
+                    if ($qty <= 0) {
+                        continue;
+                    }
+
+                    $segments[] = [
+                        'batch_no'           => $batchNo,
+                        'stock'              => $reserve->stock,
+                        'stock_id'           => $reserve->stock_id,
+                        'reserve_id'         => $reserve->id,
+                        'qty_remaining'      => $qty,
+                        'consumed_remaining' => (float) ($consumedQtyMap[(int) $reserve->id] ?? 0),
+                    ];
+                }
+            }
+
+            $segmentsByIngredient[(int) $ingredientId] = $segments;
+        }
+
+        $detailRows = [];
+        $cursorByIngredient = [];
+
+        foreach ($formulaDetails as $fd) {
+            $ingredientId = (int) $fd->ingredient_master_id;
+            $needed = round($totalProduksiGram * (float) $fd->percentage / 100, 3);
+            $segments = $segmentsByIngredient[$ingredientId] ?? [];
+
+            if (!isset($cursorByIngredient[$ingredientId])) {
+                $cursorByIngredient[$ingredientId] = 0;
+            }
+
+            $rows = [];
+            $remaining = $needed;
+
+            while ($remaining > 0.0001 && isset($segments[$cursorByIngredient[$ingredientId]])) {
+                $index = $cursorByIngredient[$ingredientId];
+                $segment = $segments[$index];
+
+                $take = round(min($remaining, $segment['qty_remaining']), 3);
+
+                if ($take <= 0) {
+                    $cursorByIngredient[$ingredientId]++;
+                    continue;
+                }
+
+                $consumedTake = round(min($take, $segment['consumed_remaining']), 3);
+                $batchNo = $segment['batch_no'];
+                $stock = $segment['stock'];
+
+                if (!isset($rows[$batchNo])) {
+                    $origSymbol = $stock?->originalUom?->symbol ?? 'gr';
+                    $origTotal  = (float) ($stock?->original_qty ?? 0);
+                    $convTotal  = (float) ($stock?->converted_qty ?? 1);
+                    $origAvail  = $convTotal > 0
+                        ? round(($origTotal / $convTotal) * (float) ($stock?->qty_available ?? 0), 3)
+                        : 0;
+
+                    $rows[$batchNo] = [
+                        'batch_no'        => $batchNo,
+                        'qty'             => 0.0,
+                        'stock_id'        => $segment['stock_id'],
+                        'reserve_id'      => null,
+                        'reserve_ids'     => [],
+                        'qty_available'   => (float) ($stock?->qty_available ?? 0),
+                        'qty_total'       => (float) ($stock?->qty_total ?? 0),
+                        'orig_available'  => $origAvail,
+                        'orig_total'      => $origTotal,
+                        'orig_uom_symbol' => $origSymbol,
+                        'is_unlimited'    => in_array($ingredientId, $unlimitedIngIds),
+                        'weighed_qty'     => (float) ($weighedByStock->get($segment['stock_id']) ?? 0),
+                        '_consumed_qty'   => 0.0,
+                    ];
+                }
+
+                $rows[$batchNo]['qty'] = round($rows[$batchNo]['qty'] + $take, 3);
+                $rows[$batchNo]['reserve_ids'][] = (int) $segment['reserve_id'];
+                $rows[$batchNo]['_consumed_qty'] = round($rows[$batchNo]['_consumed_qty'] + $consumedTake, 3);
+
+                $segments[$index]['qty_remaining'] = round($segment['qty_remaining'] - $take, 3);
+                $segments[$index]['consumed_remaining'] = round($segment['consumed_remaining'] - $consumedTake, 3);
+                $remaining = round($remaining - $take, 3);
+
+                if ($segments[$index]['qty_remaining'] <= 0.0001) {
+                    $cursorByIngredient[$ingredientId]++;
+                }
+            }
+
+            $segmentsByIngredient[$ingredientId] = $segments;
+
+            foreach ($rows as &$row) {
+                $row['reserve_ids'] = array_values(array_unique($row['reserve_ids']));
+
+                if (count($row['reserve_ids']) === 1) {
+                    $row['reserve_id'] = $row['reserve_ids'][0];
+                }
+
+                if ($row['_consumed_qty'] <= 0) {
+                    unset($row['_consumed_qty']);
+                }
+            }
+            unset($row);
+
+            $detailRows[$fd->id] = array_values($rows);
+        }
+
+        return $detailRows;
     }
 
     public function apiChecks(Request $request)
