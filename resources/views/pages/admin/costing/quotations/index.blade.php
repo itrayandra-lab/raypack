@@ -12,7 +12,7 @@
                 <h3 class="panel-title">Quotation</h3>
             </div>
             <div class="panel-body">
-                @can('create hpp calculations')
+                @can('create quotations')
                     <div style="margin-bottom:12px;">
                         <a class="btn btn-success" href="{{ route('costing.quotations.create') }}"><i class="fa fa-plus"></i> Buat Quotation</a>
                     </div>

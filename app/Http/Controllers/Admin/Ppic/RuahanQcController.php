@@ -29,16 +29,12 @@ use Yajra\DataTables\Facades\DataTables;
 class RuahanQcController extends Controller
 {
     public const POINTS = [
-        'Bentuk',
         'Warna',
-        'Homogenitas',
-        'Viscositas',
-        'pH',
-        'Berat Jenis',
-        'Rotor',
-        'Revs',
-        'Torq/Angle',
         'Bau',
+        'pH',
+        'Viscositas',
+        'Berat Jenis',
+        'Homogenitas',
     ];
 
     public function index(Request $request)
@@ -307,8 +303,9 @@ class RuahanQcController extends Controller
 
         $ruahanQc->load('items');
 
-        // Baris visco: t_mixing_qc_visco dengan mixing_qc_id dan mixing_qc_item_id yang sama.
+        // Baris visco round terkini (sama seperti halaman detail), dikelompokkan per item.
         $viscoByItem = MixingQcVisco::where('mixing_qc_id', $ruahanQc->id)
+            ->where('qc_round', $ruahanQc->qc_round)
             ->orderBy('id')
             ->get()
             ->groupBy('mixing_qc_item_id');
@@ -340,7 +337,7 @@ class RuahanQcController extends Controller
             'visco_standar' => $viscoStandar,
         ];
 
-        $pdf = new \App\Fpdf\RuahanQcPrintFpdf($ruahanQc, $kop, $info, $ruahanQc->items, $viscoByItem, auth()->user());
+        $pdf = new \App\Fpdf\RuahanQcPrintFpdf($ruahanQc, $kop, $info, $ruahanQc->items, $viscoByItem, auth()->user(), self::POINTS);
         $content = $pdf->build();
 
         return response($content, 200, [

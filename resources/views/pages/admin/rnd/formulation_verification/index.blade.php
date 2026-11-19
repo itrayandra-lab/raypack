@@ -19,6 +19,10 @@
                 <div class="row mb-4">
                     <div class="col-md-12">
                         <div class="status-nav-wrapper">
+                            <div class="input-group input-group-sm" style="width:300px;">
+                                <input type="text" class="form-control" id="brand-search" placeholder="Cari Brand...">
+                                <button class="btn btn-outline-primary" type="button">Cari</button>
+                            </div>
                             <ul class="status-nav">
                                 <li class="status-item">
                                     <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
@@ -257,6 +261,7 @@ $(document).ready(function() {
             url: "{{ route('formulation-verification.index') }}",
             data: function(d) {
                 d.status = currentStatus;
+                d.brand = $('#brand-search').val() || '';
             }
         },
         columns: [

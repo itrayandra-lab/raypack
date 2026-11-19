@@ -445,10 +445,10 @@
                 @endif
 
                 <!-- Product Costing -->
-                @if(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations') || auth()->user()->can('manage costing parameters') || auth()->user()->can('view raw prices'))
+                @if(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations') || auth()->user()->can('view quotations') || auth()->user()->can('create quotations') || auth()->user()->can('edit quotations') || auth()->user()->can('approve quotations') || auth()->user()->can('manage costing parameters') || auth()->user()->can('view raw prices'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Perhitungan HPP', 'Hitung HPP', 'Detail HPP', 'Parameter Biaya', 'Harga Produk']) }}">
+                        class="waves-effect {{ isActive($page, ['Perhitungan HPP', 'Hitung HPP', 'Detail HPP', 'Quotation', 'Buat Quotation', 'Parameter Biaya', 'Harga Produk']) }}">
                         <i class="fa fa-calculator"></i> <span>Manajemen Biaya</span>
                         <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
@@ -459,6 +459,8 @@
                                 <i class="mdi mdi-circle-small"></i> Perhitungan HPP
                             </a>
                         </li>
+                        @endif
+                        @if(auth()->user()->can('view quotations') || auth()->user()->can('create quotations') || auth()->user()->can('edit quotations') || auth()->user()->can('approve quotations'))
                         <li>
                             <a class="{{ isActive($page, ['Quotation', 'Buat Quotation']) }}" href="{{ route('costing.quotations.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Quotation

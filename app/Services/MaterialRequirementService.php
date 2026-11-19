@@ -213,6 +213,130 @@ class MaterialRequirementService
     }
 
     /**
+     * Check stock availability with sequential allocation across formula
+     * details that share the same ingredient.
+     *
+     * The regular checkStockAvailability() evaluates every formula detail
+     * independently, so an ingredient that appears in more than one detail
+     * (for example PUROLAN IDD in phase A and phase E) receives the full
+     * warehouse stock on every row. This method keeps a running stock pool per
+     * ingredient and deducts the requirement of each row in formula-detail
+     * order, so the next row only sees the remaining stock.
+     *
+     * Pending and consumed reservations are allocated to the duplicate rows
+     * first, also in formula-detail order. A booking made for the first row is
+     * therefore no longer reported on every other row that uses the same
+     * ingredient. Reservations do not store a formula_detail_id, so this
+     * sequential attribution is the closest match available without a schema
+     * change.
+     *
+     * Returns the booking/status fields used by the calculator preview:
+     * booked_pending_qty, booked_consumed_qty, is_booked,
+     * is_partially_booked, sisa_kebutuhan, stok_gudang,
+     * status_ketersediaan, selisih_kekurangan.
+     */
+    public function checkStockAvailabilityAllocated(
+        Collection $materialNeeds,
+        array $pendingByIngredient = [],
+        array $consumedByIngredient = []
+    ): Collection {
+        $today = Carbon::today()->toDateString();
+
+        // Deterministic allocation order: same order as the formula details.
+        $needs = $materialNeeds->sortBy('formula_detail_id')->values();
+
+        $totalNeedByIngredient = $needs
+            ->groupBy('ingredient_master_id')
+            ->map(fn ($rows) => (float) $rows->sum('qty_kebutuhan'));
+
+        $stockByIngredient = [];
+        foreach ($totalNeedByIngredient as $ingredientMasterId => $totalNeed) {
+            $stokGudang = $this->sumStokGudang((int) $ingredientMasterId, $today);
+
+            if ($stokGudang < $totalNeed) {
+                $this->stockAutoCreate->ensureStock((int) $ingredientMasterId, (float) $totalNeed);
+                $stokGudang = $this->sumStokGudang((int) $ingredientMasterId, $today);
+            }
+
+            // qty_available already excludes reserved quantities, so add the
+            // check's own reserves back to reconstruct the stock that this
+            // check can still use.
+            $stockByIngredient[(int) $ingredientMasterId] = (float) $stokGudang
+                + (float) ($pendingByIngredient[$ingredientMasterId] ?? 0)
+                + (float) ($consumedByIngredient[$ingredientMasterId] ?? 0);
+        }
+
+        $pendingRemaining = collect($pendingByIngredient)
+            ->map(fn ($qty) => (float) $qty)
+            ->all();
+        $consumedRemaining = collect($consumedByIngredient)
+            ->map(fn ($qty) => (float) $qty)
+            ->all();
+
+        return $needs->map(function ($need) use (&$stockByIngredient, &$pendingRemaining, &$consumedRemaining) {
+            $ingredientMasterId = (int) $need['ingredient_master_id'];
+            $qtyKebutuhan       = round((float) $need['qty_kebutuhan'], 3);
+
+            // Pending bookings are attributed first, then consumed bookings.
+            $pendingAvailable = (float) ($pendingRemaining[$ingredientMasterId] ?? 0);
+            $pendingForRow    = round(min($pendingAvailable, $qtyKebutuhan), 3);
+            $pendingRemaining[$ingredientMasterId] = round(max(0.0, $pendingAvailable - $pendingForRow), 3);
+
+            $sisaSetelahPending = max(0.0, round($qtyKebutuhan - $pendingForRow, 3));
+            $consumedAvailable  = (float) ($consumedRemaining[$ingredientMasterId] ?? 0);
+            $consumedForRow     = round(min($consumedAvailable, $sisaSetelahPending), 3);
+            $consumedRemaining[$ingredientMasterId] = round(max(0.0, $consumedAvailable - $consumedForRow), 3);
+
+            $totalBooked = round($pendingForRow + $consumedForRow, 3);
+            $pool        = (float) ($stockByIngredient[$ingredientMasterId] ?? 0.0);
+
+            // Free stock visible to this row: the pool still includes the
+            // reservations attributed to this row, so exclude them here.
+            $stokGudang = max(0.0, round($pool - $totalBooked, 3));
+
+            $isBooked          = $totalBooked >= $qtyKebutuhan;
+            $isPartiallyBooked = !$isBooked && $totalBooked > 0;
+            $sisaKebutuhan     = max(0.0, round($qtyKebutuhan - $totalBooked, 3));
+
+            if ($isBooked) {
+                $statusKetersediaan = 'CUKUP';
+                $selisihKekurangan  = 0.0;
+            } else {
+                $statusKetersediaan = $stokGudang >= $sisaKebutuhan ? 'CUKUP' : 'KURANG';
+                $selisihKekurangan  = max(0.0, round($sisaKebutuhan - $stokGudang, 3));
+            }
+
+            // Stock used by this row must not be offered to the next row.
+            $stockByIngredient[$ingredientMasterId] = max(0.0, round($pool - $qtyKebutuhan, 3));
+
+            return array_merge($need, [
+                'stok_gudang'         => $stokGudang,
+                'status_ketersediaan' => $statusKetersediaan,
+                'selisih_kekurangan'  => $selisihKekurangan,
+                'booked_pending_qty'  => $pendingForRow,
+                'booked_consumed_qty' => $consumedForRow,
+                'is_booked'           => $isBooked,
+                'is_partially_booked' => $isPartiallyBooked,
+                'sisa_kebutuhan'      => $totalBooked > 0 ? $sisaKebutuhan : null,
+            ]);
+        });
+    }
+
+    private function sumStokGudang(int $ingredientMasterId, string $today): float
+    {
+        return (float) Stock::where('status_qc', 'Release')
+            ->where('item_type', 'IngredientsTechnical')
+            ->where(function ($q) use ($today) {
+                $q->whereNull('expiry_date')
+                  ->orWhere('expiry_date', '>=', $today);
+            })
+            ->whereHas('ingredientTechnical', function ($q) use ($ingredientMasterId) {
+                $q->where('ingredient_master_id', $ingredientMasterId);
+            })
+            ->sum('qty_available');
+    }
+
+    /**
      * Orchestrate the full material requirement check process.
      *
      * Steps:

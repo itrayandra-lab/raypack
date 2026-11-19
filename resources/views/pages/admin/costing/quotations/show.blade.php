@@ -21,6 +21,7 @@
                 <div class="pull-right">
                     <a class="btn btn-default btn-sm" href="{{ route('costing.quotations.index') }}">Kembali</a>
                     <a class="btn btn-danger btn-sm" href="{{ route('costing.quotations.pdf-preview', $quotation) }}"><i class="fa fa-file-pdf-o"></i> Preview PDF</a>
+                    @can('edit quotations')
                     <form method="POST" action="{{ route('costing.quotations.share', $quotation) }}" style="display:inline">
                         @csrf
                         <button class="btn btn-info btn-sm"><i class="fa fa-link"></i> Bagikan Link</button>
@@ -28,7 +29,8 @@
                     @if(! $isApproved)
                         <a class="btn btn-warning btn-sm" href="{{ route('costing.quotations.edit', $quotation) }}"><i class="fa fa-edit"></i> Edit</a>
                     @endif
-                    @can('approve hpp calculations')
+                    @endcan
+                    @can('approve quotations')
                         @if(! $isApproved)
                             <form method="POST" action="{{ route('costing.quotations.approve', $quotation) }}" style="display:inline" onsubmit="return confirm('Setujui quotation ini? HPP di dalamnya akan terkunci.')">
                                 @csrf
@@ -36,7 +38,7 @@
                             </form>
                         @endif
                     @endcan
-                    @can('create hpp calculations')
+                    @can('create quotations')
                         @if($isApproved)
                             <form method="POST" action="{{ route('costing.quotations.revise', $quotation) }}" style="display:inline" onsubmit="return confirm('Buat revisi quotation? HPP akan disalin dan bisa diedit.')">
                                 @csrf

@@ -53,7 +53,7 @@ class QuotationController extends Controller
                 ->addColumn('tanggal', fn ($q) => $q->created_at->format('d/m/Y H:i'))
                 ->addColumn('action', function ($q) {
                     $html = '<a class="btn btn-info btn-xs" href="' . route('costing.quotations.show', $q) . '">Detail</a>';
-                    if ($q->status !== 'approved') {
+                    if ($q->status !== 'approved' && auth()->user()->can('edit quotations')) {
                         $html .= ' <a class="btn btn-warning btn-xs" href="' . route('costing.quotations.edit', $q) . '"><i class="fa fa-edit"></i> Edit</a>';
                     }
 

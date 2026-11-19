@@ -33,6 +33,7 @@ use App\Services\StockService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -1357,7 +1358,29 @@ class PpicMaterialCheckController extends Controller
         $overheadValue = (float) ($request->overhead_value ?? 0);
 
         $totalProduksi = $this->service->calculateTotalProduksi($qtyProduksi, $nettoProduk, $overheadType, $overheadValue);
-        $materialNeeds = $this->service->checkStockAvailability($this->service->calculateMaterialNeeds($poItem->formula->details, $totalProduksi));
+        $materialNeeds = $this->service->calculateMaterialNeeds($poItem->formula->details, $totalProduksi);
+
+        // Alokasikan stok dan booking secara berurutan per ingredient agar
+        // bahan yang muncul di lebih dari satu baris formula tidak mendapat
+        // angka stok/booking yang sama berulang kali.
+        $materialNeeds = $this->service->checkStockAvailabilityAllocated(
+            $materialNeeds,
+            $bookedIngredientIds->toArray(),
+            $consumedIngredientIds->toArray()
+        );
+
+        // Pecah detail batch booking per baris formula sesuai alokasi di atas,
+        // supaya baris kedua tidak menampilkan batch milik baris pertama.
+        $pendingDetailsByDetail = $this->splitBookingDetailsByDetail(
+            $materialNeeds,
+            $bookedPendingDetails,
+            'booked_pending_qty'
+        );
+        $consumedDetailsByDetail = $this->splitBookingDetailsByDetail(
+            $materialNeeds,
+            $bookedConsumedDetails,
+            'booked_consumed_qty'
+        );
 
         $unlimitedIds = IngredientsTechnical::whereIn('ingredient_master_id', $materialNeeds->pluck('ingredient_master_id'))
             ->where('is_unlimited', true)
@@ -1431,7 +1454,7 @@ class PpicMaterialCheckController extends Controller
             $actionRequests = $allActionRequests->groupBy(fn($a) => $a->payload['detail_id'] ?? null);
         }
 
-        $details = $materialNeeds->map(function ($need) use ($poItem, $existingDetails, $unlimitedIds, $sampleIds, $bookedIngredientIds, $consumedIngredientIds, $bookedPendingDetails, $bookedConsumedDetails, $actionRequests, $today, $breakdownsByMasterId, $childStockMap, $unlimitedChildIds) {
+        $details = $materialNeeds->map(function ($need) use ($poItem, $existingDetails, $unlimitedIds, $sampleIds, $pendingDetailsByDetail, $consumedDetailsByDetail, $actionRequests, $today, $breakdownsByMasterId, $childStockMap, $unlimitedChildIds) {
             $formulaDetail = $poItem->formula->details->firstWhere('id', $need['formula_detail_id']);
             $existing = $existingDetails->get($need['formula_detail_id']);
             $poSent = false;
@@ -1446,26 +1469,13 @@ class PpicMaterialCheckController extends Controller
             $kekurangan = $isUnlimited ? 0 : round($need['selisih_kekurangan'], 3);
             $stok = $isUnlimited ? null : round($need['stok_gudang'], 3);
 
-            $pendingQty = (float) ($bookedIngredientIds->get($need['ingredient_master_id']) ?? 0);
-            $consumedQty = (float) ($consumedIngredientIds->get($need['ingredient_master_id']) ?? 0);
-            $totalBooked = $pendingQty + $consumedQty;
-            $isBooked = $totalBooked >= round($need['qty_kebutuhan'], 3);
-            $isPartiallyBooked = !$isBooked && !$isUnlimited && $totalBooked > 0;
-            if ($isBooked) {
-                $status = 'CUKUP';
-                $kekurangan = 0;
-            } elseif ($isPartiallyBooked) {
-                $sisaKebutuhan = round($need['qty_kebutuhan'], 3) - $totalBooked;
-                if ($sisaKebutuhan <= round((float) $need['stok_gudang'], 3)) {
-                    $status = 'CUKUP';
-                    $kekurangan = 0;
-                } else {
-                    $kekurangan = round($sisaKebutuhan - (float) $need['stok_gudang'], 3);
-                }
-            }
+            $pendingQty = (float) ($need['booked_pending_qty'] ?? 0);
+            $consumedQty = (float) ($need['booked_consumed_qty'] ?? 0);
+            $isBooked = (bool) ($need['is_booked'] ?? false);
+            $isPartiallyBooked = !$isUnlimited && (bool) ($need['is_partially_booked'] ?? false);
 
-            $pendingDetails = $bookedPendingDetails ? $bookedPendingDetails->get($need['ingredient_master_id']) : collect();
-            $consumedDetails = $bookedConsumedDetails ? $bookedConsumedDetails->get($need['ingredient_master_id']) : collect();
+            $pendingDetails = collect($pendingDetailsByDetail[$need['formula_detail_id']] ?? []);
+            $consumedDetails = collect($consumedDetailsByDetail[$need['formula_detail_id']] ?? []);
 
             return [
                 'id' => $need['formula_detail_id'],
@@ -1480,7 +1490,7 @@ class PpicMaterialCheckController extends Controller
                 'status_ketersediaan' => $status,
                 'selisih_kekurangan' => $kekurangan,
                 'selisih_kekurangan_formatted' => QuantityFormatter::formatGoogleSheet($kekurangan),
-                'sisa_kebutuhan' => $totalBooked > 0 ? round(max(0, $need['qty_kebutuhan'] - $totalBooked), 3) : null,
+                'sisa_kebutuhan' => $need['sisa_kebutuhan'] ?? null,
                 'is_unlimited' => $isUnlimited,
                 'is_sample' => $isSample,
                 'pr_submitted' => !is_null($existing),
@@ -1502,7 +1512,7 @@ class PpicMaterialCheckController extends Controller
                     if (!$existing) return 0;
                     return PurchaseRequestItem::where('id', $existing->pr_item_id)->count();
                 })(),
-                'breakdown' => (function () use ($breakdownsByMasterId, $childStockMap, $unlimitedChildIds, $need, $status, $kekurangan, $pendingQty, $consumedQty, $totalBooked, $isBooked, $isPartiallyBooked, $existing, $poSent, $isUnlimited, $actionRequests) {
+                'breakdown' => (function () use ($breakdownsByMasterId, $childStockMap, $unlimitedChildIds, $need, $status, $kekurangan, $pendingQty, $consumedQty, $isBooked, $isPartiallyBooked, $existing, $poSent, $isUnlimited, $actionRequests) {
                     $ingredientBreakdowns = $breakdownsByMasterId[$need['ingredient_master_id']] ?? null;
                     if (!$ingredientBreakdowns || $ingredientBreakdowns->isEmpty()) {
                         return null;
@@ -1577,6 +1587,78 @@ class PpicMaterialCheckController extends Controller
             'details' => $details,
             'uom' => 'gr',
         ]);
+    }
+
+    /**
+     * Split aggregated reserve batch details per formula detail row.
+     *
+     * StockReserve rows are linked to the ingredient, not to a formula detail.
+     * checkStockAvailabilityAllocated() attributes the reserved quantities
+     * sequentially in formula-detail order, so the batch list has to be split
+     * with the same order. This keeps each row showing only the batches that
+     * were allocated to it.
+     *
+     * @param  Collection  $detailsByIngredient  [ingredient_master_id => [['batch_number' => ..., 'qty' => ..., 'qty_formatted' => ...], ...]]
+     * @param  string      $qtyKey               Service output key with the per-row allocated qty
+     * @return array<int, array<int, array{batch_number: string, qty: float, qty_formatted: string}>>
+     */
+    private function splitBookingDetailsByDetail(
+        Collection $materialNeeds,
+        Collection $detailsByIngredient,
+        string $qtyKey
+    ): array {
+        $result = [];
+        $cursor = [];
+
+        foreach ($materialNeeds->sortBy('formula_detail_id')->values() as $need) {
+            $detailId = (int) $need['formula_detail_id'];
+            $ingredientId = (int) $need['ingredient_master_id'];
+            $qtyToApply = round((float) ($need[$qtyKey] ?? 0), 3);
+            $parts = [];
+
+            if ($qtyToApply > 0) {
+                $batches = collect($detailsByIngredient->get($ingredientId, []))->values();
+
+                if (!isset($cursor[$ingredientId])) {
+                    $cursor[$ingredientId] = ['index' => 0, 'remaining' => null];
+                }
+
+                while ($qtyToApply > 0.0001 && $cursor[$ingredientId]['index'] < $batches->count()) {
+                    $batch = $batches->get($cursor[$ingredientId]['index']);
+                    $batchQty = (float) ($batch['qty'] ?? 0);
+
+                    if ($cursor[$ingredientId]['remaining'] === null) {
+                        $cursor[$ingredientId]['remaining'] = $batchQty;
+                    }
+
+                    if ($cursor[$ingredientId]['remaining'] <= 0.0001) {
+                        $cursor[$ingredientId]['index']++;
+                        $cursor[$ingredientId]['remaining'] = null;
+                        continue;
+                    }
+
+                    $take = round(min($qtyToApply, $cursor[$ingredientId]['remaining']), 3);
+
+                    $parts[] = [
+                        'batch_number'  => $batch['batch_number'] ?? '-',
+                        'qty'           => $take,
+                        'qty_formatted' => QuantityFormatter::formatGoogleSheet($take),
+                    ];
+
+                    $qtyToApply = round($qtyToApply - $take, 3);
+                    $cursor[$ingredientId]['remaining'] = round($cursor[$ingredientId]['remaining'] - $take, 3);
+
+                    if ($cursor[$ingredientId]['remaining'] <= 0.0001) {
+                        $cursor[$ingredientId]['index']++;
+                        $cursor[$ingredientId]['remaining'] = null;
+                    }
+                }
+            }
+
+            $result[$detailId] = $parts;
+        }
+
+        return $result;
     }
 
     public function cancelPurchaseRequest(Request $request, $check)
