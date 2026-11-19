@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
+use Yajra\DataTables\Facades\DataTables;
 
 class QuotationController extends Controller
 {
@@ -20,14 +21,50 @@ class QuotationController extends Controller
     {
         abort_unless(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations'), 403);
 
-        $quotations = Quotation::with('customer')
-            ->withCount('items')
-            ->orderByDesc('created_at')
-            ->paginate(25);
+        if ($request->ajax()) {
+            $query = Quotation::query()
+                ->select('t_quotations.*')
+                ->with('customer')
+                ->withCount('items');
+
+            if (!$request->filled('order.0.column')) {
+                $query->orderByDesc('created_at')->orderByDesc('id');
+            }
+
+            return DataTables::eloquent($query)
+                ->filter(function ($instance) use ($request) {
+                    $search = $request->input('search.value');
+
+                    if (blank($search)) {
+                        return;
+                    }
+
+                    $instance->where(function ($q) use ($search) {
+                        $q->where('quotation_no', 'like', "%{$search}%")
+                            ->orWhere('status', 'like', "%{$search}%")
+                            ->orWhereHas('customer', fn ($c) => $c->where('nama_customer', 'like', "%{$search}%"));
+                    });
+                })
+                ->addIndexColumn()
+                ->addColumn('label', fn ($q) => '<strong>' . e($q->label()) . '</strong>')
+                ->addColumn('customer_name', fn ($q) => e($q->customer?->full_name ?? '-'))
+                ->addColumn('status_label', fn ($q) => '<span class="label ' . ($q->status === 'approved' ? 'label-success' : 'label-warning') . '">'
+                    . ($q->status === 'approved' ? 'Disetujui' : 'Draft') . '</span>')
+                ->addColumn('tanggal', fn ($q) => $q->created_at->format('d/m/Y H:i'))
+                ->addColumn('action', function ($q) {
+                    $html = '<a class="btn btn-info btn-xs" href="' . route('costing.quotations.show', $q) . '">Detail</a>';
+                    if ($q->status !== 'approved') {
+                        $html .= ' <a class="btn btn-warning btn-xs" href="' . route('costing.quotations.edit', $q) . '"><i class="fa fa-edit"></i> Edit</a>';
+                    }
+
+                    return $html;
+                })
+                ->rawColumns(['label', 'status_label', 'action'])
+                ->make(true);
+        }
 
         return view('pages.admin.costing.quotations.index', [
             'page' => 'Quotation',
-            'quotations' => $quotations,
         ]);
     }
 
