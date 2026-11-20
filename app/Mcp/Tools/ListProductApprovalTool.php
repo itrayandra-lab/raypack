@@ -49,7 +49,7 @@ class ListProductApprovalTool extends MasterDataListTool
             ])
             ->with([
                 'formula:id,formula_no,product_name,status',
-                'manufacture:id,company_name',
+                'manufacture:id,nama',
                 'creator:id,name',
                 'updater:id,name',
             ])
@@ -91,7 +91,7 @@ class ListProductApprovalTool extends MasterDataListTool
             'formula_no' => $row->formula?->formula_no,
             'formula_product_name' => $row->formula?->product_name,
             'manufacture_id' => $row->manufacture_id,
-            'manufacture_name' => $row->manufacture?->company_name,
+            'manufacture_name' => $row->manufacture?->nama,
             'application' => $row->application,
             'other_notes' => $row->other_notes,
             'rnd_note' => $row->rnd_note,
@@ -111,7 +111,7 @@ class ListProductApprovalTool extends MasterDataListTool
     {
         return [
             'status' => ['column' => 'status'],
-            'manufacture' => ['column' => 'manufacture_id', 'label_table' => 'm_company', 'label_column' => 'company_name'],
+            'manufacture' => ['column' => 'manufacture_id', 'label_table' => 'm_company', 'label_column' => 'nama'],
         ];
     }
 

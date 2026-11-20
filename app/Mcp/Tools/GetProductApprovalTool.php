@@ -51,7 +51,7 @@ class GetProductApprovalTool extends MasterDataShowTool
             ])
             ->with([
                 'formula:id,formula_no,product_name,status',
-                'manufacture:id,company_name',
+                'manufacture:id,nama',
                 'creator:id,name',
                 'updater:id,name',
                 'signoffs:id,product_approval_id,role,sign_status,signed_name,signed_at,note',
@@ -72,7 +72,7 @@ class GetProductApprovalTool extends MasterDataShowTool
             'formula_no' => $row->formula?->formula_no,
             'formula_product_name' => $row->formula?->product_name,
             'manufacture_id' => $row->manufacture_id,
-            'manufacture_name' => $row->manufacture?->company_name,
+            'manufacture_name' => $row->manufacture?->nama,
             'application' => $row->application,
             'other_notes' => $row->other_notes,
             'rnd_note' => $row->rnd_note,

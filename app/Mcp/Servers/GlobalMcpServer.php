@@ -92,6 +92,7 @@ use App\Mcp\Tools\ListCustomersTool;
 use App\Mcp\Tools\ListDeliveryNoteItemTool;
 use App\Mcp\Tools\ListDeliveryNoteSignoffTool;
 use App\Mcp\Tools\ListDeliveryNoteTool;
+use App\Mcp\Tools\CheckPoInvoiceCoverageTool;
 use App\Mcp\Tools\ListDivisionsTool;
 use App\Mcp\Tools\ListEmployeeInventoryTool;
 use App\Mcp\Tools\ListEmployeesTool;
@@ -334,6 +335,7 @@ class GlobalMcpServer extends Server
         GetDeliveryNoteTool::class,
         ListDeliveryNoteItemTool::class,
         ListDeliveryNoteSignoffTool::class,
+        CheckPoInvoiceCoverageTool::class,
         ListSekunderJobTool::class,
         ListSekunderBoxTool::class,
         ListQcFinishGoodsTool::class,

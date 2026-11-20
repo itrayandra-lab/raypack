@@ -65,7 +65,7 @@ class ListInvoiceTool extends MasterDataListTool
             ])
             ->with([
                 'po:id,po_number',
-                'company:id,company_name',
+                'company:id,nama',
                 'bankAccount:id,account_name,account_number',
             ])
             ->withCount('items');
@@ -105,7 +105,7 @@ class ListInvoiceTool extends MasterDataListTool
             'po_id' => $row->po_id,
             'po_number' => $row->po?->po_number,
             'company_id' => $row->company_id,
-            'company_name' => $row->company?->company_name,
+            'company_name' => $row->company?->nama,
             'bank_account_id' => $row->bank_account_id,
             'bank_account_name' => $row->bankAccount?->account_name,
             'tax_attribute_id' => $row->tax_attribute_id,
@@ -143,7 +143,7 @@ class ListInvoiceTool extends MasterDataListTool
             'type' => ['column' => 'type'],
             'is_ppn' => ['column' => 'is_ppn'],
             'is_pph23' => ['column' => 'is_pph23'],
-            'company' => ['column' => 'company_id', 'label_table' => 'm_company', 'label_column' => 'company_name'],
+            'company' => ['column' => 'company_id', 'label_table' => 'm_company', 'label_column' => 'nama'],
         ];
     }
 

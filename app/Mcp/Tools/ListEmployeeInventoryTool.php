@@ -14,8 +14,8 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Name('list_employee_inventories')]
-#[Description('Lists ERP employee inventories (read-only). Requires the view employees permission. Look up by id, exact item_name/serial_number, or q prefix; filter by employee, category, brand, and condition. Photo path replaced with has_photo flag.')]
+#[Name('list_employee_assets')]
+#[Description('Lists ERP employee inventories (read-only). Requires view employees permission. To check a specific employee\'s inventory, first get their ID from list_employees, then filter by employee_id here. Look up by id, exact item_name/serial_number, or q prefix on item_name/serial_number. Filter by employee_id, category, brand, condition. Returns has_photo (boolean) and photo_url instead of raw photo path.')]
 #[IsReadOnly]
 class ListEmployeeInventoryTool extends MasterDataListTool
 {

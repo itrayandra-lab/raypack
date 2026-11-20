@@ -36,7 +36,6 @@ class ListDeliveryNoteTool extends MasterDataListTool
                 'id',
                 'company_id',
                 'sj_no',
-                'uuid',
                 'order_number',
                 'po_id',
                 'po_date',
@@ -57,7 +56,7 @@ class ListDeliveryNoteTool extends MasterDataListTool
                 'updated_at',
             ])
             ->with([
-                'company:id,company_name',
+                'company:id,nama',
                 'customer:id,nama_customer',
                 'po:id,po_number',
                 'customerAddress:id,name,address',
@@ -100,9 +99,8 @@ class ListDeliveryNoteTool extends MasterDataListTool
         return [
             'id' => $row->id,
             'company_id' => $row->company_id,
-            'company_name' => $row->company?->company_name,
+            'company_name' => $row->company?->nama,
             'sj_no' => $row->sj_no,
-            'uuid' => $row->uuid,
             'order_number' => $row->order_number,
             'po_id' => $row->po_id,
             'po_number' => $row->po?->po_number,
@@ -139,7 +137,7 @@ class ListDeliveryNoteTool extends MasterDataListTool
         return [
             'status' => ['column' => 'status'],
             'category_code' => ['column' => 'category_code'],
-            'company' => ['column' => 'company_id', 'label_table' => 'm_company', 'label_column' => 'company_name'],
+            'company' => ['column' => 'company_id', 'label_table' => 'm_company', 'label_column' => 'nama'],
             'customer' => ['column' => 'customer_id', 'label_table' => 'm_customer', 'label_column' => 'nama_customer'],
         ];
     }

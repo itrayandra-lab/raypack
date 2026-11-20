@@ -72,7 +72,7 @@ class GetPurchaseOrderItemTool extends MasterDataShowTool
                 'formula:id,formula_no',
                 'ingredient:id',
                 'packaging:id',
-                'manufacture:id,company_name',
+                'manufacture:id,nama',
             ]);
     }
 
@@ -110,7 +110,7 @@ class GetPurchaseOrderItemTool extends MasterDataShowTool
             'no_halal' => $row->no_halal,
             'no_kemenkes' => $row->no_kemenkes,
             'manufacture_id' => $row->manufacture_id,
-            'manufacture_name' => $row->manufacture?->company_name,
+            'manufacture_name' => $row->manufacture?->nama,
             'notification_applicant_company' => $row->notification_applicant_company,
             'status_pembayaran' => $row->status_pembayaran,
             'status_harga' => $row->status_harga,
