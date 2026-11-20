@@ -125,6 +125,11 @@
                                     </ul>
                                 </div>
                             @endcan
+                            <div style="margin-left:auto;">
+                                <a href="{{ route('stability-headers.jadwal') }}" class="btn btn-info">
+                                    <i class="fa fa-calendar"></i> Jadwal Stabtest
+                                </a>
+                            </div>
                         </div>
 
                         <div class="table-responsive">

@@ -75,6 +75,10 @@
                                 <td>{{ $header->rnd_note ?: '-' }}</td>
                             </tr>
                             <tr>
+                                <th>Ringkasan Stabtest</th>
+                                <td colspan="3" style="white-space: pre-line;">{{ $header->test_summary ?: '-' }}</td>
+                            </tr>
+                            <tr>
                                 <th>Tanggal Selesai</th>
                                 <td>{{ $header->completion_date ? $header->completion_date->translatedFormat('d M Y') : '-' }}</td>
                                 <th>Dibuat Pada</th>

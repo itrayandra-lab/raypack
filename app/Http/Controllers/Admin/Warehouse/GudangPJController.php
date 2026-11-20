@@ -45,7 +45,6 @@ class GudangPJController extends Controller
         $query = Stock::with([
                 'uom',
                 'warehouse',
-                'qcFinishGoods',
                 'ingredientTechnical',
                 'productionItem.production.product.brand',
                 'productionItem.production.uom',
@@ -376,7 +375,7 @@ class GudangPJController extends Controller
                                                 ? Carbon::parse($request->expiry_date)->toDateString()
                                                 : null,
                     'qty_total'           => $qtyTotal,
-                    'qty_available'       => $statusQc === 'Release' ? $qtyTotal : 0,
+                    'qty_available'       => $qtyTotal, // produk jadi: status QC tidak menahan stok
                     'qty_reserved'        => 0,
                     'status_qc'           => $statusQc,
                     'po_reference'        => null,
@@ -477,7 +476,7 @@ class GudangPJController extends Controller
                 $locked->expiry_date  = $request->expiry_date ?: null;
                 $locked->qty_total    = $newTotal;
                 // Qty Tersedia = Qty Total - Qty Reserved, hanya saat status Release.
-                $locked->qty_available = $statusQc === 'Release' ? ($newTotal - $reserved) : 0;
+                $locked->qty_available = max(0, $newTotal - $reserved); // status QC tidak menahan stok
                 $locked->status_qc    = $statusQc;
                 if ($delta != 0) {
                     $locked->original_qty  = (float) $locked->original_qty + $delta;

@@ -64,7 +64,7 @@ class FillingController extends Controller
                 ->from('t_production_items as pi')
                 ->join('t_production as p', 'pi.production_id', '=', 'p.id')
                 ->join('t_mixing as m', 'm.production_item_id', '=', 'pi.id')
-                ->join('t_mixing_qc as qcrec', 'qcrec.mixing_id', '=', 'm.id')
+                ->join('t_quality_check as qcrec', fn ($j) => $j->on('qcrec.context_id', '=', 'm.id')->where('qcrec.type', '=', 'MIXING'))
                 ->leftJoin('m_products as prod', 'p.product_id', '=', 'prod.id')
                 ->leftJoin('m_brand as b', 'prod.brand_id', '=', 'b.id')
                 ->leftJoin('m_uom as u', 'p.uom_id', '=', 'u.id')

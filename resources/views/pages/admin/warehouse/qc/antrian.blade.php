@@ -69,11 +69,20 @@
                 <div class="status-nav-wrapper">
                     <ul class="status-nav">
                         <li class="status-item">
-                            <a href="javascript:void(0)" data-status="antrian" class="status-link status-filter-link {{ ($statusFilter ?? 'antrian') === 'antrian' ? 'active' : '' }}">
+                            <a href="javascript:void(0)" data-status="semua" class="status-link status-filter-link {{ ($statusFilter ?? '') === 'semua' ? 'active' : '' }}">
                                 <span class="status-icon bg-gray"><i class="fa fa-list"></i></span>
                                 <div class="status-info">
-                                    <span class="status-label">Antrian QC</span>
-                                    <span class="status-count">{{ $totalCount }}</span>
+                                    <span class="status-label">SEMUA</span>
+                                    <span class="status-count">{{ $statusCounts['semua'] }}</span>
+                                </div>
+                            </a>
+                        </li>
+                        <li class="status-item">
+                            <a href="javascript:void(0)" data-status="Draft" class="status-link status-filter-link {{ ($statusFilter ?? '') === 'Draft' ? 'active' : '' }}">
+                                <span class="status-icon bg-gray"><i class="fa fa-file-o"></i></span>
+                                <div class="status-info">
+                                    <span class="status-label">DRAFT</span>
+                                    <span class="status-count">{{ $statusCounts['draft'] }}</span>
                                 </div>
                             </a>
                         </li>
@@ -123,45 +132,17 @@
                     <div class="alert alert-danger">{{ session('error') }}</div>
                 @endif
 
-                {{-- Quick Filter --}}
-                <div class="filter-box" style="background:#f9f9f9;border:1px solid #ddd;border-radius:4px;padding:12px 16px;margin-bottom:16px;">
-                    <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group">
-                                <label>Cari Batch / Item</label>
-                                <input type="text" id="filter-search" class="form-control" placeholder="Ketik batch number atau nama item...">
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div class="form-group">
-                                <label>&nbsp;</label>
-                                <button type="button" id="btn-reset" class="btn btn-default btn-block">
-                                    <i class="fa fa-refresh"></i> Reset
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
                 <div class="table-responsive">
                     <table class="table table-bordered table-hover table-striped" id="table-qc">
                         <thead>
                             <tr>
-                                <th>Batch Number</th>
-                                <th>Nama Item</th>
-                                @unless($isProdukJadi ?? false)
-                                <th>Jenis Gudang</th>
-                                @endunless
-                                <th>Tanggal Masuk</th>
-                                @if($isBahanBaku ?? false)
-                                <th>Expired Date</th>
-                                @endif
-                                <th>Qty Total</th>
-                                @unless($isProdukJadi ?? false)
-                                <th>Supplier</th>
-                                @endunless
-                                <th>Status QC</th>
-                                <th>Aksi</th>
+                                <th style="width:30px;">No</th>
+                                <th style="width:150px;">QC / Batch</th>
+                                <th>Produk</th>
+                                <th style="width:140px;">Kedatangan</th>
+                                <th style="width:150px;">Tanggal / Checker</th>
+                                <th>Status</th>
+                                <th style="width:100px;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody></tbody>
@@ -178,7 +159,8 @@
 <script>
 $(document).ready(function () {
     let params = new URLSearchParams(window.location.search);
-    let currentStatus = params.get('status_filter') || 'antrian';
+    const defaultStatus = 'Draft';
+    let currentStatus = params.get('status_filter') || defaultStatus;
 
     let table = $('#table-qc').DataTable({
         processing: true,
@@ -187,27 +169,18 @@ $(document).ready(function () {
             url: "{{ url()->current() }}",
             data: function (d) {
                 d.status_filter = currentStatus;
-                d.search = $('#filter-search').val();
             }
         },
         columns: [
-            { data: 'batch_number', name: 'batch_number' },
-            { data: 'item_name', name: 'item_name' },
-            @unless($isProdukJadi ?? false)
-            { data: 'warehouses_category', name: 'warehouses_category' },
-            @endunless
-            { data: 'date_in_fmt', name: 'date_in' },
-            @if($isBahanBaku ?? false)
-            { data: 'expired_date_fmt', name: 'expiry_date', orderable: false, searchable: false },
-            @endif
-            { data: 'qty_display', name: 'qty_total', orderable: false, searchable: false },
-            @unless($isProdukJadi ?? false)
-            { data: 'supplier_name', name: 'supplier_name' },
-            @endunless
-            { data: 'status_badge', name: 'status_qc' },
+            { data: 'DT_RowIndex', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'qc_info', name: 'qc_info', orderable: false },
+            { data: 'produk', name: 'produk', orderable: false },
+            { data: 'kedatangan', name: 'kedatangan', orderable: false, searchable: false },
+            { data: 'tgl', name: 'tgl', orderable: false, searchable: false },
+            { data: 'status_badge', name: 'status_qc', orderable: false },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ],
-        order: [[{{ ($isProdukJadi ?? false) ? 2 : 3 }}, 'desc']],
+        order: [],
         pageLength: 25,
         language: {
             processing: "Memuat data...",
@@ -226,15 +199,6 @@ $(document).ready(function () {
         }
     });
 
-    // Filter search custom dengan debounce
-    let searchTimeout;
-    $('#filter-search').on('keyup', function () {
-        clearTimeout(searchTimeout);
-        searchTimeout = setTimeout(function() {
-            table.draw();
-        }, 500);
-    });
-
     // Filter status via AJAX (tanpa reload halaman)
     $(document).on('click', '.status-filter-link', function () {
         $('.status-filter-link').removeClass('active');
@@ -243,20 +207,6 @@ $(document).ready(function () {
 
         var url = new URL(window.location.href);
         url.searchParams.set('status_filter', currentStatus);
-        window.history.replaceState({}, '', url);
-
-        table.ajax.reload(null, false);
-    });
-
-    // Reset filter
-    $('#btn-reset').on('click', function () {
-        $('#filter-search').val('');
-        currentStatus = 'antrian';
-        $('.status-filter-link').removeClass('active');
-        $('.status-filter-link[data-status="antrian"]').addClass('active');
-
-        var url = new URL(window.location.href);
-        url.searchParams.set('status_filter', 'antrian');
         window.history.replaceState({}, '', url);
 
         table.ajax.reload(null, false);

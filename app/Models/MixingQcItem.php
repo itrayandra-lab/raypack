@@ -6,19 +6,33 @@ use Illuminate\Database\Eloquent\Model;
 
 class MixingQcItem extends Model
 {
-    protected $table = 't_mixing_qc_item';
+    protected $table = 't_quality_check_item';
 
     protected $fillable = [
-        'mixing_qc_id',
+        'quality_check_id',
         'point_pengecekan',
         'standar',
         'hasil',
         'status',
     ];
 
+    /** Nilai kosong: null, string kosong, atau "-" dianggap sama (null). */
+    public static function clean($value): ?string
+    {
+        $v = trim((string) $value);
+
+        return ($v === '' || $v === '-') ? null : $v;
+    }
+
+    /** Baris poin tanpa isi sama sekali (standar, hasil, status semuanya kosong) tidak disimpan. */
+    public static function isBlank($standar, $hasil, $status): bool
+    {
+        return self::clean($standar) === null && self::clean($hasil) === null && self::clean($status) === null;
+    }
+
     public function mixingQc()
     {
-        return $this->belongsTo(MixingQc::class, 'mixing_qc_id');
+        return $this->belongsTo(MixingQc::class, 'quality_check_id');
     }
 
     public function viscoSamples()

@@ -84,6 +84,7 @@ class SekunderBoxStockService
     /**
      * Buat/tambah Stock FinishGoodItem di Gudang Produk Jadi dari 1 dus sekunder.
      * Stok FG langsung Release (tanpa QC gudang) + catat StockMovement 'Masuk'.
+     * QC produk jadi dicatat per batch produksi di t_quality_check (QcProdukJadiController).
      * Dipakai saat dus diterima gudang (halaman receiving GPJ maupun scan QR).
      */
     public function createStockFromBox(SekunderBox $box, ?int $userId = null): Stock
@@ -160,6 +161,7 @@ class SekunderBoxStockService
                 'qty_total'           => $qty,
                 'qty_available'       => $qty,
                 'qty_reserved'        => 0,
+                // Stok langsung Release; QC produk jadi berjalan terpisah dari batch produksi.
                 'status_qc'           => 'Release',
                 'note'                => $item->batch_no,
                 'created_by'          => $userId,

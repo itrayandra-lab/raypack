@@ -83,6 +83,9 @@ class KopBatchRecordController extends Controller
                     'batch_review_record'          => '<span class="label label-info">Catatan Pengkajian Batch</span>',
                     'batch_weighing_record'        => '<span class="label label-danger">Catatan Penimbangan Batch</span>',
                     'ruahan_testing_record'        => '<span class="label label-success">Catatan Pengujian Produk Ruahan</span>',
+                    'finished_good_testing_record' => '<span class="label label-success">Catatan Pengujian Produk Jadi</span>',
+                    'raw_material_testing_record'  => '<span class="label label-success">Catatan Pengujian Bahan Baku</span>',
+                    'packaging_material_testing_record' => '<span class="label label-success">Catatan Pengujian Bahan Pengemas</span>',
                     default                        => '<span class="label label-default">' . $r->type . '</span>',
                 })
                 ->addColumn('is_active_label', fn($r) => $r->is_active
@@ -146,7 +149,7 @@ class KopBatchRecordController extends Controller
     {
         $request->validate([
             'number'          => 'required|string|max:100',
-            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record,ruahan_testing_record',
+            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record,ruahan_testing_record,finished_good_testing_record,raw_material_testing_record,packaging_material_testing_record',
             'effective_date'  => 'required|date',
             'replaces_id'     => 'nullable|exists:kop_batch_records,id',
             'prepared_by_id'  => 'required|exists:users,id',
@@ -177,7 +180,7 @@ class KopBatchRecordController extends Controller
     {
         $request->validate([
             'number'          => 'required|string|max:100',
-            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record,ruahan_testing_record',
+            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record,ruahan_testing_record,finished_good_testing_record,raw_material_testing_record,packaging_material_testing_record',
             'effective_date'  => 'required|date',
             'replaces_id'     => 'nullable|exists:kop_batch_records,id',
             'prepared_by_id'  => 'required|exists:users,id',

@@ -550,7 +550,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('stability-headers/create', [StabilityHeaderController::class , 'create'])->name('stability-headers.create');
     Route::get('stability-headers/search-employees', [StabilityHeaderController::class , 'searchEmployees'])->name('stability-headers.search-employees');
     Route::get('stability-headers/status-counts', [StabilityHeaderController::class , 'getStatusCounts'])->name('stability-headers.status-counts')->middleware('permission:view stability');
-    Route::get('stability-headers/template', [StabilityHeaderController::class , 'template'])->name('stability-headers.template')->middleware('permission:view stability');
+    Route::get('stability-headers/jadwal', [StabilityHeaderController::class , 'jadwal'])->name('stability-headers.jadwal')->middleware('permission:view stability');
+    Route::get('stability-headers/template',[StabilityHeaderController::class , 'template'])->name('stability-headers.template')->middleware('permission:view stability');
     Route::get('stability-headers/export', [StabilityHeaderController::class , 'export'])->name('stability-headers.export')->middleware('permission:export stability');
     Route::post('stability-headers/import', [StabilityHeaderController::class , 'import'])->name('stability-headers.import')->middleware('permission:import stability');
     Route::get('stability-headers/{stabilityHeader}/print', [StabilityHeaderController::class , 'printPdf'])->name('stability-headers.print')->middleware('permission:view stability');
@@ -1305,9 +1306,16 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     ], function () {
         Route::get('/bahan-baku',       'antrian')->name('bahan-baku')->middleware('permission:qc.view');
         Route::get('/kemasan',          'antrian')->name('kemasan')->middleware('permission:qc.view');
-        Route::get('/finish-goods',     'antrian')->name('produk-jadi')->middleware('permission:qc.view');
+        // QC produk jadi: antrian dari batch produksi (PPIC > Produksi), bukan dari stok gudang.
+        Route::get('/finish-goods',     [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'index'])->name('produk-jadi')->middleware('permission:qc.view');
+        Route::get('/finish-goods/proses/{item}/{poItem}', [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'proses'])->name('pj.proses')->middleware('permission:qc.process');
+        Route::post('/finish-goods/update/{item}/{poItem}', [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'update'])->name('pj.update')->middleware('permission:qc.process');
+        Route::get('/finish-goods/detail/{item}/{poItem}', [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'detail'])->name('pj.detail')->middleware('permission:qc.view');
+        Route::get('/finish-goods/pdf/{item}/{poItem}', [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'pdf'])->name('pj.pdf');
         Route::get('/proses/{stock}',   'prosesQc')->name('proses')->middleware('permission:qc.process');
+        Route::get('/detail/{stock}',   'detail')->name('detail')->middleware('permission:qc.view');
         Route::post('/update/{stock}',  'updateQc')->name('update')->middleware('permission:qc.process');
+        Route::get('/proses/{stock}/pdf', 'pdf')->name('pdf');
         Route::get('/riwayat',          'riwayat')->name('riwayat')->middleware('permission:qc.view');
     });
 
@@ -1507,6 +1515,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         Route::prefix('ruahan-qc')->name('ruahan-qc.')->controller(RuahanQcController::class)->middleware('permission:qc.ruahan.view|qc.ruahan.process|qc.ruahan.create|qc.ruahan.edit|qc.ruahan.import|qc.ruahan.export')->group(function () {
             Route::get('/', 'index')->name('index');
+            Route::get('/batch', 'batchDetail')->name('batch-detail');
+            Route::get('/batch/pdf', 'batchPdf')->name('batch-pdf')->middleware('permission:qc.ruahan.view|qc.ruahan.process|qc.ruahan.export');
             Route::get('/api/specification', 'specification')->name('api.specification');
             Route::get('/api/batches', 'apiBatches')->name('api.batches');
             Route::get('/export', 'export')->name('export')->middleware('permission:qc.ruahan.process|qc.ruahan.export');
@@ -1597,13 +1607,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/{item}/print-label', 'print')->name('print-label')->middleware('permission:ppic.sekunder-label.print');
         });
 
-        # QC Sekunder
-        Route::prefix('sekunder-qc')->name('sekunder-qc.')->controller(\App\Http\Controllers\Admin\Ppic\QcSekunderController::class)->middleware('permission:ppic.produksi.view')->group(function () {
-            Route::get('/', 'index')->name('index');
-            Route::get('/{item}', 'check')->name('check');
-            Route::post('/{item}', 'store')->name('store')->middleware('permission:ppic.produksi.update');
-        });
-
         # Scan QR
         Route::prefix('scan')->name('scan.')->controller(\App\Http\Controllers\Admin\Ppic\ScanController::class)->group(function () {
             Route::get('/{uuid}', 'showByUuid')->name('show');
@@ -1640,7 +1643,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/hpp-rows/{hppCalculation}', 'hppRows')->name('hpp-rows')->middleware('permission:create quotations');
             Route::post('/', 'store')->name('store')->middleware('permission:create quotations');
             Route::get('/{quotation}', 'show')->name('show')->middleware('permission:view quotations|create quotations|edit quotations|approve quotations');
-            Route::get('/{quotation}/pdf-preview', 'pdfPreview')->name('pdf-preview')->middleware('permission:view quotations|create quotations|edit quotations|approve quotations');
             Route::get('/{quotation}/pdf', 'pdf')->name('pdf')->middleware('permission:view quotations|create quotations|edit quotations|approve quotations');
             Route::get('/{quotation}/edit', 'edit')->name('edit')->middleware('permission:edit quotations');
             Route::put('/{quotation}', 'update')->name('update')->middleware('permission:edit quotations');

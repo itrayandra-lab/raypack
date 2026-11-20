@@ -59,6 +59,54 @@ class InvoiceController extends Controller
                     DB::raw('(SELECT inv2.invoice_no FROM t_invoices inv2 WHERE inv2.po_id = t_invoices.po_id AND inv2.type = "PROFORMA" AND inv2.id != t_invoices.id LIMIT 1) as proforma_invoice_no'),
                 ]);
 
+            // Filter kustom
+            if ($v = trim((string) $request->get('f_invoice_no'))) {
+                $data->where('t_invoices.invoice_no', 'like', "%{$v}%");
+            }
+            if ($v = trim((string) $request->get('f_po'))) {
+                $data->where('t_purchase_orders.po_number', 'like', "%{$v}%");
+            }
+            if ($v = $request->get('f_supplier')) {
+                $data->where('t_purchase_orders.supplier_id', $v);
+            }
+            if ($v = trim((string) $request->get('f_customer'))) {
+                $data->where(function ($q) use ($v) {
+                    $q->where('m_customer.nama_customer', 'like', "%{$v}%")
+                      ->orWhere('m_customer.code_cust', 'like', "%{$v}%");
+                });
+            }
+            if (in_array($request->get('f_type'), ['PROFORMA', 'FINAL'], true)) {
+                $data->where('t_invoices.type', $request->get('f_type'));
+            }
+            if ($request->get('f_ppn') === '1') {
+                $data->where('t_invoices.is_ppn', 1);
+            } elseif ($request->get('f_ppn') === '0') {
+                $data->where(function ($q) {
+                    $q->whereNull('t_invoices.is_ppn')->orWhere('t_invoices.is_ppn', 0);
+                });
+            }
+            switch ($request->get('f_status')) {
+                case 'lunas':
+                    $data->where('t_invoices.unpaid_balance', '<=', 0)->where('t_invoices.grand_total', '>', 0);
+                    break;
+                case 'sebagian':
+                    $data->where('t_invoices.total_paid', '>', 0)->where('t_invoices.unpaid_balance', '>', 0);
+                    break;
+                case 'belum':
+                    $data->where(function ($q) {
+                        $q->whereNull('t_invoices.total_paid')->orWhere('t_invoices.total_paid', '<=', 0);
+                    })->where(function ($q) {
+                        $q->where('t_invoices.unpaid_balance', '>', 0)->orWhere('t_invoices.grand_total', '<=', 0);
+                    });
+                    break;
+            }
+            if ($v = $request->get('f_tgl_awal')) {
+                $data->whereDate('t_invoices.created_at', '>=', $v);
+            }
+            if ($v = $request->get('f_tgl_akhir')) {
+                $data->whereDate('t_invoices.created_at', '<=', $v);
+            }
+
             return DataTables::of($data)
                 ->addIndexColumn()
                 ->addColumn('col_tanggal', function ($row) {
@@ -186,8 +234,18 @@ class InvoiceController extends Controller
         }
         $defaultTaxId = $taxes->filter(fn($t) => str_contains(strtoupper($t->name), 'PPN'))->first()?->id;
 
+        // Hanya supplier yang muncul di data invoice
+        $suppliers = \App\Models\Supplier::whereIn('id', function ($q) {
+                $q->select('t_purchase_orders.supplier_id')
+                  ->from('t_purchase_orders')
+                  ->join('t_invoices', 't_invoices.po_id', '=', 't_purchase_orders.id')
+                  ->whereNotNull('t_purchase_orders.supplier_id');
+            })
+            ->orderBy('supplier_name')
+            ->get(['id', 'supplier_name']);
+
         $page = 'Daftar Invoice';
-        return view('pages.admin.finance.invoices.index', compact('page', 'pos', 'bankAccounts', 'taxes', 'defaultTaxId'));
+        return view('pages.admin.finance.invoices.index', compact('page', 'pos', 'bankAccounts', 'taxes', 'defaultTaxId', 'suppliers'));
     }
 
     public function exportExcel(Request $request)

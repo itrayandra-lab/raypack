@@ -161,6 +161,17 @@
                     </div>
 
                     <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label for="test_summary">Ringkasan Stabtest</label>
+                                <textarea id="test_summary" name="test_summary" class="form-control" rows="5"
+                                          placeholder="Contoh:&#10;Titik stabtest: 1 minggu, 2 minggu, 1 bulan, 3 bulan&#10;Kemasan yang digunakan: botol PET 100 ml + pump&#10;Catatan lainnya: ...">{{ old('test_summary', $header->test_summary) }}</textarea>
+                                <small class="text-muted">Gambaran keseluruhan stabtest ini: titik stabtest, kemasan yang digunakan, dan catatan lainnya. Berbeda dengan Catatan RND.</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label for="completion_date">Tanggal Selesai</label>
