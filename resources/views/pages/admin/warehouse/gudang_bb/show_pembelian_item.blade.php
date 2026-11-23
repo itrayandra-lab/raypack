@@ -158,6 +158,12 @@
                 @else
                 <div class="alert alert-warning">
                     <i class="fa fa-info-circle"></i> Belum ada stok yang masuk untuk item ini.
+                    @if($trashedCount > 0)
+                    <br>
+                    <i class="fa fa-undo"></i>
+                    Ada <strong>{{ $trashedCount }}</strong> batch stok yang pernah dihapus.
+                    <a href="{{ route('warehouse.gudang-bb.index', ['show_all' => 1]) }}">Buka daftar stok (termasuk yang terhapus) untuk memulihkan &raquo;</a>
+                    @endif
                 </div>
                 @endif
 

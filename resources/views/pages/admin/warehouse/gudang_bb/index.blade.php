@@ -213,39 +213,35 @@
 
         {{-- Main Card --}}
         <div class="panel panel-primary">
-            <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
-                <h3 class="panel-title" style="margin:0">Stok Gudang Bahan Baku</h3>
-                <label class="toggle-switch" style="margin:0;">
-                    <input type="checkbox" id="filter-show-habis">
-                    <span class="toggle-track"></span>
-                    <span class="toggle-label">Tampilkan stok habis</span>
-                </label>
+            <div class="panel-heading">
+                <h3 class="panel-title">Stok Gudang Bahan Baku</h3>
             </div>
             <div class="panel-body">
 
-                @if(session('success'))
-                    <div class="alert alert-success alert-dismissible">
-                        <button type="button" class="close" data-dismiss="alert">&times;</button>
-                        {{ session('success') }}
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:15px;">
+                    <div>
+                        @can('wh-ing.stock.create')
+                        <a href="{{ route('warehouse.gudang-bb.create') }}" class="btn btn-success">
+                            <i class="fa fa-plus"></i> Tambah BB Manual
+                        </a>
+                        @endcan
+                        <a href="{{ route('warehouse.gudang-bb.booking-releases') }}" class="btn btn-info">
+                            <i class="fa fa-download"></i> Booking Releases
+                            <span id="pending-booking-count" class="badge" style="background:#fff;color:#d73925;border:1px solid #d73925;">0</span>
+                        </a>
                     </div>
-                @endif
-                @if(session('error'))
-                    <div class="alert alert-danger alert-dismissible">
-                        <button type="button" class="close" data-dismiss="alert">&times;</button>
-                        {{ session('error') }}
+                    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                        <label class="toggle-switch" style="margin:0;">
+                            <input type="checkbox" id="filter-show-habis">
+                            <span class="toggle-track"></span>
+                            <span class="toggle-label">Tampilkan stok habis</span>
+                        </label>
+                        <label class="toggle-switch" style="margin:0;">
+                            <input type="checkbox" id="filter-show-all">
+                            <span class="toggle-track"></span>
+                            <span class="toggle-label">Tampilkan semua (termasuk terhapus)</span>
+                        </label>
                     </div>
-                @endif
-
-                <div style="margin-bottom: 15px;">
-                    @can('wh-ing.stock.create')
-                    <a href="{{ route('warehouse.gudang-bb.create') }}" class="btn btn-success">
-                        <i class="fa fa-plus"></i> Tambah BB Manual
-                    </a>
-                    @endcan
-                    <a href="{{ route('warehouse.gudang-bb.booking-releases') }}" class="btn btn-info">
-                        <i class="fa fa-download"></i> Booking Releases
-                        <span id="pending-booking-count" class="badge" style="background:#fff;color:#d73925;border:1px solid #d73925;">0</span>
-                    </a>
                 </div>
 
                 <div class="table-responsive">
@@ -473,6 +469,8 @@ $(document).ready(function () {
     let filterDateTo = '';
     let filterSort = 'date_desc';
     let filterShowHabis = '0';
+    let filterShowAll = '{{ request()->boolean('show_all') ? '1' : '0' }}';
+    $('#filter-show-all').prop('checked', filterShowAll === '1');
 
     // Toggle threshold input when "Stok Menipis" selected
     $('#filter-stock-condition').on('change', function () {
@@ -494,6 +492,7 @@ $(document).ready(function () {
                 d.date_to          = filterDateTo;
                 d.filter_sort      = filterSort;
                 d.show_habis       = filterShowHabis;
+                d.show_all         = filterShowAll;
             }
         },
         columns: [
@@ -540,6 +539,7 @@ $(document).ready(function () {
         filterDateTo         = $('#filter-date-to').val();
         filterSort           = $('#filter-sort').val();
         filterShowHabis      = $('#filter-show-habis').is(':checked') ? '1' : '0';
+        filterShowAll    = $('#filter-show-all').is(':checked') ? '1' : '0';
         table.ajax.reload();
     });
 
@@ -553,6 +553,7 @@ $(document).ready(function () {
         $('#filter-date-to').val('');
         $('#filter-sort').val('date_desc');
         $('#filter-show-habis').prop('checked', false);
+        $('#filter-show-all').prop('checked', false);
         filterSupplier       = '';
         filterSource         = '';
         filterStatusQc       = '';
@@ -562,6 +563,7 @@ $(document).ready(function () {
         filterDateTo         = '';
         filterSort           = 'date_desc';
         filterShowHabis      = '0';
+        filterShowAll    = '0';
         $('#filter-batch-label').val(null).trigger('change');
         table.ajax.reload();
     });
@@ -570,6 +572,68 @@ $(document).ready(function () {
     $('#filter-show-habis').on('change', function () {
         filterShowHabis = $(this).is(':checked') ? '1' : '0';
         table.ajax.reload();
+    });
+
+    // Auto-reload when toggle "tampil semua stok" checkbox changes
+    $('#filter-show-all').on('change', function () {
+        filterShowAll = $(this).is(':checked') ? '1' : '0';
+        table.ajax.reload();
+    });
+
+    // Pulihkan stok yang pernah dihapus (soft delete)
+    $(document).on('click', '.btn-restore-stock', function () {
+        var btn = $(this);
+        var original = btn.html();
+        var batch = btn.data('batch');
+
+        Swal.fire({
+            title: 'Pulihkan stok?',
+            html: 'Batch <strong>' + batch + '</strong> akan dikembalikan ke daftar stok aktif.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: '<i class="fa fa-undo"></i> Ya, pulihkan',
+            cancelButtonText: 'Batal',
+            reverseButtons: true
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+
+            fetch(btn.data('url'), {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                }
+            })
+            .then(function (response) {
+                var contentType = response.headers.get('content-type') || '';
+                if (contentType.indexOf('application/json') === -1) {
+                    throw new Error('HTTP ' + response.status + ' — akses ditolak atau terjadi kesalahan server.');
+                }
+                return response.json().then(function (data) {
+                    if (!response.ok) throw new Error(data.message || 'HTTP ' + response.status);
+                    return data;
+                });
+            })
+            .then(function (data) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Berhasil!',
+                    text: data.message,
+                    showConfirmButton: false,
+                    timer: 1800
+                });
+                table.ajax.reload(null, false);
+            })
+            .catch(function (error) {
+                Swal.fire('Gagal!', error.message || 'Terjadi kesalahan. Coba lagi.', 'error');
+            })
+            .finally(function () {
+                btn.prop('disabled', false).html(original);
+            });
+        });
     });
 
     // Handle modal pengeluaran
