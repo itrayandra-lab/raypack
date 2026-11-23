@@ -12,8 +12,8 @@
                         <a href="{{ route('stability-headers.index') }}" class="btn btn-default">
                             <i class="fa fa-arrow-left"></i> Kembali
                         </a>
-                        <button type="button" class="btn btn-primary" id="btnPrintSelected">
-                            <i class="fa fa-print"></i> Print <span id="selCount"></span>
+                        <button type="button" class="btn btn-danger" id="btnExportPdf">
+                            <i class="fa fa-file-pdf-o"></i> Export PDF <span id="selCount"></span>
                         </button>
                         <span class="jadwal-sep"></span>
                         <div class="btn-group" id="rangeGroup">
@@ -72,7 +72,6 @@
     .stk1 { left: 0; min-width: 32px; width: 32px; padding: 6px 4px !important; text-align: center; border-right: 1px solid #bbb !important; }
     .stk2 { left: 32px; min-width: 38px; width: 38px; padding: 6px 4px !important; text-align: center; border-right: 1px solid #bbb !important; }
     .stk3 { left: 70px; border-right: 1px solid #bbb !important; min-width: 280px; width: 280px; box-shadow: 2px 0 3px rgba(0,0,0,.12); }
-    @media print { .no-print { display: none !important; } }
 </style>
 <script>
     $(function () {
@@ -126,7 +125,7 @@
             }
         });
         $('#btnApplyRange').on('click', function () {
-            if (!$('#rangeFrom').val()) { alert('Pilih tanggal awal'); return; }
+            if (!$('#rangeFrom').val()) { Swal.fire('Perhatian', 'Pilih tanggal awal', 'warning'); return; }
             
             table.ajax.reload();
         });
@@ -163,16 +162,26 @@
         $('#jadwal-table').on('change', '.row-check', updateCount);
         table.on('draw', function () { $('#checkAll').prop('checked', false); updateCount(); });
 
-        $('#btnPrintSelected').on('click', function () {
-            var any = $('#jadwal-table .row-check:checked').length > 0;
-            var hidden = $();
-            if (any) {
-                hidden = $('#jadwal-table tbody tr').filter(function () {
-                    return !$(this).find('.row-check').prop('checked');
-                }).hide();
+        // Export PDF: buka halaman preview dengan filter yang sedang aktif (+ baris yang dicentang bila ada).
+        $('#btnExportPdf').on('click', function () {
+            if (currentRange === 'custom' && !$('#rangeFrom').val()) {
+                Swal.fire('Perhatian', 'Pilih tanggal awal terlebih dahulu.', 'warning');
+                return;
             }
-            window.print();
-            hidden.show();
+
+            var params = new URLSearchParams();
+            params.set('range', currentRange);
+            if (currentRange === 'custom') {
+                params.set('from', $('#rangeFrom').val());
+                if ($('#rangeTo').val()) params.set('to', $('#rangeTo').val());
+            }
+            var search = table.search();
+            if (search) params.set('search', search);
+
+            var ids = $('#jadwal-table .row-check:checked').map(function () { return this.value; }).get();
+            if (ids.length) params.set('ids', ids.join(','));
+
+            window.location.href = '{{ route('stability-headers.jadwal-preview') }}?' + params.toString();
         });
         updateCount();
     });

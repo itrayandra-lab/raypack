@@ -201,13 +201,7 @@ class StabilityHeaderController extends Controller
     {
         abort_unless(auth()->user()->can('view stability'), 403);
 
-        $points = [
-            'Mg 0' => ['weeks', 0], 'Mg 1' => ['weeks', 1], 'Mg 2' => ['weeks', 2],
-            'Mg 4' => ['weeks', 4], 'Mg 6' => ['weeks', 6], 'Mg 8' => ['weeks', 8],
-            'Bln 3' => ['months', 3], 'Bln 6' => ['months', 6],
-            'Bln 9' => ['months', 9], 'Bln 12' => ['months', 12], 'Bln 18' => ['months', 18],
-            'Bln 24' => ['months', 24], 'Bln 36' => ['months', 36],
-        ];
+        $points = $this->jadwalPoints();
 
         if (!$request->ajax()) {
             return view('pages.admin.rnd.stability_header.jadwal', [
@@ -216,12 +210,60 @@ class StabilityHeaderController extends Controller
             ]);
         }
 
-        $query = StabilityHeader::query()
-            ->select('t_stability_headers.*')
-            ->with(['formula.product.brand', 'details:id,stability_id,point_type_weeks,week'])
-            ->whereNotNull('dev_date');
+        [$rangeFrom, $rangeTo] = $this->resolveJadwalRange($request);
+        $query = $this->jadwalQuery($points, $rangeFrom, $rangeTo);
 
-        // Filter rentang tanggal jadwal: data tampil jika ada titik pengujian yang jatuh di rentang
+        // Tanpa filter, jadwal hari ini tetap diberi tanda (bingkai biru)
+        $hlFrom = $rangeFrom ?: today();
+        $hlTo = $rangeTo ?: today();
+
+        $dt = DataTables::eloquent($query)
+            ->filter(function ($instance) use ($request) {
+                $this->applyJadwalSearch($instance, $request->input('search.value'));
+            })
+            ->addIndexColumn()
+            ->addColumn('checkbox', fn ($h) => '<input type="checkbox" class="row-check" value="' . $h->id . '">')
+            ->addColumn('info', function ($h) {
+                $brand = optional(optional(optional($h->formula)->product)->brand)->brand_name;
+                $name = $h->formula ? $h->formula->product_name : '-';
+
+                return '<strong>' . e(trim(($brand ? $brand . ' ' : '') . $name)) . '</strong><br>'
+                    . '<span class="text-muted">' . e(optional($h->formula)->formula_no ?: '-')
+                    . ' - ' . e($h->data_no ?: '-') . '</span>';
+            })
+            ->addColumn('summary', fn ($h) => e((string) $h->test_summary));
+
+        $keys = ['checkbox', 'info'];
+
+        $i = 0;
+        foreach ($points as $label => [$unit, $n]) {
+            $key = 'p' . $i++;
+            $keys[] = $key;
+            $dt->addColumn($key, function ($h) use ($unit, $n, $hlFrom, $hlTo) {
+                [$date, $status] = $this->jadwalPointStatus($h, $unit, $n);
+                $inRange = $date->between($hlFrom, $hlTo) ? '1' : '';
+
+                return $date->format('d/m/y') . '|' . $status . '|' . $inRange;
+            });
+        }
+
+        return $dt->rawColumns($keys)->make(true);
+    }
+
+    private function jadwalPoints(): array
+    {
+        return [
+            'Mg 0' => ['weeks', 0], 'Mg 1' => ['weeks', 1], 'Mg 2' => ['weeks', 2],
+            'Mg 4' => ['weeks', 4], 'Mg 6' => ['weeks', 6], 'Mg 8' => ['weeks', 8],
+            'Bln 3' => ['months', 3], 'Bln 6' => ['months', 6],
+            'Bln 9' => ['months', 9], 'Bln 12' => ['months', 12], 'Bln 18' => ['months', 18],
+            'Bln 24' => ['months', 24], 'Bln 36' => ['months', 36],
+        ];
+    }
+
+    /** @return array{0: ?Carbon, 1: ?Carbon} */
+    private function resolveJadwalRange(Request $request): array
+    {
         $rangeFrom = $rangeTo = null;
         switch ($request->input('range')) {
             case 'today':
@@ -247,6 +289,18 @@ class StabilityHeaderController extends Controller
                 break;
         }
 
+        return [$rangeFrom, $rangeTo];
+    }
+
+    /** Query jadwal: filter rentang, jadwal hari ini di paling atas, lalu Tanggal Develop terbaru. */
+    private function jadwalQuery(array $points, ?Carbon $rangeFrom, ?Carbon $rangeTo)
+    {
+        $query = StabilityHeader::query()
+            ->select('t_stability_headers.*')
+            ->with(['formula.product.brand', 'details:id,stability_id,point_type_weeks,week'])
+            ->whereNotNull('dev_date');
+
+        // Data tampil jika ada titik pengujian yang jatuh di rentang
         if ($rangeFrom && $rangeTo) {
             $query->where(function ($q) use ($points, $rangeFrom, $rangeTo) {
                 foreach ($points as [$unit, $n]) {
@@ -259,8 +313,6 @@ class StabilityHeaderController extends Controller
             });
         }
 
-        // Pengingat job list: data yang punya jadwal hari ini selalu di urutan paling atas,
-        // sisanya urut dari Tanggal Develop terbaru.
         $todayConds = [];
         $todayBind = [];
         foreach ($points as [$unit, $n]) {
@@ -268,74 +320,131 @@ class StabilityHeaderController extends Controller
             $todayConds[] = "DATE_ADD(t_stability_headers.dev_date, INTERVAL {$n} {$unitSql}) = ?";
             $todayBind[] = today()->toDateString();
         }
-        $query->orderByRaw('CASE WHEN (' . implode(' OR ', $todayConds) . ') THEN 0 ELSE 1 END', $todayBind)
+
+        return $query->orderByRaw('CASE WHEN (' . implode(' OR ', $todayConds) . ') THEN 0 ELSE 1 END', $todayBind)
             ->orderByDesc('t_stability_headers.dev_date')
             ->orderByDesc('t_stability_headers.id');
+    }
 
-        // Tanpa filter, jadwal hari ini tetap diberi tanda (bingkai biru)
+    private function applyJadwalSearch($query, ?string $search): void
+    {
+        if (blank($search)) {
+            return;
+        }
+
+        $query->where(function ($q) use ($search) {
+            $q->where('t_stability_headers.data_no', 'like', "%{$search}%")
+                ->orWhere('t_stability_headers.test_summary', 'like', "%{$search}%")
+                ->orWhereHas('formula', function ($f) use ($search) {
+                    $f->where('formula_no', 'like', "%{$search}%")
+                        ->orWhere('product_name', 'like', "%{$search}%");
+                });
+        });
+    }
+
+    /** @return array{0: Carbon, 1: string} tanggal titik uji dan status ('done', 'late', atau '') */
+    private function jadwalPointStatus(StabilityHeader $h, string $unit, int $n): array
+    {
+        $doneWeeks = $h->details
+            ->map(fn ($d) => (int) ($d->point_type_weeks ?: $d->week))
+            ->filter()->flip();
+
+        $date = $h->dev_date->copy();
+        $date = $unit === 'weeks' ? $date->addWeeks($n) : $date->addMonthsNoOverflow($n);
+
+        // point_type_weeks: 1 bulan = 4 minggu (3 bln = 12, 6 bln = 24, dst.)
+        $w = $unit === 'weeks' ? $n : $n * 4;
+        if ($w === 0 || $doneWeeks->has($w)) {
+            $status = 'done';
+        } elseif ($date->lt(today())) {
+            $status = 'late';
+        } else {
+            $status = '';
+        }
+
+        return [$date, $status];
+    }
+
+    /** Parameter filter jadwal yang diteruskan dari halaman jadwal ke preview/PDF. */
+    private function jadwalFilterParams(Request $request): array
+    {
+        return array_filter([
+            'range' => $request->input('range'),
+            'from' => $request->input('from'),
+            'to' => $request->input('to'),
+            'search' => $request->input('search'),
+            'ids' => $request->input('ids'),
+        ], fn ($value) => filled($value));
+    }
+
+    public function jadwalPreview(Request $request)
+    {
+        abort_unless(auth()->user()->can('view stability'), 403);
+
+        $params = $this->jadwalFilterParams($request);
+
+        return view('pages.admin.rnd.stability_header.jadwal_preview', [
+            'page' => 'Preview PDF Jadwal Stabtest',
+            'pdfUrl' => route('stability-headers.jadwal-pdf', $params),
+            'downloadUrl' => route('stability-headers.jadwal-pdf', $params + ['download' => 1]),
+        ]);
+    }
+
+    public function jadwalPdf(Request $request)
+    {
+        abort_unless(auth()->user()->can('view stability'), 403);
+
+        $points = $this->jadwalPoints();
+        [$rangeFrom, $rangeTo] = $this->resolveJadwalRange($request);
         $hlFrom = $rangeFrom ?: today();
         $hlTo = $rangeTo ?: today();
 
-        $dt = DataTables::eloquent($query)
-            ->filter(function ($instance) use ($request) {
-                $search = $request->input('search.value');
+        $query = $this->jadwalQuery($points, $rangeFrom, $rangeTo);
+        $this->applyJadwalSearch($query, $request->input('search'));
 
-                if (blank($search)) {
-                    return;
-                }
-
-                $instance->where(function ($q) use ($search) {
-                    $q->where('t_stability_headers.data_no', 'like', "%{$search}%")
-                        ->orWhere('t_stability_headers.test_summary', 'like', "%{$search}%")
-                        ->orWhereHas('formula', function ($f) use ($search) {
-                            $f->where('formula_no', 'like', "%{$search}%")
-                                ->orWhere('product_name', 'like', "%{$search}%");
-                        });
-                });
-            })
-            ->addIndexColumn()
-            ->addColumn('checkbox', fn () => '<input type="checkbox" class="row-check">')
-            ->addColumn('info', function ($h) {
-                $brand = optional(optional(optional($h->formula)->product)->brand)->brand_name;
-                $name = $h->formula ? $h->formula->product_name : '-';
-
-                return '<strong>' . e(trim(($brand ? $brand . ' ' : '') . $name)) . '</strong><br>'
-                    . '<span class="text-muted">' . e(optional($h->formula)->formula_no ?: '-')
-                    . ' - ' . e($h->data_no ?: '-') . '</span>';
-            })
-            ->addColumn('summary', fn ($h) => e((string) $h->test_summary));
-
-        $keys = ['checkbox', 'info'];
-
-        $i = 0;
-        foreach ($points as $label => [$unit, $n]) {
-            $key = 'p' . $i++;
-            $keys[] = $key;
-            $dt->addColumn($key, function ($h) use ($unit, $n, $hlFrom, $hlTo) {
-                $doneWeeks = $h->details
-                    ->map(fn ($d) => (int) ($d->point_type_weeks ?: $d->week))
-                    ->filter()->flip();
-
-                $date = $h->dev_date->copy();
-                $date = $unit === 'weeks' ? $date->addWeeks($n) : $date->addMonthsNoOverflow($n);
-
-                // point_type_weeks: 1 bulan = 4 minggu (3 bln = 12, 6 bln = 24, dst.)
-                $w = $unit === 'weeks' ? $n : $n * 4;
-                if ($w === 0 || $doneWeeks->has($w)) {
-                    $status = 'done';
-                } elseif ($date->lt(today())) {
-                    $status = 'late';
-                } else {
-                    $status = '';
-                }
-
-                $inRange = $date->between($hlFrom, $hlTo) ? '1' : '';
-
-                return $date->format('d/m/y') . '|' . $status . '|' . $inRange;
-            });
+        $ids = collect(explode(',', (string) $request->input('ids')))
+            ->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        if ($ids->isNotEmpty()) {
+            $query->whereIn('t_stability_headers.id', $ids->take(1000));
         }
 
-        return $dt->rawColumns($keys)->make(true);
+        $rows = $query->limit(1000)->get()->map(function ($h) use ($points, $hlFrom, $hlTo) {
+            $brand = optional(optional(optional($h->formula)->product)->brand)->brand_name;
+            $name = $h->formula ? $h->formula->product_name : '-';
+
+            $cells = [];
+            foreach ($points as [$unit, $n]) {
+                [$date, $status] = $this->jadwalPointStatus($h, $unit, $n);
+                $cells[] = [
+                    'date' => $date->format('d/m/y'),
+                    'status' => $status,
+                    'highlight' => $date->between($hlFrom, $hlTo),
+                ];
+            }
+
+            return [
+                'product' => trim(($brand ? $brand . ' ' : '') . $name),
+                'code' => (optional($h->formula)->formula_no ?: '-') . ' - ' . ($h->data_no ?: '-'),
+                'summary' => (string) $h->test_summary,
+                'cells' => $cells,
+            ];
+        })->all();
+
+        $rangeLabel = match ($request->input('range')) {
+            'today' => 'Jadwal hari ini (' . today()->format('d/m/Y') . ')',
+            'week' => 'Jadwal minggu ini (' . today()->startOfWeek()->format('d/m/Y') . ' - ' . today()->endOfWeek()->format('d/m/Y') . ')',
+            'custom' => $rangeFrom ? 'Jadwal ' . $rangeFrom->format('d/m/Y') . ' s/d ' . $rangeTo->format('d/m/Y') : 'Semua jadwal',
+            default => 'Semua jadwal',
+        };
+
+        $pdf = new \App\Fpdf\StabilityJadwalFpdf(array_keys($points), $rows, $rangeLabel);
+        $output = $pdf->build();
+        $filename = 'jadwal-stabtest-' . now()->format('Ymd-His') . '.pdf';
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
+
+        return response($output)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition', $disposition . '; filename="' . $filename . '"');
     }
 
     public function index(Request $request)
