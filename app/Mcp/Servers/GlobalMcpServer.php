@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\DeliveryNotesTool;
 use App\Mcp\Tools\FormulasTool;
 use App\Mcp\Tools\GetAttributeGroupTool;
 use App\Mcp\Tools\GetAttributeTool;
@@ -15,7 +16,6 @@ use App\Mcp\Tools\GetConverterTool;
 use App\Mcp\Tools\GetCustomerAddressTool;
 use App\Mcp\Tools\GetCustomerContactTool;
 use App\Mcp\Tools\GetCustomerTool;
-use App\Mcp\Tools\GetDeliveryNoteTool;
 use App\Mcp\Tools\GetEmployeeInventoryTool;
 use App\Mcp\Tools\GetEmployeeTool;
 use App\Mcp\Tools\GetFormulaSpecificationTool;
@@ -26,8 +26,6 @@ use App\Mcp\Tools\GetGuidanceTool;
 use App\Mcp\Tools\GetHkiTool;
 use App\Mcp\Tools\GetIngredientMasterTool;
 use App\Mcp\Tools\GetIngredientTechnicalTool;
-use App\Mcp\Tools\GetInvoiceItemTool;
-use App\Mcp\Tools\GetInvoiceTool;
 use App\Mcp\Tools\GetMaterialTool;
 use App\Mcp\Tools\GetMcpToolCatalogTool;
 use App\Mcp\Tools\GetNotificationTool;
@@ -69,6 +67,7 @@ use App\Mcp\Tools\GetUomTool;
 use App\Mcp\Tools\GetUserTool;
 use App\Mcp\Tools\GetWarehouseTool;
 use App\Mcp\Tools\ListAttributeGroupTool;
+use App\Mcp\Tools\InvoicesTool;
 use App\Mcp\Tools\ListAttributeTool;
 use App\Mcp\Tools\ListBankAccountTool;
 use App\Mcp\Tools\ListBankTool;
@@ -83,9 +82,6 @@ use App\Mcp\Tools\ListConverterTool;
 use App\Mcp\Tools\ListCustomerAddressTool;
 use App\Mcp\Tools\ListCustomerContactsTool;
 use App\Mcp\Tools\ListCustomersTool;
-use App\Mcp\Tools\ListDeliveryNoteItemTool;
-use App\Mcp\Tools\ListDeliveryNoteSignoffTool;
-use App\Mcp\Tools\ListDeliveryNoteTool;
 use App\Mcp\Tools\CheckPoInvoiceCoverageTool;
 use App\Mcp\Tools\ListDivisionsTool;
 use App\Mcp\Tools\ListEmployeeInventoryTool;
@@ -104,8 +100,6 @@ use App\Mcp\Tools\ListIngredientFunctionsTool;
 use App\Mcp\Tools\ListIngredientInciMapsTool;
 use App\Mcp\Tools\ListIngredientMastersTool;
 use App\Mcp\Tools\ListIngredientsTechnicalTool;
-use App\Mcp\Tools\ListInvoiceItemTool;
-use App\Mcp\Tools\ListInvoiceTool;
 use App\Mcp\Tools\ListKopBatchRecordTool;
 use App\Mcp\Tools\ListMaterialTool;
 use App\Mcp\Tools\ListMixingTool;
@@ -277,10 +271,7 @@ class GlobalMcpServer extends Server
         ListProcurementOrderAdditionalCostTool::class,
         GetProcurementOrderAdditionalCostTool::class,
         PurchaseOrdersTool::class,
-        ListInvoiceTool::class,
-        GetInvoiceTool::class,
-        ListInvoiceItemTool::class,
-        GetInvoiceItemTool::class,
+        InvoicesTool::class,
         ListCashFlowTool::class,
         GetCashFlowTool::class,
         ListConverterTool::class,
@@ -311,10 +302,7 @@ class GlobalMcpServer extends Server
         GetReturBarangTool::class,
         ListReturBarangItemTool::class,
         GetReturBarangItemTool::class,
-        ListDeliveryNoteTool::class,
-        GetDeliveryNoteTool::class,
-        ListDeliveryNoteItemTool::class,
-        ListDeliveryNoteSignoffTool::class,
+        DeliveryNotesTool::class,
         CheckPoInvoiceCoverageTool::class,
         ListSekunderJobTool::class,
         ListSekunderBoxTool::class,

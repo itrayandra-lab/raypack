@@ -483,7 +483,7 @@ class AuditMcpActivity
         foreach ($calls as $call) {
             $tool = $call['tool'] ?? null;
 
-            if (! is_string($tool) || (! str_starts_with($tool, 'list_') && ! in_array($tool, ['formulas', 'sample_deliveries', 'management_prices', 'purchase_orders'], true))) {
+            if (! is_string($tool) || (! str_starts_with($tool, 'list_') && ! in_array($tool, ['formulas', 'sample_deliveries', 'management_prices', 'purchase_orders', 'invoices', 'delivery_notes'], true))) {
                 continue;
             }
 

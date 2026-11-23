@@ -2,16 +2,24 @@
 
 namespace Tests\Feature\Mcp;
 
+use App\Mcp\Global\InvoiceFinanceReports;
 use App\Mcp\Global\PurchaseOrderFinanceReports;
 use App\Mcp\Servers\GlobalMcpServer;
+use App\Mcp\Tools\DeliveryNotesTool;
 use App\Mcp\Tools\FormulasTool;
+use App\Mcp\Tools\InvoicesTool;
 use App\Mcp\Tools\ManagementPricesTool;
 use App\Mcp\Tools\PurchaseOrdersTool;
 use App\Mcp\Tools\SampleDeliveriesTool;
 use App\Mcp\Tools\WhoAmITool;
 use App\Models\CostingParameter;
+use App\Models\Customer;
+use App\Models\DeliveryNote;
+use App\Models\DeliveryNoteItem;
+use App\Models\DeliveryNoteSignoff;
 use App\Models\Formula;
 use App\Models\HppCalculation;
+use App\Models\Invoice;
 use App\Models\Price;
 use App\Models\PurchaseOrder;
 use App\Models\Quotation;
@@ -640,6 +648,381 @@ class GlobalMcpServerTest extends TestCase
             PurchaseOrder::query()->where('type', 'in')->count(),
             $summary['data'][0]['po_count']
         );
+    }
+
+    public function test_invoices_finance_exposes_all_20_reports(): void
+    {
+        $user = User::findOrFail(1);
+
+        foreach (InvoiceFinanceReports::REPORTS as $report) {
+            $payload = $this->toolPayload($user, InvoicesTool::class, [
+                'section' => 'finance',
+                'report' => $report,
+                'per_page' => 3,
+            ]);
+
+            $this->assertSame('finance', $payload['meta']['section'], $report);
+            $this->assertSame($report, $payload['meta']['report'], $report);
+            $this->assertArrayHasKey('data', $payload, $report);
+        }
+
+        $alias = $this->toolPayload($user, InvoicesTool::class, [
+            'section' => 'finance',
+            'report' => 'sisa_tagihan',
+        ]);
+
+        $this->assertSame('outstanding', $alias['meta']['report']);
+
+        $summary = $this->toolPayload($user, InvoicesTool::class, [
+            'section' => 'finance',
+            'report' => 'summary',
+        ]);
+
+        $expected = \App\Models\Invoice::query()
+            ->where(function ($query): void {
+                $query->where('type', 'FINAL')->orWhere(function ($query): void {
+                    $query->where('type', 'PROFORMA')->whereNull('closed_at');
+                });
+            })
+            ->count();
+
+        $this->assertSame($expected, $summary['data'][0]['invoice_count']);
+    }
+
+    public function test_delivery_notes_unifies_header_item_and_signoff_sections(): void
+    {
+        $user = User::findOrFail(1);
+        $customer = Customer::factory()->create();
+        $sjNo = 'MCP-SJ-'.Str::upper(Str::random(8));
+
+        $note = DeliveryNote::create([
+            'sj_no' => $sjNo,
+            'delivery_date' => '2026-11-20',
+            'customer_id' => $customer->id,
+            'status' => 'draft',
+            'category_code' => 'FG',
+        ]);
+
+        $noteItem = DeliveryNoteItem::create([
+            'delivery_note_id' => $note->id,
+            'row_number' => 1,
+            'item_type' => 'product',
+            'nama_produk' => 'Produk MCP',
+            'qty' => 2,
+        ]);
+
+        $noteSignoff = DeliveryNoteSignoff::create([
+            'delivery_note_id' => $note->id,
+            'role' => 'qc',
+            'sign_status' => 'approved',
+            'signed_name' => 'QA MCP',
+        ]);
+
+        $headerList = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'sj_no' => $sjNo,
+            'per_page' => 3,
+        ]);
+
+        $this->assertSame('header', $headerList['meta']['section']);
+        $this->assertSame($note->id, $headerList['data'][0]['id']);
+
+        $header = $this->toolPayload($user, DeliveryNotesTool::class, ['delivery_note_id' => $note->id]);
+
+        $this->assertSame($sjNo, $header['data']['sj_no']);
+        $this->assertSame($note->id, $header['data']['delivery_note_id']);
+        $this->assertCount(1, $header['data']['items']);
+        $this->assertCount(1, $header['data']['signoffs']);
+
+        $items = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'section' => 'item',
+            'delivery_note_id' => $note->id,
+        ]);
+
+        $this->assertSame('item', $items['meta']['section']);
+        $this->assertSame($noteItem->id, $items['data'][0]['id']);
+
+        $itemDetail = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'delivery_note_item_id' => $noteItem->id,
+        ]);
+
+        $this->assertSame('item', $itemDetail['meta']['section']);
+        $this->assertSame('Produk MCP', $itemDetail['data']['nama_produk']);
+
+        $signoffs = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'sign_status' => 'approved',
+            'delivery_note_id' => $note->id,
+        ]);
+
+        $this->assertSame('signoff', $signoffs['meta']['section']);
+        $this->assertSame($noteSignoff->id, $signoffs['data'][0]['id']);
+
+        $signoffDetail = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'delivery_note_signoff_id' => $noteSignoff->id,
+        ]);
+
+        $this->assertSame('signoff', $signoffDetail['meta']['section']);
+        $this->assertTrue($signoffDetail['data']['is_approved']);
+
+        $count = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'section' => 'item',
+            'delivery_note_id' => $note->id,
+            'group_by' => 'item_type',
+        ]);
+
+        $this->assertTrue($count['meta']['count_only']);
+        $this->assertSame(1, $count['meta']['total']);
+        $this->assertSame('item', $count['meta']['section']);
+
+        $legacyCount = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'section' => 'item',
+            'delivery_note_id' => $note->id,
+            'count_by' => 'item_type',
+        ]);
+
+        $this->assertTrue($legacyCount['meta']['count_only']);
+        $this->assertSame('item_type', $legacyCount['meta']['group_by']);
+    }
+
+    public function test_delivery_notes_tracking_finds_po_with_surat_jalan_but_unpaid_invoice(): void
+    {
+        $user = User::findOrFail(1);
+        $customer = Customer::factory()->create();
+
+        $makePo = function (string $type = 'in') use ($customer): PurchaseOrder {
+            return PurchaseOrder::factory()->create([
+                'type' => $type,
+                'customer_id' => $customer->id,
+                'po_category' => 31,
+                'status_order_id' => 39,
+                'grand_total' => 1000,
+            ]);
+        };
+
+        $makeSj = function (PurchaseOrder $po, string $sjNo): DeliveryNote {
+            return DeliveryNote::create([
+                'sj_no' => $sjNo,
+                'po_id' => $po->id,
+                'po_date' => '2026-11-01',
+                'delivery_date' => '2026-11-10',
+                'customer_id' => $po->customer_id,
+                'status' => 'received',
+                'category_code' => 'FG',
+            ]);
+        };
+
+        // PO sudah dikirim + invoice FINAL masih ada sisa tagihan.
+        $unpaidPo = $makePo();
+        $unpaidSj = $makeSj($unpaidPo, 'MCP-TRK-UNPAID-'.Str::upper(Str::random(6)));
+        $unpaidInvoice = Invoice::create([
+            'po_id' => $unpaidPo->id,
+            'invoice_no' => 'INV-MCP-UNPAID-'.Str::upper(Str::random(6)),
+            'type' => 'FINAL',
+            'grand_total' => 1000,
+            'total_paid' => 300,
+            'unpaid_balance' => 700,
+            'due_date' => '2026-12-10',
+        ]);
+
+        // PO sudah dikirim tapi belum ditagih.
+        $noInvoicePo = $makePo();
+        $makeSj($noInvoicePo, 'MCP-TRK-NOINV-'.Str::upper(Str::random(6)));
+
+        // PO sudah dikirim + invoice lunas.
+        $paidPo = $makePo();
+        $makeSj($paidPo, 'MCP-TRK-PAID-'.Str::upper(Str::random(6)));
+        Invoice::create([
+            'po_id' => $paidPo->id,
+            'invoice_no' => 'INV-MCP-PAID-'.Str::upper(Str::random(6)),
+            'type' => 'FINAL',
+            'grand_total' => 1000,
+            'total_paid' => 1000,
+            'unpaid_balance' => 0,
+            'due_date' => '2026-12-10',
+        ]);
+
+        // PO type=out tidak boleh ikut walaupun punya SJ + invoice belum lunas.
+        $outPo = $makePo('out');
+        $makeSj($outPo, 'MCP-TRK-OUT-'.Str::upper(Str::random(6)));
+        Invoice::create([
+            'po_id' => $outPo->id,
+            'invoice_no' => 'INV-MCP-OUT-'.Str::upper(Str::random(6)),
+            'type' => 'FINAL',
+            'grand_total' => 1000,
+            'total_paid' => 0,
+            'unpaid_balance' => 1000,
+            'due_date' => '2026-12-10',
+        ]);
+
+        // Section tracking terdeteksi otomatis dari payment_status.
+        $unpaid = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'payment_status' => 'belum_lunas',
+            'po_id' => $unpaidPo->id,
+        ]);
+
+        $this->assertSame('tracking', $unpaid['meta']['section']);
+        $this->assertSame('belum_lunas', $unpaid['meta']['payment_status_filter']);
+        $this->assertCount(1, $unpaid['data']);
+
+        foreach ([$noInvoicePo, $paidPo, $outPo] as $excludedPo) {
+            $excluded = $this->toolPayload($user, DeliveryNotesTool::class, [
+                'section' => 'tracking',
+                'payment_status' => 'belum_lunas',
+                'po_id' => $excludedPo->id,
+            ]);
+
+            $this->assertCount(0, $excluded['data']);
+        }
+
+        $row = $unpaid['data'][0];
+        $this->assertSame('partial', $row['payment_status']);
+        $this->assertSame('SEBAGIAN', $row['payment_status_label']);
+        $this->assertEquals(700, $row['outstanding_amount']);
+        $this->assertTrue($row['is_unpaid']);
+        $this->assertSame(1, $row['delivery_note_count']);
+        $this->assertSame($unpaidSj->sj_no, $row['delivery_notes'][0]['sj_no']);
+        $this->assertSame($unpaidInvoice->invoice_no, $row['invoices'][0]['invoice_no']);
+
+        // Filter status lain.
+        $noInvoice = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'section' => 'tracking',
+            'payment_status' => 'no_invoice',
+            'po_id' => $noInvoicePo->id,
+        ]);
+
+        $this->assertCount(1, $noInvoice['data']);
+        $this->assertSame('no_invoice', $noInvoice['data'][0]['payment_status']);
+        $this->assertSame('BELUM DITAGIH', $noInvoice['data'][0]['payment_status_label']);
+        $this->assertSame([], $noInvoice['data'][0]['invoices']);
+
+        $paid = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'section' => 'tracking',
+            'payment_status' => 'paid',
+            'po_id' => $paidPo->id,
+        ]);
+
+        $this->assertCount(1, $paid['data']);
+        $this->assertSame('LUNAS', $paid['data'][0]['payment_status_label']);
+        $this->assertFalse($paid['data'][0]['is_unpaid']);
+
+        $withoutInvoice = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'section' => 'tracking',
+            'has_invoice' => false,
+            'po_id' => $noInvoicePo->id,
+        ]);
+
+        $this->assertCount(1, $withoutInvoice['data']);
+
+        // Agregat COUNT / GROUP BY.
+        $count = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'section' => 'tracking',
+            'count_only' => true,
+            'payment_status' => 'belum_lunas',
+            'po_id' => $unpaidPo->id,
+        ]);
+
+        $this->assertTrue($count['meta']['count_only']);
+        $this->assertSame(1, $count['meta']['total']);
+
+        $grouped = $this->toolPayload($user, DeliveryNotesTool::class, [
+            'section' => 'tracking',
+            'group_by' => 'status',
+        ]);
+
+        $this->assertTrue($grouped['meta']['count_only']);
+        $this->assertSame('status', $grouped['meta']['group_by']);
+        $this->assertNotEmpty($grouped['data']);
+    }
+
+    public function test_mcp_http_endpoint_exposes_delivery_notes_and_hides_legacy_tools(): void
+    {
+        $user = User::findOrFail(1);
+        Passport::actingAs($user, ['mcp:use']);
+
+        $toolNames = [];
+        $cursor = null;
+        $id = 40;
+        $seenCursors = [];
+
+        do {
+            $params = ['per_page' => 50];
+
+            if ($cursor !== null) {
+                if (isset($seenCursors[$cursor])) {
+                    break;
+                }
+
+                $seenCursors[$cursor] = true;
+                $params['cursor'] = $cursor;
+            }
+
+            $response = $this->postJson('/mcp', [
+                'jsonrpc' => '2.0',
+                'id' => $id++,
+                'method' => 'tools/list',
+                'params' => $params,
+            ]);
+
+            $response->assertOk();
+
+            $toolNames = array_merge(
+                $toolNames,
+                collect($response->json('result.tools'))->pluck('name')->all()
+            );
+
+            $cursor = $response->json('result.nextCursor');
+        } while (is_string($cursor));
+
+        $this->assertContains('delivery_notes', $toolNames);
+        $this->assertNotContains('list_delivery_notes', $toolNames);
+        $this->assertNotContains('get_delivery_note', $toolNames);
+        $this->assertNotContains('list_delivery_note_items', $toolNames);
+        $this->assertNotContains('list_delivery_note_signoffs', $toolNames);
+    }
+
+    public function test_mcp_http_endpoint_exposes_invoices_and_hides_legacy_invoice_tools(): void
+    {
+        $user = User::findOrFail(1);
+        Passport::actingAs($user, ['mcp:use']);
+
+        $toolNames = [];
+        $cursor = null;
+        $id = 30;
+        $seenCursors = [];
+
+        do {
+            $params = ['per_page' => 50];
+
+            if ($cursor !== null) {
+                if (isset($seenCursors[$cursor])) {
+                    break;
+                }
+
+                $seenCursors[$cursor] = true;
+                $params['cursor'] = $cursor;
+            }
+
+            $response = $this->postJson('/mcp', [
+                'jsonrpc' => '2.0',
+                'id' => $id++,
+                'method' => 'tools/list',
+                'params' => $params,
+            ]);
+
+            $response->assertOk();
+
+            $toolNames = array_merge(
+                $toolNames,
+                collect($response->json('result.tools'))->pluck('name')->all()
+            );
+
+            $cursor = $response->json('result.nextCursor');
+        } while (is_string($cursor));
+
+        $this->assertContains('invoices', $toolNames);
+        $this->assertNotContains('list_invoices', $toolNames);
+        $this->assertNotContains('get_invoice', $toolNames);
+        $this->assertNotContains('list_invoice_items', $toolNames);
+        $this->assertNotContains('get_invoice_item', $toolNames);
     }
 
     public function test_mcp_http_endpoint_exposes_purchase_orders_and_hides_legacy_po_tools(): void

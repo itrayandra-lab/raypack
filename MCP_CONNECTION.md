@@ -83,8 +83,10 @@ Jika user tidak memiliki akses ke suatu modul, koneksi OAuth tetap bisa berhasil
 | `list_pending_formula_requests` | `view pending requests` | `search`, `page`, `per_page` | Menampilkan sample request release yang belum memiliki formula |
 | `sample_requests` | Sample request | `sample_request_id`, `group_by`, `count_only`, `status_filter`, `search`, `request_prefix`, `customer_filter`, `customer`, `brand_filter`, `brand`, `category_filter`, `category`, `creator_filter`, `creator`, `product`, `type_request`, `request_source`, `date_from`, `date_to`, `year`, `month`, `is_innovation`, `request_type`, `sales_pic`, `sales_pic_filter`, `has_formula`, `delivery_status`, `feedback_status`, `tracking`, `include`, `field`, `value`, `field_match`, `sort_by`, `sort_dir`, `count_limit`, `include_zero_months`, `page`, `per_page` | Tool tunggal sample request: daftar, detail, hitung total, agregat/grafik per bulan/status/customer/brand/kategori/pembuat/produk, tracking (progress + formula, delivery, feedback, product approval, BPOM), serta filter by creator/product/category/tanggal/prefix, sales PIC, RND/non-RND/inovasi, has_formula, delivery_status, feedback_status. `status_filter=pending` berarti Menunggu Review / Sedang Ditinjau |
 | `sample_deliveries` | `view delivery notes` atau `view delivery monitoring` | `section`, `sample_delivery_id`, `sample_delivery_item_id`, `sj_no`, `q`, `search`, `customer_id`, `sender_id`, `status_delivery`, `delivery_date_from`, `delivery_date_to`, `formula_id`, `unit_id`, `status_item`, `is_approved`, `date_from`, `date_to`, `group_by`, `count_only`, `count_limit`, `page`, `per_page` | Tool tunggal **Surat Jalan Sampel** (`t_sample_delivery`): daftar/detail header beserta item, daftar/detail item, COUNT SQL, dan agregat. Menggantikan `list_sample_deliveries` dan `list_sample_delivery_items`. Bukan `delivery_notes` (Surat Jalan PO) |
+| `delivery_notes` | `view delivery notes` | `section`, `delivery_note_id`, `delivery_note_item_id`, `delivery_note_signoff_id`, `id`, `sj_no`, `order_number`, `company_id`, `customer_id`, `po_id`, `status`, `category_code`, `delivery_date_from`, `delivery_date_to`, `item_type`, `product_id`, `batch_no`, `role`, `sign_status`, `sign_method`, `signed_by`, `has_photo`, `payment_status`, `has_invoice`, `po_date_from`, `po_date_to`, `po_number`, `supplier_id`, `department_id`, `q`, `name`, `search`, `group_by`, `count_by`, `count_only`, `count_limit`, `page`, `per_page` | Tool tunggal **Surat Jalan PO** (`t_delivery_note`): `section=header` = daftar/detail delivery note + company/customer/PO/item/signoff; `section=item` = item delivery note; `section=signoff` = riwayat tanda tangan; `section=tracking` = lacak SJ → PO → invoice per PO (`payment_status=belum_lunas` untuk "PO sudah dikirim tapi belum lunas"). COUNT SQL + GROUP BY per section. Menggantikan `list_delivery_notes`, `get_delivery_note`, `list_delivery_note_items`, dan `list_delivery_note_signoffs`. Beda dengan `sample_deliveries` (SJ Sampel) |
 | `management_prices` | `view raw prices` / `view hpp calculations` / `view quotations` / `manage costing parameters` sesuai section | `section`, `price_id`, `context`, `context_type`, `context_id`, `status`, `parent_id`, `currency_code`, `name`, `product_name`, `brand_name`, `supplier_name`, `ingredient_name`, `package_name`, `name_match`, `hpp_calculation_id`, `hpp_no`, `formula_number`, `formula_id`, `customer_id`, `is_locked`, `creator_id`, `date_from`, `date_to`, `quotation_id`, `quotation_no`, `company_id`, `approver_id`, `parameter_id`, `code`, `parameter_type`, `application_stage`, `is_active`, `effective_from`, `effective_to`, `q`, `search`, `group_by`, `count_only`, `count_limit`, `page`, `per_page` | Tool tunggal **Manajemen Biaya & Harga**: `section=price` (Harga Produk/raw prices + MOQ, menggantikan `list_prices`/`get_price`), `section=hpp` (Perhitungan HPP + rincian), `section=quotation` (Quotation + item + catatan), `section=parameter` (Parameter Biaya). Semua section punya list, detail per ID, COUNT SQL, dan agregat |
 | `purchase_orders` | `view purchase orders in`; `section=finance` juga butuh `view purchase order prices` | `section`, `report`, `as_of_date`, `date_from`, `date_to`, `period`, `overdue_days`, `department_id`, `purchase_order_id`, `po_number`, `order_number`, `customer_id`, `supplier_id`, `brand_id`, `po_source`, `po_category`, `status_order_id`, `status`, `is_locked`, `is_import`, `po_date_from`, `po_date_to`, `purchase_order_item_id`, `purchase_orders_id`, `product_id`, `item_type`, `formula_id`, `status_notif`, `status_verif`, `status_harga`, `status_pembayaran`, `status_po_ingredient`, `status_po_packaging`, `is_scaleup`, `q`, `search`, `group_by`, `count_only`, `count_limit`, `page`, `per_page` | Tool tunggal **PO Internal / PO In** (`t_purchase_orders`, `type=in`). `section=header` = daftar/detail PO + item/invoice/signoff; `section=item` = daftar/detail item; `section=finance` = 23 laporan penagihan via `report`. Semua agregat dihitung di database. Menggantikan 4 tool PO lama. PO Out sudah dihapus |
+| `invoices` | `view purchase order price invoice` | `section`, `report`, `as_of_date`, `date_from`, `date_to`, `period`, `overdue_days`, `check`, `status`, `invoice_id`, `invoice_no`, `po_id`, `po_number`, `customer_id`, `supplier_id`, `department_id`, `company_id`, `bank_account_id`, `type`, `is_ppn`, `is_pph23`, `due_date_from`, `due_date_to`, `invoice_item_id`, `description`, `q`, `search`, `group_by`, `count_only`, `count_limit`, `page`, `per_page` | Tool tunggal **Invoice** (`t_invoices`). `section=header` = daftar/detail invoice + PO/customer/supplier/company/bank/item/riwayat pembayaran; `section=item` = item invoice; `section=finance` = 20 laporan invoice via `report`. Customer/supplier diturunkan dari PO, tanggal invoice = `created_at`, status dan nominal PPN dihitung di database. Menggantikan `list_invoices`, `get_invoice`, `list_invoice_items`, dan `get_invoice_item` |
 | `list_companies` | `view companies` | `id`, `name`, `q`, `page`, `per_page` | Menampilkan daftar company (read-only) |
 | `list_divisions` | `view divisions` | `id`, `name`, `q`, `page`, `per_page` | Menampilkan daftar divisi beserta jumlah karyawan |
 | `list_employees` | `view employees` | `id`, `name`, `q`, `division_id`, `company_id`, `status`, `page`, `per_page` | Menampilkan daftar karyawan tanpa data sensitif |
@@ -349,7 +351,7 @@ Hitung formula by Sales/Marketing
 
 ### Parameter `sample_deliveries`
 
-Tool ini menggantikan `list_sample_deliveries` dan `list_sample_delivery_items`. Untuk Surat Jalan PO berbasis PO, gunakan `list_delivery_notes` / `get_delivery_note`, bukan tool ini.
+Tool ini menggantikan `list_sample_deliveries` dan `list_sample_delivery_items`. Untuk Surat Jalan PO berbasis PO, gunakan `delivery_notes` (`section=header`), bukan tool ini.
 
 | Parameter | Tipe | Default | Keterangan |
 |---|---|---|---|
@@ -397,6 +399,70 @@ Hitung SJ per status
 
 Hitung item revision
 → sample_deliveries(section="item", status_item="revision", group_by="total")
+```
+
+### Parameter `delivery_notes`
+
+Empat tool lama (`list_delivery_notes`, `get_delivery_note`, `list_delivery_note_items`, `list_delivery_note_signoffs`) sudah tidak terdaftar. Semua section memakai `view delivery notes`. Tool ini berbeda dengan `sample_deliveries` yang khusus Surat Jalan Sampel.
+
+| Section | Sumber | Detail ID | Filter utama | `group_by` |
+|---|---|---|---|---|
+| `header` (default) | `t_delivery_note` | `delivery_note_id` | `sj_no`, `order_number`, `company_id`, `customer_id`, `po_id`, `status`, `category_code`, `delivery_date_from`/`delivery_date_to` | `total`, `status`, `category_code`, `company`, `customer`, `po` |
+| `item` | `t_delivery_note_item` | `delivery_note_item_id` | `delivery_note_id`, `item_type`, `product_id`, `batch_no` | `total`, `item_type`, `delivery_note`, `product` |
+| `signoff` | `t_delivery_note_signoffs` | `delivery_note_signoff_id` | `delivery_note_id`, `role`, `sign_status`, `sign_method`, `signed_by`, `has_photo` | `total`, `role`, `sign_status`, `sign_method`, `delivery_note` |
+| `tracking` | `t_delivery_note` ⋈ `t_purchase_orders` ⋈ `t_invoices` | `po_id` | `payment_status`, `has_invoice`, `po_number`, `po_date_from`/`po_date_to`, `sj_no`, `delivery_date_from`/`delivery_date_to`, `customer_id`, `supplier_id`, `department_id`, `company_id` | `total`, `status`, `customer`, `supplier`, `company`, `department` |
+
+Catatan:
+
+- `id` masih diterima sebagai alias detail ID sesuai section, dan `name` sebagai alias `q`. `count_by` masih diterima sebagai alias `group_by`.
+- Detail `header` otomatis menyertakan `items` (dengan produk/UOM) dan `signoffs` (dengan user penandatangan).
+- Status dihitung dari histori tanda tangan: `draft` → `warehouse` → `qc` → `driver` → `received`, plus `pending`/`cancelled` yang diatur manual.
+- `foto` tanda tangan tidak dikirim mentah; hanya `has_photo`.
+
+**Section `tracking`** — satu baris per PO `type=in` yang punya minimal satu surat jalan. Tiap baris membawa daftar `delivery_notes`, data `po`, daftar `invoices`, serta ringkasan `invoice_amount` / `paid_amount` / `outstanding_amount`. Proforma yang sudah dikonversi (`closed_at IS NOT NULL`) tidak dihitung.
+
+| `payment_status` | Arti | Label |
+|---|---|---|
+| `belum_lunas` | Ada invoice billable dengan `unpaid_balance > 0` (gabungan unpaid + partial) | - |
+| `unpaid` | Invoice billable belum dibayar sama sekali | `BELUM BAYAR` |
+| `partial` | Invoice billable sudah dibayar sebagian | `SEBAGIAN` |
+| `paid` | Semua invoice billable lunas (`unpaid_balance <= 0`) | `LUNAS` |
+| `no_invoice` | PO sudah dikirim tapi belum punya invoice billable | `BELUM DITAGIH` |
+
+Alias Bahasa Indonesia diterima: `belum lunas`, `belum_bayar`, `sebagian`, `lunas`, `belum ditagih`. Filter `has_invoice=true/false` menyaring ada/tidaknya invoice billable. `department_id` adalah alias `po_source`; `company_id` berasal dari SJ (`t_delivery_note.company_id`).
+
+Contoh:
+
+```text
+Daftar Surat Jalan PO
+→ delivery_notes(per_page=10)
+
+Detail SJ + item + tanda tangan
+→ delivery_notes(delivery_note_id=123)
+
+Item dari SJ 123
+→ delivery_notes(section="item", delivery_note_id=123)
+
+Cari item by produk
+→ delivery_notes(section="item", q="Paracetamol")
+
+Tanda tangan yang belum disetujui
+→ delivery_notes(section="signoff", sign_status="pending")
+
+Hitung SJ per status
+→ delivery_notes(group_by="status")
+
+PO sudah di surat jalan tapi belum lunas
+→ delivery_notes(section="tracking", payment_status="belum_lunas")
+
+PO belum ditagih (sudah dikirim, belum ada invoice)
+→ delivery_notes(section="tracking", payment_status="no_invoice")
+
+Tracking PO tertentu beserta SJ dan invoice-nya
+→ delivery_notes(section="tracking", po_id=123)
+
+Rekap PO belum lunas per customer
+→ delivery_notes(section="tracking", payment_status="belum_lunas", group_by="customer")
 ```
 
 ### Parameter `management_prices`
@@ -529,6 +595,74 @@ Laporan bulanan
 
 Invoice dobel
 → purchase_orders(section="finance", report="duplicate_invoice")
+```
+
+### Parameter `invoices`
+
+Empat tool invoice lama (`list_invoices`, `get_invoice`, `list_invoice_items`, `get_invoice_item`) sudah tidak terdaftar. Semua akses invoice memakai `view purchase order price invoice`.
+
+| Section | Sumber | Detail ID | Filter utama | `group_by` |
+|---|---|---|---|---|
+| `header` (default) | `t_invoices` | `invoice_id` | `invoice_no`, `po_id`, `po_number`, `customer_id`, `supplier_id`, `department_id`, `company_id`, `bank_account_id`, `type`, `is_ppn`, `is_pph23`, `status`, `date_from`/`date_to`, `due_date_from`/`due_date_to` | `total`, `type`, `is_ppn`, `is_pph23`, `company`, `bank`, `po` |
+| `item` | `t_invoice_items` | `invoice_item_id` | `invoice_id`, `description` | `total`, `invoice`, `description` |
+| `finance` | `t_invoices` + PO/pembayaran | lewat `invoice_id` | `report`, `as_of_date`, `date_from`, `date_to`, `period`, `overdue_days`, `check`, `status`, `customer_id`, `supplier_id`, `company_id`, `bank_account_id` | lihat tabel laporan di bawah |
+
+Definisi penting:
+
+- Tidak ada kolom `status`, `invoice_date`, `customer_id`, `supplier_id`, `ppn_amount` di `t_invoices`. Status = `LUNAS` (`unpaid_balance <= 0`), `SEBAGIAN` (`total_paid > 0`), `BELUM BAYAR`, atau `converted` untuk proforma yang sudah `closed_at`. Customer/supplier diambil lewat `po_id`. Tanggal invoice = `created_at`.
+- **Billable invoice** = `FINAL` atau `PROFORMA` yang belum dikonversi (`closed_at IS NULL`). Proforma yang sudah dikonversi tidak dihitung ulang karena DP-nya sudah masuk ke invoice final.
+- **PPN** dihitung `((grand_total + pph23_amount) * tax_rate_value / (100 + tax_rate_value))`, mengikuti rumus `InvoiceService` (`grand_total = base + PPN - PPh23`).
+- **Aging/overdue** dihitung dari `due_date` terhadap `as_of_date` (default hari ini). Bucket: `0-7`, `8-30`, `31-60`, `61-90`, `90+`.
+- **Department** = `po_source` / `m_company` (bukan divisi karyawan).
+
+| `report` | Fungsi |
+|---|---|
+| `summary` | Jumlah invoice, total nominal, paid, outstanding, PPN, PPh23, diskon, dan DP. Bisa `group_by=type|status|customer|supplier|company|bank|day|week|month|year` |
+| `list_detail` | Daftar/detail invoice lengkap + item per invoice |
+| `status_monitoring` | Rekap `PROFORMA`/`FINAL` × `LUNAS`/`SEBAGIAN`/`BELUM BAYAR`/`converted` |
+| `outstanding` | Invoice dengan sisa tagihan (`unpaid_balance > 0`) |
+| `unpaid` | Invoice belum dibayar sama sekali (`total_paid <= 0`) |
+| `partial_payment` | Invoice baru dibayar sebagian (`total_paid > 0` dan masih ada outstanding) |
+| `overdue` | Invoice lewat `due_date`; `overdue_days` jadi batas minimum bila diisi |
+| `aging` | Agregat sisa tagihan per bucket umur keterlambatan |
+| `payment_history` | Riwayat `t_payment_logs` per invoice, termasuk status verifikasi |
+| `ppn_analysis` | Total invoice PPN vs non-PPN + nominal PPN dan rincian per tarif |
+| `pph23_analysis` | Invoice ber-PPh23 + nominal, tarif, dan rincian per tarif |
+| `discount_analysis` | Diskon nominal, persentase, dan tanpa diskon |
+| `dp_analysis` | Invoice dengan DP/tanpa DP + nominal dan persentase rata-rata |
+| `item_analysis` | Barang invoice: qty, harga rata-rata, dan subtotal per deskripsi |
+| `proforma_final_tracking` | Hubungan proforma → invoice final + selisih nominal |
+| `vs_po_comparison` | Perbandingan total invoice billable vs `PO.grand_total` |
+| `by_customer_supplier` | Rekap per customer/supplier (`group_by=both|customer|supplier`) |
+| `by_company_bank` | Rekap per company/rekening bank (`group_by=both|company|bank`) |
+| `validation` | Deteksi duplikat `invoice_no`, invoice melebihi PO, dan ketidaksesuaian pajak (`check=all|duplicate|over_invoice|tax_mismatch`) |
+| `financial_report` | Laporan harian/mingguan/bulanan/tahunan (`period=day|week|month|year`) |
+
+Alias yang diterima antara lain `invoice_summary`, `ringkasan_invoice`, `sisa_tagihan`, `belum_bayar`, `pembayaran_sebagian`, `jatuh_tempo`, `riwayat_pembayaran`, `analisis_ppn`, `analisis_pph23`, `proforma_vs_invoice`, `invoice_vs_po`, `validasi_invoice`, dan `laporan_keuangan_invoice`.
+
+Contoh:
+
+```text
+Ringkasan invoice
+→ invoices(section="finance", report="summary")
+
+Invoice belum bayar
+→ invoices(section="finance", report="unpaid", per_page=25)
+
+Aging tagihan per 30 September 2026
+→ invoices(section="finance", report="aging", as_of_date="2026-09-30")
+
+Riwayat pembayaran satu invoice
+→ invoices(section="finance", report="payment_history", invoice_id=123)
+
+Cek duplikat dan pajak
+→ invoices(section="finance", report="validation", check="all")
+
+Laporan bulanan invoice
+→ invoices(section="finance", report="financial_report", period="month")
+
+Invoice per customer
+→ invoices(section="finance", report="by_customer_supplier", group_by="customer")
 ```
 
 ### Parameter `get_product_monitoring`

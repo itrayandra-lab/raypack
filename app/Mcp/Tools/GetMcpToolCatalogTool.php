@@ -296,6 +296,16 @@ class GetMcpToolCatalogTool extends Tool
                 ],
             ],
             [
+                'category' => 'Surat Jalan (Delivery Note)',
+                'tools' => [
+                    [
+                        'name' => 'delivery_notes',
+                        'description' => 'Tool tunggal Surat Jalan berbasis PO. section=header = daftar/detail delivery note + company/customer/PO/item/signoff; section=item = item delivery note; section=signoff = riwayat tanda tangan; section=tracking = lacak SJ -> PO -> Invoice per PO (payment_status=belum_lunas menjawab "PO sudah dikirim tapi belum lunas"). COUNT SQL dan agregat GROUP BY per section. Membutuhkan view delivery notes. Menggantikan list_delivery_notes, get_delivery_note, list_delivery_note_items, dan list_delivery_note_signoffs.',
+                        'parameters' => 'section, delivery_note_id, delivery_note_item_id, delivery_note_signoff_id, id, sj_no, order_number, company_id, customer_id, po_id, status, category_code, delivery_date_from, delivery_date_to, item_type, product_id, batch_no, role, sign_status, sign_method, signed_by, has_photo, payment_status, has_invoice, po_date_from, po_date_to, po_number, supplier_id, department_id, q, name, search, group_by, count_by, count_only, count_limit, page, per_page',
+                    ],
+                ],
+            ],
+            [
                 'category' => 'Master Data Umum',
                 'tools' => [
                     [
@@ -362,6 +372,11 @@ class GetMcpToolCatalogTool extends Tool
                         'name' => 'purchase_orders',
                         'description' => 'Tool tunggal PO Internal/PO In (type=in). section=header = daftar/detail PO + item/invoice/signoff; section=item = daftar/detail item; section=finance = 23 laporan penagihan lewat report=<nama> (summary, tanpa invoice, tanpa proforma, proforma belum invoice, outstanding, partial, tracking, history, aging, overdue, supplier/department summary, financial, monthly comparison, deteksi invoice over PO, duplikat, invoice tanpa referensi PO, proforma vs invoice, cancelled, completed tanpa invoice, priority). Finance butuh view purchase order prices. Menggantikan 4 tool PO lama.',
                         'parameters' => 'section, report, as_of_date, date_from, date_to, period, overdue_days, department_id, purchase_order_id, po_number, order_number, customer_id, supplier_id, brand_id, po_source, po_category, status_order_id, status, is_locked, is_import, po_date_from, po_date_to, purchase_order_item_id, purchase_orders_id, product_id, item_type, formula_id, status_notif, status_verif, status_harga, status_pembayaran, status_po_ingredient, status_po_packaging, is_scaleup, q, search, group_by, count_only, count_limit, page, per_page',
+                    ],
+                    [
+                        'name' => 'invoices',
+                        'description' => 'Tool tunggal invoice. section=header = daftar/detail invoice + PO/customer/supplier/company/bank/item/pembayaran; section=item = item invoice; section=finance = 20 laporan invoice lewat report=<nama> (summary, list_detail, status_monitoring, outstanding, unpaid, partial_payment, overdue, aging, payment_history, ppn_analysis, pph23_analysis, discount_analysis, dp_analysis, item_analysis, proforma_final_tracking, vs_po_comparison, by_customer_supplier, by_company_bank, validation, financial_report). Alias Indonesia diterima (ringkasan_invoice, sisa_tagihan, belum_bayar, jatuh_tempo, riwayat_pembayaran). Butuh view purchase order price invoice. Menggantikan list_invoices, get_invoice, list_invoice_items, dan get_invoice_item.',
+                        'parameters' => 'section, report, as_of_date, date_from, date_to, period, overdue_days, check, status, invoice_id, invoice_no, po_id, po_number, customer_id, supplier_id, department_id, company_id, bank_account_id, type, is_ppn, is_pph23, due_date_from, due_date_to, invoice_item_id, description, q, search, group_by, count_only, count_limit, page, per_page',
                     ],
                     [
                         'name' => 'list_procurement_orders',

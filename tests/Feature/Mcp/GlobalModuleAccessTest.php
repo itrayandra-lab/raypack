@@ -8,7 +8,9 @@ use App\Mcp\Tools\GetFormulationVerificationTool;
 use App\Mcp\Tools\FormulasTool;
 use App\Mcp\Tools\GetProcurementOrderTool;
 use App\Mcp\Tools\GetProcedureTool;
+use App\Mcp\Tools\DeliveryNotesTool;
 use App\Mcp\Tools\GetStabilityHeaderTool;
+use App\Mcp\Tools\InvoicesTool;
 use App\Mcp\Tools\ListExpiredProductsTool;
 use App\Mcp\Tools\ListFormulaSpecificationsTool;
 use App\Mcp\Tools\ListFormulationVerificationsTool;
@@ -1097,6 +1099,40 @@ class GlobalModuleAccessTest extends TestCase
                 'report' => 'summary',
             ])
             ->assertHasErrors(['You do not have permission to view purchase order prices.']);
+    }
+
+    public function test_invoices_requires_invoice_price_permission(): void
+    {
+        $user = $this->userWithPermissions(['view invoices']);
+
+        Passport::actingAs($user, ['mcp:use']);
+
+        $this->assertNotContains('invoices', $this->httpToolNames(31));
+
+        $allowed = $this->userWithPermissions(['view purchase order price invoice']);
+        $payload = $this->toolPayload($allowed, InvoicesTool::class, [
+            'section' => 'finance',
+            'report' => 'summary',
+        ]);
+
+        $this->assertSame('finance', $payload['meta']['section']);
+    }
+
+    public function test_delivery_notes_requires_view_delivery_notes_permission(): void
+    {
+        $user = $this->userWithPermissions(['view purchase orders in']);
+
+        Passport::actingAs($user, ['mcp:use']);
+
+        $this->assertNotContains('delivery_notes', $this->httpToolNames(32));
+
+        $allowed = $this->userWithPermissions(['view delivery notes']);
+        $payload = $this->toolPayload($allowed, DeliveryNotesTool::class, [
+            'section' => 'header',
+            'count_only' => true,
+        ]);
+
+        $this->assertTrue($payload['meta']['count_only']);
     }
 
     public function test_procurement_order_tools_format_received_date_from_raw_string(): void
