@@ -236,3 +236,6 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 150. `edit quotations` — edit/update quotation, tambah/hapus item, update baris harga, dan bagikan link quotation
 151. `approve quotations` — approve/ACC quotation (`POST /portal/costing/quotations/{quotation}/approve`)
 
+## SAMPLE REQUEST TRACKING (new 21 nov 2026)
+152. `view sample request tracking` — akses mode tracking pada tool MCP `sample_requests` (ringkasan progress formula, pengiriman, feedback, product approval, BPOM) dan detail lintas modul bila permission modul terkait juga dimiliki
+

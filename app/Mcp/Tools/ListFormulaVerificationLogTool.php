@@ -129,9 +129,9 @@ class ListFormulaVerificationLogTool extends MasterDataListTool
             'purchase_order_item_id' => $schema->integer()
                 ->description('Filter by purchase order item ID.'),
             'old_formula_id' => $schema->integer()
-                ->description('Filter by old formula ID (from list_formulas).'),
+                ->description('Filter by old formula ID (from formulas).'),
             'new_formula_id' => $schema->integer()
-                ->description('Filter by new formula ID (from list_formulas).'),
+                ->description('Filter by new formula ID (from formulas).'),
             'product_id' => $schema->integer()
                 ->description('Filter by product ID (from list_products).'),
             'action' => $schema->string()

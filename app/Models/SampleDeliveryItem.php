@@ -55,6 +55,11 @@ class SampleDeliveryItem extends Model
         return $this->belongsTo(User::class, 'feedback_by');
     }
 
+    public function feedbackRevisions()
+    {
+        return $this->hasMany(FeedbackRevision::class, 'feedback_item_id');
+    }
+
     public function getStatusLabelAttribute()
     {
         $labels = [

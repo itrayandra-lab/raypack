@@ -157,7 +157,7 @@ class ListDeliveryNoteTool extends MasterDataListTool
             'category_code' => $schema->string()
                 ->description('Filter by exact delivery note category code.'),
             'po_id' => $schema->integer()
-                ->description('Filter by purchase order ID (from list_purchase_orders).'),
+                ->description('Filter by purchase order ID (from purchase_orders).'),
         ];
     }
 }

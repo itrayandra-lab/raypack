@@ -83,7 +83,7 @@ class GetProcedureTool extends Tool
         return [
             'formula_id' => $schema->integer()
                 ->required()
-                ->description('The formula ID returned by list_procedures or list_formulas.'),
+                ->description('The formula ID returned by list_procedures or formulas.'),
         ];
     }
 }

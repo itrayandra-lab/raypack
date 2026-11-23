@@ -239,14 +239,9 @@ class GetMcpToolCatalogTool extends Tool
                 'category' => 'Formula & R&D',
                 'tools' => [
                     [
-                        'name' => 'list_formulas',
-                        'description' => 'Daftar formula R&D (filter, pencarian, pagination). Catatan: search tidak mencari sample_request_no.',
-                        'parameters' => 'search, status, page, per_page',
-                    ],
-                    [
-                        'name' => 'get_formula',
-                        'description' => 'Detail satu formula lengkap dengan komposisi bahan dan prosedur.',
-                        'parameters' => 'formula_id',
+                        'name' => 'formulas',
+                        'description' => 'Tool tunggal formula R&D: daftar, detail satu formula + komposisi, hitung total/agregat, serta daftar/detail baris komposisi. Filter nama terpisah: product_name, brand_name, customer_name, sales_name, sales_code, formulator_name, operator_name, creator_name, updater_name dengan name_match exact/prefix/contains; sales_name/sales_code adalah company Sales (Marketing) dari sales_id. section=detail untuk baris formula detail; formula_detail_id untuk satu baris. group_by/count_only untuk COUNT SQL.',
+                        'parameters' => 'section, formula_id, formula_detail_id, search, product_name, brand_name, customer_name, sales_name, sales_code, formulator_name, operator_name, creator_name, updater_name, name_match, status, count_only, page, per_page, formulator_id, operator_id, creator_id, customer_id, brand_id, sample_request_id, group_by, year, date_from, date_to, person, person_field, count_limit, ingredient_master_id, supplier_id, function_id, phase, count_by, id, name, q',
                     ],
                     [
                         'name' => 'list_formula_specifications',
@@ -284,14 +279,14 @@ class GetMcpToolCatalogTool extends Tool
                 'category' => 'Sample Request',
                 'tools' => [
                     [
-                        'name' => 'list_sample_requests',
-                        'description' => 'Daftar semua sample request (R&D & marketing).',
-                        'parameters' => 'search, status_filter, customer_filter, brand_filter, date_from, date_to, page, per_page',
+                        'name' => 'sample_requests',
+                        'description' => 'Tool tunggal sample request: daftar, detail, hitung total, agregat/grafik (per bulan, status, customer, brand, kategori, pembuat, produk), tracking (progress + formula, delivery, feedback, product approval, BPOM), filter by creator/product/category/date/prefix, sales PIC, request_type (RND/non-RND/innovation), has_formula, delivery_status, feedback_status.',
+                        'parameters' => 'sample_request_id, group_by, count_only, status_filter, search, request_prefix, customer_filter, customer, brand_filter, brand, category_filter, category, creator_filter, creator, product, type_request, request_source, date_from, date_to, year, month, is_innovation, request_type, sales_pic, sales_pic_filter, has_formula, delivery_status, feedback_status, tracking, include, field, value, field_match, sort_by, sort_dir, count_limit, include_zero_months, page, per_page',
                     ],
                     [
-                        'name' => 'get_sample_request',
-                        'description' => 'Detail satu sample request.',
-                        'parameters' => 'sample_request_id',
+                        'name' => 'sample_deliveries',
+                        'description' => 'Tool tunggal Surat Jalan Sampel: daftar/detail header, daftar/detail item, COUNT SQL, dan agregat status/customer/sender (header) atau status/approved/formula/delivery (item). Membutuhkan view delivery notes atau view delivery monitoring. section=header (default) atau section=item.',
+                        'parameters' => 'section, sample_delivery_id, sample_delivery_item_id, sj_no, q, search, customer_id, sender_id, status_delivery, delivery_date_from, delivery_date_to, formula_id, unit_id, status_item, is_approved, date_from, date_to, group_by, count_only, count_limit, page, per_page',
                     ],
                     [
                         'name' => 'list_pending_formula_requests',
@@ -364,14 +359,9 @@ class GetMcpToolCatalogTool extends Tool
                 'category' => 'Pembelian & PO',
                 'tools' => [
                     [
-                        'name' => 'list_purchase_orders',
-                        'description' => 'Daftar PO penjualan (sale side).',
-                        'parameters' => 'id, name, q, page, per_page',
-                    ],
-                    [
-                        'name' => 'get_purchase_order',
-                        'description' => 'Detail satu PO penjualan.',
-                        'parameters' => 'purchase_order_id',
+                        'name' => 'purchase_orders',
+                        'description' => 'Tool tunggal PO Internal/PO In (type=in). section=header = daftar/detail PO + item/invoice/signoff; section=item = daftar/detail item; section=finance = 23 laporan penagihan lewat report=<nama> (summary, tanpa invoice, tanpa proforma, proforma belum invoice, outstanding, partial, tracking, history, aging, overdue, supplier/department summary, financial, monthly comparison, deteksi invoice over PO, duplikat, invoice tanpa referensi PO, proforma vs invoice, cancelled, completed tanpa invoice, priority). Finance butuh view purchase order prices. Menggantikan 4 tool PO lama.',
+                        'parameters' => 'section, report, as_of_date, date_from, date_to, period, overdue_days, department_id, purchase_order_id, po_number, order_number, customer_id, supplier_id, brand_id, po_source, po_category, status_order_id, status, is_locked, is_import, po_date_from, po_date_to, purchase_order_item_id, purchase_orders_id, product_id, item_type, formula_id, status_notif, status_verif, status_harga, status_pembayaran, status_po_ingredient, status_po_packaging, is_scaleup, q, search, group_by, count_only, count_limit, page, per_page',
                     ],
                     [
                         'name' => 'list_procurement_orders',
@@ -382,6 +372,16 @@ class GetMcpToolCatalogTool extends Tool
                         'name' => 'get_procurement_order',
                         'description' => 'Detail satu PO pengadaan.',
                         'parameters' => 'procurement_order_id',
+                    ],
+                ],
+            ],
+            [
+                'category' => 'Manajemen Biaya & Harga (Management Price)',
+                'tools' => [
+                    [
+                        'name' => 'management_prices',
+                        'description' => 'Tool tunggal halaman Manajemen Biaya: section=price (Harga Produk/raw prices, MOQ, context produk/pengemas/bahan baku), section=hpp (Perhitungan HPP + rincian), section=quotation (Quotation + item + catatan), section=parameter (Parameter Biaya). Mendukung detail per ID, COUNT SQL, dan agregat. Menggantikan list_prices dan get_price.',
+                        'parameters' => 'section, price_id, context, context_type, context_id, status, parent_id, currency_code, name, product_name, brand_name, supplier_name, ingredient_name, package_name, name_match, hpp_calculation_id, hpp_no, formula_number, formula_id, customer_id, is_locked, creator_id, date_from, date_to, quotation_id, quotation_no, company_id, approver_id, parameter_id, code, parameter_type, application_stage, is_active, effective_from, effective_to, q, search, group_by, count_only, count_limit, page, per_page',
                     ],
                 ],
             ],

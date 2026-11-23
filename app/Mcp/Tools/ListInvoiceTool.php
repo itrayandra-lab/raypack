@@ -154,7 +154,7 @@ class ListInvoiceTool extends MasterDataListTool
     {
         return [
             'po_id' => $schema->integer()
-                ->description('Filter by purchase order ID (from list_purchase_orders).'),
+                ->description('Filter by purchase order ID (from purchase_orders).'),
             'company_id' => $schema->integer()
                 ->description('Filter by company ID (from list_companies).'),
             'type' => $schema->string()
