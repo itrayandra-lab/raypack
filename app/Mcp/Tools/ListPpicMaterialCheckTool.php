@@ -136,11 +136,11 @@ class ListPpicMaterialCheckTool extends MasterDataListTool
     {
         return [
             'po_id' => $schema->integer()
-                ->description('Filter by purchase order ID (from list_purchase_orders).'),
+                ->description('Filter by purchase order ID (from purchase_orders).'),
             'po_item_id' => $schema->integer()
-                ->description('Filter by purchase order item ID (from list_purchase_order_items).'),
+                ->description('Filter by purchase order item ID (from purchase_orders(section=item)).'),
             'formula_id' => $schema->integer()
-                ->description('Filter by formula ID (from list_formulas).'),
+                ->description('Filter by formula ID (from formulas).'),
             'uom_id' => $schema->integer()
                 ->description('Filter by uom ID (from list_uoms).'),
         ];

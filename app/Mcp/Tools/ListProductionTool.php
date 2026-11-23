@@ -151,11 +151,11 @@ class ListProductionTool extends MasterDataListTool
             'check_id' => $schema->integer()
                 ->description('Filter by PPIC material check ID (from list_ppic_material_checks).'),
             'po_id' => $schema->integer()
-                ->description('Filter by purchase order ID (from list_purchase_orders).'),
+                ->description('Filter by purchase order ID (from purchase_orders).'),
             'product_id' => $schema->integer()
                 ->description('Filter by product ID (from list_products).'),
             'formula_id' => $schema->integer()
-                ->description('Filter by formula ID (from list_formulas).'),
+                ->description('Filter by formula ID (from formulas).'),
             'machine_id' => $schema->integer()
                 ->description('Filter by machine ID (from list_resource_machines).'),
             'warehouse_id' => $schema->integer()

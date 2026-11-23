@@ -109,7 +109,7 @@ class ListBpomProductTool extends MasterDataListTool
             'bpom_id' => $schema->integer()
                 ->description('Filter by BPOM ID (from list_bpoms).'),
             'formula_id' => $schema->integer()
-                ->description('Filter by formula ID (from list_formulas).'),
+                ->description('Filter by formula ID (from formulas).'),
         ];
     }
 }

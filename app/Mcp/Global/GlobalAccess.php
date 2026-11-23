@@ -65,6 +65,21 @@ class GlobalAccess
         return $this->sampleRequestMode($user) !== null;
     }
 
+    public function sampleRequestTracking(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view sample request tracking');
+    }
+
+    public function productApprovals(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view product approvals');
+    }
+
+    public function deliveryMonitoring(User $user): bool
+    {
+        return $this->permissions->allows($user, 'view delivery monitoring');
+    }
+
     public function companies(User $user): bool
     {
         return $this->permissions->allows($user, 'view companies');
@@ -193,7 +208,7 @@ class GlobalAccess
 
     public function purchaseOrders(User $user): bool
     {
-        return $this->permissions->allows($user, 'view purchase orders');
+        return $this->permissions->allows($user, 'view purchase orders in');
     }
 
     public function cashFlows(User $user): bool
@@ -209,6 +224,26 @@ class GlobalAccess
     public function rawPrices(User $user): bool
     {
         return $this->permissions->allows($user, 'view raw prices');
+    }
+
+    public function hppCalculations(User $user): bool
+    {
+        return $this->permissions->allowsAny($user, ['view hpp calculations', 'create hpp calculations']);
+    }
+
+    public function quotations(User $user): bool
+    {
+        return $this->permissions->allowsAny($user, [
+            'view quotations',
+            'create quotations',
+            'edit quotations',
+            'approve quotations',
+        ]);
+    }
+
+    public function costingParameters(User $user): bool
+    {
+        return $this->permissions->allows($user, 'manage costing parameters');
     }
 
     public function goodsReceipts(User $user): bool
@@ -314,7 +349,7 @@ class GlobalAccess
             'stability' => $this->stability($user),
             'pending_formula_requests' => $this->pendingFormulaRequests($user),
             'sample_requests' => $this->sampleRequestMode($user),
-            'sample_deliveries' => $this->sampleRequests($user),
+            'sample_deliveries' => $this->deliveryNotes($user) || $this->deliveryMonitoring($user),
             'companies' => $this->companies($user),
             'divisions' => $this->divisions($user),
             'employees' => $this->employees($user),
@@ -346,6 +381,9 @@ class GlobalAccess
             'cash_flows' => $this->cashFlows($user),
             'converters' => $this->converters($user),
             'raw_prices' => $this->rawPrices($user),
+            'hpp_calculations' => $this->hppCalculations($user),
+            'quotations' => $this->quotations($user),
+            'costing_parameters' => $this->costingParameters($user),
             'goods_receipts' => $this->goodsReceipts($user),
             'stocks' => $this->stocks($user),
             'raw_material_stocks' => $this->rawMaterialStocks($user),

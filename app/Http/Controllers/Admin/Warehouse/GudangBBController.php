@@ -110,8 +110,15 @@ class GudangBBController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
+        // Batch yang pernah dihapus masih bisa dipulihkan dari halaman daftar stok.
+        $trashedCount = Stock::onlyTrashed()
+            ->where('po_reference', $po->po_number)
+            ->where('item_id', $item->item_id)
+            ->where('item_type', 'IngredientsTechnical')
+            ->count();
+
         $page = 'Detail Item Pembelian - ' . $item->item_name;
-        return view('pages.admin.warehouse.gudang_bb.show_pembelian_item', compact('item', 'po', 'page', 'canReceive', 'stocks', 'sisa'));
+        return view('pages.admin.warehouse.gudang_bb.show_pembelian_item', compact('item', 'po', 'page', 'canReceive', 'stocks', 'sisa', 'trashedCount'));
     }
 
     /**
@@ -368,8 +375,11 @@ class GudangBBController extends Controller
         if ($request->ajax()) {
             try {
                 \Log::info('GudangBBController index called with ajax request', ['request' => $request->all()]);
+                $showAll = $request->boolean('show_all');
+
                 $query = Stock::with(['item', 'supplier', 'uom', 'warehouse'])
                     ->byWarehouseCategory('Gudang Bahan Baku')
+                    ->when($showAll, fn($q) => $q->withTrashed())
                     ->join('m_ingredients_technical', 't_stock.item_id', '=', 'm_ingredients_technical.id')
                     ->select('t_stock.*', 'm_ingredients_technical.ingredient_name')
                     ->orderByRaw("CASE
@@ -422,9 +432,9 @@ class GudangBBController extends Controller
                     $query->whereDate('date_in', '<=', $request->date_to);
                 }
 
-                // Kecuali user secara eksplisit minta lihat stok habis
+                // Kecuali user secara eksplisit minta lihat stok habis / semua stok
                 $showHabis = $request->input('show_habis', '0') === '1';
-                if (!$showHabis && !$request->filled('stock_condition')) {
+                if (!$showAll && !$showHabis && !$request->filled('stock_condition')) {
                     $query->where(function ($q) {
                         $q->where('qty_total', '>', 0)
                           ->orWhere('qty_reserved', '>', 0);
@@ -473,6 +483,9 @@ class GudangBBController extends Controller
                     ->addColumn('batch_number_display', function($stock) {
                         $isExpired = $stock->expiry_date && $stock->expiry_date->isPast();
                         $html = $stock->batch_number;
+                        if ($stock->trashed()) {
+                            $html .= ' <span class="label label-default">DIHAPUS</span>';
+                        }
                         if ($isExpired) {
                             $html .= ' <span class="label label-danger">KADALUWARSA</span>';
                         }
@@ -535,6 +548,20 @@ class GudangBBController extends Controller
                     })
                     ->addColumn('action', function($stock) {
                         $user = auth()->user();
+
+                        // Stok terhapus (soft delete): hanya bisa dipulihkan.
+                        if ($stock->trashed()) {
+                            if (!$user->can('wh-ing.stock.restore')) {
+                                return '<span class="text-muted">-</span>';
+                            }
+
+                            return '<button type="button" class="btn btn-xs btn-success btn-restore-stock" '
+                                . 'data-id="' . $stock->id . '" '
+                                . 'data-batch="' . e($stock->batch_number) . '" '
+                                . 'data-url="' . route('warehouse.gudang-bb.restore', $stock->id) . '" '
+                                . 'title="Pulihkan Stok"><i class="fa fa-undo"></i> Pulihkan</button>';
+                        }
+
                         $isExpired   = $stock->expiry_date && $stock->expiry_date->isPast();
                         $hasReserved = $stock->qty_reserved > 0;
                         $hasAvail    = $stock->qty_available > 0;
@@ -1010,6 +1037,54 @@ class GudangBBController extends Controller
 
         return redirect()->route('warehouse.gudang-bb.index')
             ->with('success', "Stok batch {$batchNumber} berhasil dihapus.");
+    }
+
+    /**
+     * Pulihkan stok yang sebelumnya dihapus (soft delete).
+     * Movement / COA / reserve tidak ikut terhapus saat soft delete, jadi cukup restore baris stoknya.
+     */
+    public function restore($stock)
+    {
+        abort_unless(auth()->user()->can('wh-ing.stock.restore'), 403);
+
+        $isAjax = request()->expectsJson() || request()->ajax();
+        $trashed = Stock::onlyTrashed()->find($stock);
+
+        if (!$trashed) {
+            $message = 'Stok tidak ditemukan atau sudah dalam kondisi aktif.';
+            return $isAjax
+                ? response()->json(['success' => false, 'message' => $message], 404)
+                : redirect()->route('warehouse.gudang-bb.index')->with('error', $message);
+        }
+
+        if ($trashed->warehouses_category !== 'Gudang Bahan Baku') {
+            abort(404);
+        }
+
+        // Nomor batch unik untuk baris dengan deleted_at = NULL.
+        // BatchCodeGenerator sudah menghindari nomor trashed, tapi tetap dijaga kalau ada input manual.
+        $batchConflict = Stock::where('batch_number', $trashed->batch_number)
+            ->where('id', '!=', $trashed->id)
+            ->exists();
+
+        if ($batchConflict) {
+            $message = "Nomor batch {$trashed->batch_number} sudah dipakai stok aktif lain. "
+                . 'Ganti nomor batch tersebut terlebih dahulu sebelum memulihkan.';
+            return $isAjax
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : redirect()->route('warehouse.gudang-bb.index')->with('error', $message);
+        }
+
+        $batchNumber = $trashed->batch_number;
+        $trashed->restore();
+
+        $message = "Stok batch {$batchNumber} berhasil dipulihkan.";
+
+        if ($isAjax) {
+            return response()->json(['success' => true, 'message' => $message]);
+        }
+
+        return redirect()->route('warehouse.gudang-bb.index')->with('success', $message);
     }
 
     /**

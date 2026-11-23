@@ -148,7 +148,7 @@ class ListStockMovementTool extends MasterDataListTool
             'product_id' => $schema->integer()
                 ->description('Filter by product ID (from list_products).'),
             'surat_jalan_id' => $schema->integer()
-                ->description('Filter by delivery note ID (from list_delivery_notes).'),
+                ->description('Filter by delivery note ID (from delivery_notes).'),
             'stock_reserve_id' => $schema->integer()
                 ->description('Filter by stock reserve ID (from list_stock_reserves).'),
         ];

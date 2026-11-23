@@ -112,11 +112,11 @@ class ListFeedbackRevisionTool extends MasterDataListTool
     {
         return [
             'feedback_item_id' => $schema->integer()
-                ->description('Filter by sample delivery item ID (from list_sample_delivery_items).'),
+                ->description('Filter by sample delivery item ID (from sample_deliveries section=item).'),
             'original_formula_id' => $schema->integer()
-                ->description('Filter by original formula ID (from list_formulas).'),
+                ->description('Filter by original formula ID (from formulas).'),
             'revision_formula_id' => $schema->integer()
-                ->description('Filter by revision formula ID (from list_formulas).'),
+                ->description('Filter by revision formula ID (from formulas).'),
         ];
     }
 }
