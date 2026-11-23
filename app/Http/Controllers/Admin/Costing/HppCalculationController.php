@@ -98,7 +98,7 @@ class HppCalculationController extends Controller
             auth()->user()->can($hppCalculation ? 'edit hpp calculations' : 'create hpp calculations'),
             403
         );
-        $hppCalculation?->load(['items', 'formula', 'quotationRows', 'quotationExtraCosts']);
+        $hppCalculation?->load(['items', 'formula.customer', 'quotationRows', 'quotationExtraCosts']);
 
         $quotationCalculator = app(HppQuotationCalculator::class);
         $operationalCosts = $quotationCalculator->operationalCosts();
@@ -140,6 +140,14 @@ class HppCalculationController extends Controller
             'page' => $hppCalculation ? 'Edit HPP' : 'Hitung HPP',
             'selectedFormula' => $selectedFormula,
             'editingCalculation' => $hppCalculation,
+            'revisionDefaults' => $hppCalculation ? [
+                'customer_id' => $selectedFormula?->customer_id,
+                'customer_text' => $selectedFormula?->customer
+                    ? trim(($selectedFormula->customer->greeting ? $selectedFormula->customer->greeting.' ' : '').$selectedFormula->customer->nama_customer)
+                    : null,
+                'product_name' => $selectedFormula?->product_name,
+                'formulator' => auth()->user()->name,
+            ] : null,
             'initialItems' => $hppCalculation
                 ? $hppCalculation->items->map(function ($item) use ($materialRows) {
                     $material = $materialRows->firstWhere('id', $item->raw_material_id);
@@ -235,7 +243,7 @@ class HppCalculationController extends Controller
 
     public function searchCustomers(Request $request)
     {
-        abort_unless(auth()->user()->can('create hpp calculations'), 403);
+        abort_unless(auth()->user()->canAny(['create hpp calculations', 'edit hpp calculations']), 403);
 
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -335,7 +343,12 @@ class HppCalculationController extends Controller
 
         // HPP yang sudah dipakai quotation yang di-ACC tidak boleh diubah; revisi harus memakai salinan.
         if ($existing && $existing->is_locked) {
-            return back()->withErrors(['items' => "{$existing->hpp_no} sudah terkunci karena dipakai quotation yang disetujui. Buat revisi quotation untuk mengubah HPP."]);
+            $message = "{$existing->hpp_no} sudah terkunci karena dipakai quotation yang disetujui. Buat revisi quotation untuk mengubah HPP.";
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            return back()->withErrors(['items' => $message]);
         }
 
         $canOverride = $request->user()->can('override hpp prices');
@@ -363,6 +376,9 @@ class HppCalculationController extends Controller
             'quotation_extra_costs.*.price' => ['required', 'numeric', 'min:0'],
             'quotation_extra_costs.*.qty' => ['nullable', 'numeric', 'min:0'],
             'quotation_extra_costs.*.netto_ml' => ['required', 'numeric', 'min:0'],
+            // Hanya dipakai saat edit: data formulasi trial baru hasil revisi.
+            'customer_id' => ['nullable', 'integer', 'exists:m_customer,id'],
+            'product_name' => ['nullable', 'string', 'max:255'],
         ]);
 
         try {
@@ -391,6 +407,7 @@ class HppCalculationController extends Controller
 
         $exchangeRates = $this->activeExchangeRates();
         $snapshotItems = [];
+        $trialDetails = [];
         foreach ($validated['items'] as $index => $item) {
             $material = ! empty($item['raw_material_id'])
                 ? $materials->get($item['raw_material_id'])
@@ -459,6 +476,25 @@ class HppCalculationController extends Controller
                 ?? $formulaDetail?->supplier?->supplier_name
                 ?? $existingItem?->supplier_name;
 
+            $masterId = $material?->ingredient_master_id
+                ?? $formulaDetail?->ingredient_master_id
+                ?? ($item['master_id'] ?? null);
+            if ($existing && ! $masterId) {
+                $masterId = $formula?->details
+                    ->first(fn ($detail) => $detail->ingredientMaster?->name === $ingredientName)
+                    ?->ingredient_master_id;
+            }
+            if ($existing && ! $masterId) {
+                throw ValidationException::withMessages([
+                    "items.{$index}.raw_material_id" => 'Bahan baku belum terhubung ke master bahan. Pilih bahan baku dari daftar.',
+                ]);
+            }
+            $trialDetails[] = [
+                'ingredient_master_id' => $masterId,
+                'supplier_id' => $supplierId,
+                'percentage' => (float) $item['percentage'],
+            ];
+
             $pricePerGram = ceil($pricePerKg / 1000);
             $snapshotItems[] = [
                 'raw_material_id' => $material?->id,
@@ -470,6 +506,34 @@ class HppCalculationController extends Controller
                 'price_per_gram' => $pricePerGram,
                 'total_price' => ceil(((float) $item['percentage'] / 100) * $pricePerGram),
             ];
+        }
+
+        // Revisi (formulasi + HPP baru) hanya jika komposisi berubah: bahan, persentase, atau jumlah baris.
+        $compositionChanged = false;
+        if ($existing) {
+            $submittedIds = collect($validated['items'])->pluck('existing_item_id')->filter();
+            $compositionChanged = count($validated['items']) !== $existingItems->count()
+                || $submittedIds->unique()->count() !== $existingItems->count();
+            if (! $compositionChanged) {
+                foreach ($validated['items'] as $item) {
+                    $current = $existingItems->get($item['existing_item_id'] ?? null);
+                    if (! $current
+                        || (! empty($item['raw_material_id']) && (int) $current->raw_material_id !== (int) $item['raw_material_id'])
+                        || abs((float) $current->percentage - (float) $item['percentage']) > 0.00005) {
+                        $compositionChanged = true;
+                        break;
+                    }
+                }
+            }
+
+            if ($compositionChanged) {
+                if (empty($validated['customer_id'])) {
+                    throw ValidationException::withMessages(['customer_id' => 'Customer wajib diisi untuk revisi.']);
+                }
+                if (trim((string) ($validated['product_name'] ?? '')) === '') {
+                    throw ValidationException::withMessages(['product_name' => 'Nama produk wajib diisi untuk revisi.']);
+                }
+            }
         }
 
         $isVat = $validated['vat_status'] === 'vat';
@@ -494,8 +558,33 @@ class HppCalculationController extends Controller
             $quotationVatEnabled ? $quotationVatRate : null
         );
 
-        $calculation = DB::transaction(function () use ($validated, $formula, $snapshotItems, $summary, $isVat, $existing, $quotationRows, $quotationExtras, $quotationVatEnabled, $quotationVatRate) {
-            if ($existing) {
+        $calculation = DB::transaction(function () use ($validated, $formula, $snapshotItems, $summary, $isVat, $existing, $quotationRows, $quotationExtras, $quotationVatEnabled, $quotationVatRate, $trialDetails, $compositionChanged) {
+            if ($existing && $compositionChanged) {
+                // Edit = revisi: formulasi trial baru + HPP baru. HPP dan formulasi lama tetap utuh.
+                $source = HppCalculation::query()->whereKey($existing->id)->lockForUpdate()->firstOrFail();
+                $newFormula = $this->createRevisionFormula($formula, $trialDetails, $validated);
+
+                $calculation = HppCalculation::create([
+                    'formula_id' => $newFormula->id,
+                    'formula_number' => $newFormula->formula_no,
+                    'hpp_no' => HppCalculation::nextHppNo(),
+                    'quotation_no' => $this->nextQuotationNumber('CSR'),
+                    'customer_id' => (int) $validated['customer_id'],
+                    'quotation_vat_status' => $quotationVatEnabled ? 'vat' : 'non_vat',
+                    'quotation_vat_percentage' => $quotationVatRate,
+                    'revision_no' => ((int) $source->revision_no) + 1,
+                    'vat_status' => $isVat ? 'vat' : 'non_vat',
+                    'vat_percentage' => $validated['vat_percentage'],
+                    'addition_input' => $validated['addition_input'],
+                    'total_materials_cost' => $summary['total_materials_cost'],
+                    'total_vat_amount' => $summary['total_vat_amount'],
+                    'addition_amount' => $summary['addition_amount'],
+                    'final_price_per_gram' => $summary['final_price_per_gram'],
+                    'status' => 'draft',
+                    'created_by' => auth()->id(),
+                ]);
+            } elseif ($existing) {
+                // Komposisi tidak berubah: perbarui HPP di tempat (bukan revisi).
                 $calculation = HppCalculation::query()->whereKey($existing->id)->lockForUpdate()->firstOrFail();
                 $calculation->update([
                     'quotation_vat_status' => $quotationVatEnabled ? 'vat' : 'non_vat',
@@ -578,10 +667,82 @@ class HppCalculationController extends Controller
             return $calculation;
         });
 
-        return redirect()->route('costing.hpp-calculations.show', $calculation)
-            ->with('success', $existing
-                ? 'Perhitungan HPP berhasil diperbarui. Status kembali menjadi Draft.'
-                : 'Perhitungan HPP berhasil disimpan.');
+        $message = $existing
+            ? ($compositionChanged
+                ? "Revisi HPP berhasil disimpan sebagai {$calculation->hpp_no} ({$calculation->quotation_no})."
+                : 'Perhitungan HPP berhasil diperbarui. Status kembali menjadi Draft.')
+            : 'Perhitungan HPP berhasil disimpan.';
+        $showUrl = route('costing.hpp-calculations.show', $calculation);
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message, 'redirect_url' => $showUrl]);
+        }
+
+        return redirect($showUrl)->with('success', $message);
+    }
+
+    /**
+     * Buat formulasi trial baru dari hasil edit HPP: header disalin dari formulasi sebelumnya,
+     * customer/nama produk dari isian modal, formulator = user yang mengedit, komposisi = hasil edit.
+     *
+     * @param  array<int, array{ingredient_master_id:int, supplier_id:?int, percentage:float}>  $trialDetails
+     */
+    private function createRevisionFormula(Formula $original, array $trialDetails, array $validated): Formula
+    {
+        $user = auth()->user();
+
+        $newFormula = $original->replicate(['formula_no', 'trial_no', 'status', 'total_percentage', 'created_by', 'updated_by']);
+
+        // Revisi HPP membuat Sample Request baru bernomor CRSyy-Snnn (Customer Request Prices).
+        $sourceRequest = $original->sampleRequest;
+        if ($sourceRequest) {
+            $newRequest = $sourceRequest->replicate(['no_request', 'status', 'created_by', 'updated_by']);
+            $newRequest->no_request = \App\Models\SampleRequest::generateCustomerRequestPricesNumber();
+            $newRequest->customer_id = (int) $validated['customer_id'];
+            $newRequest->product_name = trim($validated['product_name']);
+            $newRequest->status = 'release';
+            $newRequest->created_by = $user->id;
+            $newRequest->updated_by = $user->id;
+            $newRequest->save();
+            $newFormula->sample_request_id = $newRequest->id;
+        }
+
+        // Nomor formulasi memakai format yang sama (KODE/urut/trial/ddmmyy) dan melanjutkan urutan terakhir bulan ini.
+        $companyCode = explode('/', (string) $original->formula_no)[0] ?: 'LBF';
+        $numbers = Formula::generateFormulaNumber($companyCode, '1');
+        $newFormula->formula_no = $numbers['formula_no'];
+        $newFormula->trial_no = $numbers['trial_no'];
+        $newFormula->sequence_no = $numbers['sequence_no'];
+        $newFormula->trial_date = now();
+        $newFormula->customer_id = (int) $validated['customer_id'];
+        $newFormula->product_name = trim($validated['product_name']);
+        $newFormula->formulator_id = $user->employee_id;
+        $newFormula->status = 'draft';
+        $newFormula->total_percentage = 0;
+        $newFormula->created_by = $user->id;
+        $newFormula->updated_by = null;
+        $newFormula->save();
+
+        $available = $original->details->values();
+        foreach ($trialDetails as $row) {
+            $matchKey = $available->search(fn ($detail) => (int) $detail->ingredient_master_id === (int) $row['ingredient_master_id']);
+            $source = $matchKey !== false ? $available->pull($matchKey) : null;
+
+            $detail = $source ? $source->replicate() : new \App\Models\FormulaDetail([
+                'phase' => 'A',
+                'ingredient_master_id' => $row['ingredient_master_id'],
+                'supplier_id' => $row['supplier_id'],
+            ]);
+            $detail->formula_id = $newFormula->id;
+            $detail->percentage = $row['percentage'];
+            $detail->quantity_weighted = ($row['percentage'] / 100) * (float) $newFormula->netto;
+            $detail->logged_at = now();
+            $detail->save();
+        }
+
+        $newFormula->updateTotalPercentage();
+
+        return $newFormula;
     }
 
     /**
@@ -600,7 +761,7 @@ class HppCalculationController extends Controller
      * Urut reset setiap bulan (dihitung dari jumlah quotation yang dibuat di bulan berjalan).
      * Contoh: CS/015/051126 = urut ke-15, dibuat 05 November 2026.
      */
-    private function nextQuotationNumber(): string
+    private function nextQuotationNumber(string $prefix = 'CS'): string
     {
         $now = now();
 
@@ -613,7 +774,7 @@ class HppCalculationController extends Controller
 
         $sequence = $lastSequence + 1;
 
-        return sprintf('CS/%03d/%s', $sequence, $now->format('dmy'));
+        return sprintf('%s/%03d/%s', $prefix, $sequence, $now->format('dmy'));
     }
 
     public function edit(HppCalculation $hppCalculation)

@@ -72,6 +72,21 @@ class SampleRequest extends Model
         return sprintf('%s%03d', $prefix, $newNumber);
     }
 
+    /** Nomor request dari revisi HPP (Customer Request Prices): CRSyy-Snnn, urutan reset tiap tahun. */
+    public static function generateCustomerRequestPricesNumber(): string
+    {
+        $prefix = 'CRS' . date('y') . '-S';
+
+        $lastRequest = self::where('no_request', 'like', "{$prefix}%")
+            ->orderBy('no_request', 'desc')
+            ->lockForUpdate()
+            ->first();
+
+        $newNumber = $lastRequest ? ((int) substr($lastRequest->no_request, -3)) + 1 : 1;
+
+        return sprintf('%s%03d', $prefix, $newNumber);
+    }
+
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id');
