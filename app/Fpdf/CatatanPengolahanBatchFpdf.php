@@ -76,6 +76,55 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         return trim(preg_replace('/%+$/', '', (string) ($angle ?? '')));
     }
 
+    /**
+     * Hitung jumlah baris MultiCell dengan memperhatikan newline eksplisit
+     * dan pembungkusan kata per segmen baris.
+     */
+    protected function countWrappedLines($text, float $width): int
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", (string) ($text ?? ''));
+        if ($text === '') return 1;
+
+        $total = 0;
+        foreach (explode("\n", $text) as $segment) {
+            $words = preg_split('/\s+/', trim($segment)) ?: [];
+            if (!$words) {
+                $total++;
+                continue;
+            }
+
+            $current = '';
+            $segmentLines = 1;
+            foreach ($words as $word) {
+                $candidate = $current === '' ? $word : $current . ' ' . $word;
+                if ($this->GetStringWidth($candidate) <= $width) {
+                    $current = $candidate;
+                } else {
+                    $segmentLines++;
+                    $current = $word;
+                }
+            }
+            $total += $segmentLines;
+        }
+
+        return max(1, $total);
+    }
+
+    protected function drawProcedureTableHeader(array $cols)
+    {
+        $this->SetFont('Arial', 'B', 7);
+        $this->SetFillColor(230, 230, 230);
+        $this->SetX($this->margin);
+
+        $headers = ['No.', 'Prosedur Pengolahan', 'Hasil', 'Paraf Operator', 'Paraf QC'];
+        foreach ($headers as $j => $label) {
+            $this->Cell($cols[$j], 9, $label, 1, 0, 'C', true);
+        }
+        $this->Ln();
+
+        $this->SetFillColor(255, 255, 255);
+    }
+
     protected function drawKopTable()
     {
         $kop = $this->kop;
@@ -587,49 +636,54 @@ class CatatanPengolahanBatchFpdf extends Fpdf
         $this->Cell(0, 6, '5.  Prosedur Pengolahan', 0, 1, 'L');
         $this->Ln(2);
 
-        $procCols = [7, 122, 25, 20, 20];
-        $this->SetFont('Arial', 'B', 7);
-        $this->SetFillColor(230, 230, 230);
-        $this->SetX($margin);
-        $pHeaders = ['No.', 'Prosedur Pengolahan', 'Hasil', 'Paraf Operator', 'Paraf QC'];
-        foreach ($pHeaders as $j => $ph) {
-            $this->Cell($procCols[$j], 8, $ph, 1, 0, 'C', true);
-        }
-        $this->Ln();
+        // Kolom prosedur diperlebar dan tinggi baris dihitung per baris teks
+        // (termasuk newline eksplisit) agar tidak bertabrakan dengan baris berikutnya.
+        $procCols = [7, 126, 21, 20, 20];
+        $procLineH = 4.5;
+        $procPadY = 1.6;
+        $this->drawProcedureTableHeader($procCols);
 
         $this->SetFont('Arial', '', 7);
-        $lineH = 4;
         foreach ($procedures as $proc) {
-            $descW = $procCols[1] - 2;
-            $nbLines = max(1, ceil($this->GetStringWidth($proc->description) / $descW));
-            $rowH = max(12, $nbLines * $lineH + 2);
+            $descCellW = $procCols[1] - 2; // padding kiri/kanan 1 mm
+            $descTextW = $descCellW - 2;   // cMargin bawaan MultiCell
+            $nbLines = $this->countWrappedLines($proc->description, $descTextW);
+            $rowH = max(14, $nbLines * $procLineH + $procPadY * 2 + 1);
 
-            $this->checkPageBreak($rowH + 3);
+            $yBefore = $this->GetY();
+            $this->checkPageBreak($rowH + 6);
+            if ($this->GetY() < $yBefore - 0.1) {
+                $this->drawProcedureTableHeader($procCols);
+                $this->SetFont('Arial', '', 7);
+            }
 
-            $x0 = $this->GetX();
             $y0 = $this->GetY();
+            $x0 = $margin;
 
             // No.
+            $this->SetXY($x0, $y0);
             $this->Cell($procCols[0], $rowH, $proc->step_no, 1, 0, 'C');
 
-            // Description (border via Rect, content via MultiCell)
-            $xDesc = $this->GetX();
+            // Prosedur: border digambar setelah teks supaya mengikuti tinggi konten.
+            $xDesc = $x0 + $procCols[0];
+            $this->SetXY($xDesc + 1, $y0 + $procPadY);
+            $this->MultiCell($descCellW, $procLineH, $proc->description, 0, 'L');
             $this->Rect($xDesc, $y0, $procCols[1], $rowH);
-            $this->SetXY($xDesc + 1, $y0 + 1);
-            $this->MultiCell($descW, $lineH, $proc->description, 0, 'L');
 
-            // Hasil (3 baris: T=, t=, v=)
+            // Hasil (T=, t=, v=) — rata tengah secara vertikal.
             $xHasil = $xDesc + $procCols[1];
+            $hasilLineH = 3.4;
+            $hasilH = 3 * $hasilLineH;
             $this->Rect($xHasil, $y0, $procCols[2], $rowH);
-            $this->SetXY($xHasil + 2, $y0 + 1);
-            $this->MultiCell($procCols[2] - 4, 3, "T=\nt=\nv=", 0, 'L');
+            $this->SetXY($xHasil + 2, $y0 + max($procPadY, ($rowH - $hasilH) / 2));
+            $this->MultiCell($procCols[2] - 4, $hasilLineH, "T=\nt=\nv=", 0, 'L');
 
-            // Paraf Operator
-            $this->SetXY($xHasil + $procCols[2], $y0);
-            $this->Cell($procCols[3], $rowH, '', 1, 0, 'C');
+            // Paraf Operator & QC
+            $this->Rect($xHasil + $procCols[2], $y0, $procCols[3], $rowH);
+            $this->Rect($xHasil + $procCols[2] + $procCols[3], $y0, $procCols[4], $rowH);
 
-            // Paraf QC
-            $this->Cell($procCols[4], $rowH, '', 1, 1, 'C');
+            $this->SetY($y0 + $rowH);
+            $this->SetX($margin);
         }
 
         // 6. Pelulusan dan Pengawasan Mutu
