@@ -206,7 +206,7 @@
                         <div class="col-md-2">
                             <div class="form-group">
                                 <label>No. QC</label>
-                                <input type="text" class="form-control" id="qc-no-input" value="{{ $qcNo }}" readonly>
+                                <input type="text" name="qc_no" class="form-control" id="qc-no-input" value="{{ $qcNo }}" maxlength="50">
                             </div>
                         </div>
                         <div class="col-md-2">

@@ -256,6 +256,7 @@ class QcProdukJadiController extends Controller
             'tests.*.status' => 'nullable|in:sesuai,tidak_sesuai',
             'kesimpulan' => 'nullable|string',
             'qty_sampling' => 'nullable|numeric|min:0',
+            'qc_no' => ['nullable', 'string', 'max:50', \Illuminate\Validation\Rule::unique('t_quality_check', 'qc_no')->ignore(optional($this->qcRow($item->id, $item->po_item_id))->id)],
         ]);
 
         $statusMap = ['Release' => 'diterima', 'Tolak' => 'ditolak', 'Karantina' => 'pending'];
@@ -276,6 +277,11 @@ class QcProdukJadiController extends Controller
                 'checked_at' => $now,
                 'updated_at' => $now,
             ];
+
+            // No. QC bisa diedit manual (default otomatis).
+            if ($request->filled('qc_no')) {
+                $fields['qc_no'] = trim($request->input('qc_no'));
+            }
 
             if ($qc) {
                 DB::table('t_quality_check')->where('id', $qc->id)->update($fields);

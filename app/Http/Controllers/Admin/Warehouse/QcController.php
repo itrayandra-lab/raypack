@@ -421,8 +421,10 @@ class QcController extends Controller
                 'context_id' => $stock->id,
                 'qc_no' => MixingQc::nextStockQcNo(MixingQc::qcLetterForStock($stock)),
             ]);
-            // Kemasan: ganti type (P/S/T) -> nomor QC baru dengan huruf tersebut (urutan per huruf).
-            if ($stock->item_type === 'PackagingType' && $request->filled('qc_type')) {
+            // No. QC bisa diedit manual (default otomatis; ganti Type kemasan mengubah huruf lewat pratinjau di form).
+            if ($request->filled('qc_no')) {
+                $qc->qc_no = trim($request->input('qc_no'));
+            } elseif ($stock->item_type === 'PackagingType' && $request->filled('qc_type')) {
                 $newLetter = $request->input('qc_type');
                 $curLetter = preg_match('/^\d{4}-([PST])/', (string) $qc->qc_no, $mm) ? $mm[1] : null;
                 if ($curLetter !== $newLetter) {
@@ -478,6 +480,7 @@ class QcController extends Controller
             'tests.*.status'   => 'nullable|in:sesuai,tidak_sesuai',
             'kesimpulan'       => 'nullable|string',
             'qc_type'          => 'nullable|in:P,S,T',
+            'qc_no'            => ['nullable', 'string', 'max:50', \Illuminate\Validation\Rule::unique('t_quality_check', 'qc_no')->ignore($stock->qcInspection()->value('id'))],
             'tanggal'          => 'nullable|date',
         ]);
 
