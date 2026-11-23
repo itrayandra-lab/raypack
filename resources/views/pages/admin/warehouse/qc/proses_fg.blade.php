@@ -41,7 +41,7 @@
             @csrf
             <div class="row">
                 <div class="col-md-3"><div class="form-group"><label>No. QC</label>
-                    <input type="text" class="form-control" value="{{ $qcNo }}" readonly></div></div>
+                    <input type="text" name="qc_no" class="form-control" value="{{ $qcNo }}" maxlength="50"></div></div>
                 <div class="col-md-3"><div class="form-group"><label>Tanggal</label>
                     <input type="date" name="tanggal" class="form-control" value="{{ old('tanggal', ($inspection->tanggal_c ?? now())->format('Y-m-d')) }}"></div></div>
                 <div class="col-md-3"><div class="form-group"><label>Qty Sampling</label>
