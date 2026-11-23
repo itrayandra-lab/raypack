@@ -236,3 +236,9 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 150. `edit quotations` — edit/update quotation, tambah/hapus item, update baris harga, dan bagikan link quotation
 151. `approve quotations` — approve/ACC quotation (`POST /portal/costing/quotations/{quotation}/approve`)
 
+## SAMPLE REQUEST TRACKING (new 21 nov 2026)
+152. `view sample request tracking` — akses mode tracking pada tool MCP `sample_requests` (ringkasan progress formula, pengiriman, feedback, product approval, BPOM) dan detail lintas modul bila permission modul terkait juga dimiliki
+
+## PEMULIHAN STOK GUDANG BAHAN BAKU (new 23 nov 2026)
+153. `wh-ing.stock.restore` — tombol "Pulihkan" pada baris stok terhapus di daftar stok Gudang Bahan Baku (mode "Tampilkan semua (termasuk terhapus)") + proses restore (`POST /portal/warehouse/raw-material/{stock}/restore`)
+

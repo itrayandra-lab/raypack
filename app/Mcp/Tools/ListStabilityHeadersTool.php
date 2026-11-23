@@ -175,7 +175,7 @@ class ListStabilityHeadersTool extends Tool
             'overall_status' => $schema->string()
                 ->description('Filters by overall status: Stabil, Stabil dg Catatan, Tidak Stabil, Proses, Masih Doc Aja, or Tidak Lanjut.'),
             'formula_id' => $schema->integer()
-                ->description('Filters by formula ID, for example the formula_id returned by get_formula.'),
+                ->description('Filters by formula ID, for example the formula_id returned by formulas.'),
             'request_id' => $schema->integer()
                 ->description('Filters by sample request ID.'),
             'count_only' => $schema->boolean()

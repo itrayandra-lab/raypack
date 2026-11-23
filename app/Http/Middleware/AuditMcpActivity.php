@@ -483,11 +483,20 @@ class AuditMcpActivity
         foreach ($calls as $call) {
             $tool = $call['tool'] ?? null;
 
-            if (! is_string($tool) || ! str_starts_with($tool, 'list_')) {
+            if (! is_string($tool) || (! str_starts_with($tool, 'list_') && ! in_array($tool, ['formulas', 'sample_deliveries', 'management_prices', 'purchase_orders', 'invoices', 'delivery_notes'], true))) {
                 continue;
             }
 
             $parameters = is_array($call['parameters'] ?? null) ? $call['parameters'] : [];
+            $section = strtolower((string) ($parameters['section'] ?? 'formula'));
+            $formulaId = $parameters['formula_id'] ?? null;
+            $groupBy = $parameters['group_by'] ?? null;
+            $countOnly = filter_var($parameters['count_only'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $isFormulaListMode = $tool === 'formulas'
+                && $section === 'formula'
+                && ($formulaId === null || $formulaId === '')
+                && ($groupBy === null || $groupBy === '')
+                && ! $countOnly;
             $requestedPerPage = max(1, (int) ($parameters['per_page'] ?? 10));
             $requestedPage = max(1, (int) ($parameters['page'] ?? 1));
 
@@ -499,7 +508,7 @@ class AuditMcpActivity
                 $flags[] = 'page_window_exceeded';
             }
 
-            if ($tool === 'list_formulas' && ($parameters['status'] ?? null) === 'all') {
+            if ($isFormulaListMode && ($parameters['status'] ?? null) === 'all') {
                 $flags[] = 'all_statuses';
             }
         }

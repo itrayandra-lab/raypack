@@ -1144,6 +1144,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/stock-condition/batch-detail', 'getItemBatchDetails')->name('stock-condition.batch-detail');
         Route::get('/print-label-batch',            'printLabelBatch')->name('print-label-batch')->middleware('permission:wh-ing.stock.view');
         Route::get('/export-movements/{stock}',     'exportMovements')->name('export-movements')->middleware('permission:wh-ing.stock.view');
+        Route::post('/{stock}/restore',     'restore')->name('restore')->middleware('permission:wh-ing.stock.restore');
         Route::get('/{stock}',              'show')->name('show')->middleware('permission:wh-ing.stock.view');
         Route::get('/{stock}/edit',     'edit')->name('edit')->middleware('permission:wh-ing.stock.edit');
         Route::put('/{stock}',          'update')->name('update')->middleware('permission:wh-ing.stock.edit');

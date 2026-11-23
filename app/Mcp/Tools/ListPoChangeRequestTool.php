@@ -119,7 +119,7 @@ class ListPoChangeRequestTool extends MasterDataListTool
     {
         return [
             'purchase_order_id' => $schema->integer()
-                ->description('Filter by purchase order ID (from list_purchase_orders).'),
+                ->description('Filter by purchase order ID (from purchase_orders).'),
             'status' => $schema->string()
                 ->description('Filter by exact change request status.'),
         ];

@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools;
 
+use Carbon\Carbon;
 use App\Mcp\Tools\Concerns\MasterDataShowTool;
 use App\Models\ProcurementOrder;
 use App\Models\User;
@@ -92,7 +93,8 @@ class GetProcurementOrderTool extends MasterDataShowTool
             'note' => $row->note,
             'created_by' => $row->created_by,
             'created_by_name' => $row->createdBy?->name,
-            'received_date' => $row->received_date?->format('Y-m-d'),
+            // ProcurementOrder does not cast received_date, so DB returns a plain string.
+            'received_date' => $row->received_date ? Carbon::parse($row->received_date)->toDateString() : null,
             'delivery_note' => $row->delivery_note,
             'sender_name' => $row->sender_name,
             'sent_date' => $row->sent_date?->format('Y-m-d'),

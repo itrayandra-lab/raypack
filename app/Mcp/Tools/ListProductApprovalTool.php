@@ -122,7 +122,7 @@ class ListProductApprovalTool extends MasterDataListTool
     {
         return [
             'formula_id' => $schema->integer()
-                ->description('Filter by formula ID (from list_formulas).'),
+                ->description('Filter by formula ID (from formulas).'),
             'manufacture_id' => $schema->integer()
                 ->description('Filter by manufacture company ID (from list_companies).'),
             'status' => $schema->string()
