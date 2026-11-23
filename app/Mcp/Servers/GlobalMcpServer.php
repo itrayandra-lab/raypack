@@ -92,6 +92,7 @@ use App\Mcp\Tools\ListCustomersTool;
 use App\Mcp\Tools\ListDeliveryNoteItemTool;
 use App\Mcp\Tools\ListDeliveryNoteSignoffTool;
 use App\Mcp\Tools\ListDeliveryNoteTool;
+use App\Mcp\Tools\CheckPoInvoiceCoverageTool;
 use App\Mcp\Tools\ListDivisionsTool;
 use App\Mcp\Tools\ListEmployeeInventoryTool;
 use App\Mcp\Tools\ListEmployeesTool;
@@ -148,8 +149,6 @@ use App\Mcp\Tools\ListPurchaseOrderItemTool;
 use App\Mcp\Tools\ListPurchaseOrderTool;
 use App\Mcp\Tools\ListPurchaseRequestItemTool;
 use App\Mcp\Tools\ListPurchaseRequestTool;
-use App\Mcp\Tools\ListQcFinishGoodsPpicTool;
-use App\Mcp\Tools\ListQcFinishGoodsTool;
 use App\Mcp\Tools\ListRawMaterialIssuesTool;
 use App\Mcp\Tools\ListRawMaterialPurchasesTool;
 use App\Mcp\Tools\ListRawMaterialStockConditionsTool;
@@ -334,9 +333,9 @@ class GlobalMcpServer extends Server
         GetDeliveryNoteTool::class,
         ListDeliveryNoteItemTool::class,
         ListDeliveryNoteSignoffTool::class,
+        CheckPoInvoiceCoverageTool::class,
         ListSekunderJobTool::class,
         ListSekunderBoxTool::class,
-        ListQcFinishGoodsTool::class,
 
         ListPpicMaterialCheckTool::class,
         GetPpicMaterialCheckTool::class,
@@ -349,7 +348,6 @@ class GlobalMcpServer extends Server
         ListProductionItemTool::class,
         ListMixingTool::class,
         ListFillingTool::class,
-        ListQcFinishGoodsPpicTool::class,
         ListKopBatchRecordTool::class,
 
         ListHkiTool::class,

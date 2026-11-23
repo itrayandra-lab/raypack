@@ -12,7 +12,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_employee')]
-#[Description('Returns one ERP employee by ID (read-only). Requires the view employees permission. Sensitive fields (KTP, NPWP, BPJS, bank, signature file) are never returned.')]
+#[Description('Returns one ERP employee by ID (read-only), including assigned assets/inventory. Requires the view employees permission. Sensitive fields (KTP, NPWP, BPJS, bank, signature file) are never returned.')]
 #[IsReadOnly]
 class GetEmployeeTool extends MasterDataShowTool
 {
@@ -55,6 +55,7 @@ class GetEmployeeTool extends MasterDataShowTool
                 'division:id,division_name,code_div',
                 'company:id,nama,code',
                 'user:id,employee_id,name,email,is_active,last_login_at',
+                'inventories',
             ]);
     }
 
@@ -94,6 +95,19 @@ class GetEmployeeTool extends MasterDataShowTool
                 'is_active' => (bool) $row->user->is_active,
                 'last_login_at' => $row->user->last_login_at?->toIso8601String(),
             ],
+            'inventories' => collect($row->inventories ?? [])->map(fn ($inv) => [
+                'id' => $inv->id,
+                'item_name' => $inv->item_name,
+                'category' => $inv->category,
+                'brand' => $inv->brand,
+                'model' => $inv->model,
+                'serial_number' => $inv->serial_number,
+                'condition' => $inv->condition,
+                'has_photo' => $inv->photo !== null,
+                'photo_url' => $inv->getPhotoUrlAttribute(),
+                'received_date' => $inv->received_date?->format('Y-m-d'),
+                'notes' => $inv->notes,
+            ])->values()->all(),
         ];
     }
 }

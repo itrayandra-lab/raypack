@@ -76,7 +76,7 @@ class HppCalculationController extends Controller
                         $html .= '<a class="btn btn-warning btn-xs" href="' . route('costing.hpp-calculations.edit', $c) . '" title="Edit"><i class="fa fa-edit"></i></a>';
                     }
                     if ($user->can('delete hpp calculations')) {
-                        $html .= '<form method="POST" action="' . route('costing.hpp-calculations.destroy', $c) . '" style="display:inline" onsubmit="return confirm(\'Hapus perhitungan HPP ini?\')">'
+                        $html .= '<form method="POST" action="' . route('costing.hpp-calculations.destroy', $c) . '" style="display:inline" class="hpp-delete-form">'
                             . csrf_field() . method_field('DELETE')
                             . '<button class="btn btn-danger btn-xs" type="submit" title="Hapus"><i class="fa fa-trash"></i></button></form>';
                     }
@@ -655,6 +655,20 @@ class HppCalculationController extends Controller
 
         if ($hppCalculation->is_locked) {
             return redirect()->route('costing.hpp-calculations.index')->with('error', "{$hppCalculation->hpp_no} terkunci dan tidak bisa dihapus.");
+        }
+
+        $usedInQuotations = $hppCalculation->quotationItems()
+            ->with('quotation')
+            ->get()
+            ->pluck('quotation')
+            ->filter()
+            ->map(fn ($quotation) => $quotation->label())
+            ->unique()
+            ->values();
+
+        if ($usedInQuotations->isNotEmpty()) {
+            return redirect()->route('costing.hpp-calculations.index')
+                ->with('error', "{$hppCalculation->hpp_no} tidak dapat dihapus karena masih dipakai pada quotation: {$usedInQuotations->implode(', ')}.");
         }
 
         DB::transaction(function () use ($hppCalculation) {

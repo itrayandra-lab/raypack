@@ -45,6 +45,27 @@
                 { data: 'action', orderable: false, searchable: false, className: 'text-nowrap' }
             ]
         });
+
+        $(document).on('submit', '.hpp-delete-form', function (e) {
+            e.preventDefault();
+
+            const form = this;
+
+            Swal.fire({
+                title: 'Apakah Anda yakin?',
+                text: 'Data yang dihapus tidak dapat dikembalikan!',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, hapus!',
+                cancelButtonText: 'Batal'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
+        });
     });
 </script>
 @endpush

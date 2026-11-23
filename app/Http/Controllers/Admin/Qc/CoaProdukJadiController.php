@@ -292,8 +292,8 @@ class CoaProdukJadiController extends Controller
             ->leftJoin('m_brand as b', 'b.id', '=', 'prod.brand_id')
             ->whereExists(function ($query) {
                 $query->selectRaw('1')
-                    ->from('t_mixing_qc as qc')
-                    ->whereNull('qc.mixing_id')
+                    ->from('t_quality_check as qc')
+                    ->where('qc.type', 'BULK')
                     ->whereColumn('qc.batch_no', 'pi.batch_no')
                     ->where('qc.status', 'diterima');
             })
@@ -316,7 +316,7 @@ class CoaProdukJadiController extends Controller
     {
         return MixingQc::query()
             ->with('items')
-            ->whereNull('mixing_id')
+            ->where('type', 'BULK')
             ->where('batch_no', $batchNumber)
             ->where('status', 'diterima')
             ->orderByDesc('qc_round')

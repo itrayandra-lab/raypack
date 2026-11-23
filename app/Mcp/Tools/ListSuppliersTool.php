@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_suppliers')]
-#[Description('Lists ERP suppliers (master data, read-only). Requires the view suppliers permission. Look up by id, exact name, exact supplier_code, or q prefix; filter by status and supplier type. Bank accounts are not returned.')]
+#[Description('Lists ERP suppliers (master data, read-only). Requires the view suppliers permission. Search by id, exact name, exact supplier_code, exact address, exact phone, exact email, or q prefix on name/code. Filter by status, supplier_type_id, address, phone, email. Bank accounts are not returned.')]
 #[IsReadOnly]
 class ListSuppliersTool extends MasterDataListTool
 {
@@ -38,6 +38,7 @@ class ListSuppliersTool extends MasterDataListTool
                 'prefix',
                 'supplier_name',
                 'supplier_type_id',
+                'address',
                 'phone',
                 'email',
                 'contact_person',
@@ -65,6 +66,21 @@ class ListSuppliersTool extends MasterDataListTool
     {
         $this->lookup->equal($query, $request, 'status', 'status');
         $this->lookup->equal($query, $request, 'supplier_type_id', 'supplier_type_id');
+
+        $address = $this->lookup->text($request->get('address'));
+        if ($address !== null) {
+            $query->where('m_supplier.address', $address);
+        }
+
+        $phone = $this->lookup->text($request->get('phone'));
+        if ($phone !== null) {
+            $query->where('m_supplier.phone', $phone);
+        }
+
+        $email = $this->lookup->text($request->get('email'));
+        if ($email !== null) {
+            $query->where('m_supplier.email', $email);
+        }
     }
 
     /**
@@ -80,6 +96,7 @@ class ListSuppliersTool extends MasterDataListTool
             'full_name' => $row->prefix ? $row->prefix.' '.$row->supplier_name : $row->supplier_name,
             'type_id' => $row->supplier_type_id,
             'type_name' => $row->type?->name,
+            'address' => $row->address,
             'phone' => $row->phone,
             'email' => $row->email,
             'contact_person' => $row->contact_person,
@@ -105,6 +122,12 @@ class ListSuppliersTool extends MasterDataListTool
                 ->description('Filter by exact supplier status.'),
             'supplier_type_id' => $schema->integer()
                 ->description('Filter by supplier type ID (m_attribute).'),
+            'address' => $schema->string()
+                ->description('Exact address match.'),
+            'phone' => $schema->string()
+                ->description('Exact phone number match.'),
+            'email' => $schema->string()
+                ->description('Exact email match.'),
         ];
     }
 }

@@ -6,10 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class MixingQcRecord extends Model
 {
-    protected $table = 't_mixing_qc_record';
+    protected $table = 't_quality_check_record';
 
     protected $fillable = [
-        'mixing_id',
+        'type',
+        'context_type',
+        'context_id',
         'qc_round',
         'qc_no',
         'batch_no',
@@ -35,7 +37,7 @@ class MixingQcRecord extends Model
 
     public function mixing()
     {
-        return $this->belongsTo(Mixing::class, 'mixing_id');
+        return $this->belongsTo(Mixing::class, 'context_id');
     }
 
     public function checker()

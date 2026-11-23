@@ -67,7 +67,10 @@ class ProductionItem extends Model
 
     public function qcFinishGoods()
     {
-        return $this->hasOne(QcFinishGoods::class, 'production_item_id');
+        // QC produk jadi kini di t_quality_check (type FINISHED_GOOD, context ProductionItem).
+        return $this->hasOne(MixingQc::class, 'context_id')
+            ->where('context_type', MixingQc::CONTEXT_PRODUCTION_ITEM)
+            ->where('type', MixingQc::TYPE_FINISHED_GOOD);
     }
 
     public function kopBatchRecords()

@@ -25,7 +25,7 @@ class SplitRuahanQcRotorRevs extends Command
 
         $run = function () use (&$done, &$skipped, $dryRun) {
             // Record berjalan
-            MixingQc::query()->whereNull('mixing_id')->with('items')->get()->each(function (MixingQc $qc) use (&$done, &$skipped, $dryRun) {
+            MixingQc::query()->where('type', 'BULK')->with('items')->get()->each(function (MixingQc $qc) use (&$done, &$skipped, $dryRun) {
                 $old = $qc->items->firstWhere('point_pengecekan', 'Rotor visco/rpm');
                 if (! $old) {
                     return;
@@ -61,12 +61,12 @@ class SplitRuahanQcRotorRevs extends Command
                 if ($revs) {
                     $revs->update($revsData);
                 } else {
-                    MixingQcItem::create(['mixing_qc_id' => $qc->id, 'point_pengecekan' => 'Revs'] + $revsData);
+                    MixingQcItem::create(['quality_check_id' => $qc->id, 'point_pengecekan' => 'Revs'] + $revsData);
                 }
             });
 
             // Riwayat round
-            MixingQcRecord::query()->whereNull('mixing_id')->with('items')->get()->each(function (MixingQcRecord $rec) use ($dryRun) {
+            MixingQcRecord::query()->where('type', 'BULK')->with('items')->get()->each(function (MixingQcRecord $rec) use ($dryRun) {
                 $old = $rec->items->firstWhere('point_pengecekan', 'Rotor visco/rpm');
                 if (! $old) {
                     return;
@@ -99,7 +99,7 @@ class SplitRuahanQcRotorRevs extends Command
 
         // Poin Revs yang masih kosong (data lama hanya berisi "R3" tanpa revs): isi dari spesifikasi formula batch.
         $filled = 0;
-        MixingQc::query()->whereNull('mixing_id')->with('items')->get()->each(function (MixingQc $qc) use (&$filled, $dryRun) {
+        MixingQc::query()->where('type', 'BULK')->with('items')->get()->each(function (MixingQc $qc) use (&$filled, $dryRun) {
             $revs = $qc->items->firstWhere('point_pengecekan', 'Revs');
             if (! $revs || trim((string) $revs->standar) !== '') {
                 return;

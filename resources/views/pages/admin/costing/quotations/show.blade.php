@@ -18,41 +18,52 @@
                 <h3 class="panel-title pull-left">Quotation {{ $quotation->label() }}
                     <span class="label {{ $isApproved ? 'label-success' : 'label-warning' }}">{{ $isApproved ? 'Disetujui' : 'Draft' }}</span>
                 </h3>
-                <div class="pull-right">
-                    <a class="btn btn-default btn-sm" href="{{ route('costing.quotations.index') }}">Kembali</a>
-                    <a class="btn btn-danger btn-sm" href="{{ route('costing.quotations.pdf-preview', $quotation) }}"><i class="fa fa-file-pdf-o"></i> Preview PDF</a>
-                    @can('edit quotations')
-                    <form method="POST" action="{{ route('costing.quotations.share', $quotation) }}" style="display:inline">
-                        @csrf
-                        <button class="btn btn-info btn-sm"><i class="fa fa-link"></i> Bagikan Link</button>
-                    </form>
-                    @if(! $isApproved)
-                        <a class="btn btn-warning btn-sm" href="{{ route('costing.quotations.edit', $quotation) }}"><i class="fa fa-edit"></i> Edit</a>
-                    @endif
-                    @endcan
-                    @can('approve quotations')
-                        @if(! $isApproved)
-                            <form method="POST" action="{{ route('costing.quotations.approve', $quotation) }}" style="display:inline" onsubmit="return confirm('Setujui quotation ini? HPP di dalamnya akan terkunci.')">
-                                @csrf
-                                <button class="btn btn-success btn-sm"><i class="fa fa-check"></i> ACC</button>
-                            </form>
-                        @endif
-                    @endcan
-                    @can('create quotations')
-                        @if($isApproved)
-                            <form method="POST" action="{{ route('costing.quotations.revise', $quotation) }}" style="display:inline" onsubmit="return confirm('Buat revisi quotation? HPP akan disalin dan bisa diedit.')">
-                                @csrf
-                                <button class="btn btn-warning btn-sm"><i class="fa fa-refresh"></i> Buat Revisi</button>
-                            </form>
-                        @endif
-                    @endcan
-                </div>
             </div>
             <div class="panel-body">
-                <p><strong>Customer:</strong> {{ $quotation->customer?->full_name ?? '-' }} &nbsp;&nbsp; <strong>Perusahaan:</strong> {{ $quotation->company?->nama ?? '-' }}</p>
-                @if(session('share_url'))
-                    <div class="alert alert-success"><strong>Link persetujuan customer:</strong><br><input type="text" class="form-control" value="{{ session('share_url') }}" readonly onclick="this.select()"><small class="text-muted">Bagikan link ini ke customer. Tidak perlu login.</small></div>
-                @endif
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+                    <p style="margin:0;"><strong>Customer:</strong> {{ $quotation->customer?->full_name ?? '-' }} &nbsp;&nbsp; <strong>Perusahaan:</strong> {{ $quotation->company?->nama ?? '-' }}</p>
+
+                    {{-- Tombol aksi sejajar dengan info customer, di pojok kanan --}}
+                    <div class="hpp-actions">
+                        <a class="btn btn-default btn-sm" href="{{ route('costing.quotations.index') }}">Kembali</a>
+                        <a class="btn btn-danger btn-sm" href="{{ route('costing.quotations.pdf', $quotation) }}" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> Preview PDF</a>
+                        @can('edit quotations')
+                        <button type="button" class="btn btn-info btn-sm" id="btn-share-quotation" data-url="{{ route('costing.quotations.share', $quotation) }}">
+                            <i class="fa fa-link"></i> Bagikan Link
+                        </button>
+                        @if(! $isApproved)
+                            <a class="btn btn-warning btn-sm" href="{{ route('costing.quotations.edit', $quotation) }}"><i class="fa fa-edit"></i> Edit</a>
+                        @endif
+                        @endcan
+                        @can('approve quotations')
+                            @if(! $isApproved)
+                                <form method="POST" action="{{ route('costing.quotations.approve', $quotation) }}" style="display:inline" id="form-approve-quotation">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success btn-sm"><i class="fa fa-check"></i> ACC</button>
+                                </form>
+                            @endif
+                        @endcan
+                        @can('create quotations')
+                            @if($isApproved)
+                                <form method="POST" action="{{ route('costing.quotations.revise', $quotation) }}" style="display:inline" id="form-revise-quotation">
+                                    @csrf
+                                    <button type="submit" class="btn btn-warning btn-sm"><i class="fa fa-refresh"></i> Buat Revisi</button>
+                                </form>
+                            @endif
+                        @endcan
+                    </div>
+                </div>
+
+                <div class="alert alert-success" id="share-link-box" style="display:{{ session('share_url') ? 'block' : 'none' }}; margin-top:10px;">
+                    <strong>Link persetujuan customer:</strong><br>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="share-link-url" value="{{ session('share_url', '') }}" readonly onclick="this.select()">
+                        <span class="input-group-btn">
+                            <button type="button" class="btn btn-default" id="btn-copy-share-link"><i class="fa fa-copy"></i> Salin</button>
+                        </span>
+                    </div>
+                    <small class="text-muted">Bagikan link ini ke customer. Tidak perlu login.</small>
+                </div>
 
                 <div class="table-responsive">
                     <table class="table table-bordered" style="font-size:13px;">
@@ -111,4 +122,135 @@
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+(function () {
+    var btn = document.getElementById('btn-share-quotation');
+    var box = document.getElementById('share-link-box');
+    var input = document.getElementById('share-link-url');
+    var copyBtn = document.getElementById('btn-copy-share-link');
+
+    function notifyCopied() {
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: 'Link tersalin',
+            showConfirmButton: false,
+            timer: 1200
+        });
+    }
+
+    if (btn) {
+        btn.addEventListener('click', function () {
+            var original = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Memproses...';
+
+            fetch(btn.dataset.url, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                }
+            })
+            .then(function (response) {
+                if (! response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+                return response.json();
+            })
+            .then(function (data) {
+                input.value = data.share_url;
+                box.style.display = 'block';
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Link siap!',
+                    text: 'Link persetujuan customer sudah dibuat.',
+                    showConfirmButton: false,
+                    timer: 1500
+                });
+            })
+            .catch(function () {
+                Swal.fire('Gagal!', 'Tidak bisa membuat link. Coba lagi.', 'error');
+            })
+            .finally(function () {
+                btn.disabled = false;
+                btn.innerHTML = original;
+            });
+        });
+    }
+
+    if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+            input.select();
+            input.setSelectionRange(0, 99999);
+
+            var copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (e) {}
+
+            if (copied) {
+                notifyCopied();
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(input.value).then(notifyCopied, function () {
+                    Swal.fire('Salin manual', 'Tekan Ctrl+C untuk menyalin link.', 'info');
+                });
+            } else {
+                Swal.fire('Salin manual', 'Tekan Ctrl+C untuk menyalin link.', 'info');
+            }
+        });
+    }
+
+    var approveForm = document.getElementById('form-approve-quotation');
+    if (approveForm) {
+        approveForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            Swal.fire({
+                title: 'Setujui quotation ini?',
+                text: 'HPP di dalamnya akan terkunci.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#28a745',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, setujui',
+                cancelButtonText: 'Batal',
+                reverseButtons: true
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    approveForm.submit();
+                }
+            });
+        });
+    }
+
+    var reviseForm = document.getElementById('form-revise-quotation');
+    if (reviseForm) {
+        reviseForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            Swal.fire({
+                title: 'Buat revisi quotation?',
+                text: 'HPP akan disalin dan bisa diedit.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#f0ad4e',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Ya, buat revisi',
+                cancelButtonText: 'Batal',
+                reverseButtons: true
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    reviseForm.submit();
+                }
+            });
+        });
+    }
+})();
+</script>
+@endpush
 @endsection

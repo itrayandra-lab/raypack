@@ -116,11 +116,11 @@ class Mixing extends Model
 
     public function qc()
     {
-        return $this->hasOne(MixingQc::class, 'mixing_id')->latestOfMany();
+        return $this->hasOne(MixingQc::class, 'context_id')->where('type', MixingQc::TYPE_MIXING)->latestOfMany();
     }
 
     public function qcRecords()
     {
-        return $this->hasMany(MixingQcRecord::class, 'mixing_id')->orderBy('qc_round');
+        return $this->hasMany(MixingQcRecord::class, 'context_id')->where('type', MixingQc::TYPE_MIXING)->orderBy('qc_round');
     }
 }

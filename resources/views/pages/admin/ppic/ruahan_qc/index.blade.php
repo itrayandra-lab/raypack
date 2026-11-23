@@ -161,9 +161,6 @@ $(document).ready(function () {
     const importUrl = '';
     @endcanany
     let topLeftBtns = '<a href="javascript:void(0)" id="btn-export-ruahan" class="btn btn-primary btn-sm"><i class="fa fa-file-excel-o"></i> Export</a>';
-    @canany(['qc.ruahan.process', 'qc.ruahan.create'])
-    topLeftBtns = '<a href="{{ route('ppic.ruahan-qc.create') }}" class="btn btn-success btn-sm"><i class="fa fa-plus"></i> Cek Ruahan</a> ' + topLeftBtns;
-    @endcanany
     @canany(['qc.ruahan.process', 'qc.ruahan.import'])
     topLeftBtns = topLeftBtns + ' <button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#importRuahanModal"><i class="fa fa-upload"></i> Import</button>';
     @endcanany
@@ -193,7 +190,7 @@ $(document).ready(function () {
         language: {
             processing: "Memproses...",
             lengthMenu: "Tampilkan _MENU_ data",
-            zeroRecords: "Belum ada record ruahan.",
+            zeroRecords: "Tidak ada data.",
             info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
             infoEmpty: "Menampilkan 0 sampai 0 dari 0 data",
             infoFiltered: "(disaring dari _MAX_ total data)",

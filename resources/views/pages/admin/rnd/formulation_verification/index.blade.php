@@ -19,10 +19,6 @@
                 <div class="row mb-4">
                     <div class="col-md-12">
                         <div class="status-nav-wrapper">
-                            <div class="input-group input-group-sm" style="width:300px;">
-                                <input type="text" class="form-control" id="brand-search" placeholder="Cari Brand...">
-                                <button class="btn btn-outline-primary" type="button">Cari</button>
-                            </div>
                             <ul class="status-nav">
                                 <li class="status-item">
                                     <a href="javascript:void(0)" class="status-link status-filter active" data-status="all">
@@ -69,6 +65,49 @@
                                     </a>
                                 </li>
                             </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-12">
+                        <div class="panel panel-default" style="padding:15px; background:#f9f9f9; border:1px solid #ddd;">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <div class="form-group">
+                                        <label>No Formulasi</label>
+                                        <input type="text" id="filter-formula-no" class="form-control" placeholder="No. Formulasi">
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-group">
+                                        <label>Nama Produk</label>
+                                        <input type="text" id="filter-product-name" class="form-control" placeholder="Nama Produk">
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-group">
+                                        <label>Customer</label>
+                                        <select id="filter-customer" class="form-control select2">
+                                            <option value="">-- Semua Customer --</option>
+                                            @foreach($customers as $c)
+                                                <option value="{{ $c->id }}">{{ $c->nama_customer }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-group">
+                                        <label>Brand</label>
+                                        <select id="filter-brand" class="form-control select2">
+                                            <option value="">-- Semua Brand --</option>
+                                            @foreach($brands as $b)
+                                                <option value="{{ $b->id }}">{{ $b->brand_name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -252,7 +291,17 @@
 <script>
 $(document).ready(function() {
     let currentStatus = 'all';
-    
+    let currentFormulaNo = '';
+    let currentProductName = '';
+    let currentCustomerId = '';
+    let currentBrandId = '';
+
+    $('#filter-customer, #filter-brand').select2({
+        width: '100%',
+        placeholder: '-- Pilih --',
+        allowClear: true
+    });
+
     const table = $('#tracking-table').DataTable({
         processing: true,
         serverSide: true,
@@ -261,7 +310,10 @@ $(document).ready(function() {
             url: "{{ route('formulation-verification.index') }}",
             data: function(d) {
                 d.status = currentStatus;
-                d.brand = $('#brand-search').val() || '';
+                d.formula_no = currentFormulaNo;
+                d.product_name = currentProductName;
+                d.customer_id = currentCustomerId;
+                d.brand_id = currentBrandId;
             }
         },
         columns: [
@@ -285,6 +337,18 @@ $(document).ready(function() {
         currentStatus = $(this).data('status');
         $('.status-filter').removeClass('active');
         $(this).addClass('active');
+        table.ajax.reload();
+    });
+
+    $('#filter-formula-no, #filter-product-name').on('keyup', function() {
+        currentFormulaNo = $('#filter-formula-no').val();
+        currentProductName = $('#filter-product-name').val();
+        table.ajax.reload();
+    });
+
+    $('#filter-customer, #filter-brand').on('change', function() {
+        currentCustomerId = $('#filter-customer').val();
+        currentBrandId = $('#filter-brand').val();
         table.ajax.reload();
     });
 

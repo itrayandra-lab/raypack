@@ -73,7 +73,6 @@ class GetStockTool extends MasterDataShowTool
                 'reserves',
                 'coa',
                 'sekunderBoxes',
-                'qcFinishGoods',
             ]);
     }
 

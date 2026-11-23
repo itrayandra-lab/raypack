@@ -120,6 +120,33 @@
         font-size: 20px;
     }
 
+    /* Header gradient: hijau di kiri -> putih di kanan */
+    #hpp-detail .hpp-section.panel-primary > .panel-heading {
+        background: linear-gradient(90deg, #00a995 0%, #00a995 50%, #7fd8cb 75%, #ffffff 100%) !important;
+        color: #ffffff;
+    }
+
+    #hpp-detail .hpp-heading h3 {
+        color: #ffffff;
+    }
+
+    #hpp-detail .hpp-heading strong {
+        color: #ffffff;
+    }
+
+    #hpp-detail .hpp-heading small {
+        color: rgba(255, 255, 255, .85);
+        opacity: 1;
+    }
+
+    /* Kapsul putih transparan agar tombol tetap kontras di atas gradient */
+    #hpp-detail .hpp-actions {
+        background: rgba(255, 255, 255, .92);
+        border-radius: 8px;
+        padding: 6px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+    }
+
     @media (max-width: 767px) {
         #hpp-detail .hpp-header-content {
             align-items: flex-start;
@@ -190,7 +217,7 @@
                             @endif
                         @endcan
                         @can('delete hpp calculations')
-                            <form method="POST" action="{{ route('costing.hpp-calculations.destroy', $calculation) }}" onsubmit="return confirm('Hapus perhitungan HPP ini?')">
+                            <form method="POST" action="{{ route('costing.hpp-calculations.destroy', $calculation) }}" class="hpp-delete-form">
                                 @csrf
                                 @method('DELETE')
                                 <button class="btn btn-danger btn-sm" type="submit"><i class="fa fa-trash"></i> Hapus</button>
@@ -381,3 +408,28 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    $(document).on('submit', '.hpp-delete-form', function (e) {
+        e.preventDefault();
+
+        const form = this;
+
+        Swal.fire({
+            title: 'Hapus HPP?',
+            text: 'Perhitungan HPP ini akan dihapus permanen.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, Hapus',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (result.isConfirmed) {
+                form.submit();
+            }
+        });
+    });
+</script>
+@endpush

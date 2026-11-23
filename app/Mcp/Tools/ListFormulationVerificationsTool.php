@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_formulation_verifications')]
-#[Description('Lists finished-good purchase order items that require formulation verification. Requires the view formulation verification permission.')]
+#[Description('Lists finished-good purchase order items that require formulation verification. Requires the view formulation verification permission. Use only_unverified=true (or status=pending) to find formulas that have not been verified yet.')]
 #[IsReadOnly]
 class ListFormulationVerificationsTool extends Tool
 {
@@ -81,6 +81,13 @@ class ListFormulationVerificationsTool extends Tool
             }
         }
 
+        $onlyUnverified = filter_var($request->get('only_unverified'), FILTER_VALIDATE_BOOLEAN);
+        if ($onlyUnverified) {
+            $query->where(function ($query) {
+                $query->whereNull('status_verif')->orWhere('status_verif', '');
+            });
+        }
+
         if ($search !== null && $search !== '') {
             $query->where(function ($query) use ($search) {
                 $query->where('description', 'like', "%{$search}%")
@@ -137,6 +144,9 @@ class ListFormulationVerificationsTool extends Tool
             'status' => $schema->string()
                 ->default('all')
                 ->description('Use all, pending, VERIFIED_FORM, PENDING_FORM, or CANCELED_FORM.'),
+            'only_unverified' => $schema->boolean()
+                ->default(false)
+                ->description('Set true to show only formula verifications that have not been verified yet (same as status=pending).'),
             'count_only' => $schema->boolean()
                 ->default(false)
                 ->description('Return only the SQL COUNT for the current filters. No rows are scanned or returned.'),

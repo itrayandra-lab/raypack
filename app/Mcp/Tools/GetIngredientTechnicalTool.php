@@ -7,12 +7,13 @@ use App\Models\IngredientsTechnical;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_ingredient_technical')]
-#[Description('Returns one ERP technical ingredient by ID (read-only). Requires the view ingredients technical permission. File paths are replaced with has_* flags.')]
+#[Description('Returns one ERP technical ingredient by ID (read-only). Requires the view ingredients technical permission. Includes file URLs (coa_file_url, msds_file_url, specification_file_url, halal_certificate_file_url) when files are attached.')]
 #[IsReadOnly]
 class GetIngredientTechnicalTool extends MasterDataShowTool
 {
@@ -112,6 +113,10 @@ class GetIngredientTechnicalTool extends MasterDataShowTool
             'has_msds' => $row->msds_file_path !== null,
             'has_coa_sample' => $row->coa_sample_path !== null,
             'has_specification' => $row->specification_file_path !== null,
+            'halal_certificate_file_url' => $row->halal_certificate_file_path ? Storage::disk('public')->url($row->halal_certificate_file_path) : null,
+            'msds_file_url' => $row->msds_file_path ? Storage::disk('public')->url($row->msds_file_path) : null,
+            'coa_sample_file_url' => $row->coa_sample_path ? Storage::disk('public')->url($row->coa_sample_path) : null,
+            'specification_file_url' => $row->specification_file_path ? Storage::disk('public')->url($row->specification_file_path) : null,
             'created_at' => $row->created_at?->toIso8601String(),
             'updated_at' => $row->updated_at?->toIso8601String(),
         ];

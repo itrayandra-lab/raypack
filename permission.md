@@ -230,7 +230,7 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 146. `manage costing parameters` — akses menu Parameter Biaya (sidebar Manajemen Biaya); create/edit/delete parameter biaya
 147. `view raw prices` — akses menu Harga Produk (sidebar Manajemen Biaya) + halaman & data harga (index, detail, export, template)
 
-## QUOTATION
+## QUOTATION (new 10 sep 2026)
 148. `view quotations` — akses menu Quotation (sidebar Manajemen Biaya); daftar, detail, preview PDF, dan cetak PDF quotation
 149. `create quotations` — buat quotation baru (create/store), ambil baris HPP (hpp-rows), dan ajukan revisi quotation
 150. `edit quotations` — edit/update quotation, tambah/hapus item, update baris harga, dan bagikan link quotation

@@ -416,7 +416,7 @@ class QuotationController extends Controller
     }
 
     /** Buat (atau tampilkan) link persetujuan customer. Tidak perlu login. */
-    public function share(Quotation $quotation)
+    public function share(Request $request, Quotation $quotation)
     {
         abort_unless(auth()->user()->can('create hpp calculations'), 403);
 
@@ -424,7 +424,13 @@ class QuotationController extends Controller
             $quotation->update(['share_token' => (string) Str::uuid()]);
         }
 
-        return back()->with('share_url', route('public.quotation', $quotation->share_token));
+        $shareUrl = route('public.quotation', $quotation->share_token);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['share_url' => $shareUrl]);
+        }
+
+        return back()->with('share_url', $shareUrl);
     }
 
     /** Penandatangan surat penawaran: karyawan default (apt. Cahya Khairani Kusumawulan, M.Farm), cadangan pembuat quotation. */
@@ -445,18 +451,7 @@ class QuotationController extends Controller
         return $quotation->load(['customer', 'company', 'creator.employee', 'items.hpp.formula', 'items.hpp.quotationRows', 'notes']);
     }
 
-    /** Halaman preview PDF: PDF tampil dulu, download lewat tombol. */
-    public function pdfPreview(Quotation $quotation)
-    {
-        $this->loadForPdf($quotation);
-
-        return view('pages.admin.costing.quotations.pdf_preview', [
-            'page' => 'Preview PDF ' . $quotation->label(),
-            'quotation' => $quotation,
-        ]);
-    }
-
-    /** File PDF: inline untuk preview, ?download=1 untuk unduh. */
+    /** File PDF: tampil inline di tab baru (preview), unduh lewat viewer atau ?download=1. */
     public function pdf(Request $request, Quotation $quotation)
     {
         $this->loadForPdf($quotation);

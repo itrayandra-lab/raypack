@@ -34,8 +34,8 @@ class FixRuahanQc extends Command
         $user = $users->first();
         $this->info("Checker: {$user->name} (id {$user->id})");
 
-        $qcQuery = MixingQc::query()->whereNull('mixing_id')->where(fn ($q) => $q->whereNull('checked_by')->orWhere('checked_by', '!=', $user->id));
-        $recQuery = MixingQcRecord::query()->whereNull('mixing_id')->where(fn ($q) => $q->whereNull('checked_by')->orWhere('checked_by', '!=', $user->id));
+        $qcQuery = MixingQc::query()->where('type', 'BULK')->where(fn ($q) => $q->whereNull('checked_by')->orWhere('checked_by', '!=', $user->id));
+        $recQuery = MixingQcRecord::query()->where('type', 'BULK')->where(fn ($q) => $q->whereNull('checked_by')->orWhere('checked_by', '!=', $user->id));
         $this->line('Record QC diubah checker  : ' . $qcQuery->count());
         $this->line('Riwayat round diubah      : ' . $recQuery->count());
         if (! $dryRun) {
@@ -45,9 +45,9 @@ class FixRuahanQc extends Command
 
         $points = ['Viscositas', 'Viskositas'];
         $items = MixingQcItem::query()->whereIn('point_pengecekan', $points)
-            ->whereHas('mixingQc', fn ($q) => $q->whereNull('mixing_id'));
+            ->whereHas('mixingQc', fn ($q) => $q->where('type', 'BULK'));
         $history = MixingQcItemRecord::query()->whereIn('point_pengecekan', $points)
-            ->whereHas('mixingQcRecord', fn ($q) => $q->whereNull('mixing_id'));
+            ->whereHas('mixingQcRecord', fn ($q) => $q->where('type', 'BULK'));
 
         $rounded = 0;
         foreach ([$items, $history] as $query) {
@@ -84,9 +84,9 @@ class FixRuahanQc extends Command
             }
         };
         MixingQcItem::query()->whereIn('point_pengecekan', ['pH', 'PH', 'ph', 'Viscositas', 'Viskositas'])
-            ->whereHas('mixingQc', fn ($q) => $q->whereNull('mixing_id'))->get()->each($normalize);
+            ->whereHas('mixingQc', fn ($q) => $q->where('type', 'BULK'))->get()->each($normalize);
         MixingQcItemRecord::query()->whereIn('point_pengecekan', ['pH', 'PH', 'ph', 'Viscositas', 'Viskositas'])
-            ->whereHas('mixingQcRecord', fn ($q) => $q->whereNull('mixing_id'))->get()->each($normalize);
+            ->whereHas('mixingQcRecord', fn ($q) => $q->where('type', 'BULK'))->get()->each($normalize);
         $this->line("pH / standar Viscositas dirapikan: {$normalized}");
 
         $this->info($dryRun ? 'Dry-run: tidak ada yang disimpan.' : 'Selesai.');

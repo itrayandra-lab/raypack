@@ -38,7 +38,6 @@ class GetDeliveryNoteTool extends MasterDataShowTool
                 'id',
                 'company_id',
                 'sj_no',
-                'uuid',
                 'order_number',
                 'po_id',
                 'po_date',
@@ -59,7 +58,7 @@ class GetDeliveryNoteTool extends MasterDataShowTool
                 'updated_at',
             ])
             ->with([
-                'company:id,company_name',
+                'company:id,nama',
                 'customer:id,nama_customer',
                 'po:id,po_number',
                 'customerAddress:id,name,address',
@@ -79,9 +78,8 @@ class GetDeliveryNoteTool extends MasterDataShowTool
         return [
             'id' => $row->id,
             'company_id' => $row->company_id,
-            'company_name' => $row->company?->company_name,
+            'company_name' => $row->company?->nama,
             'sj_no' => $row->sj_no,
-            'uuid' => $row->uuid,
             'order_number' => $row->order_number,
             'po_id' => $row->po_id,
             'po_number' => $row->po?->po_number,

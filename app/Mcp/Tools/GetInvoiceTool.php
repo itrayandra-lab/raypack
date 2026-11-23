@@ -67,7 +67,7 @@ class GetInvoiceTool extends MasterDataShowTool
             ])
             ->with([
                 'po:id,po_number',
-                'company:id,company_name',
+                'company:id,nama',
                 'bankAccount:id,account_name,account_number',
                 'items:id,invoice_id,description,netto,qty,price,subtotal',
                 'paymentLogs:id,invoice_id,amount_paid,evidence_file,notes,verified_at',
@@ -84,7 +84,7 @@ class GetInvoiceTool extends MasterDataShowTool
             'po_id' => $row->po_id,
             'po_number' => $row->po?->po_number,
             'company_id' => $row->company_id,
-            'company_name' => $row->company?->company_name,
+            'company_name' => $row->company?->nama,
             'bank_account_id' => $row->bank_account_id,
             'bank_account_name' => $row->bankAccount?->account_name,
             'bank_account_number' => $row->bankAccount?->account_number,

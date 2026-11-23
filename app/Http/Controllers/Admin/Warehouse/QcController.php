@@ -6,6 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Stock;
 use App\Models\StockCoa;
+use App\Models\MixingQc;
+use App\Models\MixingQcItem;
+use Illuminate\Support\Facades\DB;
+use App\Fpdf\QcInspectionPrintFpdf;
 use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,8 +46,8 @@ class QcController extends Controller
         $pageTitle = $pageMap[$routeName] ?? 'QC - Antrian';
 
         if ($request->ajax()) {
-            $statusFilter = $request->get('status_filter', 'antrian');
-            $with = ['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse', 'returBarangItems.returBarang'];
+            $statusFilter = $request->get('status_filter', 'Draft');
+            $with = ['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse', 'returBarangItems.returBarang', 'qcInspection.checker'];
             if ($isProdukJadi) {
                 $with[] = 'productionItem.production.product.brand';
                 $with[] = 'productionItem.production.uom';
@@ -52,11 +56,15 @@ class QcController extends Controller
                 ->orderBy('last_updated', 'desc');
 
             // Filter status dari card
+            // Draft = belum dibuka Proses QC-nya (belum ada lembar pemeriksaan);
+            // Check QC = Proses QC sudah dibuka (lembar dibuat) tapi belum diputuskan.
             if ($statusFilter === 'antrian') {
-                // Antrian hanya batch yang benar-benar ada (qty > 0):
-                // batch habis diretur tetap membawa status lamanya, tapi tidak perlu diproses lagi.
                 $query->whereIn('status_qc', ['Check QC', 'Karantina'])
                       ->where('qty_total', '>', 0);
+            } elseif ($statusFilter === 'Draft') {
+                $query->where('status_qc', 'Check QC')->where('qty_total', '>', 0)->whereDoesntHave('qcInspection');
+            } elseif ($statusFilter === 'Check QC') {
+                $query->where('status_qc', 'Check QC')->where('qty_total', '>', 0)->whereHas('qcInspection');
             } elseif ($statusFilter === 'semua') {
                 // semua status
             } else {
@@ -142,9 +150,47 @@ class QcController extends Controller
                         ? $s->supplier->prefix . ' ' . $s->supplier->supplier_name
                         : $s->supplier->supplier_name;
                 })
+                ->addColumn('qc_info', fn ($s) => '<strong>' . e($s->qcInspection?->qc_no ?: '-') . '</strong><br><small class="text-muted">' . e($s->batch_number) . '</small>')
+                ->addColumn('produk', function ($s) {
+                    $name = $s->item_type === 'PackagingType'
+                        ? ($s->packagingType ? \App\Models\PackagingType::formatDisplayName($s->packagingType) : '-')
+                        : ($s->ingredientTechnical?->ingredient_name ?? $s->produk_label ?? '-');
+                    $sup = $s->supplier ?? $s->packagingType?->supplier;
+                    $supTxt = $sup ? trim(($sup->prefix ? $sup->prefix . ' ' : '') . $sup->supplier_name) : '-';
+
+                    return '<strong>' . e($name) . '</strong><br><small class="text-muted">' . e($supTxt) . '</small>';
+                })
+                ->addColumn('kedatangan', function ($s) {
+                    $qty = rtrim(rtrim(number_format((float) $s->qty_total, 3, '.', ','), '0'), '.');
+                    $uom = $s->convertedUom?->symbol ?? $s->uom?->symbol ?? '';
+
+                    $ed = $s->expiry_date ? \Carbon\Carbon::parse($s->expiry_date)->format('m/y') : '-';
+
+                    return '<strong>' . e(trim($qty . ' ' . $uom)) . ' / ED ' . e($ed) . '</strong><br><small class="text-muted">' . e($s->date_in ? $s->date_in->format('d/m/Y') : '-') . '</small>';
+                })
+                ->addColumn('tgl', function ($s) {
+                    $qc = $s->qcInspection;
+                    if (! $qc || ! $qc->checked_at) {
+                        return '<span class="text-muted">-</span>';
+                    }
+
+                    return '<strong>' . e($qc->checked_at->format('d/m/Y')) . '</strong><br><small class="text-muted">' . e($qc->checker?->name ?? '-') . '</small>';
+                })
+                ->filterColumn('qc_info', function ($query, $k) {
+                    $query->where(fn ($q) => $q->where('batch_number', 'like', "%{$k}%")
+                        ->orWhereHas('qcInspection', fn ($i) => $i->where('qc_no', 'like', "%{$k}%")));
+                })
+                ->filterColumn('produk', function ($query, $k) {
+                    $query->where(function ($q) use ($k) {
+                        $q->whereHas('ingredientTechnical', fn ($i) => $i->where('ingredient_name', 'like', "%{$k}%"))
+                            ->orWhereHas('packagingType', fn ($p) => $p->where('package_name', 'like', "%{$k}%"))
+                            ->orWhereHas('supplier', fn ($s) => $s->where('supplier_name', 'like', "%{$k}%")->orWhere('prefix', 'like', "%{$k}%"));
+                    });
+                })
                 ->addColumn('status_badge', function ($stock) {
-                    $badgeMap = ['Check QC' => 'warning', 'Karantina' => 'info', 'Release' => 'success', 'Tolak' => 'danger'];
-                    $badge = '<span class="label label-' . ($badgeMap[$stock->status_qc] ?? 'default') . '">' . $stock->status_qc . '</span>';
+                    $badgeMap = ['Draft' => 'default', 'Check QC' => 'warning', 'Karantina' => 'info', 'Release' => 'success', 'Tolak' => 'danger'];
+                    $label = ($stock->status_qc === 'Check QC' && ! $stock->qcInspection) ? 'Draft' : $stock->status_qc;
+                    $badge = '<span class="label label-' . ($badgeMap[$label] ?? 'default') . '">' . $label . '</span>';
 
                     // Badge "Diretur" jika batch pernah dikembalikan ke supplier
                     if ($stock->returBarangItems->isNotEmpty()) {
@@ -157,11 +203,23 @@ class QcController extends Controller
                     return $badge;
                 })
             ->addColumn('action', function ($stock) {
-                $btn = '';
+                $html = '<div class="btn-group">
+                    <button type="button" class="btn btn-primary btn-xs dropdown-toggle" data-toggle="dropdown">
+                        <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-right">
+                        <li><a href="' . route('warehouse.qc.detail', $stock) . '"><i class="fa fa-eye"></i> Detail</a></li>';
+
                 if (auth()->user()->can('qc.process')) {
-                    $btn .= '<a href="' . route('warehouse.qc.proses', $stock) . '" class="btn btn-xs btn-primary"><i class="fa fa-flask"></i> Proses QC</a>';
+                    $done = in_array($stock->status_qc, ['Release', 'Tolak'], true);
+                    $html .= '<li><a href="' . route('warehouse.qc.proses', $stock) . '">'
+                        . ($done ? '<i class="fa fa-pencil"></i> Edit' : '<i class="fa fa-flask"></i> Proses QC') . '</a></li>';
                 }
-                return $btn;
+                if ($stock->qcInspection && $stock->qcInspection->status !== 'draft') {
+                    $html .= '<li><a href="' . route('warehouse.qc.pdf', $stock) . '" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> Export PDF</a></li>';
+                }
+
+                return $html . '</ul></div>';
             })
                 // Filter untuk pencarian bawaan DataTables (kolom "Cari:")
                 ->filterColumn('batch_number', function ($query, $keyword) {
@@ -205,18 +263,20 @@ class QcController extends Controller
                 ->filterColumn('status_badge', function ($query, $keyword) {
                     $query->where('status_qc', 'like', "%{$keyword}%");
                 })
-                ->rawColumns(['status_badge', 'action'])
+                ->rawColumns(['qc_info', 'produk', 'kedatangan', 'tgl', 'status_badge', 'action'])
                 ->make(true);
         }
 
-        $statusFilter = $request->get('status_filter', 'antrian');
+        $statusFilter = $request->get('status_filter', 'Draft');
 
         $countQuery = Stock::query();
         if ($warehouseFilter) {
             $countQuery->where('warehouses_category', $warehouseFilter);
         }
         $statusCounts = [
-            'check_qc'  => (clone $countQuery)->where('status_qc', 'Check QC')->where('qty_total', '>', 0)->count(),
+            'semua'     => (clone $countQuery)->count(),
+            'draft'     => (clone $countQuery)->where('status_qc', 'Check QC')->where('qty_total', '>', 0)->whereDoesntHave('qcInspection')->count(),
+            'check_qc'  => (clone $countQuery)->where('status_qc', 'Check QC')->where('qty_total', '>', 0)->whereHas('qcInspection')->count(),
             'karantina' => (clone $countQuery)->where('status_qc', 'Karantina')->where('qty_total', '>', 0)->count(),
             'release'   => (clone $countQuery)->where('status_qc', 'Release')->count(),
             'tolak'     => (clone $countQuery)->where('status_qc', 'Tolak')->count(),
@@ -246,7 +306,157 @@ class QcController extends Controller
 
         $page = 'QC - Antrian';
 
-        return view('pages.admin.warehouse.qc.proses', compact('stock', 'page', 'lastSampling'));
+        $inspection = $stock->qcInspection()->with('items')->first();
+
+        // Klik Proses QC pada stok Draft: lembar dibuat (status draft) -> status tampil Check QC.
+        if (! $inspection && $stock->status_qc === 'Check QC') {
+            $name = match ($stock->item_type) {
+                'PackagingType' => $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : null,
+                default => $stock->ingredientTechnical?->ingredient_name ?? $stock->produk_label,
+            };
+            $inspection = MixingQc::create([
+                'type' => self::inspectionType($stock),
+                'context_type' => MixingQc::CONTEXT_STOCK,
+                'context_id' => $stock->id,
+                'qc_no' => MixingQc::nextStockQcNo(MixingQc::qcLetterForStock($stock)),
+                'batch_no' => $stock->batch_number,
+                'product_name' => $name,
+                'quantity_sample' => null,
+                'uom' => $stock->convertedUom?->symbol ?? $stock->uom?->symbol,
+                'tanggal' => now(),
+                'status' => 'draft',
+            ]);
+            $inspection->load('items');
+        }
+
+        $qcNo = $inspection?->qc_no ?? MixingQc::nextStockQcNo(MixingQc::qcLetterForStock($stock));
+        // Kemasan: type P Primer (default), S Setiker, T Unit Box -> huruf nomor QC.
+        $isPackaging = $stock->item_type === 'PackagingType';
+        $qcType = 'P';
+        $qcNos = [];
+        if ($isPackaging) {
+            $qcType = preg_match('/^\d{4}-([PST])/', (string) $qcNo, $m) ? $m[1] : 'P';
+            foreach (['P', 'S', 'T'] as $letter) {
+                $qcNos[$letter] = $letter === $qcType ? $qcNo : MixingQc::nextStockQcNo($letter);
+            }
+        }
+
+        $testRows = ($inspection ?? new MixingQc(['type' => self::inspectionType($stock)]))->stockRows();
+
+        return view('pages.admin.warehouse.qc.proses', compact('stock', 'page', 'lastSampling', 'inspection', 'qcNo', 'testRows', 'isPackaging', 'qcType', 'qcNos'));
+    }
+
+    /** Detail (read-only) hasil QC satu batch. */
+    public function detail(Stock $stock)
+    {
+        abort_unless(auth()->user()->can('qc.view'), 403);
+        $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'supplier', 'uom', 'convertedUom', 'coa']);
+        $inspection = $stock->qcInspection()->with(['items', 'checker'])->first();
+        $testRows = ($inspection ?? new MixingQc(['type' => self::inspectionType($stock)]))->stockRows();
+        $page = 'QC - Detail';
+
+        return view('pages.admin.warehouse.qc.detail', compact('stock', 'page', 'inspection', 'testRows'));
+    }
+
+    /** Cetak lembar pemeriksaan bahan baku (preview inline, ?download=1 untuk unduh). */
+    public function pdf(Stock $stock)
+    {
+        abort_unless(auth()->user()->canAny(['qc.view', 'qc.process']), 403);
+        $inspection = $stock->qcInspection()->with('items')->first();
+        abort_unless($inspection, 404, 'Pemeriksaan belum disimpan.');
+        $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'supplier', 'uom', 'convertedUom']);
+
+        $kopType = match ($stock->item_type) {
+            'PackagingType' => 'packaging_material_testing_record',
+            'FinishGoodItem' => 'finished_good_testing_record',
+            default => 'raw_material_testing_record',
+        };
+        // Kop sesuai jenis; jika belum dibuat, pakai kop Catatan Pengujian Produk Ruahan.
+        $findKop = fn (string $type) => \App\Models\KopBatchRecord::with([
+            'preparedBy.employee', 'reviewedBy.employee', 'approvedBy.employee', 'replaces',
+        ])->where('is_active', true)->where('type', $type)->latest()->first();
+        $kop = $findKop($kopType) ?? $findKop('ruahan_testing_record');
+
+        $pdf = new QcInspectionPrintFpdf($stock, $inspection, $kop, auth()->user());
+        $content = $pdf->build();
+        $disposition = request()->boolean('download') ? 'attachment' : 'inline';
+
+        return response($content, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => $disposition . '; filename="' . $pdf->getFilename() . '"',
+        ]);
+    }
+
+    private static function inspectionType(Stock $stock): string
+    {
+        return match ($stock->item_type) {
+            'PackagingType' => MixingQc::TYPE_PACKAGING,
+            'FinishGoodItem' => MixingQc::TYPE_FINISHED_GOOD,
+            default => MixingQc::TYPE_RAW_MATERIAL,
+        };
+    }
+
+    /** Simpan/ubah hasil pemeriksaan ke t_quality_check (+ t_quality_check_item) dengan context_type = Stock. */
+    private function saveInspection(Request $request, Stock $stock): void
+    {
+        $tests = (array) $request->input('tests', []);
+
+        // Tanpa isian pemeriksaan (alur lama) dan belum pernah disimpan: jangan buat record / nomor QC.
+        $filled = collect($tests)->flatten()->filter(fn ($v) => trim((string) $v) !== '')->isNotEmpty()
+            || trim((string) $request->input('kesimpulan')) !== '';
+        if (! $filled && ! $stock->qcInspection()->exists()) {
+            return;
+        }
+
+        $statusMap = ['Release' => 'diterima', 'Tolak' => 'ditolak', 'Karantina' => 'pending'];
+        $name = match ($stock->item_type) {
+            'PackagingType' => $stock->packagingType ? \App\Models\PackagingType::formatDisplayName($stock->packagingType) : null,
+            default => $stock->ingredientTechnical?->ingredient_name ?? $stock->produk_label,
+        };
+
+        DB::transaction(function () use ($request, $stock, $tests, $statusMap, $name) {
+            $qc = $stock->qcInspection()->first() ?? new MixingQc([
+                'type' => self::inspectionType($stock),
+                'context_type' => MixingQc::CONTEXT_STOCK,
+                'context_id' => $stock->id,
+                'qc_no' => MixingQc::nextStockQcNo(MixingQc::qcLetterForStock($stock)),
+            ]);
+            // No. QC bisa diedit manual (default otomatis; ganti Type kemasan mengubah huruf lewat pratinjau di form).
+            if ($request->filled('qc_no')) {
+                $qc->qc_no = trim($request->input('qc_no'));
+            } elseif ($stock->item_type === 'PackagingType' && $request->filled('qc_type')) {
+                $newLetter = $request->input('qc_type');
+                $curLetter = preg_match('/^\d{4}-([PST])/', (string) $qc->qc_no, $mm) ? $mm[1] : null;
+                if ($curLetter !== $newLetter) {
+                    $qc->qc_no = MixingQc::nextStockQcNo($newLetter);
+                }
+            }
+            $qc->fill([
+                'batch_no' => $stock->batch_number,
+                'product_name' => $name,
+                'quantity_sample' => $request->filled('qty_sampling') ? $request->input('qty_sampling') : $qc->quantity_sample,
+                'uom' => $stock->convertedUom?->symbol ?? $stock->uom?->symbol,
+                'note' => $request->input('kesimpulan'),  // kolom Keterangan
+                'tanggal' => $request->input('tanggal') ?: ($qc->tanggal ?? now()),
+                'status' => $statusMap[$request->status] ?? 'pending',
+                'checked_by' => Auth::id(),
+                'checked_at' => now(),
+            ])->save();
+
+            foreach ($qc->tests() as $i => $tes) {
+                $standar = MixingQcItem::clean($tests[$i]['spesifikasi'] ?? null);
+                $hasil = MixingQcItem::clean($tests[$i]['hasil'] ?? null);
+                $status = in_array($tests[$i]['status'] ?? null, ['sesuai', 'tidak_sesuai'], true) ? $tests[$i]['status'] : null;
+                $key = ['quality_check_id' => $qc->id, 'point_pengecekan' => $tes];
+
+                // Poin tanpa standar, hasil, dan status tidak disimpan (yang lama ikut dibuang).
+                if (MixingQcItem::isBlank($standar, $hasil, $status)) {
+                    MixingQcItem::where($key)->delete();
+                    continue;
+                }
+                MixingQcItem::updateOrCreate($key, ['standar' => $standar, 'hasil' => $hasil, 'status' => $status]);
+            }
+        });
     }
 
     /**
@@ -264,6 +474,14 @@ class QcController extends Controller
             'uom_sampling'     => 'nullable|string',
             'qty_sampling_converted' => 'nullable|numeric|min:0',
             'coa_file'         => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'tests'            => 'nullable|array',
+            'tests.*.spesifikasi' => 'nullable|string|max:255',
+            'tests.*.hasil'    => 'nullable|string|max:255',
+            'tests.*.status'   => 'nullable|in:sesuai,tidak_sesuai',
+            'kesimpulan'       => 'nullable|string',
+            'qc_type'          => 'nullable|in:P,S,T',
+            'qc_no'            => ['nullable', 'string', 'max:50', \Illuminate\Validation\Rule::unique('t_quality_check', 'qc_no')->ignore($stock->qcInspection()->value('id'))],
+            'tanggal'          => 'nullable|date',
         ]);
 
         $userId = Auth::id();
@@ -303,6 +521,15 @@ class QcController extends Controller
 
             // Update status QC
             $this->stockService->updateQcStatus($stock, $request->status, $userId);
+
+            // Lembar pemeriksaan (spesifikasi & hasil manual)
+            // Dipisah dari alur utama: kegagalan simpan lembar tidak boleh membatalkan
+            // sampling/status yang sudah diproses (bisa memicu sampling ganda saat disubmit ulang).
+            try {
+                $this->saveInspection($request, $stock);
+            } catch (\Throwable $e) {
+                report($e);
+            }
 
             // Upload COA jika ada file
             if ($request->hasFile('coa_file')) {

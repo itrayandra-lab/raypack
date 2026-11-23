@@ -1348,7 +1348,7 @@
                 }
             });
 
-            // ===== BULK BOOKING SEMUANYA =====
+            // ===== BULK BOOKING SEMUA =====
             var bulkBookingData = [];
 
             // Klik tombol Booking Semuanya — langsung buka modal, proses realtime per baris

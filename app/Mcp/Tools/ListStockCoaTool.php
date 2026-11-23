@@ -9,13 +9,14 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_stock_coas')]
-#[Description('Lists ERP stock COAs (read-only). Requires the view stock permission. Look up by id; filter by stock. File path is replaced with has_file flag.')]
+#[Description('Lists ERP stock COAs (read-only). Requires the view stock permission. Look up by id; filter by stock. Includes coa_file_url for download when file is attached.')]
 #[IsReadOnly]
 class ListStockCoaTool extends MasterDataListTool
 {
@@ -80,6 +81,7 @@ class ListStockCoaTool extends MasterDataListTool
             'stock_batch_number' => $row->stock?->batch_number,
             'expired_date' => $row->expired_date?->format('Y-m-d'),
             'has_file' => $row->file_path !== null,
+            'coa_file_url' => $row->file_path ? Storage::disk('public')->url($row->file_path) : null,
             'created_by' => $row->created_by,
             'created_at' => $row->created_at?->toIso8601String(),
             'updated_at' => $row->updated_at?->toIso8601String(),

@@ -211,7 +211,10 @@ class StockService
         DB::transaction(function () use ($stock, $status) {
             $stock->status_qc = $status;
 
-            if ($status === 'Release') {
+            if ($stock->ignoresQcGate()) {
+                // Produk jadi: status QC tidak mengubah qty tersedia.
+                $stock->qty_available = max(0, $stock->qty_total - $stock->qty_reserved);
+            } elseif ($status === 'Release') {
                 $stock->qty_available = max(0, $stock->qty_total - $stock->qty_reserved);
             } elseif ($status === 'Tolak') {
                 $stock->qty_available = 0;
@@ -235,7 +238,7 @@ class StockService
             /** @var Stock $locked */
             $locked = Stock::lockForUpdate()->findOrFail($stock->id);
 
-            if ($locked->status_qc !== 'Release') {
+            if (! $locked->ignoresQcGate() && $locked->status_qc !== 'Release') {
                 throw new Exception("Stok tidak dapat dibooking karena status QC: {$locked->status_qc}.");
             }
 
@@ -590,7 +593,7 @@ class StockService
             $locked->qty_total -= $qty;
 
             // Jika status Release, kurangi juga qty_available
-            if ($locked->status_qc === 'Release') {
+            if ($locked->status_qc === 'Release' || $locked->ignoresQcGate()) {
                 $locked->qty_available = max(0, $locked->qty_available - $qty);
             }
 
@@ -644,7 +647,7 @@ class StockService
 
             // Jika status Release, kembalikan juga qty_available.
             // Status non-Release memang selalu qty_available = 0, jadi tidak perlu restorasi.
-            if ($locked->status_qc === 'Release') {
+            if ($locked->status_qc === 'Release' || $locked->ignoresQcGate()) {
                 $locked->qty_available += $qty;
             }
 
