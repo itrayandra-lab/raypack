@@ -86,6 +86,10 @@ class KopBatchRecordController extends Controller
                     'finished_good_testing_record' => '<span class="label label-success">Catatan Pengujian Produk Jadi</span>',
                     'raw_material_testing_record'  => '<span class="label label-success">Catatan Pengujian Bahan Baku</span>',
                     'packaging_material_testing_record' => '<span class="label label-success">Catatan Pengujian Bahan Pengemas</span>',
+                    'ruahan_specification'              => '<span class="label label-primary">Spesifikasi Produk Ruahan</span>',
+                    'finished_good_specification'       => '<span class="label label-primary">Spesifikasi Produk Jadi</span>',
+                    'raw_material_specification'        => '<span class="label label-primary">Spesifikasi Bahan Baku</span>',
+                    'packaging_material_specification'  => '<span class="label label-primary">Spesifikasi Bahan Pengemas</span>',
                     default                        => '<span class="label label-default">' . $r->type . '</span>',
                 })
                 ->addColumn('is_active_label', fn($r) => $r->is_active
@@ -149,7 +153,7 @@ class KopBatchRecordController extends Controller
     {
         $request->validate([
             'number'          => 'required|string|max:100',
-            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record,ruahan_testing_record,finished_good_testing_record,raw_material_testing_record,packaging_material_testing_record',
+            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record,ruahan_testing_record,finished_good_testing_record,raw_material_testing_record,packaging_material_testing_record,ruahan_specification,finished_good_specification,raw_material_specification,packaging_material_specification',
             'effective_date'  => 'required|date',
             'replaces_id'     => 'nullable|exists:kop_batch_records,id',
             'prepared_by_id'  => 'required|exists:users,id',
@@ -180,7 +184,7 @@ class KopBatchRecordController extends Controller
     {
         $request->validate([
             'number'          => 'required|string|max:100',
-            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record,ruahan_testing_record,finished_good_testing_record,raw_material_testing_record,packaging_material_testing_record',
+            'type'            => 'required|in:packaging,raw_material,facility_readiness_checklist,packaging_line_inspection,batch_review_record,batch_weighing_record,ruahan_testing_record,finished_good_testing_record,raw_material_testing_record,packaging_material_testing_record,ruahan_specification,finished_good_specification,raw_material_specification,packaging_material_specification',
             'effective_date'  => 'required|date',
             'replaces_id'     => 'nullable|exists:kop_batch_records,id',
             'prepared_by_id'  => 'required|exists:users,id',

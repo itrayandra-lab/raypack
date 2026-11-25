@@ -302,8 +302,8 @@ class CoaFinishedGoodsPrintFpdf extends Fpdf
             $item = $items->get('physico_chemical|' . $parameter);
             $this->tableRow([
                 $parameter,
-                $item->specification ?? '-',
-                $item->result ?? '-',
+                \App\Support\QcUnit::display($parameter, $item->specification ?? null) ?: '-',
+                \App\Support\QcUnit::display($parameter, $item->result ?? null) ?: '-',
                 $item->remarks ?? '-',
             ], $widths);
         }

@@ -151,7 +151,7 @@ class QcProdukJadiController extends Controller
             ->select([
                 'pi.id', 'ppi.po_item_id', 'pi.batch_no', 'pi.production_date', 'pi.expired_date',
                 'ppi.qty as qty_value', 'p.production_no',
-                'prod.name as product_name', 'prod.no_bpom', 'b.brand_name',
+                'prod.id as product_id', 'prod.name as product_name', 'prod.no_bpom', 'b.brand_name',
                 DB::raw('COALESCE(poi.netto, p.netto) as netto_value'), 'nu.symbol as netto_uom',
             ])->first();
         abort_unless($row, 404);
@@ -188,16 +188,16 @@ class QcProdukJadiController extends Controller
     }
 
     /** 8 baris tes + hasil tersimpan (t_quality_check_item). */
-    private function testRows(?object $qc): array
+    private function testRows(?object $qc, array $defaults = []): array
     {
         $saved = $qc
-            ? DB::table('t_quality_check_item')->where('quality_check_id', $qc->id)->get()->keyBy('point_pengecekan')
+            ? DB::table('t_quality_check_item')->where('quality_check_id', $qc->id)->get()->keyBy('check_point')
             : collect();
 
         return array_map(fn ($t) => [
             'tes' => $t,
-            'spesifikasi' => $saved[$t]->standar ?? '',
-            'hasil' => $saved[$t]->hasil ?? '',
+            'spesifikasi' => ($saved[$t]->standard ?? '') !== '' ? $saved[$t]->standard : ($defaults[$t] ?? ''),
+            'hasil' => $saved[$t]->result ?? '',
             'status' => $saved[$t]->status ?? '',
         ], MixingQc::FINISHED_GOOD_TESTS);
     }
@@ -228,7 +228,8 @@ class QcProdukJadiController extends Controller
         }
 
         $qcNo = $inspection->qc_no;
-        $testRows = $this->testRows($inspection);
+        // Spesifikasi produk jadi (menu Spesifikasi QC) jadi isian awal; tetap bisa diedit.
+        $testRows = $this->testRows($inspection, \App\Models\QcSpecification::specificationMap(\App\Models\QcSpecification::TYPE_FINISHED_GOOD, (int) $item->product_id));
         $page = 'QC - Produk Jadi';
 
         return view('pages.admin.warehouse.qc.proses_fg', compact('item', 'inspection', 'qcNo', 'testRows', 'page'));
@@ -299,15 +300,15 @@ class QcProdukJadiController extends Controller
 
             foreach (MixingQc::FINISHED_GOOD_TESTS as $i => $tes) {
                 $vals = [
-                    'standar' => MixingQcItem::clean($tests[$i]['spesifikasi'] ?? null),
-                    'hasil' => MixingQcItem::clean($tests[$i]['hasil'] ?? null),
+                    'standard' => MixingQcItem::clean($tests[$i]['spesifikasi'] ?? null),
+                    'result' => MixingQcItem::clean($tests[$i]['hasil'] ?? null),
                     'status' => in_array($tests[$i]['status'] ?? null, ['sesuai', 'tidak_sesuai'], true) ? $tests[$i]['status'] : null,
                     'updated_at' => $now,
                 ];
-                $where = ['quality_check_id' => $qcId, 'point_pengecekan' => $tes];
+                $where = ['quality_check_id' => $qcId, 'check_point' => $tes];
 
                 // Poin tanpa standar, hasil, dan status tidak disimpan (yang lama ikut dibuang).
-                if (MixingQcItem::isBlank($vals['standar'], $vals['hasil'], $vals['status'])) {
+                if (MixingQcItem::isBlank($vals['standard'], $vals['result'], $vals['status'])) {
                     DB::table('t_quality_check_item')->where($where)->delete();
                     continue;
                 }

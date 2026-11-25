@@ -26,13 +26,13 @@
                             <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-cubes"></i> Batch Produksi</h4></div>
                             <div class="panel-body">
                                 <div class="row">
-                                    <div class="col-sm-4"><div class="form-group" style="margin-bottom:0;"><label>Batch Number</label><input class="form-control" value="{{ $coa->batch_number }}" readonly></div></div>
-                                    <div class="col-sm-4"><div class="form-group" style="margin-bottom:0;"><label>Brand</label><input class="form-control" value="{{ $coa->brand_name ?? '-' }}" readonly></div></div>
-                                    <div class="col-sm-4"><div class="form-group" style="margin-bottom:0;"><label>Name of Product</label><input class="form-control" value="{{ $coa->product_name }}" readonly></div></div>
+                                    <div class="col-md-6"><div class="form-group"><label>Batch Number</label><input class="form-control" value="{{ $coa->batch_number }}" readonly></div></div>
+                                    <div class="col-md-6"><div class="form-group"><label>Name of Product</label><input class="form-control" value="{{ $coa->product_name }}" readonly></div></div>
                                 </div>
-                                <div class="row" style="margin-top:10px;">
-                                    <div class="col-sm-4"><div class="form-group" style="margin-bottom:0;"><label>Batch Quantity</label><input class="form-control" value="{{ $coa->batch_quantity !== null ? number_format((float) $coa->batch_quantity, (float) $coa->batch_quantity == (int) $coa->batch_quantity ? 0 : 3, ',', '.') . ' ' . ($coa->uom ?? '') : '-' }}" readonly></div></div>
-                                    <div class="col-sm-4"><div class="form-group" style="margin-bottom:0;"><label>Expired Date</label><input class="form-control" value="{{ $coa->exp_date?->format('F Y') ?? '-' }}" readonly></div></div>
+                                <div class="row">
+                                    <div class="col-md-4"><div class="form-group" style="margin-bottom:0;"><label>Brand</label><input class="form-control" value="{{ $coa->brand_name ?? '-' }}" readonly></div></div>
+                                    <div class="col-md-4"><div class="form-group" style="margin-bottom:0;"><label>Batch Quantity</label><input class="form-control" value="{{ $coa->batch_quantity !== null ? number_format((float) $coa->batch_quantity, (float) $coa->batch_quantity == (int) $coa->batch_quantity ? 0 : 3, ',', '.') . ' ' . ($coa->uom ?? '') : '-' }}" readonly></div></div>
+                                    <div class="col-md-4"><div class="form-group" style="margin-bottom:0;"><label>Expired Date</label><input class="form-control" value="{{ $coa->exp_date?->format('F Y') ?? '-' }}" readonly></div></div>
                                 </div>
                             </div>
                         </div>
@@ -41,28 +41,20 @@
                             <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-cubes"></i> Batch Produksi</h4></div>
                             <div class="panel-body">
                                 <div class="row">
-                                    <div class="col-sm-12">
+                                    <div class="col-md-6">
                                         <div class="form-group">
-                                            <label for="production_item_id">Batch Number *</label>
-                                            <select id="production_item_id" name="production_item_id" class="form-control" required>
-                                                <option value="">-- Pilih Batch Number Produksi --</option>
-                                                @foreach($batches as $batch)
-                                                <option value="{{ $batch->id }}" {{ (string) old('production_item_id') === (string) $batch->id ? 'selected' : '' }}>
-                                                    {{ $batch->batch_no }} — {{ trim(($batch->brand_name ?? '') . ' ' . ($batch->product_name ?? '')) }}
-                                                </option>
-                                                @endforeach
-                                            </select>
-                                            @if($batches->isEmpty())
-                                            <p class="help-block" style="margin-bottom:0;">Belum ada batch produksi dengan Checking Ruahan berstatus diterima yang belum dibuatkan COA.</p>
-                                            @endif
+                                            <label>Batch Number</label>
+                                            {{-- Dibuat dari job list: batch sudah ditentukan, tidak bisa diganti. --}}
+                                            <input type="text" class="form-control" value="{{ $selectedBatchRow->batch_no ?? '' }}" readonly style="background:#f5f5f5;">
+                                            <input type="hidden" id="production_item_id" name="production_item_id" value="{{ $selectedBatchRow->id ?? '' }}">
                                         </div>
                                     </div>
+                                    <div class="col-md-6"><div class="form-group"><label>Name of Product</label><input id="product_name" class="form-control" readonly></div></div>
                                 </div>
                                 <div class="row">
-                                    <div class="col-sm-3"><div class="form-group" style="margin-bottom:0;"><label>Brand</label><input id="brand_name" class="form-control" readonly></div></div>
-                                    <div class="col-sm-3"><div class="form-group" style="margin-bottom:0;"><label>Name of Product</label><input id="product_name" class="form-control" readonly></div></div>
-                                    <div class="col-sm-3"><div class="form-group" style="margin-bottom:0;"><label>Batch Quantity</label><input id="batch_quantity" class="form-control" readonly></div></div>
-                                    <div class="col-sm-3"><div class="form-group" style="margin-bottom:0;"><label>Expired Date</label><input id="exp_date" class="form-control" readonly></div></div>
+                                    <div class="col-md-4"><div class="form-group" style="margin-bottom:0;"><label>Brand</label><input id="brand_name" class="form-control" readonly></div></div>
+                                    <div class="col-md-4"><div class="form-group" style="margin-bottom:0;"><label>Batch Quantity</label><input id="batch_quantity" class="form-control" readonly></div></div>
+                                    <div class="col-md-4"><div class="form-group" style="margin-bottom:0;"><label>Expired Date</label><input id="exp_date" class="form-control" readonly></div></div>
                                 </div>
                             </div>
                         </div>
@@ -97,6 +89,9 @@
                     <div class="panel panel-default">
                         <div class="panel-heading"><h4 class="panel-title"><i class="fa fa-flask"></i> Parameters Checking</h4></div>
                         <div class="panel-body">
+                            @foreach($parameters as $parameter)
+                                @if(\App\Support\CoaTranslation::hasDictionary($parameter))<datalist id="dl-{{ $loop->index }}"></datalist>@endif
+                            @endforeach
                             <div id="batch-alert" class="alert alert-danger" style="display:none;"></div>
                             <div class="table-responsive" style="margin-bottom:0;">
                                 <table class="table table-bordered table-striped" id="physical-table" style="margin-bottom:0;">
@@ -106,9 +101,9 @@
                                         @php $physical = $coaItems->get('physico_chemical|' . $parameter); @endphp
                                         <tr>
                                             <td>{{ $parameter }}</td>
-                                            <td id="spec-{{ $loop->index }}">{{ $physical->specification ?? '-' }}</td>
-                                            <td id="result-{{ $loop->index }}">{{ $physical->result ?? '-' }}</td>
-                                            <td id="remarks-{{ $loop->index }}">{{ $physical->remarks ?? '-' }}</td>
+                                            <td>@if(\App\Support\QcUnit::isViscosity($parameter))<div class="input-group">@endif<input type="text" id="spec-{{ $loop->index }}" name="physical[{{ $loop->index }}][specification]" @if(\App\Support\CoaTranslation::hasDictionary($parameter)) list="dl-{{ $loop->index }}" @endif class="form-control" maxlength="255" value="{{ old('physical.' . $loop->index . '.specification', \App\Support\QcUnit::normalize($parameter, $physical->specification ?? '')) }}">@if(\App\Support\QcUnit::isViscosity($parameter))<span class="input-group-addon">mPa.s</span></div>@endif</td>
+                                            <td>@if(\App\Support\QcUnit::isViscosity($parameter))<div class="input-group">@endif<input type="text" id="result-{{ $loop->index }}" name="physical[{{ $loop->index }}][result]" @if(\App\Support\CoaTranslation::hasDictionary($parameter)) list="dl-{{ $loop->index }}" @endif class="form-control" maxlength="255" value="{{ old('physical.' . $loop->index . '.result', \App\Support\QcUnit::normalize($parameter, $physical->result ?? '')) }}">@if(\App\Support\QcUnit::isViscosity($parameter))<span class="input-group-addon">mPa.s</span></div>@endif</td>
+                                            <td><input type="text" id="remarks-{{ $loop->index }}" name="physical[{{ $loop->index }}][remarks]" class="form-control" maxlength="255" value="{{ old('physical.' . $loop->index . '.remarks', $physical->remarks ?? '') }}"></td>
                                         </tr>
                                         @endforeach
                                     </tbody>
@@ -143,7 +138,7 @@
                     </div>
                     <div class="text-right">
                         <a href="{{ $isEdit ? route('qc.coa-finished-goods.show', $coa) : route('qc.coa-finished-goods.index') }}" class="btn btn-default">Batal</a>
-                        <button type="submit" class="btn btn-primary" {{ !$isEdit && $batches->isEmpty() ? 'disabled' : '' }}><i class="fa fa-save"></i> Simpan COA</button>
+                        <button type="submit" class="btn btn-primary" ><i class="fa fa-save"></i> Simpan COA</button>
                     </div>
                 </form>
             </div>
@@ -152,16 +147,60 @@
 </div>
 @endsection
 
+@push('scripts')
+<script>
+(function () {
+    var DICT = @json(collect($parameters)->map(fn ($p) => \App\Support\CoaTranslation::pairs($p) ?: null)->values());
+    var lang = 'en';
+
+    function norm(v) { return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+    function esc(v) { return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+    // Terjemahkan nilai sebuah baris parameter ke bahasa tujuan; nilai tak dikenal dibiarkan.
+    function translate(idx, value, to) {
+        var d = DICT[idx];
+        if (! d || ! value) return value;
+        var from = to === 'en' ? 0 : 1, target = to === 'en' ? 1 : 0, key = norm(value);
+        for (var i = 0; i < d.length; i++) {
+            if (norm(d[i][from]) === key) return d[i][target];
+        }
+        return value;
+    }
+
+    function fillDatalists() {
+        DICT.forEach(function (d, idx) {
+            var el = document.getElementById('dl-' + idx);
+            if (! d || ! el) return;
+            var seen = {}, html = '';
+            d.forEach(function (pair) {
+                var v = lang === 'en' ? pair[1] : pair[0];
+                if (! seen[v]) { seen[v] = true; html += '<option value="' + esc(v) + '"></option>'; }
+            });
+            el.innerHTML = html;
+        });
+    }
+
+    // Dipakai skrip pemilihan batch: nilai dari server (Inggris) ditampilkan sesuai bahasa aktif.
+    window.coaLangTranslate = function (idx, value) { return translate(idx, value, lang); };
+
+    fillDatalists();
+})();
+</script>
+@endpush
+
 @if(!isset($coa))
 @push('scripts')
 <script>
 $(function () {
     const $batch = $('#production_item_id');
     const fields = ['brand_name', 'product_name', 'batch_quantity', 'exp_date'];
+    let keepOldPhysical = @json(! empty(old('physical')));
+
     function clearPreview() {
         fields.forEach(function (id) { $('#' + id).val(''); });
+        if (keepOldPhysical) return;
         $('#physical-table tbody tr').each(function (index) {
-            $('#spec-' + index + ', #result-' + index + ', #remarks-' + index).text('-');
+            $('#spec-' + index + ', #result-' + index + ', #remarks-' + index).val('');
         });
     }
 
@@ -185,10 +224,16 @@ $(function () {
                     expDate = months[parseInt(isoMatch[2], 10) - 1] + ' ' + isoMatch[1];
                 }
                 $('#exp_date').val(expDate);
+                // Nilai awal dari Checking Ruahan; setelah itu bisa diedit. Saat kembali dari error validasi, nilai lama dipertahankan.
+                if (keepOldPhysical) {
+                    keepOldPhysical = false;
+                    return;
+                }
                 response.parameters.forEach(function (parameter, index) {
-                    $('#spec-' + index).text(parameter.specification || '-');
-                    $('#result-' + index).text(parameter.result || '-');
-                    $('#remarks-' + index).text(parameter.remarks || '-');
+                    var tr = window.coaLangTranslate || function (i, v) { return v; };
+                    $('#spec-' + index).val(tr(index, parameter.specification || ''));
+                    $('#result-' + index).val(tr(index, parameter.result || ''));
+                    $('#remarks-' + index).val(parameter.remarks || '');
                 });
             })
             .fail(function (xhr) {

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class CoaProdukJadi extends Model
 {
-    protected $table = 't_coa_produk_jadi';
+    protected $table = 't_coa_finished_goods';
 
     protected $fillable = [
         'production_item_id',
@@ -42,7 +42,7 @@ class CoaProdukJadi extends Model
 
     public function items()
     {
-        return $this->hasMany(CoaProdukJadiItem::class, 'coa_produk_jadi_id');
+        return $this->hasMany(CoaProdukJadiItem::class, 'coa_finished_good_id');
     }
 
     public function creator()

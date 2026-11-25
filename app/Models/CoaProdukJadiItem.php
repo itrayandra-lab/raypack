@@ -6,10 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class CoaProdukJadiItem extends Model
 {
-    protected $table = 't_coa_produk_jadi_items';
+    protected $table = 't_coa_finished_goods_items';
 
     protected $fillable = [
-        'coa_produk_jadi_id',
+        'coa_finished_good_id',
         'section',
         'parameter',
         'specification',
@@ -19,6 +19,6 @@ class CoaProdukJadiItem extends Model
 
     public function coaProdukJadi()
     {
-        return $this->belongsTo(CoaProdukJadi::class, 'coa_produk_jadi_id');
+        return $this->belongsTo(CoaProdukJadi::class, 'coa_finished_good_id');
     }
 }

@@ -284,8 +284,9 @@
                                         <tr>
                                             <td class="text-center">{{ $row['no'] ?? ($i + 1) }}</td>
                                             <td>{{ $row['tes'] }}</td>
-                                            <td><input type="text" name="tests[{{ $i }}][spesifikasi]" class="form-control" value="{{ $row['spesifikasi'] }}" maxlength="255"></td>
-                                            <td><input type="text" name="tests[{{ $i }}][hasil]" class="form-control" value="{{ $row['hasil'] }}" maxlength="255"></td>
+                                            @php $isVisc = \App\Support\QcUnit::isViscosity($row['tes']); @endphp
+                                            <td>@if($isVisc)<div class="input-group">@endif<input type="text" name="tests[{{ $i }}][spesifikasi]" class="form-control" value="{{ \App\Support\QcUnit::normalize($row['tes'], $row['spesifikasi']) }}" maxlength="255">@if($isVisc)<span class="input-group-addon">mPa.s</span></div>@endif</td>
+                                            <td>@if($isVisc)<div class="input-group">@endif<input type="text" name="tests[{{ $i }}][hasil]" class="form-control" value="{{ \App\Support\QcUnit::normalize($row['tes'], $row['hasil']) }}" maxlength="255">@if($isVisc)<span class="input-group-addon">mPa.s</span></div>@endif</td>
                                             <td>
                                                 <select name="tests[{{ $i }}][status]" class="form-control">
                                                     <option value="">-</option>

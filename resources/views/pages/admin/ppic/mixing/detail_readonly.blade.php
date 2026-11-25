@@ -9,7 +9,7 @@
     $uomSymbol = $check?->uom?->symbol ?? 'gr';
     $prodUom = in_array($uomSymbol, ['kg', 'L']) ? $uomSymbol : 'gr';
     $spec = $formula?->specification;
-    $qcItems = $mixing && $mixing->qc ? $mixing->qc->items->keyBy('point_pengecekan') : collect();
+    $qcItems = $mixing && $mixing->qc ? $mixing->qc->items->keyBy('check_point') : collect();
     $mixingProcessStatus = [
         'draft'     => 'Draft',
         'proses'    => 'Diproses',
@@ -279,7 +279,7 @@
                                     <td>{{ $i + 1 }}</td>
                                     <td>{{ $p['name'] }}</td>
                                     <td>{{ $p['standar'] ?: '-' }}</td>
-                                    <td>{{ $qi?->hasil ?? '-' }}</td>
+                                    <td>{{ $qi?->result ?? '-' }}</td>
                                     <td>
                                         @if($qi && $qi->status === 'sesuai')
                                             <span class="label label-success">Sesuai</span>
@@ -400,10 +400,10 @@
                                             @foreach($round->items as $i => $qi)
                                             <tr>
                                                 <td>{{ $i + 1 }}</td>
-                                                <td>{{ $qi->point_pengecekan }}</td>
-                                                <td>{{ $qi->standar ?? '-' }}</td>
+                                                <td>{{ $qi->check_point }}</td>
+                                                <td>{{ $qi->standard ?? '-' }}</td>
                                                 <td>
-                                                    {{ $qi->hasil ?? '-' }}
+                                                    {{ $qi->result ?? '-' }}
                                                     @if(method_exists($qi, 'viscoSamples') && $qi->viscoSamples->isNotEmpty())
                                                     <button type="button" class="btn btn-xs btn-default" onclick='alert(<?php echo json_encode($qi->viscoSamples->map(function($vs) { $fmt = function($v) { $v = (float)$v; if ($v == (int)$v) return number_format($v, 0, ",", "."); return rtrim(rtrim(number_format($v, 3, ",", "."), "0"), ","); }; return "Rotor: " . $fmt($vs->rotor) . ", Revs: " . $fmt($vs->revs) . ", Angle: " . $fmt($vs->angle) . "%, Visko: " . $fmt($vs->visko) . " mPa.s"; })->implode("\n")); ?>)'>
                                                         <i class="fa fa-eye"></i> Detail Visco

@@ -36,11 +36,7 @@ class QcInspectionPrintFpdf extends RuahanQcPrintFpdf
      */
     public function Header()
     {
-        $judul = match ($this->qc->type) {
-            MixingQc::TYPE_FINISHED_GOOD => 'Catatan Pengujian Produk Jadi',
-            MixingQc::TYPE_PACKAGING => 'Catatan Pengujian Bahan Pengemas',
-            default => 'Catatan Pengujian Bahan Baku',
-        };
+        $judul = $this->kopTitle();
 
         $x0 = 10;
         $y = 10;
@@ -92,7 +88,7 @@ class QcInspectionPrintFpdf extends RuahanQcPrintFpdf
 
         // Departemen / Quality Control (kuning)
         $this->hCell($c[1], $yB, $cw, $rB, 'Departemen', 9, true, [255, 255, 0]);
-        $this->hCell($c[2], $yB, $cw, $rB, 'Quality Control', 9, true, [255, 255, 0]);
+        $this->hCell($c[2], $yB, $cw, $rB, $this->kopDepartment(), 9, true, [255, 255, 0]);
 
         // Label penandatangan + mengganti nomor
         $this->hCell($c[0], $yC, $cw, $rC, 'Disusun Oleh', 8, true);
@@ -134,6 +130,22 @@ class QcInspectionPrintFpdf extends RuahanQcPrintFpdf
 
         // Jarak kop ke isi tabel (setiap halaman).
         $this->SetY($yF + $rF + 10 * 25.4 / 96); // 10 px
+    }
+
+    /** Judul kop (di bawah kata LAMPIRAN); subclass dapat menggantinya. */
+    protected function kopTitle(): string
+    {
+        return match ($this->qc->type) {
+            MixingQc::TYPE_FINISHED_GOOD => 'Catatan Pengujian Produk Jadi',
+            MixingQc::TYPE_PACKAGING => 'Catatan Pengujian Bahan Pengemas',
+            default => 'Catatan Pengujian Bahan Baku',
+        };
+    }
+
+    /** Departemen pada blok kuning kop. */
+    protected function kopDepartment(): string
+    {
+        return 'Quality Control';
     }
 
     public function getFilename(): string
@@ -216,7 +228,7 @@ class QcInspectionPrintFpdf extends RuahanQcPrintFpdf
                 $this->Cell(array_sum($w), 7, $row['section'], 1, 1, 'C', true);
                 $this->SetFont('Arial', '', 9);
             }
-            $cells = [$row['no'] ?? $i + 1, $row['tes'], $row['spesifikasi'], $row['hasil']];
+            $cells = [$row['no'] ?? $i + 1, $row['tes'], \App\Support\QcUnit::display($row['tes'], $row['spesifikasi']), \App\Support\QcUnit::display($row['tes'], $row['hasil'])];
             $lines = 1;
             foreach ($cells as $k => $v) {
                 $lines = max($lines, $this->getNbLines($w[$k] - 3, $this->enc((string) $v)));

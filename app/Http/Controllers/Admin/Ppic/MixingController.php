@@ -1557,9 +1557,9 @@ class MixingController extends Controller
             foreach ($existingQc->items as $oldItem) {
                 MixingQcItemRecord::create([
                     'mixing_qc_record_id' => $record->id,
-                    'point_pengecekan'    => $oldItem->point_pengecekan,
-                    'standar'             => $oldItem->standar,
-                    'hasil'               => $oldItem->hasil,
+                    'point_pengecekan'    => $oldItem->check_point,
+                    'standar'             => $oldItem->standard,
+                    'hasil'               => $oldItem->result,
                     'status'              => $oldItem->status,
                 ]);
             }
@@ -1623,9 +1623,9 @@ class MixingController extends Controller
             foreach ($request->items as $idx => $itemData) {
                 $qcItem = MixingQcItem::create([
                     'quality_check_id'     => $qc->id,
-                    'point_pengecekan' => $itemData['point_pengecekan'],
-                    'standar'          => $itemData['standar'] ?? null,
-                    'hasil'            => $itemData['hasil'] ?? null,
+                    'check_point'      => $itemData['point_pengecekan'],
+                    'standard'         => $itemData['standar'] ?? null,
+                    'result'           => $itemData['hasil'] ?? null,
                     'status'           => $itemData['status'] ?? null,
                 ]);
 
@@ -1658,7 +1658,7 @@ class MixingController extends Controller
                             $formatted = rtrim(rtrim(number_format($avgVisko, 3, ',', '.'), '0'), ',');
                         }
                         $qcItem->update([
-                            'hasil' => $formatted . ' mPa.s',
+                            'result' => $formatted . ' mPa.s',
                         ]);
                     }
                 }

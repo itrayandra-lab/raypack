@@ -96,7 +96,7 @@ class QcController extends Controller
                           $iq->where('ingredient_name', 'like', "%{$search}%");
                       })
                       ->orWhereHas('packagingType', function ($pq) use ($search) {
-                          $pq->where('package_name', 'like', "%{$search}%");
+                          $pq->matchesDisplay($search);
                       })
                       ->orWhereHas('supplier', function ($sq) use ($search) {
                           $sq->where('supplier_name', 'like', "%{$search}%")
@@ -183,7 +183,7 @@ class QcController extends Controller
                 ->filterColumn('produk', function ($query, $k) {
                     $query->where(function ($q) use ($k) {
                         $q->whereHas('ingredientTechnical', fn ($i) => $i->where('ingredient_name', 'like', "%{$k}%"))
-                            ->orWhereHas('packagingType', fn ($p) => $p->where('package_name', 'like', "%{$k}%"))
+                            ->orWhereHas('packagingType', fn ($p) => $p->matchesDisplay($k))
                             ->orWhereHas('supplier', fn ($s) => $s->where('supplier_name', 'like', "%{$k}%")->orWhere('prefix', 'like', "%{$k}%"));
                     });
                 })
@@ -231,7 +231,7 @@ class QcController extends Controller
                             $iq->where('ingredient_name', 'like', "%{$keyword}%");
                         })
                         ->orWhereHas('packagingType', function ($pq) use ($keyword) {
-                            $pq->where('package_name', 'like', "%{$keyword}%");
+                            $pq->matchesDisplay($keyword);
                         });
 
                         if ($isProdukJadi) {
@@ -341,7 +341,10 @@ class QcController extends Controller
             }
         }
 
-        $testRows = ($inspection ?? new MixingQc(['type' => self::inspectionType($stock)]))->stockRows();
+        // Spesifikasi (menu Spesifikasi QC) jadi isian awal kolom Spesifikasi; tetap bisa diedit.
+        $specType = $isPackaging ? \App\Models\QcSpecification::TYPE_PACKAGING : \App\Models\QcSpecification::TYPE_RAW_MATERIAL;
+        $specMap = \App\Models\QcSpecification::specificationMap($specType, (int) $stock->item_id);
+        $testRows = ($inspection ?? new MixingQc(['type' => self::inspectionType($stock)]))->stockRows($specMap);
 
         return view('pages.admin.warehouse.qc.proses', compact('stock', 'page', 'lastSampling', 'inspection', 'qcNo', 'testRows', 'isPackaging', 'qcType', 'qcNos'));
     }
@@ -444,17 +447,18 @@ class QcController extends Controller
             ])->save();
 
             foreach ($qc->tests() as $i => $tes) {
-                $standar = MixingQcItem::clean($tests[$i]['spesifikasi'] ?? null);
-                $hasil = MixingQcItem::clean($tests[$i]['hasil'] ?? null);
+                // Viskositas: satuan mPa.s tidak disimpan (ditambahkan otomatis saat ditampilkan).
+                $standar = MixingQcItem::clean(\App\Support\QcUnit::normalize($tes, $tests[$i]['spesifikasi'] ?? null));
+                $hasil = MixingQcItem::clean(\App\Support\QcUnit::normalize($tes, $tests[$i]['hasil'] ?? null));
                 $status = in_array($tests[$i]['status'] ?? null, ['sesuai', 'tidak_sesuai'], true) ? $tests[$i]['status'] : null;
-                $key = ['quality_check_id' => $qc->id, 'point_pengecekan' => $tes];
+                $key = ['quality_check_id' => $qc->id, 'check_point' => $tes];
 
                 // Poin tanpa standar, hasil, dan status tidak disimpan (yang lama ikut dibuang).
                 if (MixingQcItem::isBlank($standar, $hasil, $status)) {
                     MixingQcItem::where($key)->delete();
                     continue;
                 }
-                MixingQcItem::updateOrCreate($key, ['standar' => $standar, 'hasil' => $hasil, 'status' => $status]);
+                MixingQcItem::updateOrCreate($key, ['standard' => $standar, 'result' => $hasil, 'status' => $status]);
             }
         });
     }
@@ -619,7 +623,7 @@ class QcController extends Controller
                           $iq->where('ingredient_name', 'like', "%{$search}%");
                       })
                       ->orWhereHas('packagingType', function ($pq) use ($search) {
-                          $pq->where('package_name', 'like', "%{$search}%");
+                          $pq->matchesDisplay($search);
                       });
                 });
             }
@@ -677,7 +681,7 @@ class QcController extends Controller
                             $iq->where('ingredient_name', 'like', "%{$keyword}%");
                         })
                         ->orWhereHas('packagingType', function ($pq) use ($keyword) {
-                            $pq->where('package_name', 'like', "%{$keyword}%");
+                            $pq->matchesDisplay($keyword);
                         });
                     });
                 })

@@ -105,10 +105,10 @@
                                     @foreach($qcDisplay->items as $i => $qi)
                                     <tr>
                                         <td>{{ $i + 1 }}</td>
-                                        <td>{{ $qi->point_pengecekan }}</td>
-                                        <td>{{ $qi->standar ?? '-' }}</td>
+                                        <td>{{ $qi->check_point }}</td>
+                                        <td>{{ $qi->standard ?? '-' }}</td>
                                         <td>
-                                            {{ $qi->hasil ?? '-' }}
+                                            {{ $qi->result ?? '-' }}
                                             @if($qi->viscoSamples->isNotEmpty())
                                             <button type="button" class="btn btn-xs btn-default visco-detail-btn" data-samples='{{ json_encode($qi->viscoSamples->map($fmtVisco)->values()->all(), JSON_HEX_APOS | JSON_HEX_QUOT) }}'>
                                                 <i class="fa fa-eye"></i> Detail Visco
@@ -168,10 +168,10 @@
                                         @foreach($activeQc->items as $i => $qi)
                                         <tr>
                                             <td>{{ $i + 1 }}</td>
-                                            <td>{{ $qi->point_pengecekan }}</td>
-                                            <td>{{ $qi->standar ?? '-' }}</td>
+                                            <td>{{ $qi->check_point }}</td>
+                                            <td>{{ $qi->standard ?? '-' }}</td>
                                             <td>
-                                                {{ $qi->hasil ?? '-' }}
+                                                {{ $qi->result ?? '-' }}
                                                 @if($qi->viscoSamples->isNotEmpty())
                                                 <button type="button" class="btn btn-xs btn-default visco-detail-btn" data-samples='{{ json_encode($qi->viscoSamples->map($fmtVisco)->values()->all(), JSON_HEX_APOS | JSON_HEX_QUOT) }}'>
                                                     <i class="fa fa-eye"></i> Detail Visco
@@ -251,10 +251,10 @@
                                             @foreach($round->items as $ri => $qi)
                                             <tr>
                                                 <td>{{ $ri + 1 }}</td>
-                                                <td>{{ $qi->point_pengecekan }}</td>
-                                                <td>{{ $qi->standar ?? '-' }}</td>
+                                                <td>{{ $qi->check_point }}</td>
+                                                <td>{{ $qi->standard ?? '-' }}</td>
                                                 <td>
-                                                    {{ $qi->hasil ?? '-' }}
+                                                    {{ $qi->result ?? '-' }}
                                                     @if(method_exists($qi, 'viscoSamples') && $qi->viscoSamples->isNotEmpty())
                                                     <button type="button" class="btn btn-xs btn-default visco-detail-btn" data-samples='{{ json_encode($qi->viscoSamples->map($fmtVisco)->values()->all(), JSON_HEX_APOS | JSON_HEX_QUOT) }}'>
                                                         <i class="fa fa-eye"></i> Detail Visco

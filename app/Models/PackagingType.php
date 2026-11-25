@@ -69,6 +69,29 @@ class PackagingType extends Model
         return implode(' ', $parts);
     }
 
+    /**
+     * Cari kemasan berdasarkan nama tampilan (brand + produk + kemasan + netto + satuan + supplier).
+     * Setiap kata harus ada (urutan bebas), sehingga "juva stiker 30 ml" menemukan
+     * "juva by zap glow sunserum spf 50 pa++++ stiker 30 ml". Dipakai di Gudang, Checking, dan Spesifikasi kemasan.
+     */
+    public function scopeMatchesDisplay($query, ?string $keyword, string $table = 'm_packaging_type')
+    {
+        $haystack = "CONCAT_WS(' ',
+            (select b.brand_name from m_products pp join m_brand b on b.id = pp.brand_id where pp.id = {$table}.product_id),
+            (select pp.name from m_products pp where pp.id = {$table}.product_id),
+            {$table}.package_name,
+            TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM CAST({$table}.netto AS CHAR))),
+            (select u.symbol from m_uom u where u.id = {$table}.uom_id),
+            (select s.supplier_name from m_supplier s where s.id = {$table}.supplier_id)
+        )";
+
+        foreach (preg_split('/\s+/', trim((string) $keyword), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            $query->whereRaw($haystack . ' like ?', ['%' . $word . '%']);
+        }
+
+        return $query;
+    }
+
     public function getFullNameAttribute(): string
     {
         return static::formatDisplayName($this);
