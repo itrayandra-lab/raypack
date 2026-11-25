@@ -16,13 +16,13 @@
         if (! $it) {
             return '-';
         }
-        if (in_array(strtolower(trim((string) $it->point_pengecekan)), ['viscositas', 'viskositas'], true)) {
-            $v = trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', (string) $it->standar));
+        if (in_array(strtolower(trim((string) $it->check_point)), ['viscositas', 'viskositas'], true)) {
+            $v = trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', (string) $it->standard));
 
             return $v === '' ? '-' : $v . ' mPa.s';
         }
 
-        return $fixPhDate($it->standar);
+        return $fixPhDate($it->standard);
     };
     // Hasil Viscositas tersimpan sebagai angka saja (data lama mungkin masih ber-"mPa.s"); satuan mPa.s hanya tampilan.
     $roundViscoHasil = function ($hasil) {
@@ -77,13 +77,13 @@
                             <thead><tr><th style="width:30px;">No</th><th>Point</th><th>Standar</th><th>Hasil</th><th>Status</th></tr></thead>
                             <tbody>
                                 @foreach($points as $i => $name)
-                                @php $it = $ruahan->items->firstWhere('point_pengecekan', $name); @endphp
+                                @php $it = $ruahan->items->firstWhere('check_point', $name); @endphp
                                 <tr>
                                     <td class="text-center">{{ $i + 1 }}</td>
                                     <td>{{ $name }}</td>
                                     <td>{{ $showStandar($it) }}</td>
                                     <td>
-                                        <strong>{{ $it?->point_pengecekan === 'Viscositas' ? $roundViscoHasil($it->hasil) : ($it?->hasil ?? '-') }}</strong>
+                                        <strong>{{ $it?->check_point === 'Viscositas' ? $roundViscoHasil($it->result) : ($it?->result ?? '-') }}</strong>
                                         @if($name === 'Viscositas' && $it && $it->viscoSamples->isNotEmpty())
                                         <div style="margin-top:6px;font-size:11px;">
                                             @foreach($it->viscoSamples as $j => $vs)
@@ -168,13 +168,13 @@
                                 <thead><tr><th style="width:30px;">No</th><th>Poin</th><th>Standar</th><th>Hasil</th><th>Status</th></tr></thead>
                                 <tbody>
                                     @foreach($points as $i => $name)
-                                    @php $it = $rec->items->firstWhere('point_pengecekan', $name); @endphp
+                                    @php $it = $rec->items->firstWhere('check_point', $name); @endphp
                                     <tr>
                                         <td class="text-center">{{ $i + 1 }}</td>
                                         <td>{{ $name }}</td>
                                         <td>{{ $showStandar($it) }}</td>
                                         <td>
-                                            <strong>{{ $it?->point_pengecekan === 'Viscositas' ? $roundViscoHasil($it->hasil) : ($it?->hasil ?? '-') }}</strong>
+                                            <strong>{{ $it?->check_point === 'Viscositas' ? $roundViscoHasil($it->result) : ($it?->result ?? '-') }}</strong>
                                             @if($name === 'Viscositas')
                                             @php $histVisco = $viscoByRound[$rec->qc_round] ?? collect(); @endphp
                                             @if($histVisco->isNotEmpty())

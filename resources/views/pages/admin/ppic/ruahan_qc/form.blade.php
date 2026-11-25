@@ -5,7 +5,7 @@
     $mode = $mode ?? 'create';
     $isEdit = !empty($ruahan) && $ruahan->exists;
     $isRecheck = $mode === 'recheck';
-    $qcItems = $isEdit ? $ruahan->items->keyBy('point_pengecekan') : collect();
+    $qcItems = $isEdit ? $ruahan->items->keyBy('check_point') : collect();
     $action = $isRecheck ? route('ppic.ruahan-qc.recheck-store', $ruahan->id) : ($isEdit ? route('ppic.ruahan-qc.update', $ruahan->id) : route('ppic.ruahan-qc.store'));
     $formTitle = $isRecheck ? 'Cek Ulang ' . $ruahan->qc_no : ($isEdit ? 'Edit ' . $ruahan->qc_no : 'Batch Baru');
 @endphp
@@ -123,14 +123,14 @@
                                 <td>{{ $name }}<input type="hidden" name="items[{{ $i }}][point_pengecekan]" value="{{ $name }}"></td>
                                 <td>
                                     <div style="display:flex;align-items:center;gap:6px;">
-                                        <input type="text" name="items[{{ $i }}][standar]" class="form-control standar-input" data-point="{{ $name }}" placeholder="{{ $name === 'Viscositas' ? 'mis. 2500 - 3000' : 'Otomatis dari spesifikasi' }}" value="{{ old('items.'.$i.'.standar', $name === 'Viscositas' ? trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', (string) ($existing->standar ?? ''))) : ($existing->standar ?? '')) }}">
+                                        <input type="text" name="items[{{ $i }}][standar]" class="form-control standar-input" data-point="{{ $name }}" placeholder="{{ $name === 'Viscositas' ? 'mis. 2500 - 3000' : 'Otomatis dari spesifikasi' }}" value="{{ old('items.'.$i.'.standar', $name === 'Viscositas' ? trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', (string) ($existing->standard ?? ''))) : ($existing->standard ?? '')) }}">
                                         @if($name === 'Viscositas')<span class="text-muted" style="white-space:nowrap;">mPa.s</span>@endif
                                     </div>
                                 </td>
                                 <td>
                                     @if($name === 'Viscositas')
                                         <div style="display:flex;align-items:center;gap:6px;">
-                                            <input type="text" name="items[{{ $i }}][hasil]" class="form-control visco-hasil-display" placeholder="Rata-rata Visko" style="width:150px;" value="{{ old('items.'.$i.'.hasil', $existing->hasil ?? '') }}" readonly>
+                                            <input type="text" name="items[{{ $i }}][hasil]" class="form-control visco-hasil-display" placeholder="Rata-rata Visko" style="width:150px;" value="{{ old('items.'.$i.'.hasil', $existing->result ?? '') }}" readonly>
                                             <button type="button" class="btn btn-primary btn-sm" onclick="openViscoModal({{ $i }})"><i class="fa fa-flask"></i> Masukan Hasil</button>
                                         </div>
                                         <div id="visco-summary-{{ $i }}" style="margin-top:4px;font-size:11px;color:#666;">
@@ -144,7 +144,7 @@
                                         @endphp
                                         <div id="visco-container-{{ $i }}" data-samples='{{ $viscoSamplesJson }}'></div>
                                     @else
-                                        <input type="text" name="items[{{ $i }}][hasil]" class="form-control" placeholder="Hasil" value="{{ old('items.'.$i.'.hasil', $existing->hasil ?? '') }}">
+                                        <input type="text" name="items[{{ $i }}][hasil]" class="form-control" placeholder="Hasil" value="{{ old('items.'.$i.'.hasil', $existing->result ?? '') }}">
                                     @endif
                                 </td>
                                 <td>

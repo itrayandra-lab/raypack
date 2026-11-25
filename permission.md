@@ -242,3 +242,21 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 ## PEMULIHAN STOK GUDANG BAHAN BAKU (new 23 nov 2026)
 153. `wh-ing.stock.restore` — tombol "Pulihkan" pada baris stok terhapus di daftar stok Gudang Bahan Baku (mode "Tampilkan semua (termasuk terhapus)") + proses restore (`POST /portal/warehouse/raw-material/{stock}/restore`)
 
+
+## SPESIFIKASI QC (new 24 nov 2026)
+154. `view spesifikasi bahan baku` — akses menu QC > Spesifikasi > Bahan Baku: daftar dan cetak PDF spesifikasi
+155. `create spesifikasi bahan baku` — buat spesifikasi baru (create/store) bahan baku
+156. `edit spesifikasi bahan baku` — edit/update spesifikasi bahan baku
+157. `delete spesifikasi bahan baku` — hapus spesifikasi bahan baku
+158. `view spesifikasi bahan pengemas` — akses menu QC > Spesifikasi > Bahan Pengemas: daftar dan cetak PDF spesifikasi
+159. `create spesifikasi bahan pengemas` — buat spesifikasi baru (create/store) bahan pengemas
+160. `edit spesifikasi bahan pengemas` — edit/update spesifikasi bahan pengemas
+161. `delete spesifikasi bahan pengemas` — hapus spesifikasi bahan pengemas
+162. `view spesifikasi produk ruahan` — akses menu QC > Spesifikasi > Produk Ruahan: daftar dan cetak PDF spesifikasi
+163. `create spesifikasi produk ruahan` — buat spesifikasi baru (create/store) produk ruahan
+164. `edit spesifikasi produk ruahan` — edit/update spesifikasi produk ruahan
+165. `delete spesifikasi produk ruahan` — hapus spesifikasi produk ruahan
+166. `view spesifikasi produk jadi` — akses menu QC > Spesifikasi > Produk Jadi: daftar dan cetak PDF spesifikasi
+167. `create spesifikasi produk jadi` — buat spesifikasi baru (create/store) produk jadi
+168. `edit spesifikasi produk jadi` — edit/update spesifikasi produk jadi
+169. `delete spesifikasi produk jadi` — hapus spesifikasi produk jadi

@@ -449,11 +449,11 @@ class RuahanQcController extends Controller
             ->groupBy('mixing_qc_item_id');
 
         $batch = $this->batchesBaseQuery()->where('pi.batch_no', $ruahanQc->batch_no)->first();
-        $bentuk = $ruahanQc->items->firstWhere('point_pengecekan', 'Bentuk')?->hasil;
+        $bentuk = $ruahanQc->items->firstWhere('check_point', 'Bentuk')?->result;
 
         // Standar viskositas (Rotor, Revs, Angel, Visko) dari standar tersimpan tiap poin (sama dengan halaman detail).
         $standarOf = function (string $point) use ($ruahanQc) {
-            $value = trim((string) $ruahanQc->items->firstWhere('point_pengecekan', $point)?->standar);
+            $value = trim((string) $ruahanQc->items->firstWhere('check_point', $point)?->standard);
 
             return $value !== '' ? $value : '-';
         };
@@ -502,7 +502,7 @@ class RuahanQcController extends Controller
         // (standar referensi tetap), visco dikosongkan, field header dikosongkan.
         // Hanya tampilan (in-memory, tanpa save); arsip cek sebelumnya tetap utuh di DB.
         $ruahanQc->setRelation('items', $ruahanQc->items->map(function ($it) {
-            $it->hasil = null;
+            $it->result = null;
             $it->status = null;
             $it->setRelation('viscoSamples', collect());
             return $it;
@@ -570,9 +570,9 @@ class RuahanQcController extends Controller
         foreach ($ruahanQc->items as $oldItem) {
             MixingQcItemRecord::create([
                 'mixing_qc_record_id' => $record->id,
-                'point_pengecekan' => $oldItem->point_pengecekan,
-                'standar' => $oldItem->standar,
-                'hasil' => $oldItem->hasil,
+                'point_pengecekan' => $oldItem->check_point,
+                'standar' => $oldItem->standard,
+                'hasil' => $oldItem->result,
                 'status' => $oldItem->status,
             ]);
         }
@@ -668,9 +668,9 @@ class RuahanQcController extends Controller
             // Kembalikan hasil & status tiap poin dari arsip.
             $ruahanQc->load('items');
             foreach ($ruahanQc->items as $item) {
-                $old = $record->items->firstWhere('point_pengecekan', $item->point_pengecekan);
+                $old = $record->items->firstWhere('check_point', $item->check_point);
                 $item->update([
-                    'hasil' => $old?->hasil,
+                    'result' => $old?->result,
                     'status' => $old?->status,
                 ]);
             }
@@ -862,24 +862,37 @@ class RuahanQcController extends Controller
         $spec = $prod?->formula?->specification ?? $prod?->check?->formula?->specification;
         $formulaNo = $prod?->formula?->formula_no ?? $prod?->check?->formula?->formula_no;
 
-        if (! $spec) {
+        // Spesifikasi dari menu Spesifikasi Produk Ruahan (produk + no formulasi batch) diutamakan.
+        $qcSpec = \App\Models\QcSpecification::specificationMap(
+            \App\Models\QcSpecification::TYPE_BULK,
+            (int) ($prod?->product_id ?? $prod?->check?->product_id),
+            (int) ($prod?->formula_id ?? $prod?->check?->formula_id) ?: null
+        );
+        $pointMap = ['Viskositas' => 'Viscositas', 'Viscosity' => 'Viscositas', 'Viscositas' => 'Viscositas'];
+        $fromQcSpec = [];
+        foreach ($qcSpec as $point => $value) {
+            $key = $pointMap[$point] ?? $point;
+            $fromQcSpec[$key] = $key === 'Viscositas' ? self::normalizeValue('Viscositas', 'standar', $value) : $value;
+        }
+
+        if (! $spec && ! $fromQcSpec) {
             return response()->json(['success' => false, 'message' => 'Spesifikasi tidak ditemukan untuk formulasi batch ini.', 'formula_no' => $formulaNo]);
         }
 
         return response()->json([
             'success' => true,
             'formula_no' => $formulaNo,
-            'spec' => [
-                'Bentuk' => $spec->form_types ?? '',
-                'Warna' => $spec->color ?? '',
-                'Homogenitas' => $spec->homogeneity ?? '',
-                'Viscositas' => self::normalizeValue('Viscositas', 'standar', $spec->range_standard ?? ''),
-                'pH' => $spec->ph_standard ?? '',
-                'Berat Jenis' => $spec->density_standard ?? '',
-                'Rotor' => $spec->viscosity_standard_rotor ?? '',
-                'Revs' => self::withRpm($spec->revs_standard ?? ''),
-                'Torq/Angle' => $spec->angle_standard ?? '',
-                'Bau' => $spec->odor ?? '',
+            'spec' => $fromQcSpec + [
+                'Bentuk' => $spec?->form_types ?? '',
+                'Warna' => $spec?->color ?? '',
+                'Homogenitas' => $spec?->homogeneity ?? '',
+                'Viscositas' => self::normalizeValue('Viscositas', 'standar', $spec?->range_standard ?? ''),
+                'pH' => $spec?->ph_standard ?? '',
+                'Berat Jenis' => $spec?->density_standard ?? '',
+                'Rotor' => $spec?->viscosity_standard_rotor ?? '',
+                'Revs' => self::withRpm($spec?->revs_standard ?? ''),
+                'Torq/Angle' => $spec?->angle_standard ?? '',
+                'Bau' => $spec?->odor ?? '',
             ],
         ]);
     }
@@ -956,9 +969,9 @@ class RuahanQcController extends Controller
 
             $qcItem = MixingQcItem::create([
                 'quality_check_id' => $qc->id,
-                'point_pengecekan' => $itemData['point_pengecekan'],
-                'standar' => $standar,
-                'hasil' => $hasil,
+                'check_point' => $itemData['point_pengecekan'],
+                'standard' => $standar,
+                'result' => $hasil,
                 'status' => $status,
             ]);
 
@@ -981,7 +994,7 @@ class RuahanQcController extends Controller
             return;
         }
 
-        $existing = $qc->items()->get()->keyBy('point_pengecekan');
+        $existing = $qc->items()->get()->keyBy('check_point');
 
         foreach ($request->items as $idx => $itemData) {
             $standar = MixingQcItem::clean(self::normalizeValue($itemData['point_pengecekan'], 'standar', $itemData['standar'] ?? null));
@@ -999,13 +1012,13 @@ class RuahanQcController extends Controller
             }
 
             if ($qcItem) {
-                $qcItem->update(['standar' => $standar, 'hasil' => $hasil, 'status' => $status]);
+                $qcItem->update(['standard' => $standar, 'result' => $hasil, 'status' => $status]);
             } else {
                 $qcItem = MixingQcItem::create([
                     'quality_check_id' => $qc->id,
-                    'point_pengecekan' => $itemData['point_pengecekan'],
-                    'standar' => $standar,
-                    'hasil' => $hasil,
+                    'check_point' => $itemData['point_pengecekan'],
+                    'standard' => $standar,
+                    'result' => $hasil,
                     'status' => $status,
                 ]);
             }
@@ -1045,7 +1058,7 @@ class RuahanQcController extends Controller
         if (! empty($viskoValues)) {
             $avgVisko = array_sum($viskoValues) / count($viskoValues);
             $formatted = number_format(round($avgVisko), 0, ',', '.');
-            $qcItem->update(['hasil' => $formatted]);
+            $qcItem->update(['result' => $formatted]);
         }
     }
 
@@ -1232,9 +1245,9 @@ class RuahanQcController extends Controller
             foreach ($r->items as $it) {
                 $rows[] = [
                     $r->batch_no,
-                    $it->point_pengecekan,
-                    $it->standar,
-                    $it->hasil,
+                    $it->check_point,
+                    $it->standard,
+                    $it->result,
                     $it->status,
                 ];
             }
@@ -1305,9 +1318,9 @@ class RuahanQcController extends Controller
                 $rows[] = [
                     $h->batch_no,
                     $h->qc_round,
-                    $it->point_pengecekan,
-                    $it->standar,
-                    $it->hasil,
+                    $it->check_point,
+                    $it->standard,
+                    $it->result,
                     $it->status,
                 ];
             }
@@ -1686,9 +1699,9 @@ class RuahanQcController extends Controller
                     }
                     MixingQcItem::create([
                         'quality_check_id' => $qcByBatch[$batchNo]->id,
-                        'point_pengecekan' => $point,
-                        'standar' => $iStandar,
-                        'hasil' => $iHasil,
+                        'check_point' => $point,
+                        'standard' => $iStandar,
+                        'result' => $iHasil,
                         'status' => $iStatus,
                     ]);
                     $itemCreated++;
@@ -1738,12 +1751,12 @@ class RuahanQcController extends Controller
                         continue;
                     }
                     $viscoItem = MixingQcItem::where('quality_check_id', $qc->id)
-                        ->where('point_pengecekan', 'Viscositas')->first();
+                        ->where('check_point', 'Viscositas')->first();
                     if (! $viscoItem) {
                         // Poin Viscositas kosong tidak disimpan; dibuat saat ada data visco.
                         $viscoItem = MixingQcItem::create([
                             'quality_check_id' => $qc->id,
-                            'point_pengecekan' => 'Viscositas',
+                            'check_point' => 'Viscositas',
                         ]);
                     }
                     $roundRaw = $getVisco($row, 'qc_round');
@@ -1786,8 +1799,8 @@ class RuahanQcController extends Controller
                 $avg = $vals->sum() / $vals->count();
                 $formatted = number_format(round($avg), 0, ',', '.');
                 MixingQcItem::where('quality_check_id', $qc->id)
-                    ->where('point_pengecekan', 'Viscositas')
-                    ->update(['hasil' => $formatted]);
+                    ->where('check_point', 'Viscositas')
+                    ->update(['result' => $formatted]);
             }
         }
 

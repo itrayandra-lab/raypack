@@ -44,7 +44,7 @@ class FixRuahanQc extends Command
         }
 
         $points = ['Viscositas', 'Viskositas'];
-        $items = MixingQcItem::query()->whereIn('point_pengecekan', $points)
+        $items = MixingQcItem::query()->whereIn('check_point', $points)
             ->whereHas('mixingQc', fn ($q) => $q->where('type', 'BULK'));
         $history = MixingQcItemRecord::query()->whereIn('point_pengecekan', $points)
             ->whereHas('mixingQcRecord', fn ($q) => $q->where('type', 'BULK'));
@@ -52,11 +52,13 @@ class FixRuahanQc extends Command
         $rounded = 0;
         foreach ([$items, $history] as $query) {
             $query->get()->each(function ($item) use (&$rounded, $dryRun) {
-                $new = $this->roundHasil($item->hasil);
-                if ($new !== null && $new !== $item->hasil) {
+                // Item berjalan memakai kolom result; riwayat round masih memakai kolom hasil.
+                $col = $item instanceof MixingQcItem ? 'result' : 'hasil';
+                $new = $this->roundHasil($item->{$col});
+                if ($new !== null && $new !== $item->{$col}) {
                     $rounded++;
                     if (! $dryRun) {
-                        $item->update(['hasil' => $new]);
+                        $item->update([$col => $new]);
                     }
                 }
             });
@@ -67,13 +69,17 @@ class FixRuahanQc extends Command
         $normalized = 0;
         $normalize = function ($item) use (&$normalized, $dryRun) {
             $changes = [];
-            foreach (['standar', 'hasil'] as $field) {
-                if ($field === 'hasil' && in_array(strtolower(trim((string) $item->point_pengecekan)), ['viscositas', 'viskositas'], true)) {
+            // field (nama logis untuk normalizeValue) => kolom di tabel item / riwayat
+            $cols = $item instanceof MixingQcItem
+                ? ['standar' => 'standard', 'hasil' => 'result']
+                : ['standar' => 'standar', 'hasil' => 'hasil'];
+            foreach ($cols as $field => $col) {
+                if ($field === 'hasil' && in_array(strtolower(trim((string) $item->check_point)), ['viscositas', 'viskositas'], true)) {
                     continue; // sudah ditangani pembulatan di atas
                 }
-                $new = RuahanQcController::normalizeValue($item->point_pengecekan, $field, $item->{$field});
-                if ($new !== $item->{$field}) {
-                    $changes[$field] = $new;
+                $new = RuahanQcController::normalizeValue($item->check_point, $field, $item->{$col});
+                if ($new !== $item->{$col}) {
+                    $changes[$col] = $new;
                 }
             }
             if ($changes) {
@@ -83,7 +89,7 @@ class FixRuahanQc extends Command
                 }
             }
         };
-        MixingQcItem::query()->whereIn('point_pengecekan', ['pH', 'PH', 'ph', 'Viscositas', 'Viskositas'])
+        MixingQcItem::query()->whereIn('check_point', ['pH', 'PH', 'ph', 'Viscositas', 'Viskositas'])
             ->whereHas('mixingQc', fn ($q) => $q->where('type', 'BULK'))->get()->each($normalize);
         MixingQcItemRecord::query()->whereIn('point_pengecekan', ['pH', 'PH', 'ph', 'Viscositas', 'Viskositas'])
             ->whereHas('mixingQcRecord', fn ($q) => $q->where('type', 'BULK'))->get()->each($normalize);

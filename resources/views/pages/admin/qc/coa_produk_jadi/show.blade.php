@@ -49,8 +49,8 @@
                                 <tr>
                                     <td class="text-center">{{ $i + 1 }}</td>
                                     <td>{{ $parameter }}</td>
-                                    <td>{{ $item->specification ?? '-' }}</td>
-                                    <td><strong>{{ $item->result ?? '-' }}</strong></td>
+                                    <td>{{ \App\Support\QcUnit::display($parameter, $item->specification ?? null) ?: '-' }}</td>
+                                    <td><strong>{{ \App\Support\QcUnit::display($parameter, $item->result ?? null) ?: '-' }}</strong></td>
                                     <td>
                                         @if(($item->remarks ?? '') === 'passed') <span class="label label-success">Passed</span>
                                         @elseif(($item->remarks ?? '') === 'failed') <span class="label label-danger">Failed</span>

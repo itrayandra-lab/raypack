@@ -44,7 +44,7 @@
                             @if(!empty($row['section']) && ($i === 0 || $testRows[$i - 1]['section'] !== $row['section']))
                                 <tr><td colspan="5" class="text-center" style="background:#ffff00;font-weight:bold;">{{ $row['section'] }}</td></tr>
                             @endif
-                            <tr><td class="text-center">{{ $row['no'] ?? ($i + 1) }}</td><td>{{ $row['tes'] }}</td><td>{{ $row['spesifikasi'] ?: '-' }}</td><td>{{ $row['hasil'] ?: '-' }}</td><td>@if(($row['status'] ?? '') === 'sesuai')<span class="label label-success">Sesuai</span>@elseif(($row['status'] ?? '') === 'tidak_sesuai')<span class="label label-danger">Tidak Sesuai</span>@else - @endif</td></tr>
+                            <tr><td class="text-center">{{ $row['no'] ?? ($i + 1) }}</td><td>{{ $row['tes'] }}</td><td>{{ \App\Support\QcUnit::display($row['tes'], $row['spesifikasi']) ?: '-' }}</td><td>{{ \App\Support\QcUnit::display($row['tes'], $row['hasil']) ?: '-' }}</td><td>@if(($row['status'] ?? '') === 'sesuai')<span class="label label-success">Sesuai</span>@elseif(($row['status'] ?? '') === 'tidak_sesuai')<span class="label label-danger">Tidak Sesuai</span>@else - @endif</td></tr>
                         @endforeach
                         </tbody>
                     </table>

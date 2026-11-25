@@ -212,13 +212,13 @@ class RuahanQcPrintFpdf extends Fpdf
 
         $names = ! empty($this->points)
             ? $this->points
-            : $this->items->pluck('point_pengecekan')->all();
+            : $this->items->pluck('check_point')->all();
 
         $n = 0;
         foreach ($names as $name) {
-            $item = $this->items->firstWhere('point_pengecekan', $name);
+            $item = $this->items->firstWhere('check_point', $name);
             $n++;
-            $pointName = $item->point_pengecekan ?? $name;
+            $pointName = $item->check_point ?? $name;
 
             if ($this->isViscosity($pointName)) {
                 if ($item) {
@@ -230,8 +230,8 @@ class RuahanQcPrintFpdf extends Fpdf
             }
 
             $isPh = strtolower(trim((string) $pointName)) === 'ph';
-            $standar = $item->standar ?? '-';
-            $hasil = $item->hasil ?? '-';
+            $standar = $item->standard ?? '-';
+            $hasil = $item->result ?? '-';
 
             $this->simpleRow([
                 $n,
@@ -300,7 +300,7 @@ class RuahanQcPrintFpdf extends Fpdf
 
         $this->Rect($x + $widths[0], $y, $widths[1], $rowH);
         $this->SetXY($x + $widths[0] + 1, $y + 1.5);
-        $this->MultiCell($widths[1] - 2, 4.5, $this->enc($item->point_pengecekan), 0, 'L');
+        $this->MultiCell($widths[1] - 2, 4.5, $this->enc($item->check_point), 0, 'L');
 
         $sx = $x + $widths[0] + $widths[1];
         $this->Rect($sx, $y, $widths[2], $rowH);
@@ -439,7 +439,7 @@ class RuahanQcPrintFpdf extends Fpdf
     /** Standar viskositas: Rotor/Revs/Angel/Visko dari standar tersimpan tiap poin, cadangan standar poin Viscositas. */
     protected function viscoStandar($item): string
     {
-        return $this->info['visco_standar'] ?? ($item->standar ?? '-');
+        return $this->info['visco_standar'] ?? ($item->standard ?? '-');
     }
 
     protected function drawStatusAndNote(): void

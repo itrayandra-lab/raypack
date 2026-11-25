@@ -129,7 +129,7 @@
                                         @endphp
                                         @foreach($points as $i => $p)
                                         @php
-                                            $existing = $qcItems->firstWhere('point_pengecekan', $p['name']);
+                                            $existing = $qcItems->firstWhere('check_point', $p['name']);
                                         @endphp
                                         <tr>
                                             <td>{{ $i + 1 }}</td>
@@ -138,7 +138,7 @@
                                             <td>
                                                 @if($p['name'] === 'Viscositas')
                                                     <div style="display:flex;align-items:center;gap:6px;">
-                                                        <input type="text" name="items[{{ $i }}][hasil]" class="form-control visco-hasil-display" placeholder="Rata-rata Visko" style="width:150px;" value="{{ $existing->hasil ?? '' }}" readonly>
+                                                        <input type="text" name="items[{{ $i }}][hasil]" class="form-control visco-hasil-display" placeholder="Rata-rata Visko" style="width:150px;" value="{{ $existing->result ?? '' }}" readonly>
                                                         <button type="button" class="btn btn-primary btn-sm" onclick="openViscoModal({{ $i }})">
                                                             <i class="fa fa-flask"></i> Masukan Hasil
                                                         </button>
@@ -165,7 +165,7 @@
                                                     @endphp
                                                     <div id="visco-container-{{ $i }}" data-samples='{{ $viscoSamplesJson }}'></div>
                                                 @else
-                                                    <input type="text" name="items[{{ $i }}][hasil]" class="form-control" placeholder="Hasil" value="{{ $existing->hasil ?? '' }}">
+                                                    <input type="text" name="items[{{ $i }}][hasil]" class="form-control" placeholder="Hasil" value="{{ $existing->result ?? '' }}">
                                                 @endif
                                             </td>
                                             <td>

@@ -100,6 +100,7 @@ use App\Http\Controllers\Admin\Warehouse\StockMovementController;
 use App\Http\Controllers\Admin\Warehouse\StokAwalController;
 use App\Http\Controllers\Admin\Ppic\BulkStockController;
 use App\Http\Controllers\Admin\Qc\CoaProdukJadiController;
+use App\Http\Controllers\Admin\Qc\QcSpecificationController;
 use App\Http\Controllers\Admin\Ppic\SekunderController;
 use App\Http\Controllers\Admin\Ppic\SekunderLabelController;
 use App\Http\Controllers\Auth\LoginController;
@@ -1704,6 +1705,22 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/{coaProdukJadi}/edit', 'edit')->name('edit')->middleware('permission:coa.produkjadi.process');
             Route::put('/{coaProdukJadi}', 'update')->name('update')->middleware('permission:coa.produkjadi.process');
         });
+
+        # Spesifikasi QC (bahan baku, bahan pengemas, ruahan, produk jadi). Permission dicek per jenis di controller.
+        Route::prefix('specifications/{slug}')
+            ->where(['slug' => 'raw-material|packaging|bulk|finished-goods'])
+            ->name('specifications.')
+            ->controller(QcSpecificationController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('/search', 'search')->name('search');
+                Route::get('/create', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{specification}/pdf', 'pdf')->name('pdf');
+                Route::get('/{specification}/edit', 'edit')->name('edit');
+                Route::put('/{specification}', 'update')->name('update');
+                Route::delete('/{specification}', 'destroy')->name('destroy');
+            });
 
         # Redirect URL lama (Indonesia) ke URL baru (Inggris)
         Route::redirect('coa-produk-jadi', '/portal/qc/coa-finished-goods', 301);

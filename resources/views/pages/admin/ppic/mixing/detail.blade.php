@@ -332,9 +332,9 @@
                                                     @foreach ($mixing->qc->items as $i => $qi)
                                                         <tr>
                                                             <td>{{ $i + 1 }}</td>
-                                                            <td>{{ $qi->point_pengecekan }}</td>
-                                                            <td>{{ $qi->standar ?? '-' }}</td>
-                                                            <td>{{ $qi->hasil ?? '-' }}</td>
+                                                            <td>{{ $qi->check_point }}</td>
+                                                            <td>{{ $qi->standard ?? '-' }}</td>
+                                                            <td>{{ $qi->result ?? '-' }}</td>
                                                             <td>
                                                                 <span
                                                                     class="status-badge {{ $qi->status === 'sesuai' ? 'success' : ($qi->status === 'tidak_sesuai' ? 'danger' : 'default') }}">

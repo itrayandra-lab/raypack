@@ -10,9 +10,9 @@ class MixingQcItem extends Model
 
     protected $fillable = [
         'quality_check_id',
-        'point_pengecekan',
-        'standar',
-        'hasil',
+        'check_point',
+        'standard',
+        'result',
         'status',
     ];
 

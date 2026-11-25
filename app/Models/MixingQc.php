@@ -136,9 +136,9 @@ class MixingQc extends Model
     }
 
     /** Baris tes sesuai urutan tests() (standar = spesifikasi); kemasan membawa section + nomor per bagian. */
-    public function stockRows(): array
+    public function stockRows(array $defaults = []): array
     {
-        $saved = $this->exists ? $this->items->keyBy('point_pengecekan') : collect();
+        $saved = $this->exists ? $this->items->keyBy('check_point') : collect();
         $rows = [];
 
         if ($this->type === self::TYPE_PACKAGING) {
@@ -149,8 +149,8 @@ class MixingQc extends Model
                         'section' => $section,
                         'no' => $n + 1,
                         'tes' => $tes,
-                        'spesifikasi' => $saved[$key]->standar ?? '',
-                        'hasil' => $saved[$key]->hasil ?? '',
+                        'spesifikasi' => ($saved[$key]->standard ?? '') !== '' ? $saved[$key]->standard : ($defaults[$key] ?? ''),
+                        'hasil' => $saved[$key]->result ?? '',
                         'status' => $saved[$key]->status ?? '',
                     ];
                 }
@@ -164,8 +164,8 @@ class MixingQc extends Model
                 'section' => null,
                 'no' => $i + 1,
                 'tes' => $t,
-                'spesifikasi' => $saved[$t]->standar ?? '',
-                'hasil' => $saved[$t]->hasil ?? '',
+                'spesifikasi' => ($saved[$t]->standard ?? '') !== '' ? $saved[$t]->standard : ($defaults[$t] ?? ''),
+                'hasil' => $saved[$t]->result ?? '',
                 'status' => $saved[$t]->status ?? '',
             ];
         }

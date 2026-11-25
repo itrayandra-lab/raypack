@@ -846,10 +846,10 @@
                 @endif
 
                 <!-- Quality Control -->
-                @canany(['qc.view', 'qc.process', 'coa.produkjadi.view', 'coa.produkjadi.process', 'view kop-batch-record', 'qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export'])
+                @canany(['qc.view', 'qc.process', 'coa.produkjadi.view', 'coa.produkjadi.process', 'view kop-batch-record', 'view spesifikasi bahan baku', 'view spesifikasi bahan pengemas', 'view spesifikasi produk ruahan', 'view spesifikasi produk jadi', 'qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'QC - COA Produk Jadi', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Checking Ruahan', 'QC - Filling', 'QC - Sekunder', 'Kop Batch Record']) }}">
+                        class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'QC - COA Produk Jadi', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Checking Ruahan', 'QC - Filling', 'QC - Sekunder', 'Kop Batch Record', 'Spesifikasi Bahan Baku', 'Spesifikasi Bahan Pengemas', 'Spesifikasi Produk Ruahan', 'Spesifikasi Produk Jadi']) }}">
                         <i class="fa fa-check-circle"></i> <span>Quality Control</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -895,6 +895,37 @@
                         </li>
                         @endcan
                         @endcan
+                        @canany(['view spesifikasi bahan baku', 'view spesifikasi bahan pengemas', 'view spesifikasi produk ruahan', 'view spesifikasi produk jadi'])
+                        <li class="sidebar-label">Spesifikasi</li>
+                        @can('view spesifikasi bahan baku')
+                        <li>
+                            <a class="{{ isActive($page, 'Spesifikasi Bahan Baku') }}" href="{{ route('qc.specifications.index', 'raw-material') }}">
+                                <i class="mdi mdi-circle-small"></i> Bahan Baku
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view spesifikasi bahan pengemas')
+                        <li>
+                            <a class="{{ isActive($page, 'Spesifikasi Bahan Pengemas') }}" href="{{ route('qc.specifications.index', 'packaging') }}">
+                                <i class="mdi mdi-circle-small"></i> Bahan Pengemas
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view spesifikasi produk ruahan')
+                        <li>
+                            <a class="{{ isActive($page, 'Spesifikasi Produk Ruahan') }}" href="{{ route('qc.specifications.index', 'bulk') }}">
+                                <i class="mdi mdi-circle-small"></i> Produk Ruahan
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view spesifikasi produk jadi')
+                        <li>
+                            <a class="{{ isActive($page, 'Spesifikasi Produk Jadi') }}" href="{{ route('qc.specifications.index', 'finished-goods') }}">
+                                <i class="mdi mdi-circle-small"></i> Produk Jadi
+                            </a>
+                        </li>
+                        @endcan
+                        @endcanany
                         @if(auth()->user()->can('qc.view') || auth()->user()->can('coa.produkjadi.view') || auth()->user()->can('view kop-batch-record'))
                         <li class="sidebar-label">Dokumen</li>
                         @endif

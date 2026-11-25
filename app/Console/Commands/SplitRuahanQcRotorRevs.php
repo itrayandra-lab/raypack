@@ -26,17 +26,17 @@ class SplitRuahanQcRotorRevs extends Command
         $run = function () use (&$done, &$skipped, $dryRun) {
             // Record berjalan
             MixingQc::query()->where('type', 'BULK')->with('items')->get()->each(function (MixingQc $qc) use (&$done, &$skipped, $dryRun) {
-                $old = $qc->items->firstWhere('point_pengecekan', 'Rotor visco/rpm');
+                $old = $qc->items->firstWhere('check_point', 'Rotor visco/rpm');
                 if (! $old) {
                     return;
                 }
-                if ($qc->items->firstWhere('point_pengecekan', 'Rotor') && $qc->items->firstWhere('point_pengecekan', 'Revs')?->standar) {
+                if ($qc->items->firstWhere('check_point', 'Rotor') && $qc->items->firstWhere('check_point', 'Revs')?->standard) {
                     $skipped++;
 
                     return;
                 }
-                [$rotorS, $revsS] = $this->split($old->standar);
-                [$rotorH, $revsH] = $this->split($old->hasil);
+                [$rotorS, $revsS] = $this->split($old->standard);
+                [$rotorH, $revsH] = $this->split($old->result);
                 if ($rotorS === null && $rotorH === null) {
                     $skipped++;
 
@@ -47,21 +47,21 @@ class SplitRuahanQcRotorRevs extends Command
                     return;
                 }
                 $old->update([
-                    'point_pengecekan' => 'Rotor',
-                    'standar' => $rotorS ?? $rotorH,
-                    'hasil' => $rotorH ?? $rotorS,
+                    'check_point' => 'Rotor',
+                    'standard' => $rotorS ?? $rotorH,
+                    'result' => $rotorH ?? $rotorS,
                     'status' => 'sesuai',
                 ]);
-                $revs = $qc->items->firstWhere('point_pengecekan', 'Revs');
+                $revs = $qc->items->firstWhere('check_point', 'Revs');
                 $revsData = [
-                    'standar' => $revsS ?? $revsH,
-                    'hasil' => $revsH ?? $revsS,
+                    'standard' => $revsS ?? $revsH,
+                    'result' => $revsH ?? $revsS,
                     'status' => 'sesuai',
                 ];
                 if ($revs) {
                     $revs->update($revsData);
                 } else {
-                    MixingQcItem::create(['quality_check_id' => $qc->id, 'point_pengecekan' => 'Revs'] + $revsData);
+                    MixingQcItem::create(['quality_check_id' => $qc->id, 'check_point' => 'Revs'] + $revsData);
                 }
             });
 
@@ -100,8 +100,8 @@ class SplitRuahanQcRotorRevs extends Command
         // Poin Revs yang masih kosong (data lama hanya berisi "R3" tanpa revs): isi dari spesifikasi formula batch.
         $filled = 0;
         MixingQc::query()->where('type', 'BULK')->with('items')->get()->each(function (MixingQc $qc) use (&$filled, $dryRun) {
-            $revs = $qc->items->firstWhere('point_pengecekan', 'Revs');
-            if (! $revs || trim((string) $revs->standar) !== '') {
+            $revs = $qc->items->firstWhere('check_point', 'Revs');
+            if (! $revs || trim((string) $revs->standard) !== '') {
                 return;
             }
             $spec = ProductionItem::with(['production.formula.specification', 'production.check.formula.specification'])
@@ -113,7 +113,7 @@ class SplitRuahanQcRotorRevs extends Command
             }
             $filled++;
             if (! $dryRun) {
-                $revs->update(['standar' => $value, 'hasil' => $revs->hasil ?: $value, 'status' => 'sesuai']);
+                $revs->update(['standard' => $value, 'result' => $revs->result ?: $value, 'status' => 'sesuai']);
             }
         });
         $this->line("Revs kosong diisi dari spesifikasi: {$filled}");
