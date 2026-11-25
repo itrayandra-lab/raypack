@@ -81,17 +81,13 @@ class SampleDelivery extends Model
         $currentYear = $date->year;
         $dateFormat = $date->format('dmy');
         
-        $lastSj = self::whereYear('created_at', $currentYear)
-                     ->orderBy('sj_no', 'desc')
-                     ->first();
-        
-        if ($lastSj && preg_match('/^(\d+)\/SJ\/\d{6}$/', $lastSj->sj_no, $matches)) {
-            $lastNumber = (int) $matches[1];
-            $newNumber = $lastNumber + 1;
-        } else {
-            $newNumber = 1;
-        }
-        
+        $lastNumber = (int) self::whereYear('created_at', $currentYear)
+                           ->where('sj_no', 'like', '%/SJ/%')
+                           ->selectRaw("MAX(CAST(SUBSTRING_INDEX(sj_no, '/', 1) AS UNSIGNED)) AS max_seq")
+                           ->value('max_seq');
+
+        $newNumber = $lastNumber + 1;
+
         return str_pad($newNumber, 3, '0', STR_PAD_LEFT) . '/SJ/' . $dateFormat;
     }
 
