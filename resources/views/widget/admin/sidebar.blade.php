@@ -862,7 +862,7 @@
                                 <i class="mdi mdi-circle-small"></i> Bahan Baku
                             </a>
                         </li>
-                        @endcanp
+                        @endcan
                         @can('qc.kemasan.view')
                         <li>
                             <a class="{{ isActive($page, 'QC - Kemasan') }}" href="{{ route('warehouse.qc.kemasan') }}">
