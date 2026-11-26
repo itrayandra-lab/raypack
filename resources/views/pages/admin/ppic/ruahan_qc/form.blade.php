@@ -67,10 +67,10 @@
                         </div>
                     </div>
                     <div class="row">
-                        <div class="col-md-2">
+                        <div class="col-md-3">
                             <div class="form-group"><label>Qty Sampel</label><input type="number" step="0.001" name="quantity_sample" class="form-control" value="{{ old('quantity_sample', $ruahan->quantity_sample ?? '') }}"></div>
                         </div>
-                        <div class="col-md-2">
+                        <div class="col-md-3">
                             <div class="form-group"><label>Satuan</label>
                                 <select name="uom" class="form-control">
                                     <option value="gr" {{ old('uom', $ruahan->uom ?? 'gr') === 'gr' ? 'selected' : '' }}>gr</option>
@@ -78,30 +78,27 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-2">
+                        <div class="col-md-3">
                             <div class="form-group"><label>Kondisi</label><input type="text" name="kondisi" class="form-control" value="{{ old('kondisi', $ruahan->kondisi ?? '') }}"></div>
                         </div>
-                        <div class="col-md-2">
+                        <div class="col-md-3">
                             <div class="form-group"><label>Aging</label><input type="text" name="aging" class="form-control" value="{{ old('aging', $ruahan->aging ?? '') }}"></div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="form-group"><label>Treatment</label><input type="text" name="treatment" class="form-control" value="{{ old('treatment', $ruahan->treatment ?? '') }}"></div>
                         </div>
                     </div>
                     <div class="row">
-                        <div class="col-md-4">
-                            <div class="form-group"><label>Note</label><textarea name="note" class="form-control" rows="1">{{ old('note', $ruahan->note ?? '') }}</textarea></div>
+                        <div class="col-md-3">
+                            <div class="form-group"><label>Bentuk Sediaan</label><input type="text" name="dosage_form" id="dosage_form" class="form-control" value="{{ old('dosage_form', $ruahan->dosage_form ?? '') }}" maxlength="255" placeholder="Otomatis dari Bentuk di spesifikasi formulasi"></div>
                         </div>
-                        <div class="col-md-4">
-                            <div class="form-group"><label>Catatan QC</label><textarea name="catatan" class="form-control" rows="1">{{ old('catatan', $ruahan->catatan ?? '') }}</textarea></div>
+                        <div class="col-md-3">
+                            <div class="form-group"><label>Treatment</label><input type="text" name="treatment" class="form-control" value="{{ old('treatment', $ruahan->treatment ?? '') }}"></div>
                         </div>
-                        <div class="col-md-2">
+                        <div class="col-md-3">
                             <div class="form-group @error('tanggal') has-error @enderror"><label>Tanggal</label>
                                 <input type="date" name="tanggal" class="form-control" value="{{ old('tanggal', $isRecheck || ! $isEdit ? now()->format('Y-m-d') : (($ruahan->tanggal ?? $ruahan->created_at)?->format('Y-m-d') ?? now()->format('Y-m-d'))) }}">
                                 @error('tanggal')<span class="help-block">{{ $message }}</span>@enderror
                             </div>
                         </div>
-                        <div class="col-md-2">
+                        <div class="col-md-3">
                             <div class="form-group"><label>Status *</label>
                                 <select name="status" class="form-control" required>
                                     @foreach(['draft','pending','diterima','revisi','ditolak'] as $st)
@@ -109,6 +106,14 @@
                                     @endforeach
                                 </select>
                             </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group"><label>Note</label><textarea name="note" class="form-control" rows="2">{{ old('note', $ruahan->note ?? '') }}</textarea></div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group"><label>Catatan QC</label><textarea name="catatan" class="form-control" rows="2">{{ old('catatan', $ruahan->catatan ?? '') }}</textarea></div>
                         </div>
                     </div>
 
@@ -279,6 +284,8 @@ $(document).ready(function() {
         $.get('{{ route('ppic.ruahan-qc.api.specification') }}', { batch_no: batch })
             .done(function(res) {
                 if (res && res.success && res.spec) {
+                    // Bentuk sediaan: default dari Bentuk spesifikasi formulasi (no formulasi sama), tetap editable.
+                    if (res.spec['Bentuk']) { $('#dosage_form').val(res.spec['Bentuk']); }
                     $.each(res.spec, function(point, standar) {
                         if (standar) {
                             $('.standar-input[data-point="' + point + '"]').val(standar);

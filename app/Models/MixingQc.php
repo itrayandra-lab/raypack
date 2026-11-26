@@ -52,6 +52,8 @@ class MixingQc extends Model
         'kondisi',
         'aging',
         'treatment',
+        'dosage_form',
+        'dosage_form',
         'note',
         'catatan',
         'tanggal',
