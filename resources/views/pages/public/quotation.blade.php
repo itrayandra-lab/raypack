@@ -156,14 +156,14 @@
             <div class="card">
                 <div class="card-head">
                     <div class="card-title">
-                        <strong>{{ $loop->iteration }}. {{ $item->hpp?->formula?->product_name ?? '-' }}</strong>
-                        <div class="muted">{{ $item->hpp?->hpp_no ?? '-' }} · {{ $item->hpp?->formula_number ?? '-' }}</div>
+                        <strong>{{ $loop->iteration }}. {{ $quotation->isJasa() ? ($item->item_name ?: '-') : ($item->hpp?->formula?->product_name ?? '-') }}</strong>
+                        <div class="muted">{{ $quotation->isJasa() ? 'Jasa' : (($item->hpp?->hpp_no ?? '-') . ' · ' . ($item->hpp?->formula_number ?? '-')) }}</div>
                     </div>
                     <div class="card-side">
                         @if($canFeedback)
                             <button type="button" class="btn btn-outline no-print" data-open-feedback
                                 data-action="{{ route('public.quotation.feedback', [$quotation->share_token, $item->id]) }}"
-                                data-product="{{ $item->hpp?->formula?->product_name ?? '-' }}">Feedback</button>
+                                data-product="{{ $quotation->isJasa() ? ($item->item_name ?: '-') : ($item->hpp?->formula?->product_name ?? '-') }}">Feedback</button>
                         @endif
                         <span class="badge {{ $statusClass }}">{{ $item->statusLabel() }}</span>
                         @if($item->status === 'disetujui')
@@ -174,6 +174,26 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    @if($quotation->isJasa())
+                    <div class="table-scroll"><table>
+                        <thead>
+                            <tr>
+                                <th style="width:40px">No</th>
+                                <th>Nama Item</th>
+                                <th style="width:150px">Harga (Rp)</th>
+                                <th>Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="num" data-label="No">{{ $loop->iteration }}</td>
+                                <td data-label="Nama Item">{{ $item->item_name ?: '-' }}</td>
+                                <td class="num" data-label="Harga (Rp)"><strong>{{ number_format((float) $item->price, 0, ',', '.') }}</strong></td>
+                                <td data-label="Keterangan">{{ $item->keterangan ?: '-' }}</td>
+                            </tr>
+                        </tbody>
+                    </table></div>
+                    @else
                     <div class="table-scroll"><table>
                         <thead>
                             <tr>
@@ -198,6 +218,7 @@
                         @endforelse
                         </tbody>
                     </table></div>
+                    @endif
                 </div>
             </div>
         @endforeach

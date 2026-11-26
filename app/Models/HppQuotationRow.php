@@ -13,6 +13,7 @@ class HppQuotationRow extends Model
         'hpp_calculation_id',
         'moq',
         'netto_ml',
+        'loss_value',
         'keterangan',
         'hpp_per_gram',
         'jumlah_netto',
@@ -30,6 +31,7 @@ class HppQuotationRow extends Model
     protected $casts = [
         'moq' => 'decimal:4',
         'netto_ml' => 'decimal:4',
+        'loss_value' => 'decimal:4',
         'hpp_per_gram' => 'decimal:4',
         'jumlah_netto' => 'decimal:4',
         'harga' => 'decimal:4',

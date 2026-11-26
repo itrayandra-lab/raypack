@@ -9,7 +9,7 @@ use Illuminate\Support\Collection;
  * Rincian harga quotation per MOQ.
  *
  * - Biaya per MOQ diambil dari parameter operational_cost (basis_quantity = MOQ, value = biaya).
- * - Jumlah netto   = HPP per gram x (netto (mL) / NETTO_DIVISOR).
+ * - Jumlah netto   = HPP per gram x (netto (mL) / nilai loss); nilai loss default NETTO_DIVISOR (0.9).
  * - Harga          = jumlah netto + biaya per MOQ yang tahapnya quotation/both.
  * - Extra total    = jumlah harga tambahan (extra cost) yang netto-nya sama dengan baris.
  * - Total price    = harga + extra total.
@@ -63,15 +63,15 @@ class HppQuotationCalculator
      * @param  float|null  $vatPercentage  null = tanpa VAT
      * @return array<int, array<string, mixed>>
      */
-    public function calculate(array $rows, float $hppPerGram, Collection $costs, array $extras = [], ?float $vatPercentage = null): array
+    public function calculate(array $rows, float $hppPerGram, Collection $costs, array $extras = [], ?float $vatPercentage = null, float $lossValue = self::NETTO_DIVISOR): array
     {
         $extras = array_values($extras);
 
-        return array_values(array_map(function (array $row) use ($hppPerGram, $costs, $extras, $vatPercentage) {
+        return array_values(array_map(function (array $row) use ($hppPerGram, $costs, $extras, $vatPercentage, $lossValue) {
             $moq = (float) $row['moq'];
             $netto = (float) $row['netto_ml'];
             $tolerance = self::ROUNDING_TOLERANCE;
-            $jumlahNetto = ceil($hppPerGram * ($netto / self::NETTO_DIVISOR) - $tolerance);
+            $jumlahNetto = ceil($hppPerGram * ($netto / $lossValue) - $tolerance);
 
             $breakdown = [];
             $pricedCosts = 0.0;
@@ -109,6 +109,7 @@ class HppQuotationCalculator
             return [
                 'moq' => $moq,
                 'netto_ml' => $netto,
+                'loss_value' => $lossValue,
                 'hpp_per_gram' => $hppPerGram,
                 'jumlah_netto' => $jumlahNetto,
                 'costs' => $breakdown,

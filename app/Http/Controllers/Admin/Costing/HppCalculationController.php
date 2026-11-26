@@ -175,6 +175,7 @@ class HppCalculationController extends Controller
                 : $this->nextQuotationNumber(),
             'hppNo' => $hppCalculation?->hpp_no ?? HppCalculation::previewHppNo(),
             'quotationVatStatus' => $hppCalculation?->quotation_vat_status ?? 'non_vat',
+            'quotationLossValue' => (float) ($hppCalculation?->quotationRows->first()?->loss_value ?? HppQuotationCalculator::NETTO_DIVISOR),
             'quotationVatPercentage' => (float) ($hppCalculation?->quotation_vat_percentage
                 ?? $this->activeParameter('VAT_QUOTATION')?->value
                 ?? 11),
@@ -371,6 +372,7 @@ class HppCalculationController extends Controller
             'quotation_rows.*.netto_ml' => ['required', 'numeric', 'min:0'],
             'quotation_rows.*.keterangan' => ['nullable', 'string', 'max:500'],
             'quotation_vat_status' => ['required', 'in:vat,non_vat'],
+            'quotation_loss_value' => ['required', 'numeric', 'gt:0', 'max:999999'],
             'quotation_extra_costs' => ['nullable', 'array', 'max:50'],
             'quotation_extra_costs.*.name' => ['required', 'string', 'max:100'],
             'quotation_extra_costs.*.price' => ['required', 'numeric', 'min:0'],
@@ -504,7 +506,7 @@ class HppCalculationController extends Controller
                 'percentage' => (float) $item['percentage'],
                 'price_per_kg' => $pricePerKg,
                 'price_per_gram' => $pricePerGram,
-                'total_price' => ceil(((float) $item['percentage'] / 100) * $pricePerGram),
+                'total_price' => round(((float) $item['percentage'] / 100) * $pricePerGram, 2),
             ];
         }
 
@@ -555,7 +557,8 @@ class HppCalculationController extends Controller
             (float) $summary['final_price_per_gram'],
             app(HppQuotationCalculator::class)->operationalCosts(),
             $quotationExtras,
-            $quotationVatEnabled ? $quotationVatRate : null
+            $quotationVatEnabled ? $quotationVatRate : null,
+            (float) $validated['quotation_loss_value']
         );
 
         $calculation = DB::transaction(function () use ($validated, $formula, $snapshotItems, $summary, $isVat, $existing, $quotationRows, $quotationExtras, $quotationVatEnabled, $quotationVatRate, $trialDetails, $compositionChanged) {

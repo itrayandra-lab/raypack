@@ -65,6 +65,37 @@
                     <small class="text-muted">Bagikan link ini ke customer. Tidak perlu login.</small>
                 </div>
 
+                @if($quotation->isJasa())
+                <div class="table-responsive">
+                    <table class="table table-bordered" style="font-size:13px;">
+                        <thead>
+                            <tr>
+                                <th style="width:45px">No</th>
+                                <th>Nama Item</th>
+                                <th style="width:170px">Harga (Rp)</th>
+                                <th>Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($quotation->items as $item)
+                            <tr>
+                                <td class="text-center">{{ $loop->iteration }}</td>
+                                <td>
+                                    <strong>{{ $item->item_name ?: '-' }}</strong>
+                                    <br><span class="label {{ $item->status === 'disetujui' ? 'label-success' : ($item->status === 'revisi' ? 'label-danger' : 'label-warning') }}">{{ $item->statusLabel() }}</span>
+                                    @if($item->status === 'revisi' && $item->feedback_note)<br><small class="text-danger">Revisi: {{ $item->feedback_note }}</small>@endif
+                                    @if($item->feedback_name)<br><small class="text-muted">Oleh {{ $item->feedback_name }} · {{ $item->feedback_at?->format('d/m/Y H:i') }}</small>@endif
+                                </td>
+                                <td class="text-right"><strong>{{ $fmt($item->price) }}</strong></td>
+                                <td>{{ $item->keterangan ?: '-' }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="text-center text-muted">Belum ada item di quotation ini.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                @else
                 <div class="table-responsive">
                     <table class="table table-bordered" style="font-size:13px;">
                         <thead>
@@ -118,6 +149,7 @@
                         @endforelse
                     </table>
                 </div>
+                @endif
             </div>
         </div>
     </div>

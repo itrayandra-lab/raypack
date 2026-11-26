@@ -32,17 +32,18 @@ class HppCalculator
         $materialsCost = 0.0;
         foreach ($items as $item) {
             $pricePerGram = ceil((float) $item['price_per_kg'] / 1000);
-            $materialsCost += ceil(((float) $item['percentage'] / 100) * $pricePerGram);
+            // Total harga per bahan: tanpa pembulatan ke atas, maksimal 2 digit di belakang koma.
+            $materialsCost += round(((float) $item['percentage'] / 100) * $pricePerGram, 2);
         }
+        $materialsCost = round($materialsCost, 2);
 
-        $vatAmount = $isVat ? ceil($materialsCost * ($vatPercentage / 100)) : 0.0;
+        $vatAmount = $isVat ? round($materialsCost * ($vatPercentage / 100), 2) : 0.0;
         $baseAmount = $materialsCost + $vatAmount;
         $addition = self::parseAddition($additionInput);
 
         $rawAdditionAmount = $baseAmount * ($addition['factor'] - 1);
-        $roundingTolerance = PHP_FLOAT_EPSILON * max(1, abs($rawAdditionAmount)) * 4;
-        $additionAmount = ceil($rawAdditionAmount - $roundingTolerance);
-        $finalPrice = round($baseAmount + $additionAmount, 4);
+        $additionAmount = round($rawAdditionAmount, 2);
+        $finalPrice = round($baseAmount + $additionAmount, 2);
 
         $maxStoredAmount = 99999999999.9999;
         if ($materialsCost > $maxStoredAmount || $vatAmount > $maxStoredAmount

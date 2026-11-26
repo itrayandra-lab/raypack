@@ -110,8 +110,14 @@ class QuotationController extends Controller
             'initialNoteIds' => $quotation ? $quotation->notes->pluck('id')->values()->all() : [],
             'initialCompanyId' => $quotation?->company_id,
             'initialCustomer' => $quotation?->customer ? ['id' => $quotation->customer->id, 'text' => $quotation->customer->full_name] : null,
-            'initialHppIds' => $quotation ? $quotation->items->pluck('hpp_calculation_id')->values() : [],
-            'initialStatuses' => $quotation ? $quotation->items->pluck('status', 'hpp_calculation_id')->all() : [],
+            'quotationType' => $quotation?->type ?? Quotation::TYPE_HPP,
+            'quotationNo' => $quotation ? $quotation->label() : $this->nextQuotationNumber(),
+            'initialHppIds' => $quotation && ! $quotation->isJasa() ? $quotation->items->pluck('hpp_calculation_id')->values() : [],
+            'initialStatuses' => $quotation && ! $quotation->isJasa() ? $quotation->items->pluck('status', 'hpp_calculation_id')->all() : [],
+            // Quotation jasa: item diisi manual.
+            'initialItems' => $quotation && $quotation->isJasa()
+                ? $quotation->items->map(fn (QuotationItem $i) => ['id' => $i->id, 'name' => $i->item_name, 'price' => (float) $i->price, 'keterangan' => $i->keterangan, 'status' => $i->status])->values()
+                : [],
         ]);
     }
 
@@ -124,7 +130,7 @@ class QuotationController extends Controller
             return back()->with('error', 'Quotation sudah disetujui dan tidak bisa diubah.');
         }
 
-        $validated = $this->validateQuotationForm($request);
+        $validated = $this->validateQuotationForm($request, $quotation->type);
 
         DB::transaction(function () use ($quotation, $validated) {
             $quotation->update(['customer_id' => $validated['customer_id'], 'company_id' => $validated['company_id']]);
@@ -135,31 +141,76 @@ class QuotationController extends Controller
         return redirect()->route('costing.quotations.show', $quotation)->with('success', 'Quotation diperbarui.');
     }
 
-    private function validateQuotationForm(Request $request): array
+    /** @param  string|null  $lockedType  tipe quotation yang sudah ada (edit); null = ambil dari form */
+    private function validateQuotationForm(Request $request, ?string $lockedType = null): array
     {
-        return $request->validate([
+        $type = $lockedType ?? $request->input('type', Quotation::TYPE_HPP);
+        $request->merge(['type' => $type]);
+        $isJasa = $type === Quotation::TYPE_JASA;
+
+        $rules = [
+            'type' => ['required', Rule::in([Quotation::TYPE_HPP, Quotation::TYPE_JASA])],
             'customer_id' => ['required', 'integer', 'exists:m_customer,id'],
             'company_id' => ['required', 'integer', 'exists:m_company,id'],
             'notes' => ['nullable', 'array'],
             'notes.*' => ['integer', Rule::exists('t_costing_parameters', 'id')->where('parameter_type', 'quotation')],
             'items' => ['required', 'array', 'min:1', 'max:100'],
-            'items.*.hpp_calculation_id' => ['required', 'integer', 'exists:t_hpp_calculations,id', 'distinct'],
             'items.*.status' => ['nullable', Rule::in(['draft', 'disetujui', 'revisi'])],
-            'items.*.status' => ['nullable', Rule::in(['draft', 'disetujui', 'revisi'])],
-            'items.*.item_code' => ['nullable', 'string', 'max:100'],
-            'items.*.rows' => ['nullable', 'array', 'max:200'],
-            'items.*.rows.*.id' => ['required', 'integer', 'exists:t_hpp_quotation_rows,id'],
-            'items.*.rows.*.keterangan' => ['nullable', 'string', 'max:500'],
+        ];
+
+        if ($isJasa) {
+            // Quotation jasa: nama item, harga, keterangan manual.
+            $rules += [
+                'items.*.item_id' => ['nullable', 'integer'],
+                'items.*.item_name' => ['required', 'string', 'max:255'],
+                'items.*.price' => ['required', 'numeric', 'min:0', 'max:99999999999999'],
+                'items.*.keterangan' => ['nullable', 'string', 'max:500'],
+            ];
+        } else {
+            $rules += [
+                'items.*.hpp_calculation_id' => ['required', 'integer', 'exists:t_hpp_calculations,id', 'distinct'],
+                'items.*.item_code' => ['nullable', 'string', 'max:100'],
+                'items.*.rows' => ['nullable', 'array', 'max:200'],
+                'items.*.rows.*.id' => ['required', 'integer', 'exists:t_hpp_quotation_rows,id'],
+                'items.*.rows.*.keterangan' => ['nullable', 'string', 'max:500'],
+            ];
+        }
+
+        return $request->validate($rules, [
+            'items.*.item_name.required' => 'Nama item wajib diisi.',
+            'items.*.price.required' => 'Harga item wajib diisi.',
         ]);
     }
 
-    /** Samakan item quotation dengan form: hapus yang hilang, tambah yang baru, simpan Ket. */
+    /** Samakan item quotation dengan form: hapus yang hilang, tambah yang baru, simpan Ket (HPP) / data item (jasa). */
     private function syncQuotationItems(Quotation $quotation, array $items): void
     {
+        $items = array_values($items);
+
+        if ($quotation->isJasa()) {
+            $keepIds = collect($items)->pluck('item_id')->filter()->map(fn ($id) => (int) $id);
+            $quotation->items()->whereNotIn('id', $keepIds)->delete();
+
+            foreach ($items as $i => $item) {
+                $data = [
+                    'item_name' => trim((string) $item['item_name']),
+                    'price' => $item['price'],
+                    'keterangan' => trim((string) ($item['keterangan'] ?? '')) ?: null,
+                    'hpp_calculation_id' => null,
+                    'sort_order' => $i + 1,
+                    'status' => $item['status'] ?? 'draft',
+                ];
+                $existing = ! empty($item['item_id']) ? $quotation->items()->whereKey($item['item_id'])->first() : null;
+                $existing ? $existing->update($data) : $quotation->items()->create($data);
+            }
+
+            return;
+        }
+
         $keepIds = collect($items)->pluck('hpp_calculation_id')->map(fn ($id) => (int) $id);
         $quotation->items()->whereNotIn('hpp_calculation_id', $keepIds)->delete();
 
-        foreach (array_values($items) as $i => $item) {
+        foreach ($items as $i => $item) {
             $hpp = HppCalculation::findOrFail($item['hpp_calculation_id']);
 
             QuotationItem::updateOrCreate(
@@ -207,25 +258,13 @@ class QuotationController extends Controller
     {
         abort_unless(auth()->user()->can('create hpp calculations'), 403);
 
-        $validated = $request->validate([
-            'customer_id' => ['required', 'integer', 'exists:m_customer,id'],
-            'company_id' => ['required', 'integer', 'exists:m_company,id'],
-            'notes' => ['nullable', 'array'],
-            'notes.*' => ['integer', Rule::exists('t_costing_parameters', 'id')->where('parameter_type', 'quotation')],
-            'items' => ['required', 'array', 'min:1', 'max:100'],
-            'items.*.hpp_calculation_id' => ['required', 'integer', 'exists:t_hpp_calculations,id', 'distinct'],
-            'items.*.status' => ['nullable', Rule::in(['draft', 'disetujui', 'revisi'])],
-            'items.*.status' => ['nullable', Rule::in(['draft', 'disetujui', 'revisi'])],
-            'items.*.item_code' => ['nullable', 'string', 'max:100'],
-            'items.*.rows' => ['nullable', 'array', 'max:200'],
-            'items.*.rows.*.id' => ['required', 'integer', 'exists:t_hpp_quotation_rows,id'],
-            'items.*.rows.*.keterangan' => ['nullable', 'string', 'max:500'],
-        ]);
+        $validated = $this->validateQuotationForm($request);
 
         $quotation = DB::transaction(function () use ($validated) {
             $quotation = Quotation::create([
                 'quotation_no' => $this->nextQuotationNumber(),
                 'revision_no' => 1,
+                'type' => $validated['type'],
                 'customer_id' => $validated['customer_id'],
                 'company_id' => $validated['company_id'],
                 'status' => 'draft',
@@ -233,27 +272,7 @@ class QuotationController extends Controller
             ]);
 
             $quotation->notes()->sync($validated['notes'] ?? []);
-
-            foreach (array_values($validated['items']) as $i => $item) {
-                $hpp = HppCalculation::findOrFail($item['hpp_calculation_id']);
-
-                QuotationItem::create([
-                    'quotation_id' => $quotation->id,
-                    'hpp_calculation_id' => $hpp->id,
-                    'item_code' => $item['item_code'] ?? null,
-                    'keterangan' => null,
-                    'status' => $item['status'] ?? 'draft',
-                    'sort_order' => $i + 1,
-                ]);
-
-                if (! $hpp->is_locked) {
-                    foreach ($item['rows'] ?? [] as $row) {
-                        $hpp->quotationRows()->whereKey($row['id'])->update([
-                            'keterangan' => trim((string) ($row['keterangan'] ?? '')) ?: $this->defaultKeterangan(),
-                        ]);
-                    }
-                }
-            }
+            $this->syncQuotationItems($quotation, $validated['items']);
 
             return $quotation;
         });
@@ -267,7 +286,7 @@ class QuotationController extends Controller
 
         $quotation->load(['customer', 'company', 'items.hpp.formula', 'items.hpp.quotationRows']);
 
-        $usedIds = $quotation->items->pluck('hpp_calculation_id');
+        $usedIds = $quotation->items->pluck('hpp_calculation_id')->filter()->values();
         $availableHpp = HppCalculation::query()
             ->whereNotIn('id', $usedIds)
             ->when($quotation->revision_no > 1, fn ($q) => $q->where('is_locked', false))
@@ -325,6 +344,7 @@ class QuotationController extends Controller
         ]);
 
         $hppByRow = $quotation->items()->with('hpp.quotationRows')->get()
+            ->filter(fn (QuotationItem $item) => $item->hpp)
             ->flatMap(fn (QuotationItem $item) => $item->hpp->quotationRows->mapWithKeys(fn ($row) => [$row->id => $item->hpp]));
 
         foreach ($validated['rows'] ?? [] as $row) {
@@ -370,7 +390,7 @@ class QuotationController extends Controller
                 'approved_by' => auth()->id(),
             ]);
 
-            $hppIds = $quotation->items()->pluck('hpp_calculation_id');
+            $hppIds = $quotation->items()->whereNotNull('hpp_calculation_id')->pluck('hpp_calculation_id');
             HppCalculation::whereIn('id', $hppIds)->update(['is_locked' => true, 'locked_at' => $now]);
         });
 
@@ -392,6 +412,7 @@ class QuotationController extends Controller
             $revision = Quotation::create([
                 'quotation_no' => $quotation->quotation_no,
                 'revision_no' => $next,
+                'type' => $quotation->type ?: Quotation::TYPE_HPP,
                 'customer_id' => $quotation->customer_id,
                 'company_id' => $quotation->company_id,
                 'status' => 'draft',
@@ -399,10 +420,13 @@ class QuotationController extends Controller
             ]);
 
             foreach ($quotation->items()->with('hpp')->get() as $item) {
-                $copy = $item->hpp->duplicateForRevision();
+                // Item jasa disalin apa adanya; item HPP memakai salinan HPP baru.
+                $copy = $item->isManual() ? null : $item->hpp->duplicateForRevision();
                 QuotationItem::create([
                     'quotation_id' => $revision->id,
-                    'hpp_calculation_id' => $copy->id,
+                    'item_name' => $item->item_name,
+                    'price' => $item->price,
+                    'hpp_calculation_id' => $copy?->id,
                     'item_code' => $item->item_code,
                     'keterangan' => $item->keterangan,
                     'sort_order' => $item->sort_order,

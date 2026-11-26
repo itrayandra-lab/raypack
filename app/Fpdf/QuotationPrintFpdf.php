@@ -97,7 +97,7 @@ class QuotationPrintFpdf extends Fpdf
         $this->Cell($w / 2, 6, $this->enc('Quotation No : ' . $q->label()), 0, 0, 'L');
         $this->Cell($w / 2, 6, $this->enc('Tangerang, ' . $q->created_at->locale('id')->isoFormat('D MMMM YYYY')), 0, 1, 'R');
         $this->Ln(3);
-        $this->Cell(0, 6, 'Hal : Penawaran Harga Produk', 0, 1);
+        $this->Cell(0, 6, $q->isJasa() ? 'Hal : Penawaran Harga Jasa' : 'Hal : Penawaran Harga Produk', 0, 1);
         $this->Ln(3);
 
         $this->SetFont('Times', '', 11);
@@ -105,11 +105,15 @@ class QuotationPrintFpdf extends Fpdf
         $this->Ln(3);
         $this->Cell(0, 6, 'Dengan Hormat,', 0, 1);
         $this->Ln(1);
-        $this->MultiCell(0, 5.5, $this->enc('Bersama surat ini kami lampirkan biaya manufaktur produk di ' . ($this->company?->nama ?? '-') . ':'));
+        $this->MultiCell(0, 5.5, $this->enc(($q->isJasa() ? 'Bersama surat ini kami lampirkan penawaran harga jasa di ' : 'Bersama surat ini kami lampirkan biaya manufaktur produk di ') . ($this->company?->nama ?? '-') . ':'));
         $this->Ln(3);
 
-        foreach ($q->items as $i => $item) {
-            $this->drawItem($i + 1, $item, $w);
+        if ($q->isJasa()) {
+            $this->drawJasaTable($q->items, $w);
+        } else {
+            foreach ($q->items as $i => $item) {
+                $this->drawItem($i + 1, $item, $w);
+            }
         }
 
         $notes = $q->notes;
@@ -187,6 +191,64 @@ class QuotationPrintFpdf extends Fpdf
             $this->SetXY($x + 1, $y + 1.5);
             foreach ($ket as $line) {
                 $this->Cell($widths[4] - 2, 4.5, $this->enc($line), 0, 2, 'L');
+            }
+            $this->SetXY($this->lm, $y + $h);
+        }
+        $this->Ln(5);
+    }
+
+    /** Quotation jasa: satu tabel No, Nama Item, Harga, Keterangan. */
+    protected function drawJasaTable($items, float $w): void
+    {
+        $widths = [12, 62, 36];
+        $widths[] = $w - array_sum($widths);
+        $header = function () use ($widths) {
+            $this->SetFont('Arial', 'B', 9);
+            $this->SetFillColor(245, 247, 250);
+            foreach (['No', 'Nama Item', 'Harga (Rp)', 'Keterangan'] as $i => $label) {
+                $this->Cell($widths[$i], 7, $this->enc($label), 1, 0, 'C', true);
+            }
+            $this->Ln();
+        };
+
+        $this->ensureSpace(30);
+        $header();
+        foreach ($items as $n => $item) {
+            $this->SetFont('Arial', '', 9);
+            $name = $this->wrap((string) ($item->item_name ?: '-'), $widths[1]);
+            $ket = $this->wrap((string) ($item->keterangan ?: '-'), $widths[3]);
+            $h = max(7, max(count($name), count($ket)) * 4.5 + 2.5);
+            if ($this->GetY() + $h > $this->PageBreakTrigger) {
+                $this->AddPage();
+                $header();
+                $this->SetFont('Arial', '', 9);
+            }
+            $x = $this->GetX();
+            $y = $this->GetY();
+
+            $this->Rect($x, $y, $widths[0], $h);
+            $this->SetXY($x, $y + ($h - 6) / 2);
+            $this->Cell($widths[0], 6, (string) ($n + 1), 0, 0, 'C');
+            $x += $widths[0];
+
+            $this->Rect($x, $y, $widths[1], $h);
+            $this->SetXY($x + 1, $y + 1.5);
+            foreach ($name as $line) {
+                $this->Cell($widths[1] - 2, 4.5, $this->enc($line), 0, 2, 'L');
+            }
+            $x += $widths[1];
+
+            $this->Rect($x, $y, $widths[2], $h);
+            $this->SetXY($x, $y + ($h - 6) / 2);
+            $this->SetFont('Arial', 'B', 9);
+            $this->Cell($widths[2] - 2, 6, $this->enc(number_format((float) $item->price, 0, ',', '.')), 0, 0, 'R');
+            $this->SetFont('Arial', '', 9);
+            $x += $widths[2];
+
+            $this->Rect($x, $y, $widths[3], $h);
+            $this->SetXY($x + 1, $y + 1.5);
+            foreach ($ket as $line) {
+                $this->Cell($widths[3] - 2, 4.5, $this->enc($line), 0, 2, 'L');
             }
             $this->SetXY($this->lm, $y + $h);
         }

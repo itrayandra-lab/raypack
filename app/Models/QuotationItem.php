@@ -21,6 +21,8 @@ class QuotationItem extends Model
 
     protected $fillable = [
         'quotation_id',
+        'item_name',
+        'price',
         'hpp_calculation_id',
         'item_code',
         'keterangan',
@@ -33,6 +35,7 @@ class QuotationItem extends Model
 
     protected $casts = [
         'feedback_at' => 'datetime',
+        'price' => 'decimal:2',
     ];
 
     public function quotation(): BelongsTo
@@ -43,6 +46,12 @@ class QuotationItem extends Model
     public function hpp(): BelongsTo
     {
         return $this->belongsTo(HppCalculation::class, 'hpp_calculation_id');
+    }
+
+    /** Item quotation jasa: nama, harga, dan keterangan disimpan langsung di item (tanpa HPP). */
+    public function isManual(): bool
+    {
+        return $this->hpp_calculation_id === null;
     }
 
     public function statusLabel(): string

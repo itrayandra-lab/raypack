@@ -102,13 +102,15 @@
                         Belum ada parameter biaya dengan MOQ. Tambahkan di menu Parameter Biaya (isi MOQ / Basis Quantity).
                     </div>
                 @endif
-                <div class="row">
-                    <div class="col-md-6 form-group">
-                        <div style="padding-top: 7px;">
-                            <strong style="margin-right: 12px;">VAT</strong>
-                            <label class="radio-inline"><input type="radio" name="quotation_vat_status" value="vat" {{ $quotationVatStatus === 'vat' ? 'checked' : '' }}> VAT ({{ $quotationVatPercentage }}%)</label>
-                            <label class="radio-inline"><input type="radio" name="quotation_vat_status" value="non_vat" {{ $quotationVatStatus === 'non_vat' ? 'checked' : '' }}> Non-VAT</label>
-                        </div>
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:12px 32px; margin-bottom:15px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <strong>VAT</strong>
+                        <label class="radio-inline" style="margin:0;"><input type="radio" name="quotation_vat_status" value="vat" {{ $quotationVatStatus === 'vat' ? 'checked' : '' }}> VAT ({{ $quotationVatPercentage }}%)</label>
+                        <label class="radio-inline" style="margin:0;"><input type="radio" name="quotation_vat_status" value="non_vat" {{ $quotationVatStatus === 'non_vat' ? 'checked' : '' }}> Non-VAT</label>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <label for="quotation_loss_value" style="margin:0; font-weight:700;">Nilai Loss</label>
+                        <input type="number" step="any" min="0.0001" name="quotation_loss_value" id="quotation_loss_value" class="form-control input-sm text-right" style="width:90px;" value="{{ old('quotation_loss_value', $quotationLossValue) }}" required title="Jumlah Netto = HPP per gram x (netto / Nilai Loss). Default 0,9">
                     </div>
                 </div>
 
@@ -239,7 +241,11 @@ $(function () {
     const formulaItemsUrl = @json(route('costing.formula-items', ['formula' => '__FORMULA__']));
     const formulaSearchUrl = @json(route('costing.formula-search'));
     const initialItems = @json($initialItems);
-    const currency = value => 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Math.ceil((value || 0) - 1e-9));
+    // Create & edit: komposisi mengikuti formulasi dan tidak bisa diubah (bahan baku & persentase terkunci).
+    const lockComposition = true;
+    // Total HPP: tanpa pembulatan ke atas, maksimal 2 digit di belakang koma (",00" tidak ditampilkan).
+    const round2 = value => Math.round(((value || 0) + Number.EPSILON) * 100) / 100;
+    const currency = value => 'Rp ' + new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(round2(value));
     const safeNumber = value => Number.parseFloat(value) || 0;
     const round4 = value => Math.round((value + Number.EPSILON) * 10000) / 10000;
     let rowSequence = 0;
@@ -249,7 +255,7 @@ $(function () {
     const quotationCostNames = @json($quotationCostNames);
     const quotationCosts = @json($quotationCosts);
     const initialQuotationRows = @json($initialQuotationRows);
-    const quotationNettoDivisor = {{ \App\Services\HppQuotationCalculator::NETTO_DIVISOR }};
+    const quotationLossValue = () => safeNumber($('#quotation_loss_value').val()) || {{ \App\Services\HppQuotationCalculator::NETTO_DIVISOR }};
     const quotationPricedStages = @json(\App\Services\HppQuotationCalculator::PRICED_STAGES);
     const quotationVatRate = @json($quotationVatPercentage);
     let quotationExtras = @json($initialQuotationExtras);
@@ -308,17 +314,18 @@ $(function () {
                     <input type="hidden" name="items[${index}][existing_item_id]" value="${item.existing_item_id ?? ''}">
                     <input type="hidden" name="items[${index}][formula_detail_id]" value="${item.formula_detail_id ?? ''}">
                     <input type="hidden" name="items[${index}][master_id]" value="${item.master_id ?? ''}">
-                    <select class="form-control material-select" name="items[${index}][raw_material_id]" ${item.formula_detail_id || item.existing_item_id ? '' : 'required'}>${materialOptions(item.raw_material_id, (item.formula_detail_id || item.existing_item_id) && !item.raw_material_id ? item.name : null)}</select>
+                    ${lockComposition ? `<input type="hidden" class="material-hidden" name="items[${index}][raw_material_id]" value="">` : ''}
+                    <select class="form-control material-select" ${lockComposition ? '' : `name="items[${index}][raw_material_id]"`} ${item.formula_detail_id || item.existing_item_id || lockComposition ? '' : 'required'}>${materialOptions(item.raw_material_id, (item.formula_detail_id || item.existing_item_id) && !item.raw_material_id ? item.name : null)}</select>
                 </td>
                 <td class="supplier-name">-</td>
-                <td><input class="form-control percentage-input" type="number" name="items[${index}][percentage]" min="0" max="100" step="0.0001" value="${item.percentage ?? 0}" required></td>
+                <td><input class="form-control percentage-input" type="number" name="items[${index}][percentage]" min="0" max="100" step="0.0001" value="${item.percentage ?? 0}" required ${lockComposition ? 'readonly' : ''}></td>
                 <td>
                     <input class="form-control price-input" type="text" inputmode="decimal" autocomplete="off" ${canOverride ? '' : 'readonly'}>
                     <input type="hidden" class="price-value-input" name="items[${index}][price_per_kg]">
                 </td>
                 <td class="price-per-gram text-right"></td>
                 <td class="line-total text-right"></td>
-                <td><button type="button" class="btn btn-danger btn-xs remove-row" aria-label="Hapus baris"><i class="fa fa-times"></i></button></td>
+                <td>${lockComposition ? '' : '<button type="button" class="btn btn-danger btn-xs remove-row" aria-label="Hapus baris"><i class="fa fa-times"></i></button>'}</td>
             </tr>`);
 
         $('#hpp-items tbody').append(row);
@@ -332,6 +339,10 @@ $(function () {
         if (item.keep_snapshot_price) {
             row.find('.price-input').val(formatPriceInput(item.price_per_kg ?? 0));
             row.find('.price-value-input').val(item.price_per_kg ?? 0);
+        }
+        if (lockComposition) {
+            row.find('.material-hidden').val(row.find('.material-select').val() || '');
+            row.find('.material-select').prop('disabled', true);
         }
         row.data('formula-item', item);
         updateRow(row, !item.keep_snapshot_price);
@@ -356,7 +367,7 @@ $(function () {
                 : Number(material?.price_per_kg ?? formulaItem.price_per_kg ?? 0));
         row.find('.supplier-name').text(material?.supplier || formulaItem.supplier || '-');
         const pricePerGram = Math.ceil(price / 1000);
-        const lineTotal = Math.ceil((safeNumber(row.find('.percentage-input').val()) / 100) * pricePerGram);
+        const lineTotal = round2((safeNumber(row.find('.percentage-input').val()) / 100) * pricePerGram);
         row.find('.price-per-gram').text('Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(pricePerGram));
         row.find('.line-total').text(currency(lineTotal));
         recalculate();
@@ -377,26 +388,26 @@ $(function () {
             const price = canOverride || keepSnapshotPrice
                 ? safeNumber(current.find('.price-value-input').val())
                 : safeNumber(material?.price_per_kg ?? formulaItem.price_per_kg);
-            materialsCost += Math.ceil((safeNumber(current.find('.percentage-input').val()) / 100) * Math.ceil(price / 1000));
+            materialsCost += round2((safeNumber(current.find('.percentage-input').val()) / 100) * Math.ceil(price / 1000));
         });
+        materialsCost = round2(materialsCost);
+
 
         const isVat = $('#vat_status_input').val() === 'vat';
-        const vatAmount = isVat ? Math.ceil(materialsCost * (safeNumber($('#vat_percentage').val()) / 100)) : 0;
+        const vatAmount = isVat ? round2(materialsCost * (safeNumber($('#vat_percentage').val()) / 100)) : 0;
         const base = materialsCost + vatAmount;
         const addition = $('#addition_input').val().trim().replace(',', '.');
         let additionAmount = 0;
         const factorMatch = addition.match(/^(?:x\s*)?(\d+(?:\.\d+)?)\s*(%)?$/i);
         if (factorMatch) {
             const factor = Number(factorMatch[1]) / (factorMatch[2] ? 100 : 1);
-            const rawAdditionAmount = base * (factor - 1);
-            const roundingTolerance = Number.EPSILON * Math.max(1, Math.abs(rawAdditionAmount)) * 4;
-            additionAmount = Math.ceil(rawAdditionAmount - roundingTolerance);
+            additionAmount = round2(base * (factor - 1));
         }
 
         $('#total-materials').text(currency(materialsCost));
         $('#total-vat').text(currency(vatAmount));
         $('#total-addition').text(currency(additionAmount));
-        hppPerGram = round4(base + additionAmount);
+        hppPerGram = round2(base + additionAmount);
         $('#final-price').text(currency(hppPerGram));
         recalcQuotation();
     }
@@ -550,7 +561,7 @@ $(function () {
             const current = $(tr);
             const moq = Number(current.find('.quotation-moq').val());
             const netto = safeNumber(current.find('.quotation-netto').val());
-            const jumlahNetto = quotationCeil(hppPerGram * (netto / quotationNettoDivisor));
+            const jumlahNetto = quotationCeil(hppPerGram * (netto / quotationLossValue()));
             const harga = quotationCeil(jumlahNetto + quotationPricedCosts(moq));
 
             current.find('.quotation-no').text(i + 1);
@@ -597,6 +608,7 @@ $(function () {
     });
     $('#quotation-rows').on('input change', 'select, input', recalcQuotation);
     $('input[name="quotation_vat_status"]').on('change', () => renderQuotationTable(readQuotationRows()));
+    $('#quotation_loss_value').on('input change', recalcQuotation);
 
     $('#add-extra-row').on('click', () => {
         syncExtrasFromInputs();
@@ -626,6 +638,7 @@ $(function () {
     renderQuotationExtras();
     renderQuotationTable(initialQuotationRows.map(row => ({ moq: row.moq, netto: row.netto_ml, keterangan: row.keterangan })));
 
+    if (lockComposition) { $('#add-item').closest('tr').hide(); }
     $('#add-item').on('click', () => addRow());
     $('#hpp-items').on('change', '.material-select', function () {
         updateRow($(this).closest('tr'), true);
@@ -784,7 +797,7 @@ $(function () {
         $.get(formulaItemsUrl.replace('__FORMULA__', id)).done(response => {
             $('#hpp-items tbody').empty();
             response.items.forEach(item => addRow(item));
-            if (!response.items.length) addRow();
+            if (!response.items.length && !lockComposition) addRow();
         }).fail(xhr => {
             const message = xhr.responseJSON?.message || 'Komposisi formula gagal dimuat.';
             Swal.fire('Gagal!', `${message} (HTTP ${xhr.status})`, 'error');
@@ -794,7 +807,7 @@ $(function () {
     @if($selectedFormula)
         $('#formula_id').trigger('change');
     @else
-        addRow();
+        // Komposisi terkunci: baris diisi otomatis setelah formulasi dipilih.
     @endif
     @else
         initialItems.forEach(item => addRow(item));

@@ -1230,6 +1230,7 @@ class ManagementPricesTool extends Tool
             'quotation_no' => $quotation->quotation_no,
             'label' => $quotation->label(),
             'revision_no' => $quotation->revision_no,
+            'type' => $quotation->type,
             'customer_id' => $quotation->customer_id,
             'customer_name' => $quotation->customer?->nama_customer,
             'company_id' => $quotation->company_id,
@@ -1249,6 +1250,8 @@ class ManagementPricesTool extends Tool
             $data['items'] = $quotation->items->map(function (\App\Models\QuotationItem $item): array {
                 return [
                     'id' => $item->id,
+                    'item_name' => $item->isManual() ? $item->item_name : null,
+                    'price' => $item->isManual() ? $item->price : null,
                     'hpp_calculation_id' => $item->hpp_calculation_id,
                     'hpp_no' => $item->hpp?->hpp_no,
                     'formula_number' => $item->hpp?->formula_number,

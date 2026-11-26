@@ -17,11 +17,11 @@
                 </div>
                 <div class="panel-body">
                     <div class="row">
-                        <div class="col-md-4 form-group">
+                        <div class="col-md-3 form-group">
                             <label for="customer_id">Customer <span class="text-danger">*</span></label>
                             <select name="customer_id" id="customer_id" class="form-control" required></select>
                         </div>
-                        <div class="col-md-4 form-group">
+                        <div class="col-md-3 form-group">
                             <label for="company_id">Perusahaan <span class="text-danger">*</span></label>
                             <select name="company_id" id="company_id" class="form-control" required>
                                 <option value="">-- Pilih Perusahaan --</option>
@@ -30,12 +30,21 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-4 form-group">
+                        <div class="col-md-3 form-group">
+                            <label for="quotation_type">Tipe Quotation <span class="text-danger">*</span></label>
+                            <select id="quotation_type" class="form-control" {{ $quotation ? 'disabled' : '' }}>
+                                <option value="hpp" {{ ($quotationType ?? 'hpp') === 'hpp' ? 'selected' : '' }}>HPP (Produk)</option>
+                                <option value="jasa" {{ ($quotationType ?? 'hpp') === 'jasa' ? 'selected' : '' }}>Jasa</option>
+                            </select>
+                            <input type="hidden" name="type" id="quotation_type_value" value="{{ $quotationType ?? 'hpp' }}">
+                        </div>
+                        <div class="col-md-3 form-group">
                             <label>No Quotation</label>
-                            <input type="text" class="form-control" value="Otomatis saat disimpan (CS/NNN/ddmmyy)" readonly>
+                            <input type="text" class="form-control" value="{{ $quotationNo }}" readonly>
                         </div>
                     </div>
 
+                    <div id="wrap-hpp">
                     <div class="table-responsive">
                         <table class="table table-bordered" id="quotation-items" style="font-size:13px;">
                             <thead>
@@ -57,6 +66,32 @@
                                 </tr>
                             </tfoot>
                         </table>
+                    </div>
+                    </div>
+
+                    {{-- Tipe Jasa: nama item, harga, dan keterangan diinput manual --}}
+                    <div id="wrap-jasa" style="display:none;">
+                    <div class="table-responsive">
+                        <table class="table table-bordered" id="jasa-items" style="font-size:13px;">
+                            <thead>
+                                <tr>
+                                    <th style="width:45px">No</th>
+                                    <th>Nama Item</th>
+                                    <th style="width:180px">Harga (Rp)</th>
+                                    <th>Keterangan</th>
+                                    <th style="width:45px"></th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="5">
+                                        <button type="button" class="btn btn-default btn-sm" id="add-jasa-row"><i class="fa fa-plus"></i> Tambah Item</button>
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
                     </div>
                     <div class="form-group">
                         <label>Keterangan untuk Customer</label>
@@ -159,6 +194,59 @@
         renumberBlocks();
     }
 
+    // Tipe Jasa: baris nama item, harga, dan keterangan (tanpa HPP, MoQ, netto).
+    function renumberJasa() {
+        $('#jasa-items tbody tr').each(function (i) { $(this).find('.jasa-no').text(i + 1); });
+    }
+
+    // Harga: titik otomatis untuk ribuan (2000 -> 2.000), koma untuk desimal; nilai asli dikirim lewat input hidden.
+    function formatPrice(value) {
+        if (value === null || value === undefined || value === '') return '';
+        const [int, dec] = String(value).split('.');
+        const grouped = String(int).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return dec && Number(dec) !== 0 ? grouped + ',' + dec.replace(/0+$/, '') : grouped;
+    }
+
+    $('#jasa-items').on('input', '.jasa-price-display', function () {
+        const raw = this.value.replace(/[^\d,]/g, '');
+        const commaIndex = raw.indexOf(',');
+        const intPart = (commaIndex >= 0 ? raw.slice(0, commaIndex) : raw).replace(/^0+(?=\d)/, '');
+        const decPart = commaIndex >= 0 ? raw.slice(commaIndex + 1).replace(/,/g, '').slice(0, 2) : null;
+        this.value = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (decPart !== null ? ',' + decPart : '');
+        $(this).siblings('.jasa-price').val(intPart === '' ? '' : intPart + (decPart ? '.' + decPart : ''));
+    });
+
+    function addJasaRow(item) {
+        item = item || {};
+        const idx = blockCounter++;
+        $('#jasa-items tbody').append(`
+            <tr>
+                <td class="text-center jasa-no"></td>
+                <td>
+                    <input type="hidden" name="items[${idx}][item_id]" value="${item.id || ''}">
+                    <input type="hidden" name="items[${idx}][status]" value="${item.status || 'draft'}">
+                    <input type="text" class="form-control input-sm" name="items[${idx}][item_name]" maxlength="255" placeholder="Nama item" value="${escapeHtml(item.name)}" required>
+                </td>
+                <td>
+                    <input type="text" inputmode="decimal" autocomplete="off" class="form-control input-sm text-right jasa-price-display" placeholder="Harga" value="${formatPrice(item.price)}" required>
+                    <input type="hidden" class="jasa-price" name="items[${idx}][price]" value="${item.price ?? ''}">
+                </td>
+                <td><textarea class="form-control input-sm" rows="2" name="items[${idx}][keterangan]" maxlength="500" placeholder="Keterangan">${escapeHtml(item.keterangan)}</textarea></td>
+                <td class="text-center"><button type="button" class="btn btn-danger btn-xs remove-jasa" aria-label="Hapus item"><i class="fa fa-times"></i></button></td>
+            </tr>`);
+        renumberJasa();
+    }
+
+    // Tampilkan tabel sesuai tipe; input tabel yang tidak aktif dinonaktifkan agar tidak ikut terkirim.
+    function applyType(type) {
+        const isJasa = type === 'jasa';
+        $('#quotation_type_value').val(type);
+        $('#wrap-hpp').toggle(!isJasa).find(':input').prop('disabled', isJasa);
+        $('#wrap-jasa').toggle(isJasa).find(':input').prop('disabled', !isJasa);
+        if (isJasa && $('#jasa-items tbody tr').length === 0) { addJasaRow(); }
+        if (!isJasa && $('#quotation-items tbody.item-block').length === 0) { addBlock(); }
+    }
+
     function loadRows($block, hppId) {
         if (!hppId) {
             renderBlock($block, '', null);
@@ -170,6 +258,12 @@
     }
 
     $('#add-item-block').on('click', addBlock);
+    $('#add-jasa-row').on('click', () => addJasaRow());
+    $('#jasa-items').on('click', '.remove-jasa', function () {
+        $(this).closest('tr').remove();
+        renumberJasa();
+    });
+    $('#quotation_type').on('change', function () { applyType($(this).val()); });
 
     $('#quotation-items').on('change', '.select-hpp', function () {
         loadRows($(this).closest('tbody.item-block'), $(this).val());
@@ -183,9 +277,10 @@
     });
 
     $('#quotation-form').on('submit', function (e) {
-        if ($('#quotation-items tbody.item-block').length === 0) {
+        const isJasa = $('#quotation_type_value').val() === 'jasa';
+        if ((isJasa ? $('#jasa-items tbody tr') : $('#quotation-items tbody.item-block')).length === 0) {
             e.preventDefault();
-            window.alert('Tambahkan minimal satu produk.');
+            Swal.fire('Data belum lengkap', isJasa ? 'Tambahkan minimal satu item.' : 'Tambahkan minimal satu produk.', 'warning');
         }
     });
 
@@ -196,7 +291,11 @@
     if (initialCustomer) {
         $('#customer_id').append(new Option(initialCustomer.text, initialCustomer.id, true, true)).trigger('change');
     }
-    if (initialHppIds.length === 0) {
+    const quotationType = @json($quotationType ?? 'hpp');
+    const initialItems = @json($initialItems);
+    if (quotationType === 'jasa') {
+        initialItems.forEach(item => addJasaRow(item));
+    } else if (initialHppIds.length === 0) {
         addBlock();
     } else {
         initialHppIds.forEach(function (hppId) {
@@ -206,6 +305,7 @@
             loadRows($block, hppId);
         });
     }
+    applyType(quotationType);
 })();
 </script>
 @endpush
