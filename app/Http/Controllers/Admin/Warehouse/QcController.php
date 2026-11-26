@@ -345,8 +345,9 @@ class QcController extends Controller
         $specType = $isPackaging ? \App\Models\QcSpecification::TYPE_PACKAGING : \App\Models\QcSpecification::TYPE_RAW_MATERIAL;
         $specMap = \App\Models\QcSpecification::specificationMap($specType, (int) $stock->item_id);
         $testRows = ($inspection ?? new MixingQc(['type' => self::inspectionType($stock)]))->stockRows($specMap);
+        $specMissing = $specMap === [] ? ($isPackaging ? 'Spesifikasi Bahan Pengemas' : 'Spesifikasi Bahan Baku') : null;
 
-        return view('pages.admin.warehouse.qc.proses', compact('stock', 'page', 'lastSampling', 'inspection', 'qcNo', 'testRows', 'isPackaging', 'qcType', 'qcNos'));
+        return view('pages.admin.warehouse.qc.proses', compact('stock', 'page', 'lastSampling', 'inspection', 'qcNo', 'testRows', 'isPackaging', 'qcType', 'qcNos', 'specMissing'));
     }
 
     /** Detail (read-only) hasil QC satu batch. */

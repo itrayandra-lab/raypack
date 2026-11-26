@@ -86,10 +86,7 @@
                         </div>
                     </div>
                     <div class="row">
-                        <div class="col-md-3">
-                            <div class="form-group"><label>Bentuk Sediaan</label><input type="text" name="dosage_form" id="dosage_form" class="form-control" value="{{ old('dosage_form', $ruahan->dosage_form ?? '') }}" maxlength="255" placeholder="Otomatis dari Bentuk di spesifikasi formulasi"></div>
-                        </div>
-                        <div class="col-md-3">
+                        <div class="col-md-6">
                             <div class="form-group"><label>Treatment</label><input type="text" name="treatment" class="form-control" value="{{ old('treatment', $ruahan->treatment ?? '') }}"></div>
                         </div>
                         <div class="col-md-3">
@@ -284,13 +281,14 @@ $(document).ready(function() {
         $.get('{{ route('ppic.ruahan-qc.api.specification') }}', { batch_no: batch })
             .done(function(res) {
                 if (res && res.success && res.spec) {
-                    // Bentuk sediaan: default dari Bentuk spesifikasi formulasi (no formulasi sama), tetap editable.
-                    if (res.spec['Bentuk']) { $('#dosage_form').val(res.spec['Bentuk']); }
                     $.each(res.spec, function(point, standar) {
                         if (standar) {
                             $('.standar-input[data-point="' + point + '"]').val(standar);
                         }
                     });
+                } else if (res && res.message) {
+                    // Spesifikasi belum dibuat: QC tetap bisa mengetik standar manual.
+                    Swal.fire({ icon: 'info', title: 'Spesifikasi belum dibuat', text: res.message + ' Standar bisa diisi manual.', confirmButtonText: 'Mengerti' });
                 }
             });
     }

@@ -358,6 +358,13 @@
 @endsection
 
 @push('scripts')
+@if(!empty($specMissing))
+<script>
+$(function () {
+    Swal.fire({ icon: 'info', title: 'Spesifikasi belum dibuat', text: '{{ $specMissing }} untuk data ini belum dibuat di menu Spesifikasi QC. Spesifikasi bisa diisi manual.', confirmButtonText: 'Mengerti' });
+});
+</script>
+@endif
 <script>
 $(document).ready(function () {
     const stockId = {{ $stock->id }};

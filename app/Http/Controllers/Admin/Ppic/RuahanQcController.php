@@ -30,6 +30,7 @@ class RuahanQcController extends Controller
 {
     public const POINTS = [
         'Warna',
+        'Bentuk Sediaan',
         'Bau',
         'pH',
         'Viscositas',
@@ -192,7 +193,7 @@ class RuahanQcController extends Controller
             'visco_standar' => "Rotor : -\nRevs : -\nAngel : -\nVisko : -",
         ];
 
-        $pdf = new \App\Fpdf\RuahanQcPrintFpdf($qc, $kop, $info, collect(), collect(), auth()->user(), self::POINTS);
+        $pdf = new \App\Fpdf\RuahanQcPrintFpdf($qc, $kop, $info, collect(), collect(), auth()->user(), array_values(array_diff(self::POINTS, ['Bentuk Sediaan'])));
         $content = $pdf->build();
 
         return response($content, 200, [
@@ -268,7 +269,6 @@ class RuahanQcController extends Controller
             'kondisi' => 'nullable|string|max:255',
             'aging' => 'nullable|string|max:255',
             'treatment' => 'nullable|string|max:255',
-            'dosage_form' => 'nullable|string|max:255',
             'note' => 'nullable|string',
             'catatan' => 'nullable|string',
             'tanggal' => 'nullable|date',
@@ -293,7 +293,6 @@ class RuahanQcController extends Controller
             'kondisi' => $request->kondisi,
             'aging' => $request->aging,
             'treatment' => $request->treatment,
-            'dosage_form' => $request->dosage_form,
             'note' => $request->note,
             'catatan' => $request->catatan,
             'tanggal' => $request->tanggal ?: null,
@@ -378,7 +377,6 @@ class RuahanQcController extends Controller
             'kondisi' => 'nullable|string|max:255',
             'aging' => 'nullable|string|max:255',
             'treatment' => 'nullable|string|max:255',
-            'dosage_form' => 'nullable|string|max:255',
             'note' => 'nullable|string',
             'catatan' => 'nullable|string',
             'tanggal' => 'nullable|date',
@@ -409,7 +407,6 @@ class RuahanQcController extends Controller
             'kondisi' => $request->kondisi,
             'aging' => $request->aging,
             'treatment' => $request->treatment,
-            'dosage_form' => $request->dosage_form,
             'note' => $request->note,
             'catatan' => $request->catatan,
             'tanggal' => $request->tanggal ?: null,
@@ -453,7 +450,11 @@ class RuahanQcController extends Controller
             ->groupBy('mixing_qc_item_id');
 
         $batch = $this->batchesBaseQuery()->where('pi.batch_no', $ruahanQc->batch_no)->first();
-        $bentuk = $ruahanQc->items->firstWhere('check_point', 'Bentuk')?->result;
+        // Bentuk Sediaan di header = standar (spesifikasi) poin Bentuk Sediaan pada QC ini; poin itu tidak dicetak di tabel.
+        $bentukItem = $ruahanQc->items->firstWhere('check_point', 'Bentuk Sediaan')
+            ?? $ruahanQc->items->firstWhere('check_point', 'Bentuk');
+        $bentuk = trim((string) $bentukItem?->standard) !== '' ? trim((string) $bentukItem->standard) : trim((string) $bentukItem?->result);
+        $pdfPoints = array_values(array_diff(self::POINTS, ['Bentuk Sediaan']));
 
         // Standar viskositas (Rotor, Revs, Angel, Visko) dari standar tersimpan tiap poin (sama dengan halaman detail).
         $standarOf = function (string $point) use ($ruahanQc) {
@@ -479,7 +480,7 @@ class RuahanQcController extends Controller
             'visco_standar' => $viscoStandar,
         ];
 
-        $pdf = new \App\Fpdf\RuahanQcPrintFpdf($ruahanQc, $kop, $info, $ruahanQc->items, $viscoByItem, auth()->user(), self::POINTS);
+        $pdf = new \App\Fpdf\RuahanQcPrintFpdf($ruahanQc, $kop, $info, $ruahanQc->items, $viscoByItem, auth()->user(), $pdfPoints);
         $content = $pdf->build();
 
         return response($content, 200, [
@@ -534,7 +535,6 @@ class RuahanQcController extends Controller
             'kondisi' => 'nullable|string|max:255',
             'aging' => 'nullable|string|max:255',
             'treatment' => 'nullable|string|max:255',
-            'dosage_form' => 'nullable|string|max:255',
             'note' => 'nullable|string',
             'catatan' => 'nullable|string',
             'tanggal' => 'nullable|date',
@@ -591,7 +591,6 @@ class RuahanQcController extends Controller
             'kondisi' => $request->kondisi,
             'aging' => $request->aging,
             'treatment' => $request->treatment,
-            'dosage_form' => $request->dosage_form,
             'note' => $request->note,
             'catatan' => $request->catatan,
             'tanggal' => $request->tanggal ?: null,
@@ -849,7 +848,7 @@ class RuahanQcController extends Controller
     }
 
     /**
-     * Spesifikasi formulasi untuk batch produksi (dipakai form untuk isi kolom Standar otomatis).
+     * Spesifikasi Produk Ruahan (menu Spesifikasi QC) untuk batch produksi; mengisi kolom Standar otomatis.
      * GET /ruahan-qc/api/specification?batch_no=...
      */
     public function specification(Request $request)
@@ -858,49 +857,40 @@ class RuahanQcController extends Controller
 
         $request->validate(['batch_no' => 'required|string']);
 
-        $item = ProductionItem::with(['production.formula.specification', 'production.check.formula.specification'])
+        $item = ProductionItem::with(['production.formula', 'production.check.formula'])
             ->where('batch_no', $request->batch_no)
             ->first();
 
         abort_if(! $item, 404);
 
         $prod = $item->production;
-        $spec = $prod?->formula?->specification ?? $prod?->check?->formula?->specification;
         $formulaNo = $prod?->formula?->formula_no ?? $prod?->check?->formula?->formula_no;
+        $productId = (int) ($prod?->product_id ?? $prod?->check?->product_id);
+        $formulaId = (int) ($prod?->formula_id ?? $prod?->check?->formula_id) ?: null;
 
-        // Spesifikasi dari menu Spesifikasi Produk Ruahan (produk + no formulasi batch) diutamakan.
-        $qcSpec = \App\Models\QcSpecification::specificationMap(
-            \App\Models\QcSpecification::TYPE_BULK,
-            (int) ($prod?->product_id ?? $prod?->check?->product_id),
-            (int) ($prod?->formula_id ?? $prod?->check?->formula_id) ?: null
-        );
-        $pointMap = ['Viskositas' => 'Viscositas', 'Viscosity' => 'Viscositas', 'Viscositas' => 'Viscositas'];
-        $fromQcSpec = [];
+        // Standar diambil dari menu Spesifikasi Produk Ruahan (produk + no formulasi batch).
+        $qcSpec = \App\Models\QcSpecification::specificationMap(\App\Models\QcSpecification::TYPE_BULK, $productId, $formulaId);
+        $pointMap = ['Viskositas' => 'Viscositas', 'Viscosity' => 'Viscositas', 'Viscositas' => 'Viscositas', 'Bentuk' => 'Bentuk Sediaan'];
+        $spec = [];
         foreach ($qcSpec as $point => $value) {
             $key = $pointMap[$point] ?? $point;
-            $fromQcSpec[$key] = $key === 'Viscositas' ? self::normalizeValue('Viscositas', 'standar', $value) : $value;
+            $spec[$key] = $key === 'Viscositas' ? self::normalizeValue('Viscositas', 'standar', $value) : $value;
         }
 
-        if (! $spec && ! $fromQcSpec) {
-            return response()->json(['success' => false, 'message' => 'Spesifikasi tidak ditemukan untuk formulasi batch ini.', 'formula_no' => $formulaNo]);
+        // Bentuk Sediaan: bila tidak ada sebagai poin, pakai kolom Penampakan (header spesifikasi ruahan).
+        if (empty($spec['Bentuk Sediaan']) && $productId) {
+            $form = \App\Models\QcSpecification::where('type', \App\Models\QcSpecification::TYPE_BULK)
+                ->where('product_id', $productId)->whereRaw('formula_id <=> ?', [$formulaId])->value('physical_form');
+            if (filled($form)) {
+                $spec['Bentuk Sediaan'] = $form;
+            }
         }
 
-        return response()->json([
-            'success' => true,
-            'formula_no' => $formulaNo,
-            'spec' => $fromQcSpec + [
-                'Bentuk' => $spec?->form_types ?? '',
-                'Warna' => $spec?->color ?? '',
-                'Homogenitas' => $spec?->homogeneity ?? '',
-                'Viscositas' => self::normalizeValue('Viscositas', 'standar', $spec?->range_standard ?? ''),
-                'pH' => $spec?->ph_standard ?? '',
-                'Berat Jenis' => $spec?->density_standard ?? '',
-                'Rotor' => $spec?->viscosity_standard_rotor ?? '',
-                'Revs' => self::withRpm($spec?->revs_standard ?? ''),
-                'Torq/Angle' => $spec?->angle_standard ?? '',
-                'Bau' => $spec?->odor ?? '',
-            ],
-        ]);
+        if (! $spec) {
+            return response()->json(['success' => false, 'message' => 'Spesifikasi Produk Ruahan belum dibuat untuk produk dan formulasi batch ini.', 'formula_no' => $formulaNo]);
+        }
+
+        return response()->json(['success' => true, 'formula_no' => $formulaNo, 'spec' => $spec]);
     }
 
     /**
@@ -1525,6 +1515,10 @@ class RuahanQcController extends Controller
             return null;
         }
         $v = trim($v);
+        // Nama lama poin bentuk sediaan.
+        if (in_array(strtolower($v), ['tekstur', 'bentuk'], true)) {
+            $v = 'Bentuk Sediaan';
+        }
         foreach (self::POINTS as $p) {
             if (strtolower($p) === strtolower($v)) {
                 return $p;
@@ -1545,6 +1539,11 @@ class RuahanQcController extends Controller
         $spreadsheet = IOFactory::load($request->file('file')->getRealPath());
 
         $qcRows = $this->sheetRowsByName($spreadsheet, 't_mixing_qc');
+        // File hanya berisi sheet t_mixing_qc_item = melengkapi poin batch yang sudah ada di t_quality_check.
+        $itemOnly = $qcRows === null && count($this->sheetRowsByName($spreadsheet, 't_mixing_qc_item') ?? []) >= 2;
+        if ($itemOnly) {
+            $qcRows = [];
+        }
         if ($qcRows === null) {
             // File 1 sheet format lama (kolom standar_Bentuk): arahkan ke template baru
             $first = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
@@ -1557,12 +1556,12 @@ class RuahanQcController extends Controller
         $itemRows = $this->sheetRowsByName($spreadsheet, 't_mixing_qc_item') ?? [];
         $viscoRows = $this->sheetRowsByName($spreadsheet, 't_mixing_qc_visco') ?? [];
 
-        if (count($qcRows) < 2) {
+        if (! $itemOnly && count($qcRows) < 2) {
             return response()->json(['success' => false, 'message' => 'Sheet t_mixing_qc kosong atau tidak ada data.'], 422);
         }
 
-        $qcMap = $this->headerMapOf($qcRows);
-        if (! isset($qcMap['batch_no']) || ! isset($qcMap['product_name']) || ! isset($qcMap['status'])) {
+        $qcMap = $itemOnly ? [] : $this->headerMapOf($qcRows);
+        if (! $itemOnly && (! isset($qcMap['batch_no']) || ! isset($qcMap['product_name']) || ! isset($qcMap['status']))) {
             return response()->json(['success' => false, 'message' => 'Header wajib batch_no*, product_name*, status* tidak ditemukan di sheet t_mixing_qc. Unduh template terbaru.'], 422);
         }
 
@@ -1673,6 +1672,7 @@ class RuahanQcController extends Controller
                     return $v === '' ? null : $v;
                 };
                 $seenPoint = [];
+                $existingQc = [];
                 foreach ($itemRows as $idx => $row) {
                     if ($idx === 0) {
                         continue;
@@ -1683,8 +1683,11 @@ class RuahanQcController extends Controller
                     if ($batchNo === null && $point === null) {
                         continue;
                     }
-                    if (! isset($qcByBatch[$batchNo])) {
-                        continue; // batch di-skip / tidak lolos validasi header
+                    // Batch yang sudah ada di DB tidak ditimpa, tetapi poin yang belum ada
+                    // (mis. poin baru "Bentuk Sediaan") dilengkapi dari file.
+                    $targetQc = $qcByBatch[$batchNo] ?? ($existingQc[$batchNo] ??= MixingQc::where('type', 'BULK')->where('batch_no', $batchNo)->first() ?: false);
+                    if (! $targetQc) {
+                        continue; // batch tidak ditemukan / tidak lolos validasi header
                     }
                     if ($point === null) {
                         $skipped++;
@@ -1696,6 +1699,9 @@ class RuahanQcController extends Controller
                         continue;
                     }
                     $seenPoint[$dupKey] = true;
+                    if (! isset($qcByBatch[$batchNo]) && MixingQcItem::where('quality_check_id', $targetQc->id)->where('check_point', $point)->exists()) {
+                        continue; // record lama: poin sudah ada, jangan ditimpa
+                    }
                     $iStandar = MixingQcItem::clean(self::normalizeValue($point, 'standar', $getItem($row, 'standar')));
                     $iHasil = MixingQcItem::clean(self::normalizeValue($point, 'hasil', $getItem($row, 'hasil')));
                     $iStatus = MixingQcItem::clean($this->normalizeItemStatus($getItem($row, 'status')));
@@ -1704,7 +1710,7 @@ class RuahanQcController extends Controller
                         continue;
                     }
                     MixingQcItem::create([
-                        'quality_check_id' => $qcByBatch[$batchNo]->id,
+                        'quality_check_id' => $targetQc->id,
                         'check_point' => $point,
                         'standard' => $iStandar,
                         'result' => $iHasil,
@@ -1947,7 +1953,7 @@ class RuahanQcController extends Controller
             }
         }
 
-        return response()->json(['success' => ($created + $recordCreated + $itemRecordCreated) > 0, 'message' => $message, 'created' => $created, 'skipped' => $skipped, 'records' => $recordCreated, 'item_records' => $itemRecordCreated]);
+        return response()->json(['success' => ($created + $itemCreated + $recordCreated + $itemRecordCreated) > 0, 'message' => $message, 'created' => $created, 'skipped' => $skipped, 'records' => $recordCreated, 'item_records' => $itemRecordCreated]);
     }
 
     private function normalizeItemStatus(?string $v): ?string

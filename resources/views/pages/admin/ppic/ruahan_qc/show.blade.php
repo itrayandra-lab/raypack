@@ -19,7 +19,7 @@
         if (in_array(strtolower(trim((string) $it->check_point)), ['viscositas', 'viskositas'], true)) {
             $v = trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', (string) $it->standard));
 
-            return $v === '' ? '-' : $v . ' mPa.s';
+            return in_array($v, ['', '-'], true) ? '-' : $v . ' mPa.s';
         }
 
         return $fixPhDate($it->standard);
@@ -63,7 +63,6 @@
                             <tr><th style="width:130px;">Kondisi</th><td>{{ $ruahan->kondisi ?? '-' }}</td></tr>
                             <tr><th>Aging</th><td>{{ $ruahan->aging ?? '-' }}</td></tr>
                             <tr><th>Treatment</th><td>{{ $ruahan->treatment ?? '-' }}</td></tr>
-                            <tr><th>Bentuk Sediaan</th><td>{{ $ruahan->dosage_form ?: '-' }}</td></tr>
                             <tr><th>Status</th><td><span class="label label-{{ $ruahan->status === 'diterima' ? 'success' : ($ruahan->status === 'ditolak' ? 'danger' : ($ruahan->status === 'revisi' ? 'warning' : 'default')) }}">{{ strtoupper($ruahan->status) }}</span></td></tr>
                             <tr><th>Note</th><td>{{ $ruahan->note ?? '-' }}</td></tr>
                             <tr><th>Catatan</th><td>{{ $ruahan->catatan ?? '-' }}</td></tr>

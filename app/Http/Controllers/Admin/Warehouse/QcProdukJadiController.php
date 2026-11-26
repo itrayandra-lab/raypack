@@ -229,10 +229,12 @@ class QcProdukJadiController extends Controller
 
         $qcNo = $inspection->qc_no;
         // Spesifikasi produk jadi (menu Spesifikasi QC) jadi isian awal; tetap bisa diedit.
-        $testRows = $this->testRows($inspection, \App\Models\QcSpecification::specificationMap(\App\Models\QcSpecification::TYPE_FINISHED_GOOD, (int) $item->product_id));
+        $specMap = \App\Models\QcSpecification::specificationMap(\App\Models\QcSpecification::TYPE_FINISHED_GOOD, (int) $item->product_id);
+        $testRows = $this->testRows($inspection, $specMap);
+        $specMissing = $specMap === [] ? 'Spesifikasi Produk Jadi' : null;
         $page = 'QC - Produk Jadi';
 
-        return view('pages.admin.warehouse.qc.proses_fg', compact('item', 'inspection', 'qcNo', 'testRows', 'page'));
+        return view('pages.admin.warehouse.qc.proses_fg', compact('item', 'inspection', 'qcNo', 'testRows', 'page', 'specMissing'));
     }
 
     public function detail($id, $poItemId)
