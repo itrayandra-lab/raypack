@@ -846,30 +846,37 @@
                 @endif
 
                 <!-- Quality Control -->
-                @canany(['qc.view', 'qc.process', 'coa.produkjadi.view', 'coa.produkjadi.process', 'view kop-batch-record', 'view spesifikasi bahan baku', 'view spesifikasi bahan pengemas', 'view spesifikasi produk ruahan', 'view spesifikasi produk jadi', 'qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export'])
+                @canany(['qc.process', 'qc.bahan-baku.view', 'qc.kemasan.view', 'qc.produk-jadi.view', 'coa.produkjadi.view', 'coa.produkjadi.process', 'view kop-batch-record', 'view spesifikasi bahan baku', 'view spesifikasi bahan pengemas', 'view spesifikasi produk ruahan', 'view spesifikasi produk jadi', 'qc.ruahan.view', 'qc.ruahan.process', 'qc.ruahan.create', 'qc.ruahan.edit', 'qc.ruahan.import', 'qc.ruahan.export'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
                         class="waves-effect {{ isActive($page, ['QC - Bahan Baku', 'QC - Kemasan', 'QC - Produk Jadi', 'QC - Penimbangan', 'QC - Detail Penimbangan', 'QC - COA Produk Jadi', 'PPIC - Draft Mixing', 'PPIC - Mixing Detail', 'QC - Mixing', 'QC - Checking Ruahan', 'QC - Filling', 'QC - Sekunder', 'Kop Batch Record', 'Spesifikasi Bahan Baku', 'Spesifikasi Bahan Pengemas', 'Spesifikasi Produk Ruahan', 'Spesifikasi Produk Jadi']) }}">
                         <i class="fa fa-check-circle"></i> <span>Quality Control</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
-                        @can('qc.view')
+                        @canany(['qc.bahan-baku.view', 'qc.kemasan.view', 'qc.produk-jadi.view', 'qc.ruahan.view', 'ppic.produksi.view'])
                         <li class="sidebar-label">Pengecekan</li>
+                        @endcanany
+                        @can('qc.bahan-baku.view')
                         <li>
                             <a class="{{ isActive($page, 'QC - Bahan Baku') }}" href="{{ route('warehouse.qc.bahan-baku') }}">
                                 <i class="mdi mdi-circle-small"></i> Bahan Baku
                             </a>
                         </li>
+                        @endcan
+                        @can('qc.kemasan.view')
                         <li>
                             <a class="{{ isActive($page, 'QC - Kemasan') }}" href="{{ route('warehouse.qc.kemasan') }}">
                                 <i class="mdi mdi-circle-small"></i> Bahan Pengemas
                             </a>
                         </li>
+                        @endcan
+                        @can('qc.produk-jadi.view')
                         <li>
                             <a class="{{ isActive($page, 'QC - Produk Jadi') }}" href="{{ route('warehouse.qc.produk-jadi') }}">
                                 <i class="mdi mdi-circle-small"></i> Produk Jadi
                             </a>
                         </li>
+                        @endcan
                         @can('qc.ruahan.view')
                         <li>
                             <a class="{{ isActive($page, 'QC - Checking Ruahan') }}" href="{{ route('ppic.ruahan-qc.index') }}">
@@ -893,7 +900,6 @@
                                 <i class="mdi mdi-circle-small"></i> <s>Filling</s>
                             </a>
                         </li>
-                        @endcan
                         @endcan
                         @canany(['view spesifikasi bahan baku', 'view spesifikasi bahan pengemas', 'view spesifikasi produk ruahan', 'view spesifikasi produk jadi'])
                         <li class="sidebar-label">Spesifikasi</li>
@@ -1065,10 +1071,10 @@
                 @endcanany
 
                 {{-- Report --}}
-                @canany(['view report sample request', 'view report formulasi', 'view report feedback sample', 'view report purchase order', 'view invoices', 'view report wh-ing', 'view report registrasi', 'view report purchasing'])
+                @canany(['view report sample request', 'view report formulasi', 'view report feedback sample', 'view report purchase order', 'view invoices', 'view report wh-ing', 'view report wh-pk', 'view report registrasi', 'view report purchasing'])
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Feedback Sample', 'Report Purchase Order', 'Report Invoice', 'Report Gudang BB', 'Report Registrasi', 'Report Purchasing']) }}">
+                        class="waves-effect {{ isActive($page, ['Report Sample Request', 'Report Formulasi', 'Report Feedback Sample', 'Report Purchase Order', 'Report Invoice', 'Report Gudang BB', 'Report Gudang PK', 'Report Produksi', 'Report Registrasi', 'Report Purchasing']) }}">
                         <i class="fa fa-bar-chart"></i> <span>Report</span> <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
@@ -1111,6 +1117,20 @@
                         <li>
                             <a class="{{ isActive($page, 'Report Gudang BB') }}" href="{{ route('report.bahan-baku.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Gudang BB
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view report wh-pk')
+                        <li>
+                            <a class="{{ isActive($page, 'Report Gudang PK') }}" href="{{ route('report.packaging.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Gudang PK
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view report produksi')
+                        <li>
+                            <a class="{{ isActive($page, 'Report Produksi') }}" href="{{ route('report.produksi.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Produksi
                             </a>
                         </li>
                         @endcan

@@ -24,7 +24,7 @@
                                     <div class="form-group">
                                         <label>No. Surat Jalan</label>
                                         <input type="text" class="form-control" value="{{ $sjNo }}" readonly>
-                                        <small class="text-muted">Format: XXX/SJ/DDMMYY (nomor urut/SJ/tanggal). Nomor urut reset setiap tahun.</small>
+                                        <small class="text-muted">Format: XXX/SJ/DDMMYY (nomor urut/SJ/tanggal, otomatis jadi 4 digit setelah 999). Nomor urut reset setiap tahun.</small>
                                     </div>
                                     
                                     <div class="form-group">

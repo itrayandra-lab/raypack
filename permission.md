@@ -260,3 +260,18 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 167. `create spesifikasi produk jadi` — buat spesifikasi baru (create/store) produk jadi
 168. `edit spesifikasi produk jadi` — edit/update spesifikasi produk jadi
 169. `delete spesifikasi produk jadi` — hapus spesifikasi produk jadi
+
+## REPORT GUDANG PK (new 26 nov 2026)
+170. `view report wh-pk` - Akses menu Report > Gudang PK (Bahan Pengemas): lihat Rekap Stok, Mutasi (Kartu Stok), Pergerakan Detail, Opname, grafik, dan cetak PDF
+171. `export report wh-pk` - Export/download data Report Gudang PK ke Excel (`/portal/report/packaging/export-excel`)
+
+## REPORT PRODUKSI (new 26 nov 2026)
+172. `view report produksi` - Akses menu Report > Produksi: lihat Rekap Produksi per batch (PO, produk, formula, qty, mesin, kemasan, status) dan cetak PDF
+173. `export report produksi` - Export/download data Rekap Produksi ke Excel (`/portal/report/produksi/export-excel`)
+
+## PEMISAHAN PERMISSION QC PENGECEKAN (new 26 nov 2026)
+174. `qc.bahan-baku.view` - Akses menu QC > Pengecekan > Bahan Baku: lihat antrian, detail, PDF, dan riwayat QC bahan baku
+175. `qc.kemasan.view` - Akses menu QC > Pengecekan > Bahan Pengemas: lihat antrian, detail, PDF, dan riwayat QC kemasan
+176. `qc.produk-jadi.view` - Akses menu QC > Pengecekan > Produk Jadi: lihat antrian, detail, dan PDF QC produk jadi
+
+Catatan: tiga menu Pengecekan di atas memakai permission sendiri dan tidak lagi meminjam `qc.view`. Proses QC tetap memakai `qc.process`.

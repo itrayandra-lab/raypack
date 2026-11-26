@@ -13,6 +13,7 @@ class Stock extends Model
     protected $table = 't_stock';
 
     protected $fillable = [
+        'company_id',
         'batch_number',
         'item_type',
         'item_id',
@@ -51,6 +52,11 @@ class Stock extends Model
     ];
 
     // ─── Relationships ────────────────────────────────────────────────────────
+
+    public function company()
+    {
+        return $this->belongsTo(Company::class, 'company_id');
+    }
 
     public function supplier()
     {
@@ -324,6 +330,16 @@ class Stock extends Model
     }
 
     // ─── Scopes ───────────────────────────────────────────────────────────────
+
+    public function scopeForCompany($query, $companyId)
+    {
+        // 'all' dipakai Super Admin / IT Raycorp => tidak difilter.
+        if (!$companyId || $companyId === 'all') {
+            return $query;
+        }
+
+        return $query->where('t_stock.company_id', $companyId);
+    }
 
     public function scopeRelease($query)
     {

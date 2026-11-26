@@ -26,7 +26,8 @@ class StockService
      * create Stock + StockMovement 'Masuk' + StockCoa per kemasan — all in one DB transaction.
      *
      * Expected $data keys:
-     *   prefix, item_type, item_id, supplier_id, warehouse_id, warehouses_category,
+     *   prefix, company_id (default 3 = PT LUNARAY CAHYA ABADI),
+     *   item_type, item_id, supplier_id, warehouse_id, warehouses_category,
      *   item_category, uom_id, uom_name (string, e.g. 'kg'), date_in, expiry_date,
      *   qty_list (array of floats, each = qty per package in user-facing unit),
      *   po_reference (optional), note (optional),
@@ -72,6 +73,7 @@ class StockService
 
                 $stock = Stock::create([
                     'batch_number' => $batchNumber,
+                    'company_id' => $data['company_id'] ?? 3,
                     'item_type' => $data['item_type'] ?? null,
                     'item_id' => $data['item_id'] ?? null,
                     'supplier_id' => $data['supplier_id'] ?? null,

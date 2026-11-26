@@ -19,16 +19,29 @@ class QcController extends Controller
 {
     public function __construct(private StockService $stockService) {}
 
+    /** Permission lihat QC untuk satu batch berdasarkan kategori gudangnya. */
+    private function viewPermissionForStock(Stock $stock): string
+    {
+        return $stock->warehouses_category === 'Gudang Bahan Pengemas'
+            ? 'qc.kemasan.view'
+            : 'qc.bahan-baku.view';
+    }
+
     /**
      * Daftar stok dengan status_qc IN ('Check QC', 'Karantina') dari semua gudang.
      * Support filter warehouses_category dan search batch/item.
      */
     public function antrian(Request $request)
     {
-        abort_unless(auth()->user()->can('qc.view'), 403);
-
         // Deteksi route name untuk filter gudang otomatis
         $routeName = $request->route()->getName();
+
+        $viewPermission = [
+            'warehouse.qc.bahan-baku' => 'qc.bahan-baku.view',
+            'warehouse.qc.kemasan'    => 'qc.kemasan.view',
+        ][$routeName] ?? 'qc.produk-jadi.view';
+
+        abort_unless(auth()->user()->can($viewPermission), 403);
         $warehouseMap = [
             'warehouse.qc.bahan-baku'  => 'Gudang Bahan Baku',
             'warehouse.qc.kemasan'     => 'Gudang Bahan Pengemas',
@@ -353,7 +366,7 @@ class QcController extends Controller
     /** Detail (read-only) hasil QC satu batch. */
     public function detail(Stock $stock)
     {
-        abort_unless(auth()->user()->can('qc.view'), 403);
+        abort_unless(auth()->user()->can($this->viewPermissionForStock($stock)), 403);
         $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'supplier', 'uom', 'convertedUom', 'coa']);
         $inspection = $stock->qcInspection()->with(['items', 'checker'])->first();
         $testRows = ($inspection ?? new MixingQc(['type' => self::inspectionType($stock)]))->stockRows();
@@ -365,7 +378,7 @@ class QcController extends Controller
     /** Cetak lembar pemeriksaan bahan baku (preview inline, ?download=1 untuk unduh). */
     public function pdf(Stock $stock)
     {
-        abort_unless(auth()->user()->canAny(['qc.view', 'qc.process']), 403);
+        abort_unless(auth()->user()->can($this->viewPermissionForStock($stock)), 403);
         $inspection = $stock->qcInspection()->with('items')->first();
         abort_unless($inspection, 404, 'Pemeriksaan belum disimpan.');
         $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'supplier', 'uom', 'convertedUom']);
@@ -601,7 +614,7 @@ class QcController extends Controller
      */
     public function riwayat(Request $request)
     {
-        abort_unless(auth()->user()->can('qc.view'), 403);
+        abort_unless(auth()->user()->canAny(['qc.bahan-baku.view', 'qc.kemasan.view']), 403);
         if ($request->ajax()) {
             $query = Stock::with(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'warehouse', 'coa', 'movements'])
                 ->whereIn('status_qc', ['Release', 'Tolak'])
