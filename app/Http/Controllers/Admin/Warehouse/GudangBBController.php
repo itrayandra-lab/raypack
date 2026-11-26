@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Warehouse;
 
 use App\Helpers\BatchCodeGenerator;
 use App\Http\Controllers\Controller;
+use App\Models\Company;
 use App\Models\IngredientMaster;
 use App\Models\IngredientsTechnical;
 use App\Models\ProcurementOrder;
@@ -25,6 +26,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -34,6 +36,68 @@ class GudangBBController extends Controller
      * Sub-kategori item untuk Gudang Bahan Baku.
      */
     public function __construct(private StockService $stockService) {}
+
+    /**
+     * Semua company yang bisa diakses user (abaikan session aktif).
+     *
+     * @return array<int, int>
+     */
+    private function accessibleCompanyIds(): array
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            return [];
+        }
+
+        $ids = $user->hasRole(['Super Admin', 'IT Raycorp'])
+            ? Company::pluck('id')
+            : $user->companies()->pluck('m_company.id');
+
+        if ($ids->isEmpty() && $user->employee && $user->employee->company) {
+            $ids = collect([$user->employee->company->id]);
+        }
+
+        return $ids->map(fn($id) => (int) $id)->values()->all();
+    }
+
+    /**
+     * Daftar company id yang stoknya boleh tampil.
+     *
+     * - session 'all'      => semua company yang bisa diakses user
+     * - session numerik    => company itu saja (tetap difilter, termasuk Super Admin)
+     *
+     * @return array<int, int>
+     */
+    private function companyIds(): array
+    {
+        $allowed = $this->accessibleCompanyIds();
+
+        // Tidak ada company yang bisa diakses => jangan tampilkan stok apa pun.
+        if (empty($allowed)) {
+            return [0];
+        }
+
+        $user = Auth::user();
+        $activeCompanyId = session('active_company_id');
+
+        if (!$activeCompanyId) {
+            $activeCompanyId = $user->getActiveCompanyId();
+        }
+
+        if ($activeCompanyId === 'all') {
+            return $allowed;
+        }
+
+        if (is_numeric($activeCompanyId)) {
+            $id = (int) $activeCompanyId;
+
+            // Jaga-jaga kalau session lama/show company yang sudah tidak diakses.
+            return in_array($id, $allowed, true) ? [$id] : $allowed;
+        }
+
+        return $allowed;
+    }
 
     /**
      * Detail PO untuk Warehouse (view only untuk keperluan gudang).
@@ -381,8 +445,12 @@ class GudangBBController extends Controller
                     ->byWarehouseCategory('Gudang Bahan Baku')
                     ->when($showAll, fn($q) => $q->withTrashed())
                     ->join('m_ingredients_technical', 't_stock.item_id', '=', 'm_ingredients_technical.id')
-                    ->select('t_stock.*', 'm_ingredients_technical.ingredient_name')
-                    ->orderByRaw("CASE
+                    ->select('t_stock.*', 'm_ingredients_technical.ingredient_name');
+
+                // Filter company sesuai session aktif ('all' => semua company yang diakses user).
+                $query->whereIn('t_stock.company_id', $this->companyIds());
+
+                $query->orderByRaw("CASE
                         WHEN t_stock.expiry_date IS NULL THEN 999
                         WHEN t_stock.expiry_date < CURDATE() THEN 0
                         WHEN DATEDIFF(t_stock.expiry_date, CURDATE()) <= 7 THEN 1
@@ -608,10 +676,13 @@ class GudangBBController extends Controller
         $suppliers = Supplier::orderBy('supplier_name')->get();
         $page = 'Gudang Bahan Baku - Stok';
 
-        $batches = Stock::with('item')
+        $batchesQuery = Stock::with('item')
             ->byWarehouseCategory('Gudang Bahan Baku')
-            ->where('status_qc', 'Release')
-            ->orderBy('batch_number')
+            ->where('status_qc', 'Release');
+
+        $batchesQuery->whereIn('company_id', $this->companyIds());
+
+        $batches = $batchesQuery->orderBy('batch_number')
             ->get(['id', 'batch_number', 'item_id', 'item_type', 'supplier_id'])
             ->map(fn($s) => [
                 'id'          => $s->id,
@@ -661,9 +732,24 @@ class GudangBBController extends Controller
             
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $itemCategories = form_types();
+
+        $user = Auth::user();
+        $companies = Company::whereIn('id', $this->accessibleCompanyIds())
+            ->orderBy('nama')
+            ->get();
+
+        // Default: company primary user; fallback ke session aktif / company pertama.
+        $primaryCompany = $user->companies()->wherePivot('is_primary', true)->first();
+        $activeCompanyId = session('active_company_id');
+        $defaultCompanyId = $primaryCompany?->id
+            ?: (is_numeric($activeCompanyId) ? (int) $activeCompanyId : null)
+            ?: $companies->first()?->id;
+
         $page = 'Gudang Bahan Baku - Penerimaan';
 
-        return view('pages.admin.warehouse.gudang_bb.create', compact('uoms', 'warehouses', 'itemCategories', 'page'));
+        return view('pages.admin.warehouse.gudang_bb.create', compact(
+            'uoms', 'warehouses', 'itemCategories', 'companies', 'defaultCompanyId', 'page'
+        ));
     }
 
     public function searchIngredientMasters(Request $request)
@@ -768,6 +854,7 @@ class GudangBBController extends Controller
         }
 
         $request->validate([
+            'company_id'     => 'required|exists:m_company,id',
             'item_id'        => 'required|exists:m_ingredients_technical,id',
             'supplier_id'    => 'required|exists:m_supplier,id',
             'warehouse_id'   => 'required|exists:m_warehouse,id',
@@ -780,6 +867,13 @@ class GudangBBController extends Controller
             'status_qc'      => 'nullable|in:Check QC,Release',
             'coa_file'       => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
+
+        // Company yang dipilih harus masih bisa diakses user.
+        if (!in_array((int) $request->company_id, $this->accessibleCompanyIds(), true)) {
+            throw ValidationException::withMessages([
+                'company_id' => 'Anda tidak memiliki akses ke company ini.',
+            ]);
+        }
 
         $userId = Auth::id();
         $uom = Uom::findOrFail($request->uom_id);
@@ -832,6 +926,7 @@ class GudangBBController extends Controller
         try {
             $data = [
                 'prefix'              => 'BB',
+                'company_id'          => (int) $request->company_id,
                 'item_type'           => 'IngredientsTechnical',
                 'item_id'             => $request->item_id,
                 'supplier_id'         => $request->supplier_id,
@@ -926,6 +1021,17 @@ class GudangBBController extends Controller
             
         $warehouses = Warehouse::orderBy('wh_name')->get();
         $itemCategories = form_types();
+
+        $companies = Company::whereIn('id', $this->accessibleCompanyIds())
+            ->orderBy('nama')
+            ->get();
+
+        // Pastikan company yang sedang dipakai stok tetap tampil di dropdown.
+        if ($stock->company_id && !$companies->contains('id', $stock->company_id)) {
+            $companies->push(Company::find($stock->company_id));
+            $companies = $companies->sortBy('nama')->values();
+        }
+
         $page = 'Gudang Bahan Baku - Edit Stok';
 
         // Sibling batches in the same group (same sequence prefix, e.g. BB0626-001)
@@ -937,7 +1043,9 @@ class GudangBBController extends Controller
             ->orderBy('batch_number')
             ->get();
         
-        return view('pages.admin.warehouse.gudang_bb.edit', compact('stock', 'suppliers', 'uoms', 'warehouses', 'itemCategories', 'page', 'siblingStocks'));
+        return view('pages.admin.warehouse.gudang_bb.edit', compact(
+            'stock', 'suppliers', 'uoms', 'warehouses', 'itemCategories', 'companies', 'page', 'siblingStocks'
+        ));
     }
 
     /**
@@ -949,10 +1057,17 @@ class GudangBBController extends Controller
         abort_if($stock->warehouses_category !== 'Gudang Bahan Baku', 404);
 
         $request->validate([
+            'company_id'      => 'required|exists:m_company,id',
             'item_id'         => 'required|exists:m_ingredients_technical,id',
             'supplier_id'     => 'required|exists:m_supplier,id',
             'warehouse_id'    => 'required|exists:m_warehouse,id',
-            'batch_number'    => 'required|string|max:50',
+            'batch_number'    => [
+                'required', 'string', 'max:50',
+                Rule::unique('t_stock', 'batch_number')
+                    ->where(fn ($q) => $q->where('company_id', $request->company_id)
+                                         ->whereNull('deleted_at'))
+                    ->ignore($stock->id),
+            ],
             'date_in'         => 'required|date',
             'expiry_date'     => 'nullable|date',
             'item_category'   => 'required|string',
@@ -964,7 +1079,14 @@ class GudangBBController extends Controller
             'coa_file'        => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ]);
 
+        if (!in_array((int) $request->company_id, $this->accessibleCompanyIds(), true)) {
+            throw ValidationException::withMessages([
+                'company_id' => 'Anda tidak memiliki akses ke company ini.',
+            ]);
+        }
+
         $stock->update([
+            'company_id'    => (int) $request->company_id,
             'batch_number'  => $request->batch_number,
             'item_id'       => $request->item_id,
             'supplier_id'   => $request->supplier_id,

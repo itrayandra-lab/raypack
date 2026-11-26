@@ -21,6 +21,26 @@
                 <form action="{{ route('warehouse.gudang-bb.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
 
+                    {{-- Company: default company primary user --}}
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group {{ $errors->has('company_id') ? 'has-error' : '' }}">
+                                <label>Perusahaan <span class="text-danger">*</span></label>
+                                <select name="company_id" id="company_id" class="form-control select2" required>
+                                    <option value="">-- Pilih Perusahaan --</option>
+                                    @foreach($companies as $company)
+                                        <option value="{{ $company->id }}"
+                                            {{ (string) old('company_id', $defaultCompanyId) === (string) $company->id ? 'selected' : '' }}>
+                                            {{ $company->nama }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <span class="help-block text-muted">Default: company utama Anda</span>
+                                @error('company_id')<span class="help-block text-danger">{{ $message }}</span>@enderror
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Row 1: Item | Supplier | Lokasi Gudang --}}
                     <div class="row">
                         <div class="col-md-4">

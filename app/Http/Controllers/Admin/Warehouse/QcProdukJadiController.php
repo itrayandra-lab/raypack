@@ -60,7 +60,7 @@ class QcProdukJadiController extends Controller
 
     public function index(Request $request)
     {
-        abort_unless(auth()->user()->can('qc.view'), 403);
+        abort_unless(auth()->user()->can('qc.produk-jadi.view'), 403);
 
         if ($request->ajax()) {
             $statusFilter = $request->get('status_filter', 'Draft');
@@ -237,6 +237,7 @@ class QcProdukJadiController extends Controller
 
     public function detail($id, $poItemId)
     {
+        abort_unless(auth()->user()->can('qc.produk-jadi.view'), 403);
         $item = $this->itemRow($id, $poItemId);
         $inspection = $this->qcRow($item->id, $item->po_item_id);
         $testRows = $this->testRows($inspection);
@@ -325,7 +326,7 @@ class QcProdukJadiController extends Controller
 
     public function pdf($id, $poItemId)
     {
-        abort_unless(auth()->user()->canAny(['qc.view', 'qc.process']), 403);
+        abort_unless(auth()->user()->can('qc.produk-jadi.view'), 403);
         $item = $this->itemRow($id, $poItemId);
         $row = DB::table('t_quality_check')
             ->where('type', MixingQc::TYPE_FINISHED_GOOD)

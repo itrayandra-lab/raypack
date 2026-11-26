@@ -14,6 +14,24 @@
                     @csrf
                     @method('PUT')
 
+                    {{-- Company --}}
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Perusahaan <span class="text-danger">*</span></label>
+                                <select name="company_id" id="company_id" class="form-control select2" required>
+                                    <option value="">-- Pilih Perusahaan --</option>
+                                    @foreach($companies as $company)
+                                        <option value="{{ $company->id }}"
+                                            {{ (string) old('company_id', $stock->company_id) === (string) $company->id ? 'selected' : '' }}>
+                                            {{ $company->nama }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Row 0: Batch Number (editable) --}}
                     <div class="row">
                         <div class="col-md-4">
@@ -239,7 +257,6 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 $(document).ready(function () {
     $('.select2').not('#item_id').select2({ placeholder: '-- Pilih --', allowClear: true });

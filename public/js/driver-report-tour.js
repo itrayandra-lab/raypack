@@ -4,7 +4,7 @@
 //   2. Sertakan file ini
 //   3. Panggil startReportTour('<key>')
 // Key tersedia: 'sample-request', 'formulasi', 'registrasi', 'purchasing', 'bahan-baku',
-// 'feedback-sample', 'purchase-order', 'invoice'
+// 'feedback-sample', 'purchase-order', 'invoice', 'packaging', 'produksi'
 (function () {
     try {
         var style = document.createElement('style');
@@ -103,6 +103,25 @@
             step('#btn-filter', 'Tombol Filter', 'Klik untuk menerapkan filter.', 'top'),
             step('#btn-reset', 'Tombol Reset', 'Klik untuk mengembalikan filter.', 'top')
         ],
+        'packaging': [
+            step('#filter-item', 'Item', 'Filter berdasarkan jenis kemasan / item.'),
+            step('#filter-supplier', 'Supplier', 'Filter berdasarkan supplier kemasan.'),
+            step('#filter-status', 'Status', 'Filter berdasarkan status mutasi stok.'),
+            step('#filter-start', 'Dari Tanggal', 'Pilih tanggal mulai periode laporan.'),
+            step('#filter-end', 'Sampai Tanggal', 'Pilih tanggal akhir periode laporan.'),
+            step('#filter-movement', 'Jenis Mutasi', 'Filter berdasarkan jenis pergerakan stok.'),
+            step('#filter-search', 'Pencarian', 'Ketik untuk mencari data.'),
+            step('#btn-print-pdf', 'Print PDF', 'Cetak laporan dalam format PDF.', 'top'),
+            step('#btn-export-excel', 'Export Excel', 'Ekspor data hasil filter ke file Excel.', 'top'),
+            step('#btn-view-list', 'Tab List', 'Menampilkan data dalam bentuk tabel.'),
+            step('#btn-view-chart', 'Tab Grafik', 'Menampilkan ringkasan dalam bentuk grafik.'),
+            step('[data-tab="rekap"]', 'Tab Rekap Stok', 'Daftar seluruh batch stok bahan pengemas di Gudang PK saat ini.'),
+            step('[data-tab="mutasi"]', 'Tab Mutasi (Kartu Stok)', 'Rekapitulasi saldo per item: saldo awal, masuk, keluar, dan saldo akhir.'),
+            step('[data-tab="pergerakan"]', 'Tab Pergerakan Detail', 'Riwayat seluruh transaksi pergerakan stok per batch.'),
+            step('[data-tab="opname"]', 'Tab Opname', 'Daftar batch untuk keperluan stock opname, kolom stok real diisi manual.'),
+            step('#btn-filter', 'Tombol Filter', 'Klik untuk menerapkan filter.', 'top'),
+            step('#btn-reset', 'Tombol Reset', 'Klik untuk mengembalikan filter.', 'top')
+        ],
         'feedback-sample': [
             step('#filter-company ~ .select2-container', 'Company', 'Filter berdasarkan perusahaan.'),
             step('#filter-customer ~ .select2-container', 'Customer', 'Filter berdasarkan customer.'),
@@ -148,6 +167,21 @@
             step('#btn-filter', 'Tombol Filter', 'Klik untuk menerapkan filter.', 'top'),
             step('#btn-reset', 'Tombol Reset', 'Klik untuk mengembalikan filter.', 'top'),
             step('#btn-export-excel', 'Tombol Export', 'Pilihan ekspor hasil filter ke Excel.', 'top')
+        ],
+        'produksi': [
+            step('#filter-product', 'Produk', 'Filter berdasarkan produk yang diproduksi.'),
+            step('#filter-status', 'Status', 'Filter berdasarkan status produksi: Pending, Direncanakan, Diproses, Selesai, atau Ditolak.'),
+            step('#filter-category', 'Kategori', 'Filter antara Finished Goods dan Sample.'),
+            step('#filter-start', 'Dari Tanggal', 'Pilih tanggal mulai periode produksi.'),
+            step('#filter-end', 'Sampai Tanggal', 'Pilih tanggal akhir periode produksi. Maksimal rentang 3 bulan.'),
+            step('#filter-po', 'No PO', 'Cari berdasarkan nomor PO.'),
+            step('#filter-batch', 'No Batch', 'Cari berdasarkan nomor batch produksi.'),
+            step('#btn-view-list', 'Tampilan List', 'Menampilkan rekap produksi dalam bentuk tabel.'),
+            step('#btn-view-chart', 'Tampilan Grafik', 'Menampilkan ringkasan, status, kategori, tren bulanan, dan produk terbanyak. Grafik mengikuti filter aktif.'),
+            step('#btn-print-pdf', 'Print PDF', 'Cetak rekap produksi dalam format PDF.', 'top'),
+            step('#btn-export-excel', 'Export Excel', 'Ekspor rekap produksi hasil filter ke Excel.', 'top'),
+            step('#btn-filter', 'Tombol Filter', 'Klik untuk menerapkan filter ke tabel.', 'top'),
+            step('#btn-reset', 'Tombol Reset', 'Klik untuk mengembalikan filter.', 'top')
         ]
     };
 

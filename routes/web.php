@@ -1108,6 +1108,20 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('bahan-baku/print-pdf', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'printPdf'])->name('bahan-baku.print-pdf')->middleware('permission:view report wh-ing');
         Route::get('bahan-baku/charts', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'charts'])->name('bahan-baku.charts')->middleware('permission:view report wh-ing');
         Route::get('bahan-baku/search-items', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'searchItems'])->name('bahan-baku.search-items')->middleware('permission:view report wh-ing');
+
+        # Report Gudang PK (Bahan Pengemas) — sama seperti Report Gudang BB
+        Route::get('packaging', [\App\Http\Controllers\Admin\Report\PackagingReportController::class, 'index'])->name('packaging.index')->middleware('permission:view report wh-pk');
+        Route::get('packaging/export-excel', [\App\Http\Controllers\Admin\Report\PackagingReportController::class, 'exportExcel'])->name('packaging.export-excel')->middleware('permission:export report wh-pk');
+        Route::get('packaging/print-pdf', [\App\Http\Controllers\Admin\Report\PackagingReportController::class, 'printPdf'])->name('packaging.print-pdf')->middleware('permission:view report wh-pk');
+        Route::get('packaging/charts', [\App\Http\Controllers\Admin\Report\PackagingReportController::class, 'charts'])->name('packaging.charts')->middleware('permission:view report wh-pk');
+        Route::get('packaging/search-items', [\App\Http\Controllers\Admin\Report\PackagingReportController::class, 'searchItems'])->name('packaging.search-items')->middleware('permission:view report wh-pk');
+
+        # Report Produksi — rekap batch produksi PPIC
+        Route::get('produksi', [\App\Http\Controllers\Admin\Report\ProductionReportController::class, 'index'])->name('produksi.index')->middleware('permission:view report produksi');
+        Route::get('produksi/export-excel', [\App\Http\Controllers\Admin\Report\ProductionReportController::class, 'exportExcel'])->name('produksi.export-excel')->middleware('permission:export report produksi');
+        Route::get('produksi/print-pdf', [\App\Http\Controllers\Admin\Report\ProductionReportController::class, 'printPdf'])->name('produksi.print-pdf')->middleware('permission:view report produksi');
+        Route::get('produksi/charts', [\App\Http\Controllers\Admin\Report\ProductionReportController::class, 'charts'])->name('produksi.charts')->middleware('permission:view report produksi');
+        Route::get('produksi/search-products', [\App\Http\Controllers\Admin\Report\ProductionReportController::class, 'searchProducts'])->name('produksi.search-products')->middleware('permission:view report produksi');
     });
 
     # Warehouse Management — Gudang Bahan Baku
@@ -1308,19 +1322,19 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         'as'     => 'warehouse.qc.',
         'controller' => QcController::class,
     ], function () {
-        Route::get('/bahan-baku',       'antrian')->name('bahan-baku')->middleware('permission:qc.view');
-        Route::get('/kemasan',          'antrian')->name('kemasan')->middleware('permission:qc.view');
+        Route::get('/bahan-baku',       'antrian')->name('bahan-baku')->middleware('permission:qc.bahan-baku.view');
+        Route::get('/kemasan',          'antrian')->name('kemasan')->middleware('permission:qc.kemasan.view');
         // QC produk jadi: antrian dari batch produksi (PPIC > Produksi), bukan dari stok gudang.
-        Route::get('/finish-goods',     [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'index'])->name('produk-jadi')->middleware('permission:qc.view');
+        Route::get('/finish-goods',     [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'index'])->name('produk-jadi')->middleware('permission:qc.produk-jadi.view');
         Route::get('/finish-goods/proses/{item}/{poItem}', [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'proses'])->name('pj.proses')->middleware('permission:qc.process');
         Route::post('/finish-goods/update/{item}/{poItem}', [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'update'])->name('pj.update')->middleware('permission:qc.process');
-        Route::get('/finish-goods/detail/{item}/{poItem}', [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'detail'])->name('pj.detail')->middleware('permission:qc.view');
-        Route::get('/finish-goods/pdf/{item}/{poItem}', [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'pdf'])->name('pj.pdf');
+        Route::get('/finish-goods/detail/{item}/{poItem}', [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'detail'])->name('pj.detail')->middleware('permission:qc.produk-jadi.view');
+        Route::get('/finish-goods/pdf/{item}/{poItem}', [\App\Http\Controllers\Admin\Warehouse\QcProdukJadiController::class, 'pdf'])->name('pj.pdf')->middleware('permission:qc.produk-jadi.view');
         Route::get('/proses/{stock}',   'prosesQc')->name('proses')->middleware('permission:qc.process');
-        Route::get('/detail/{stock}',   'detail')->name('detail')->middleware('permission:qc.view');
+        Route::get('/detail/{stock}',   'detail')->name('detail')->middleware('permission:qc.bahan-baku.view|qc.kemasan.view');
         Route::post('/update/{stock}',  'updateQc')->name('update')->middleware('permission:qc.process');
-        Route::get('/proses/{stock}/pdf', 'pdf')->name('pdf');
-        Route::get('/riwayat',          'riwayat')->name('riwayat')->middleware('permission:qc.view');
+        Route::get('/proses/{stock}/pdf', 'pdf')->name('pdf')->middleware('permission:qc.bahan-baku.view|qc.kemasan.view');
+        Route::get('/riwayat',          'riwayat')->name('riwayat')->middleware('permission:qc.bahan-baku.view|qc.kemasan.view');
     });
 
     # Warehouse Management — PPIC Booking
