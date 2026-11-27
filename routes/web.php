@@ -1670,6 +1670,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/{quotation}/share', 'share')->name('share')->middleware('permission:edit quotations');
             Route::post('/{quotation}/approve', 'approve')->name('approve')->middleware('permission:approve quotations');
             Route::post('/{quotation}/revise', 'revise')->name('revise')->middleware('permission:create quotations');
+            Route::delete('/{quotation}', 'destroy')->name('destroy')->middleware('permission:delete quotations');
         });
 
         Route::get('hpp-calculations', [HppCalculationController::class, 'index'])

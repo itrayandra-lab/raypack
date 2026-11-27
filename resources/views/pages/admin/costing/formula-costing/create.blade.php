@@ -186,7 +186,7 @@
                 </div>
 
                 @if($editingCalculation)
-                    <button type="button" class="btn btn-primary" id="btn-open-revision"><i class="fa fa-save"></i> Simpan Perubahan</button>
+                    <button type="button" class="btn btn-primary" id="btn-save-edit" data-url="{{ route('costing.hpp-calculations.update', $editingCalculation) }}"><i class="fa fa-save"></i> Simpan Perubahan</button>
                 @else
                     <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan Draft HPP</button>
                 @endif
@@ -196,41 +196,6 @@
     </div>
 </div>
 
-@if($editingCalculation)
-<div class="modal fade" id="revision-modal" tabindex="-1" role="dialog" aria-labelledby="revision-modal-title">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title" id="revision-modal-title">Simpan sebagai Revisi Baru</h4>
-            </div>
-            <div class="modal-body">
-                <p class="text-muted">Perubahan disimpan sebagai formulasi trial baru dan HPP baru. HPP dan formulasi sebelumnya ({{ $editingCalculation->formula_number }}) tidak berubah.</p>
-                <div class="form-group">
-                    <label for="revision_customer_id">Customer <span class="text-danger">*</span></label>
-                    <select id="revision_customer_id" class="form-control" style="width:100%;">
-                        @if(!empty($revisionDefaults['customer_id']))
-                            <option value="{{ $revisionDefaults['customer_id'] }}" selected>{{ $revisionDefaults['customer_text'] }}</option>
-                        @endif
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="revision_product_name">Nama Produk <span class="text-danger">*</span></label>
-                    <input type="text" id="revision_product_name" class="form-control" maxlength="255" value="{{ $revisionDefaults['product_name'] ?? '' }}">
-                </div>
-                <div class="form-group">
-                    <label for="revision_formulator">Formulator</label>
-                    <input type="text" id="revision_formulator" class="form-control" value="{{ $revisionDefaults['formulator'] ?? '' }}" readonly>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
-                <button type="button" class="btn btn-primary" id="btn-update-revision" data-url="{{ route('costing.hpp-calculations.update', $editingCalculation) }}"><i class="fa fa-save"></i> Update</button>
-            </div>
-        </div>
-    </div>
-</div>
-@endif
 @endsection
 
 @push('scripts')
@@ -677,73 +642,26 @@ $(function () {
         $('#hpp-items .price-input').trigger('input');
         @if($editingCalculation)
         e.preventDefault();
-        $('#btn-open-revision').trigger('click');
+        $('#btn-save-edit').trigger('click');
         @endif
     });
     @if($editingCalculation)
-    // Edit = simpan sebagai revisi baru: isi data formulasi di modal, lalu kirim lewat AJAX.
-    $('#revision_customer_id').select2({
-        width: '100%',
-        dropdownParent: $('#revision-modal'),
-        placeholder: 'Cari customer',
-        ajax: {
-            url: @json(route('costing.customer-search')),
-            dataType: 'json',
-            delay: 250,
-            data: params => ({ q: params.term || '', page: params.page || 1 }),
-            processResults: data => data,
-            cache: true
-        }
-    });
-
-    // Tanda komposisi (baris, bahan, persentase) untuk mendeteksi ada tidaknya perubahan bahan.
-    let compositionBaseline = null;
-    function compositionSignature() {
-        return $('#hpp-items tbody tr').map(function () {
-            const $row = $(this);
-            return [
-                $row.find('input[name$="[existing_item_id]"]').val() || 'new',
-                $row.find('.material-select').val() || '',
-                Number($row.find('.percentage-input').val() || 0).toFixed(4)
-            ].join(':');
-        }).get().join('|');
-    }
-
-    $('#btn-open-revision').on('click', function () {
+    // Edit: perbarui HPP di tempat lewat AJAX (tanpa membuat formulasi atau request baru).
+    $('#btn-save-edit').on('click', function () {
         const form = document.getElementById('hpp-form');
         if (!form.reportValidity()) return;
         $('#hpp-items .price-input').trigger('input');
-
-        // Tanpa perubahan bahan/persentase/baris: langsung simpan, tidak perlu data tambahan.
-        if (compositionBaseline !== null && compositionSignature() === compositionBaseline) {
-            submitHpp(this, null);
-            return;
-        }
-        $('#revision-modal').modal('show');
+        submitHpp(this);
     });
 
-    $('#btn-update-revision').on('click', function () {
-        const customerId = $('#revision_customer_id').val();
-        const productName = $('#revision_product_name').val().trim();
-        if (!customerId || !productName) {
-            Swal.fire('Data belum lengkap', 'Customer dan Nama Produk wajib diisi.', 'warning');
-            return;
-        }
-        submitHpp(this, { customer_id: customerId, product_name: productName });
-    });
-
-    function submitHpp(btn, extra) {
+    function submitHpp(btn) {
         const original = btn.innerHTML;
         const body = new FormData(document.getElementById('hpp-form'));
-        if (extra) {
-            body.append('customer_id', extra.customer_id);
-            body.append('product_name', extra.product_name);
-        }
 
         btn.disabled = true;
         btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Memproses...';
 
-        fetch(document.getElementById('btn-update-revision').dataset.url, {
+        fetch(btn.dataset.url, {
             method: 'POST',
             headers: {
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
@@ -762,7 +680,6 @@ $(function () {
             });
         })
         .then(function (data) {
-            $('#revision-modal').modal('hide');
             Swal.fire({ icon: 'success', title: 'Berhasil!', text: data.message, showConfirmButton: false, timer: 1500 })
                 .then(function () { window.location.href = data.redirect_url; });
         })
@@ -811,7 +728,6 @@ $(function () {
     @endif
     @else
         initialItems.forEach(item => addRow(item));
-        compositionBaseline = compositionSignature();
     @endif
 });
 </script>
