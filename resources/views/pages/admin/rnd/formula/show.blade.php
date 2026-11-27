@@ -291,6 +291,53 @@
                         </table>
                     </div>
                 </div>
+
+                @can('view formula ingredient history')
+                    <!-- Riwayat Perubahan Bahan Baku -->
+                    <div class="row" style="margin-top: 20px;">
+                        <div class="col-md-12">
+                            <h4 class="text-primary"><i class="fa fa-history"></i> Riwayat Perubahan Bahan Baku</h4>
+                            <hr>
+                            <div class="table-responsive">
+                                <table id="table-formula-detail-history" class="table table-striped table-bordered" style="width:100%;">
+                                    <thead>
+                                        <tr>
+                                            <th width="40">No</th>
+                                            <th width="140">Waktu</th>
+                                            <th>Perubahan</th>
+                                            <th width="150">User</th>
+                                        </tr>
+                                    </thead>
+                                </table>
+                            </div>
+                            <small class="text-muted">Perubahan bahan hanya dicatat saat formula berstatus Checking atau Release.</small>
+                        </div>
+                    </div>
+                @endcan
+
+                @can('view formula ingredient history')
+                    <!-- Riwayat Perubahan dari Cek Bahan Baku -->
+                    <div class="row" style="margin-top: 20px;">
+                        <div class="col-md-12">
+                            <h4 class="text-primary"><i class="fa fa-history"></i> Riwayat Perubahan Cek Bahan Baku</h4>
+                            <hr>
+                            <div class="table-responsive">
+                                <table id="table-material-check-history" class="table table-striped table-bordered" style="width:100%;">
+                                    <thead>
+                                        <tr>
+                                            <th width="40">No</th>
+                                            <th width="140">Waktu</th>
+                                            <th width="140">Cek BB</th>
+                                            <th>Perubahan</th>
+                                            <th width="150">User</th>
+                                        </tr>
+                                    </thead>
+                                </table>
+                            </div>
+                            <small class="text-muted">Perubahan dari Cek Bahan Baku yang terkait dengan formula ini.</small>
+                        </div>
+                    </div>
+                @endcan
             </div>
         </div>
     </div>
@@ -300,8 +347,61 @@
 @push('scripts')
 <script>
 $(document).ready(function() {
-    // Formula show page loaded successfully
-    console.log('Formula detail page loaded');
+    var baseOptions = {
+        processing: true,
+        serverSide: true,
+        order: [[1, 'desc']],
+        pageLength: 10
+    };
+
+    var detailTable = $('#table-formula-detail-history');
+    if (detailTable.length) {
+        detailTable.DataTable($.extend({}, baseOptions, {
+            ajax: {
+                url: '{{ route('formulas.ingredient-history', $formula->id) }}',
+                type: 'GET',
+                error: function (xhr) {
+                    if (xhr && xhr.status !== 0) {
+                        Swal.fire('Gagal!', 'Riwayat perubahan bahan tidak dapat dimuat.', 'error');
+                    }
+                }
+            },
+            columns: [
+                { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+                { data: 'waktu', name: 'created_at' },
+                { data: 'deskripsi', name: 'deskripsi', orderable: false, searchable: false },
+                { data: 'user', name: 'created_by', orderable: false, searchable: false }
+            ],
+            language: {
+                emptyTable: 'Belum ada riwayat perubahan bahan.'
+            }
+        }));
+    }
+
+    var materialTable = $('#table-material-check-history');
+    if (materialTable.length) {
+        materialTable.DataTable($.extend({}, baseOptions, {
+            ajax: {
+                url: '{{ route('formulas.material-check-history', $formula->id) }}',
+                type: 'GET',
+                error: function (xhr) {
+                    if (xhr && xhr.status !== 0) {
+                        Swal.fire('Gagal!', 'Riwayat Cek Bahan Baku tidak dapat dimuat.', 'error');
+                    }
+                }
+            },
+            columns: [
+                { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+                { data: 'waktu', name: 'created_at' },
+                { data: 'check', name: 'check_id', orderable: false, searchable: false },
+                { data: 'deskripsi', name: 'deskripsi', orderable: false, searchable: false },
+                { data: 'user', name: 'created_by', orderable: false, searchable: false }
+            ],
+            language: {
+                emptyTable: 'Belum ada riwayat Cek Bahan Baku.'
+            }
+        }));
+    }
 });
 </script>
 @endpush

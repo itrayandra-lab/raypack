@@ -172,10 +172,9 @@
                 <div class="col-md-4" id="for-marketing-wrap" style="{{ $formula->is_customer_request_price ? '' : 'display:none;' }}">
                     <div class="form-group" style="margin-top: 5px;">
                         <label style="font-weight: 600; display: block;">&nbsp;</label>
-                        <div class="checkbox" style="margin-top: 0;">
-                            <label style="font-weight: 600;">
-                                <input type="checkbox" id="for-marketing-check" {{ $formula->for_marketing ? 'checked' : '' }}> Untuk Marketing
-                            </label>
+                        <div class="checkbox checkbox-success" style="margin-top: 0;">
+                            <input type="checkbox" id="for-marketing-check" {{ $formula->for_marketing ? 'checked' : '' }}>
+                            <label for="for-marketing-check" style="font-weight: 600;">Untuk Marketing</label>
                         </div>
                         <small class="text-muted">Nomor request memakai kode dan urutan terakhir dari Sales (Marketing)</small>
                     </div>

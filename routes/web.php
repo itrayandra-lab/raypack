@@ -491,6 +491,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::group(['middleware' => 'permission:view formulas'], function () {
         Route::get('formulas/{formula}', [FormulaController::class , 'show'])->name('formulas.show');
     });
+    Route::get('formulas/{formula}/ingredient-history', [FormulaController::class , 'ingredientHistory'])->name('formulas.ingredient-history')->middleware('permission:view formula ingredient history');
+    Route::get('formulas/{formula}/material-check-history', [FormulaController::class , 'materialCheckHistory'])->name('formulas.material-check-history')->middleware('permission:view formula ingredient history');
     Route::put('formulas/{formula}', [FormulaController::class , 'update'])->name('formulas.update');
     Route::delete('formulas/{formula}', [FormulaController::class , 'destroy'])->name('formulas.destroy');
     Route::get('formulas-from-request/{id}', [FormulaController::class , 'createFromRequest'])->name('formulas.create-from-request')->middleware('permission:create formulasi request');

@@ -278,3 +278,6 @@ Catatan: tiga menu Pengecekan di atas memakai permission sendiri dan tidak lagi 
 
 ## HAPUS QUOTATION (new 27 nov 2026)
 177. `delete quotations` - Menghapus quotation berstatus Draft (beserta item dan keterangannya); quotation yang sudah disetujui tidak bisa dihapus
+
+## RIWAYAT BAHAN FORMULA (new 27 nov 2026)
+178. `view formula ingredient history` - Melihat riwayat perubahan bahan baku (tambah/ubah/hapus/import) pada halaman detail formula; hanya dicatat saat status Checking atau Release
