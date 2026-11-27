@@ -136,7 +136,7 @@
             </div>
 
             <div class="row">
-                <div class="col-md-12">
+                <div class="col-md-4">
                     <div class="form-group" style="margin-top: 5px;">
                         <label style="font-weight: 600; display: block;">Produk Inovasi R&D ?</label>
                         <div class="innovation-switch-wrap">
@@ -152,6 +152,32 @@
                         </div>
                         <br>
                         <small class="text-muted">Aktifkan jika formulasi ini merupakan produk inovasi dari R&D</small>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-group" style="margin-top: 5px;">
+                        <label style="font-weight: 600; display: block;">Customer Request Price ?</label>
+                        <div class="innovation-switch-wrap">
+                            <span class="innovation-side {{ !$formula->is_customer_request_price ? 'active' : '' }}" id="crp-label-no">Tidak</span>
+                            <label class="innovation-switch">
+                                <input type="checkbox" id="crp-toggle" {{ $formula->is_customer_request_price ? 'checked' : '' }}>
+                                <span class="innovation-slider"></span>
+                            </label>
+                            <span class="innovation-side {{ $formula->is_customer_request_price ? 'active' : '' }}" id="crp-label-yes">Ya</span>
+                        </div>
+                        <br>
+                        <small class="text-muted">No Request: <strong id="request-no-info">{{ $formula->sampleRequest?->no_request ?? '-' }}</strong></small>
+                    </div>
+                </div>
+                <div class="col-md-4" id="for-marketing-wrap" style="{{ $formula->is_customer_request_price ? '' : 'display:none;' }}">
+                    <div class="form-group" style="margin-top: 5px;">
+                        <label style="font-weight: 600; display: block;">&nbsp;</label>
+                        <div class="checkbox" style="margin-top: 0;">
+                            <label style="font-weight: 600;">
+                                <input type="checkbox" id="for-marketing-check" {{ $formula->for_marketing ? 'checked' : '' }}> Untuk Marketing
+                            </label>
+                        </div>
+                        <small class="text-muted">Nomor request memakai kode dan urutan terakhir dari Sales (Marketing)</small>
                     </div>
                 </div>
             </div>
@@ -923,6 +949,13 @@ $(document).ready(function() {
                     delete pendingChanges[field];
                     console.log('Auto-save success:', field, value);
 
+                    if (response.no_request !== undefined && response.no_request !== null) {
+                        $('#request-no-info').text(response.no_request);
+                    }
+                    if (field === 'is_customer_request_price' || field === 'for_marketing') {
+                        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'No Request: ' + (response.no_request || '-'), showConfirmButton: false, timer: 2500 });
+                    }
+
                     if (field === 'trial_no' && response.formula_no) {
                         $('#formula-no-header strong').text(response.formula_no);
                         $('.panel-title').each(function() {
@@ -952,6 +985,12 @@ $(document).ready(function() {
                     $('#loading-indicator').hide();
                     console.log('Auto-save error:', xhr.status, xhr.responseText);
                     
+                    if (xhr.status === 422 && (field === 'for_marketing' || field === 'is_customer_request_price')) {
+                        const message = xhr.responseJSON && xhr.responseJSON.errors ? Object.values(xhr.responseJSON.errors)[0][0] : 'Data tidak valid.';
+                        Swal.fire('Data belum lengkap', message, 'warning');
+                        if (field === 'for_marketing') { $('#for-marketing-check').prop('checked', false); }
+                    }
+
                     if (xhr.status !== 422) {
                         Swal.fire({
                             icon: 'error',
@@ -978,6 +1017,19 @@ $(document).ready(function() {
         } else {
             $('.innovation-badge').remove();
         }
+    });
+
+    // Customer Request Price / Untuk Marketing: disimpan otomatis, nomor request mengikuti aturan penomoran.
+    $('#crp-toggle').on('change', function() {
+        const checked = this.checked;
+        $('#crp-label-yes').toggleClass('active', checked);
+        $('#crp-label-no').toggleClass('active', !checked);
+        $('#for-marketing-wrap').toggle(checked);
+        if (!checked) { $('#for-marketing-check').prop('checked', false); }
+        autoSave('is_customer_request_price', checked ? 1 : 0);
+    });
+    $('#for-marketing-check').on('change', function() {
+        autoSave('for_marketing', this.checked ? 1 : 0);
     });
 
     $('.auto-save').on('input change', function() {

@@ -72,19 +72,36 @@ class SampleRequest extends Model
         return sprintf('%s%03d', $prefix, $newNumber);
     }
 
-    /** Nomor request dari revisi HPP (Customer Request Prices): CRSyy-Snnn, urutan reset tiap tahun. */
-    public static function generateCustomerRequestPricesNumber(): string
+    /** Customer Request Price: CRPyy-nnn, urutan reset tiap tahun. */
+    public static function generateCustomerRequestPriceNumber(): string
     {
-        $prefix = 'CRS' . date('y') . '-S';
+        $prefix = 'CRP' . date('y') . '-';
 
-        $lastRequest = self::where('no_request', 'like', "{$prefix}%")
-            ->orderBy('no_request', 'desc')
-            ->lockForUpdate()
+        $last = self::where('no_request', 'like', $prefix . '%')
+            ->orderByRaw('CAST(SUBSTRING(no_request, ?) AS UNSIGNED) DESC', [strlen($prefix) + 1])
             ->first();
 
-        $newNumber = $lastRequest ? ((int) substr($lastRequest->no_request, -3)) + 1 : 1;
+        $next = $last ? ((int) substr($last->no_request, strlen($prefix))) + 1 : 1;
 
-        return sprintf('%s%03d', $prefix, $newNumber);
+        return sprintf('%s%03d', $prefix, $next);
+    }
+
+    /**
+     * Nomor request versi marketing untuk sebuah company: {KODE}{yy}-S{nnn}, melanjutkan urutan terakhir
+     * request marketing company tersebut (sama dengan penomoran Sample Request Marketing).
+     */
+    public static function generateMarketingRequestNumber(string $companyCode): string
+    {
+        $year = date('y');
+        $prefix = "{$companyCode}{$year}-S";
+
+        $last = self::where('no_request', 'like', $prefix . '%')
+            ->orderByRaw('CAST(SUBSTRING(no_request, ?) AS UNSIGNED) DESC', [strlen($prefix) + 1])
+            ->first();
+
+        $next = $last ? ((int) substr($last->no_request, strlen($prefix))) + 1 : 1;
+
+        return sprintf('%s%03d', $prefix, $next);
     }
 
     public function customer()

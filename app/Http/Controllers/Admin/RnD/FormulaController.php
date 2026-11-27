@@ -360,6 +360,66 @@ class FormulaController extends Controller
         ));
     }
 
+    /**
+     * Nomor request formulasi:
+     * - biasa: RNDyy-Snnn
+     * - Customer Request Price: CRPyy-nnn (reset per tahun)
+     * - Customer Request Price + Untuk Marketing: kode company Sales (Marketing) + urutan terakhir company tersebut.
+     */
+    private function resolveRequestNumber(bool $isCrp, bool $forMarketing, ?int $salesId): string
+    {
+        if (! $isCrp) {
+            return SampleRequest::generateInternalRequestNumber();
+        }
+
+        if (! $forMarketing) {
+            return SampleRequest::generateCustomerRequestPriceNumber();
+        }
+
+        $company = $salesId ? Company::find($salesId) : null;
+        if (! $company || blank($company->code)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'sales_id' => 'Pilih Sales (Marketing) yang memiliki kode company untuk request Untuk Marketing.',
+            ]);
+        }
+
+        return SampleRequest::generateMarketingRequestNumber($company->code);
+    }
+
+    /** Samakan nomor sample request formulasi (hanya request buatan R&D) dengan pengaturan terbaru. Mengembalikan nomor aktif. */
+    private function syncRequestNumber(Formula $formula): ?string
+    {
+        $isCrp = (bool) $formula->is_customer_request_price;
+        if (! $isCrp && $formula->for_marketing) {
+            $formula->update(['for_marketing' => false]);
+        }
+        $forMarketing = $isCrp && (bool) $formula->for_marketing;
+
+        $request = $formula->sampleRequest;
+        if (! $request || $request->request_source !== 'rnd') {
+            return $request?->no_request;
+        }
+
+        $current = (string) $request->no_request;
+        $company = $formula->sales_id ? Company::find($formula->sales_id) : null;
+
+        $alreadyMatches = match (true) {
+            ! $isCrp => str_starts_with($current, 'RND'),
+            ! $forMarketing => str_starts_with($current, 'CRP' . date('y') . '-'),
+            default => $company && filled($company->code) && str_starts_with($current, $company->code . date('y') . '-S'),
+        };
+        if ($alreadyMatches) {
+            return $current;
+        }
+
+        $request->update([
+            'no_request' => $this->resolveRequestNumber($isCrp, $forMarketing, $formula->sales_id ? (int) $formula->sales_id : null),
+            'updated_by' => Auth::id(),
+        ]);
+
+        return $request->no_request;
+    }
+
     public function create()
     {
         abort_unless(Auth::user()->can('create formulas'), 403);
@@ -398,9 +458,13 @@ class FormulaController extends Controller
             'formulator_id' => 'nullable|exists:m_employee,id',
             'netto' => 'required|numeric|min:0.001',
             'unit' => 'required|string|max:10',
-            'notes' => 'nullable|string'
+            'notes' => 'nullable|string',
+            'is_customer_request_price' => 'nullable|boolean',
+            'for_marketing' => 'nullable|boolean',
         ]);
 
+        $isCrp = $request->boolean('is_customer_request_price');
+        $forMarketing = $isCrp && $request->boolean('for_marketing');
 
         $uom = Uom::where('symbol', $request->unit)->first();
         $uomId = $uom ? $uom->id : null;
@@ -408,7 +472,7 @@ class FormulaController extends Controller
         DB::beginTransaction();
         try {
             if ($request->has('create_manual_request') && $request->create_manual_request == 1) {
-                $newRequestNo = SampleRequest::generateInternalRequestNumber();
+                $newRequestNo = $this->resolveRequestNumber($isCrp, $forMarketing, $request->sales_id ? (int) $request->sales_id : null);
 
                 $manualRequest = SampleRequest::create([
                     'no_request' => $newRequestNo,
@@ -448,6 +512,8 @@ class FormulaController extends Controller
                 'status' => 'draft',
                 'notes' => $request->notes,
                 'is_innovation' => $request->boolean('is_innovation'),
+                'is_customer_request_price' => $isCrp,
+                'for_marketing' => $forMarketing,
                 'created_by' => $user->id
             ]);
 
@@ -721,12 +787,20 @@ class FormulaController extends Controller
                     $rules[$field] = 'nullable|string';
                     break;
                 case 'is_innovation':
+                case 'is_customer_request_price':
+                case 'for_marketing':
                     $rules[$field] = 'required|in:0,1,true,false';
                     break;
             }
 
             if (!empty($rules)) {
                 $request->validate($rules);
+            }
+
+            if ($field === 'for_marketing' && filter_var($value, FILTER_VALIDATE_BOOLEAN) && ! $formula->sales_id) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'for_marketing' => 'Pilih Sales (Marketing) terlebih dahulu untuk request Untuk Marketing.',
+                ]);
             }
 
             if ($field === 'trial_no') {
@@ -753,6 +827,11 @@ class FormulaController extends Controller
                     $formula->sampleRequest()->update(['is_innovation' => filter_var($value, FILTER_VALIDATE_BOOLEAN)]);
                 }
 
+                // Customer Request Price / Untuk Marketing / Sales berubah: nomor request R&D mengikuti aturan penomoran.
+                if (in_array($field, ['is_customer_request_price', 'for_marketing', 'sales_id'], true)) {
+                    $resolvedRequestNo = $this->syncRequestNumber($formula);
+                }
+
                 if ($field === 'netto') {
                     foreach ($formula->details as $detail) {
                         $detail->calculateQuantityWeighted();
@@ -766,7 +845,9 @@ class FormulaController extends Controller
                 'message' => 'Field berhasil diperbarui',
                 'field' => $field,
                 'value' => $value,
-                'formula_no' => $resolvedFormulaNo ?? $formula->formula_no
+                'formula_no' => $resolvedFormulaNo ?? $formula->formula_no,
+                'no_request' => $resolvedRequestNo ?? $formula->sampleRequest?->no_request,
+                'for_marketing' => (bool) $formula->for_marketing,
             ];
 
             if ($field === 'status' && $value === 'release') {

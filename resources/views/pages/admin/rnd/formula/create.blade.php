@@ -164,7 +164,7 @@
                         </div>
 
                         <div class="row">
-                            <div class="col-md-12">
+                            <div class="col-md-4">
                                 <div class="form-group" style="margin-top: 10px;">
                                     <label style="font-weight: 600; display: block;">Produk Inovasi R&D ?</label>
                                     <div class="innovation-switch-wrap">
@@ -179,8 +179,34 @@
                                     <small class="text-muted">Aktifkan jika formulasi ini merupakan produk inovasi dari R&D</small>
                                 </div>
                             </div>
+                            <div class="col-md-4">
+                                <div class="form-group" style="margin-top: 10px;">
+                                    <label style="font-weight: 600; display: block;">Customer Request Price ?</label>
+                                    <div class="innovation-switch-wrap">
+                                        <span class="innovation-side active" id="crp-label-no">Tidak</span>
+                                        <label class="innovation-switch">
+                                            <input type="checkbox" name="is_customer_request_price" value="1" id="crp-toggle">
+                                            <span class="innovation-slider"></span>
+                                        </label>
+                                        <span class="innovation-side" id="crp-label-yes">Ya</span>
+                                    </div>
+                                    <br>
+                                    <small class="text-muted">Ya: nomor request memakai kode CRP (CRPyy-nnn, urutan reset tiap tahun)</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4" id="for-marketing-wrap" style="display:none;">
+                                <div class="form-group" style="margin-top: 10px;">
+                                    <label style="font-weight: 600; display: block;">&nbsp;</label>
+                                    <div class="checkbox" style="margin-top: 0;">
+                                        <label style="font-weight: 600;">
+                                            <input type="checkbox" name="for_marketing" value="1" id="for-marketing-check"> Untuk Marketing
+                                        </label>
+                                    </div>
+                                    <small class="text-muted">Nomor request memakai kode dan urutan terakhir dari Sales (Marketing) yang dipilih</small>
+                                </div>
+                            </div>
                         </div>
-                    
+
                     <div class="row mt-4">
                         <div class="col-md-12 text-right">
                             <a href="{{ route('formulas.index') }}" class="btn btn-default">
@@ -286,6 +312,21 @@ $(document).ready(function() {
     $('#is-innovation-toggle').on('change', function() {
         $('#innovation-label-yes').toggleClass('active', this.checked);
         $('#innovation-label-no').toggleClass('active', !this.checked);
+    });
+
+    // Customer Request Price: Untuk Marketing hanya muncul bila Ya.
+    $('#crp-toggle').on('change', function() {
+        $('#crp-label-yes').toggleClass('active', this.checked);
+        $('#crp-label-no').toggleClass('active', !this.checked);
+        $('#for-marketing-wrap').toggle(this.checked);
+        if (!this.checked) { $('#for-marketing-check').prop('checked', false); }
+    });
+
+    $('form').has('#crp-toggle').on('submit', function(e) {
+        if ($('#for-marketing-check').is(':checked') && !$('select[name="sales_id"]').val()) {
+            e.preventDefault();
+            Swal.fire('Data belum lengkap', 'Pilih Sales (Marketing) terlebih dahulu untuk request Untuk Marketing.', 'warning');
+        }
     });
 });
 </script>

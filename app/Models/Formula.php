@@ -32,14 +32,18 @@ class Formula extends Model
         'notes',
         'created_by',
         'updated_by',
-        'is_innovation'
+        'is_innovation',
+        'is_customer_request_price',
+        'for_marketing'
     ];
 
     protected $casts = [
         'trial_date' => 'date',
         'netto' => 'decimal:3',
         'total_percentage' => 'decimal:4',
-        'is_innovation' => 'boolean'
+        'is_innovation' => 'boolean',
+        'is_customer_request_price' => 'boolean',
+        'for_marketing' => 'boolean'
     ];
 
     public function sampleRequest()
