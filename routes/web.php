@@ -1617,7 +1617,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/save', 'save')->name('save')->middleware('permission:ppic.sekunder-label.create|ppic.sekunder-label.edit');
             Route::post('/kirim', 'kirim')->name('kirim')->middleware('permission:ppic.sekunder-label.send');
             Route::post('/merge-dus', 'mergeDus')->name('merge-dus')->middleware('permission:ppic.sekunder-label.edit');
-            Route::post('/{box}/tarik-kembali', 'tarikKembali')->name('tarik-kembali')->middleware('permission:ppic.sekunder-label.edit');
+            Route::delete('/dus/{box}', 'destroyBox')->name('destroy-box')->middleware('permission:ppic.sekunder-label.view|ppic.sekunder-label.create|ppic.sekunder-label.edit|ppic.sekunder-label.delete');
+            Route::post('/{box}/tarik-kembali','tarikKembali')->name('tarik-kembali')->middleware('permission:ppic.sekunder-label.edit');
             Route::get('/{item}/edit', 'edit')->name('edit')->middleware('permission:ppic.sekunder-label.edit');
             Route::put('/{item}', 'update')->name('update')->middleware('permission:ppic.sekunder-label.edit');
             Route::delete('/{item}', 'destroy')->name('destroy')->middleware('permission:ppic.sekunder-label.delete');

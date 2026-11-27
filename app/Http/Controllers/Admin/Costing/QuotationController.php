@@ -99,7 +99,7 @@ class QuotationController extends Controller
             ->get(['id', 'hpp_no', 'formula_number', 'formula_id', 'is_locked'])
             ->map(fn (HppCalculation $h) => [
                 'id' => $h->id,
-                'label' => ($h->hpp_no ?? 'HPP #' . $h->id) . ' - ' . $h->formula_number . ($h->is_locked ? ' (terkunci)' : ''),
+                'label' => ($h->hpp_no ?? 'HPP #' . $h->id) . ' - ' . $h->formula_number . ($h->formula?->product_name ? ' - ' . $h->formula->product_name : '') . ($h->is_locked ? ' (terkunci)' : ''),
             ])
             ->values();
 
