@@ -275,3 +275,6 @@ Catatan tombol di halaman detail dus (`ppic.sekunder-label.box-detail`):
 176. `qc.produk-jadi.view` - Akses menu QC > Pengecekan > Produk Jadi: lihat antrian, detail, dan PDF QC produk jadi
 
 Catatan: tiga menu Pengecekan di atas memakai permission sendiri dan tidak lagi meminjam `qc.view`. Proses QC tetap memakai `qc.process`.
+
+## HAPUS QUOTATION (new 27 nov 2026)
+177. `delete quotations` - Menghapus quotation berstatus Draft (beserta item dan keterangannya); quotation yang sudah disetujui tidak bisa dihapus

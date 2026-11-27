@@ -39,8 +39,11 @@
                             <input type="hidden" name="type" id="quotation_type_value" value="{{ $quotationType ?? 'hpp' }}">
                         </div>
                         <div class="col-md-3 form-group">
-                            <label>No Quotation</label>
-                            <input type="text" class="form-control" value="{{ $quotationNo }}" readonly>
+                            <label for="quotation_no">No Quotation</label>
+                            <input type="text" name="quotation_no" id="quotation_no" class="form-control" value="{{ old('quotation_no', $quotationNo) }}" maxlength="30" placeholder="CS/NNN/ddmmyy" {{ $quotation ? 'readonly' : '' }}>
+                            @if(! $quotation)
+                                <small class="text-muted">Boleh diubah (migrasi). Nomor berikutnya melanjutkan nomor terakhir.</small>
+                            @endif
                         </div>
                     </div>
 

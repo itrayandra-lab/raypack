@@ -57,6 +57,10 @@ class QuotationController extends Controller
                         $html .= ' <a class="btn btn-warning btn-xs" href="' . route('costing.quotations.edit', $q) . '"><i class="fa fa-edit"></i> Edit</a>';
                     }
 
+                    if ($q->status !== 'approved' && auth()->user()->can('delete quotations')) {
+                        $html .= ' <button type="button" class="btn btn-danger btn-xs btn-delete-quotation" data-url="' . route('costing.quotations.destroy', $q) . '"><i class="fa fa-trash"></i> Hapus</button>';
+                    }
+
                     return $html;
                 })
                 ->rawColumns(['label', 'status_label', 'action'])
@@ -258,11 +262,21 @@ class QuotationController extends Controller
     {
         abort_unless(auth()->user()->can('create hpp calculations'), 403);
 
-        $validated = $this->validateQuotationForm($request);
+        // No Quotation boleh diisi manual (tahap migrasi); kosong = otomatis. Format CS/NNN/ddmmyy, unik.
+        $request->merge(['quotation_no' => trim((string) $request->input('quotation_no'))]);
+        $request->validate([
+            'quotation_no' => ['nullable', 'string', 'max:30', 'regex:/^CS\/\d{3,}\/\d{6}$/', Rule::unique('t_quotations', 'quotation_no')->where('revision_no', 1)],
+        ], [
+            'quotation_no.regex' => 'Format No Quotation harus CS/NNN/ddmmyy, contoh CS/010/271126.',
+            'quotation_no.unique' => 'No Quotation sudah dipakai.',
+        ]);
 
-        $quotation = DB::transaction(function () use ($validated) {
+        $validated = $this->validateQuotationForm($request);
+        $quotationNo = $request->input('quotation_no') ?: $this->nextQuotationNumber();
+
+        $quotation = DB::transaction(function () use ($validated, $quotationNo) {
             $quotation = Quotation::create([
-                'quotation_no' => $this->nextQuotationNumber(),
+                'quotation_no' => $quotationNo,
                 'revision_no' => 1,
                 'type' => $validated['type'],
                 'customer_id' => $validated['customer_id'],
@@ -358,6 +372,33 @@ class QuotationController extends Controller
         }
 
         return back()->with('success', 'Keterangan diperbarui.');
+    }
+
+    /** Hapus quotation draft beserta item dan keterangannya (HPP tidak ikut terhapus). Quotation yang sudah di-ACC tidak bisa dihapus. */
+    public function destroy(Request $request, Quotation $quotation)
+    {
+        abort_unless(auth()->user()->can('delete quotations'), 403);
+
+        if ($quotation->isApproved()) {
+            $message = 'Quotation yang sudah disetujui tidak bisa dihapus.';
+
+            return $request->expectsJson()
+                ? response()->json(['message' => $message], 422)
+                : back()->with('error', $message);
+        }
+
+        $label = $quotation->label();
+        DB::transaction(function () use ($quotation) {
+            $quotation->notes()->detach();
+            $quotation->items()->delete();
+            $quotation->delete();
+        });
+
+        $message = "Quotation {$label} dihapus.";
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message])
+            : redirect()->route('costing.quotations.index')->with('success', $message);
     }
 
     public function removeItem(Quotation $quotation, QuotationItem $item)
@@ -551,16 +592,17 @@ class QuotationController extends Controller
             : 'Terima kasih, revisi Anda sudah kami terima.');
     }
 
-    /** Nomor quotation CS/NNN/ddmmyy, nomor urut reset tiap bulan. */
+    /**
+     * Nomor quotation CS/NNN/ddmmyy. Urutan reset tiap bulan dan melanjutkan nomor terakhir pada bulan berjalan
+     * (dihitung dari tanggal di dalam nomor, jadi nomor migrasi yang diinput manual ikut dilanjutkan).
+     */
     private function nextQuotationNumber(): string
     {
         $now = now();
         $seq = Quotation::query()
-            ->whereYear('created_at', $now->year)
-            ->whereMonth('created_at', $now->month)
-            ->where('quotation_no', 'like', 'CS/%')
+            ->where('quotation_no', 'like', 'CS/%/__' . $now->format('my'))
             ->pluck('quotation_no')
-            ->map(fn ($no) => (int) explode('/', $no)[1] ?? 0)
+            ->map(fn ($no) => (int) (explode('/', $no)[1] ?? 0))
             ->max() ?? 0;
 
         return sprintf('CS/%03d/%s', $seq + 1, $now->format('dmy'));
