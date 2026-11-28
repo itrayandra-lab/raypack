@@ -221,9 +221,6 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('mcp-access', [McpAccessController::class, 'index'])
         ->name('mcp-access.index')
         ->middleware('permission:view mcp access');
-    Route::get('mcp-access/activity', [McpAccessController::class, 'activity'])
-        ->name('mcp-access.activity')
-        ->middleware('permission:view mcp access');
     Route::post('mcp-access/{token}/revoke', [McpAccessController::class, 'revoke'])
         ->name('mcp-access.revoke')
         ->middleware('permission:revoke mcp access');
