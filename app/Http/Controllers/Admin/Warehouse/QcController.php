@@ -309,7 +309,7 @@ class QcController extends Controller
     public function prosesQc(Stock $stock)
     {
         abort_unless(auth()->user()->can('qc.process'), 403);
-        $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'originalUom', 'convertedUom', 'warehouse', 'coa', 'movements', 'productionItem.production.product.brand', 'productionItem.production.uom']);
+        $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'packagingType.supplier', 'supplier', 'uom', 'originalUom', 'convertedUom', 'warehouse', 'coa', 'qcPhotos', 'movements', 'productionItem.production.product.brand', 'productionItem.production.uom']);
 
         // Ambil data sampling terakhir (jika ada)
         $lastSampling = $stock->movements()
@@ -360,7 +360,45 @@ class QcController extends Controller
         $testRows = ($inspection ?? new MixingQc(['type' => self::inspectionType($stock)]))->stockRows($specMap);
         $specMissing = $specMap === [] ? ($isPackaging ? 'Spesifikasi Bahan Pengemas' : 'Spesifikasi Bahan Baku') : null;
 
-        return view('pages.admin.warehouse.qc.proses', compact('stock', 'page', 'lastSampling', 'inspection', 'qcNo', 'testRows', 'isPackaging', 'qcType', 'qcNos', 'specMissing'));
+        $specCreate = $this->specCreateData($specType, (int) $stock->item_id, $isPackaging
+            ? ($stock->packagingType ? \App\Models\QcSpecification::packagingDisplayName($stock->packagingType) : '-')
+            : (string) $stock->produk_label);
+
+        return view('pages.admin.warehouse.qc.proses', compact('stock', 'page', 'lastSampling', 'inspection', 'qcNo', 'testRows', 'isPackaging', 'qcType', 'qcNos', 'specMissing', 'specCreate'));
+    }
+
+    /** Data modal "Buat Spesifikasi" langsung dari halaman pengecekan. */
+    private function specCreateData(string $type, int $subjectId, string $subject): array
+    {
+        $cfg = \App\Models\QcSpecification::TYPES[$type];
+        $spec = \App\Models\QcSpecification::findFor($type, $subjectId);
+
+        return [
+            'label' => $cfg['label'],
+            'slug' => $cfg['slug'],
+            'exists' => (bool) $spec,
+            'can_edit' => auth()->user()->can('edit ' . $cfg['permission']),
+            'url' => $spec ? route('qc.specifications.update', [$cfg['slug'], $spec->id]) : route('qc.specifications.store', $cfg['slug']),
+            'update_base' => route('qc.specifications.update', [$cfg['slug'], '__ID__']),
+            'physical_form' => $spec?->physical_form,
+            'items' => $spec ? $spec->items()->get(['specification_point', 'specification', 'method'])->keyBy('specification_point')->map(fn ($i) => ['specification' => $i->specification, 'method' => $i->method])->all() : (object) [],
+            'key' => $type === \App\Models\QcSpecification::TYPE_PACKAGING ? 'packaging_type_id' : 'ingredient_technical_id',
+            'id' => $subjectId,
+            'subject' => $subject,
+            'points' => \App\Models\QcSpecification::defaultPoints($type),
+            'can' => auth()->user()->can('create ' . $cfg['permission']),
+        ];
+    }
+
+    /** Hapus satu foto pengecekan (AJAX). */
+    public function destroyPhoto(\App\Models\StockQcPhoto $photo)
+    {
+        abort_unless(auth()->user()->can('qc.process'), 403);
+
+        \Illuminate\Support\Facades\Storage::disk('public')->delete($photo->file_path);
+        $photo->delete();
+
+        return response()->json(['success' => true, 'message' => 'Foto dihapus.']);
     }
 
     /** Detail (read-only) hasil QC satu batch. */
@@ -382,6 +420,15 @@ class QcController extends Controller
         $inspection = $stock->qcInspection()->with('items')->first();
         abort_unless($inspection, 404, 'Pemeriksaan belum disimpan.');
         $stock->load(['ingredientTechnical', 'packagingType.product.brand', 'packagingType.uom', 'supplier', 'uom', 'convertedUom']);
+
+        // Standar kosong pada hasil pengecekan dilengkapi dari spesifikasi (hanya untuk cetak, tidak disimpan).
+        $specType = $stock->item_type === 'PackagingType' ? \App\Models\QcSpecification::TYPE_PACKAGING : \App\Models\QcSpecification::TYPE_RAW_MATERIAL;
+        $specMap = \App\Models\QcSpecification::specificationMap($specType, (int) $stock->item_id);
+        foreach ($inspection->items as $it) {
+            if (trim((string) $it->standard) === '' && ! empty($specMap[$it->check_point])) {
+                $it->standard = $specMap[$it->check_point];
+            }
+        }
 
         $kopType = match ($stock->item_type) {
             'PackagingType' => 'packaging_material_testing_record',
@@ -431,7 +478,10 @@ class QcController extends Controller
             default => $stock->ingredientTechnical?->ingredient_name ?? $stock->produk_label,
         };
 
-        DB::transaction(function () use ($request, $stock, $tests, $statusMap, $name) {
+        // Pengujian yang sudah punya item tersimpan = edit: perbaikan spesifikasi ikut memperbarui spesifikasi masternya.
+        $isEdit = (bool) $stock->qcInspection()->first()?->items()->exists();
+
+        DB::transaction(function () use ($request, $stock, $tests, $statusMap, $name, $isEdit) {
             $qc = $stock->qcInspection()->first() ?? new MixingQc([
                 'type' => self::inspectionType($stock),
                 'context_type' => MixingQc::CONTEXT_STOCK,
@@ -459,6 +509,15 @@ class QcController extends Controller
                 'checked_by' => Auth::id(),
                 'checked_at' => now(),
             ])->save();
+
+            if ($isEdit) {
+                $specType = $stock->item_type === 'PackagingType' ? \App\Models\QcSpecification::TYPE_PACKAGING : \App\Models\QcSpecification::TYPE_RAW_MATERIAL;
+                $standards = [];
+                foreach ($qc->tests() as $i => $tes) {
+                    $standards[$tes] = $tests[$i]['spesifikasi'] ?? null;
+                }
+                \App\Models\QcSpecification::syncStandards($specType, (int) $stock->item_id, null, $standards);
+            }
 
             foreach ($qc->tests() as $i => $tes) {
                 // Viskositas: satuan mPa.s tidak disimpan (ditambahkan otomatis saat ditampilkan).
@@ -492,6 +551,8 @@ class QcController extends Controller
             'uom_sampling'     => 'nullable|string',
             'qty_sampling_converted' => 'nullable|numeric|min:0',
             'coa_file'         => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'photos'           => 'nullable|array|max:10',
+            'photos.*'         => 'file|mimes:jpg,jpeg,png,webp|max:5120',
             'tests'            => 'nullable|array',
             'tests.*.spesifikasi' => 'nullable|string|max:255',
             'tests.*.hasil'    => 'nullable|string|max:255',
@@ -547,6 +608,15 @@ class QcController extends Controller
                 $this->saveInspection($request, $stock);
             } catch (\Throwable $e) {
                 report($e);
+            }
+
+            // Foto pengecekan (boleh lebih dari satu)
+            foreach ($request->file('photos', []) as $photo) {
+                \App\Models\StockQcPhoto::create([
+                    'stock_id'   => $stock->id,
+                    'file_path'  => $photo->store('qc_photos', 'public'),
+                    'created_by' => $userId,
+                ]);
             }
 
             // Upload COA jika ada file
@@ -676,7 +746,7 @@ class QcController extends Controller
                     
                     if ($totalSampling > 0) {
                         $samplingQty = rtrim(rtrim(number_format($totalSampling, 3, '.', ','), '0'), '.');
-                        $html .= '<br><small style="color:#999;"><i class="fa fa-flask"></i> Sampling: ' . $samplingQty . ' ' . $uom . '</small>';
+                        $html .= '<br><small style="color:#999;"><i class="fa fa-flask"></i> Sampling: ' . $samplingQty . ' ' . ($stock->convertedUom?->symbol ?? $uom) . '</small>';
                     }
                     
                     return $html;

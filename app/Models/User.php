@@ -64,6 +64,13 @@ class User extends Authenticatable implements OAuthenticatable
             ->withTimestamps();
     }
 
+    /** ID company utama user (t_access_company.is_primary); bila belum ada yang utama, company pertama user. */
+    public function primaryCompanyId(): ?int
+    {
+        return $this->primaryCompany()->value('m_company.id')
+            ?: $this->companies()->value('m_company.id');
+    }
+
     public function activeCompanies()
     {
         return $this->belongsToMany(Company::class, 't_access_company')

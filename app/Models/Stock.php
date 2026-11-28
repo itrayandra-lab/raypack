@@ -263,6 +263,11 @@ class Stock extends Model
         return $this->hasOne(StockCoa::class, 'stock_id');
     }
 
+    public function qcPhotos()
+    {
+        return $this->hasMany(StockQcPhoto::class, 'stock_id')->orderBy('id');
+    }
+
     public function qcInspection()
     {
         return $this->hasOne(MixingQc::class, 'context_id')

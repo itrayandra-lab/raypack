@@ -328,7 +328,7 @@ class RuahanQcPrintFpdf extends Fpdf
         foreach ($samples as $s) {
             $cy += $subRowH;
             $cx = $startX;
-            $vals = [$this->num($s->rotor), $this->num($s->revs), $this->num($s->angle), $this->num($s->visko !== null ? round((float) $s->visko) : null)];
+            $vals = [$this->numOrText($s->rotor), $this->numOrText($s->revs), $this->numOrText($s->angle), $this->num($s->visko !== null ? round((float) $s->visko) : null)];
             foreach ($vals as $i => $v) {
                 $this->Rect($cx, $cy, $subW[$i], $subRowH);
                 $this->SetXY($cx, $cy + 1.5);
@@ -555,6 +555,16 @@ class RuahanQcPrintFpdf extends Fpdf
         if ($this->GetY() + $height > $this->h - $this->bMargin) {
             $this->AddPage();
         }
+    }
+
+    /** Rotor/Revs/Angle boleh berisi huruf atau tanda (R3, 100 rpm, >10%): tampil apa adanya. */
+    protected function numOrText($value): string
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return '-';
+        }
+
+        return is_numeric($value) ? $this->num($value) : (string) $value;
     }
 
     protected function num($value, int $decimals = 1): string

@@ -486,6 +486,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('formulas-pending-requests', [FormulaController::class , 'pendingSampleRequests'])->name('formulas.pending-requests')->middleware('permission:view pending requests');
     Route::get('formulas/{id}/print', [FormulaController::class , 'print'])->name('formulas.print')->middleware('permission:view formulas');
     Route::get('formulas/create', [FormulaController::class , 'create'])->name('formulas.create');
+    Route::get('formulas/request-number-preview', [FormulaController::class , 'requestNumberPreview'])->name('formulas.request-number-preview');
     Route::post('formulas', [FormulaController::class , 'store'])->name('formulas.store');
     Route::get('formulas/{formula}/edit', [FormulaController::class , 'edit'])->name('formulas.edit');
     Route::group(['middleware' => 'permission:view formulas'], function () {
@@ -1333,6 +1334,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/proses/{stock}',   'prosesQc')->name('proses')->middleware('permission:qc.process');
         Route::get('/detail/{stock}',   'detail')->name('detail')->middleware('permission:qc.bahan-baku.view|qc.kemasan.view');
         Route::post('/update/{stock}',  'updateQc')->name('update')->middleware('permission:qc.process');
+        Route::delete('/photo/{photo}', 'destroyPhoto')->name('photo.destroy')->middleware('permission:qc.process');
         Route::get('/proses/{stock}/pdf', 'pdf')->name('pdf')->middleware('permission:qc.bahan-baku.view|qc.kemasan.view');
         Route::get('/riwayat',          'riwayat')->name('riwayat')->middleware('permission:qc.bahan-baku.view|qc.kemasan.view');
     });
@@ -1733,6 +1735,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                 Route::get('/create', 'create')->name('create');
                 Route::post('/', 'store')->name('store');
                 Route::get('/{specification}/pdf', 'pdf')->name('pdf');
+                Route::get('/{specification}', 'show')->name('show');
                 Route::get('/{specification}/edit', 'edit')->name('edit');
                 Route::put('/{specification}', 'update')->name('update');
                 Route::delete('/{specification}', 'destroy')->name('destroy');

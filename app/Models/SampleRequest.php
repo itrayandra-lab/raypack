@@ -13,6 +13,7 @@ class SampleRequest extends Model
 
     protected $fillable = [
         'no_request',
+        'company_id',
         'customer_id',
         'brand_id',
         'product_name',
@@ -52,6 +53,38 @@ class SampleRequest extends Model
         'netto_value' => 'decimal:2',
         'is_innovation' => 'boolean'
     ];
+
+    /** Awalan nomor yang bukan kode company, dipetakan ke company induknya (LCA = PT Lunaray Cahaya Abadi). */
+    private const PREFIX_COMPANY_CODE = ['RND' => 'LCA', 'CRP' => 'LCA'];
+
+    protected static function booted(): void
+    {
+        // company_id otomatis terisi/mengikuti no_request, jadi tidak perlu diatur di tiap tempat pembuatan request.
+        static::saving(function (self $request) {
+            if ($request->no_request && ($request->company_id === null || ($request->exists && $request->isDirty('no_request')))) {
+                $companyId = self::companyIdForPrefix(substr($request->no_request, 0, 3));
+                if ($companyId) {
+                    $request->company_id = $companyId;
+                }
+            }
+        });
+    }
+
+    public static function companyIdForPrefix(?string $prefix): ?int
+    {
+        if (! $prefix) {
+            return null;
+        }
+
+        $code = self::PREFIX_COMPANY_CODE[strtoupper($prefix)] ?? $prefix;
+
+        return Company::where('code', $code)->value('id');
+    }
+
+    public function company()
+    {
+        return $this->belongsTo(Company::class, 'company_id');
+    }
 
     public static function generateInternalRequestNumber()
     {

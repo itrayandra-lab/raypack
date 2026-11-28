@@ -83,7 +83,7 @@ class MixingQc extends Model
 
     public function viscoSamples()
     {
-        return $this->hasMany(MixingQcVisco::class, 'mixing_qc_id');
+        return $this->hasMany(MixingQcVisco::class, 'quality_check_id');
     }
 
     /** Kesimpulan pemeriksaan stok disimpan di kolom note (Keterangan); data lama ada di catatan. */

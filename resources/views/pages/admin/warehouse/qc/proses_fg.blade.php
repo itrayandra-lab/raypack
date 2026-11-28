@@ -68,7 +68,7 @@
                         <tr>
                             <td class="text-center">{{ $i + 1 }}</td>
                             <td>{{ $row['tes'] }}</td>
-                            <td><input type="text" name="tests[{{ $i }}][spesifikasi]" class="form-control" value="{{ $row['spesifikasi'] }}" maxlength="255"></td>
+                            <td><input type="text" name="tests[{{ $i }}][spesifikasi]" data-point="{{ $row['tes'] }}" class="form-control" value=""{{ $row['spesifikasi'] }}" maxlength="255"></td>
                             <td><input type="text" name="tests[{{ $i }}][hasil]" class="form-control" value="{{ $row['hasil'] }}" maxlength="255"></td>
                             <td>
                                 <select name="tests[{{ $i }}][status]" class="form-control">
@@ -97,12 +97,8 @@
 @endsection
 
 @push('scripts')
-@if(!empty($specMissing))
-<script>
-$(function () {
-    Swal.fire({ icon: 'info', title: 'Spesifikasi belum dibuat', text: '{{ $specMissing }} untuk data ini belum dibuat di menu Spesifikasi QC. Spesifikasi bisa diisi manual.', confirmButtonText: 'Mengerti' });
-});
-</script>
+@if(!empty($specCreate))
+    @include('components.qc_spec_create', ['specCreate' => $specCreate])
 @endif
 <script>
 $('#form-qc').on('submit', function (e) {

@@ -72,7 +72,7 @@ class QcSpecificationPrintFpdf extends QcInspectionPrintFpdf
             QcSpecification::TYPE_BULK => [
                 'Nama Produk' => $spec->subjectName(),
                 'No Formulasi' => $spec->formula?->formula_no ?: '-',
-                'Penampakan' => $spec->physical_form ?: '-',
+                'Penampakan' => $this->bentukSediaan() ?: ($spec->physical_form ?: '-'),
             ],
             default => [
                 'Nama Produk' => $spec->subjectName(),
@@ -116,6 +116,50 @@ class QcSpecificationPrintFpdf extends QcInspectionPrintFpdf
         $this->SetXY($x, $y + 8 + $boxH);
     }
 
+    private static function norm(string $s): string
+    {
+        return strtolower(trim($s));
+    }
+
+    /** Nilai poin Bentuk Sediaan (untuk header Penampakan ruahan). */
+    private function bentukSediaan(): ?string
+    {
+        $item = $this->spec->items->first(fn ($i) => self::norm((string) $i->specification_point) === 'bentuk sediaan');
+
+        return $item && trim((string) $item->specification) !== '' ? trim((string) $item->specification) : null;
+    }
+
+    /**
+     * Ruahan: poin Bentuk Sediaan tidak dicetak di tabel (dipakai di header), dan Rotor/Revs/Angel
+     * digabung ke dalam baris Viskositas: "Rotor : .. / Revs : .. / Angel : .. / Visko : .. mPa.s".
+     */
+    private function printItems()
+    {
+        $items = $this->spec->items;
+        if ($this->spec->type !== QcSpecification::TYPE_BULK) {
+            return $items;
+        }
+
+        $find = fn (array $names) => $items->first(fn ($i) => in_array(self::norm((string) $i->specification_point), $names, true));
+        $rotor = $find(['rotor']);
+        $revs = $find(['revs']);
+        $angel = $find(['angel', 'angle', 'torq/angle']);
+        $hidden = ['bentuk sediaan', 'rotor', 'revs', 'angel', 'angle', 'torq/angle'];
+        $value = fn ($i) => $i && trim((string) $i->specification) !== '' ? trim((string) $i->specification) : '-';
+
+        return $items->reject(fn ($i) => in_array(self::norm((string) $i->specification_point), $hidden, true))
+            ->map(function ($i) use ($rotor, $revs, $angel, $value) {
+                $isVisc = in_array(self::norm((string) $i->specification_point), ['viskositas', 'viscositas', 'viscosity'], true);
+                if ($isVisc && ($rotor || $revs || $angel)) {
+                    $visko = trim((string) $i->specification) === '' ? '-' : (string) \App\Support\QcUnit::display((string) $i->specification_point, (string) $i->specification);
+                    $i = clone $i;
+                    $i->print_spec = "Rotor : {$value($rotor)}\nRevs : {$value($revs)}\nAngel : {$value($angel)}\nVisko : {$visko}";
+                }
+
+                return $i;
+            })->values();
+    }
+
     protected function drawTable(): void
     {
         $w = $this->tblW;
@@ -130,7 +174,7 @@ class QcSpecificationPrintFpdf extends QcInspectionPrintFpdf
         $section = null;
         $no = 0;
 
-        foreach ($this->spec->items as $item) {
+        foreach ($this->printItems() as $item) {
             $point = (string) $item->specification_point;
 
             // Kemasan: "WADAH - Bentuk" -> baris judul kuning WADAH, nomor mulai dari 1 per bagian.
@@ -148,7 +192,7 @@ class QcSpecificationPrintFpdf extends QcInspectionPrintFpdf
             }
             $no++;
 
-            $cells = [$no, $point, (string) \App\Support\QcUnit::display($point, (string) $item->specification), (string) $item->method];
+            $cells = [$no, $point, $item->print_spec ?? (string) \App\Support\QcUnit::display($point, (string) $item->specification), (string) $item->method];
             $lines = 1;
             foreach ($cells as $k => $v) {
                 $lines = max($lines, $this->getNbLines($w[$k] - 3, $this->enc((string) $v)));

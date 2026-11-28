@@ -386,6 +386,23 @@ class FormulaController extends Controller
         return SampleRequest::generateMarketingRequestNumber($company->code);
     }
 
+    /** Pratinjau nomor request di form create (sesuai Customer Request Price / Untuk Marketing / Sales). */
+    public function requestNumberPreview(Request $request)
+    {
+        abort_unless(Auth::user()->can('create formulas'), 403);
+
+        $isCrp = $request->boolean('is_customer_request_price');
+        $forMarketing = $isCrp && $request->boolean('for_marketing');
+
+        try {
+            $number = $this->resolveRequestNumber($isCrp, $forMarketing, $request->filled('sales_id') ? (int) $request->input('sales_id') : null);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json(['no_request' => null, 'message' => 'Pilih Sales (Marketing)']);
+        }
+
+        return response()->json(['no_request' => $number]);
+    }
+
     /** Samakan nomor sample request formulasi (hanya request buatan R&D) dengan pengaturan terbaru. Mengembalikan nomor aktif. */
     private function syncRequestNumber(Formula $formula): ?string
     {
@@ -1109,9 +1126,7 @@ class FormulaController extends Controller
                 
                 if (!empty($companyCodes)) {
                     $query->where(function($q) use ($companyCodes, $isMarketing) {
-                        foreach ($companyCodes as $code) {
-                            $q->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
-                        }
+                        $q->orWhereIn('t_sample_request.company_id', \App\Models\Company::whereIn('code', $companyCodes)->select('id'));
                         
                         if (!$isMarketing) {
                             $q->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
@@ -1123,7 +1138,7 @@ class FormulaController extends Controller
             $company = Company::find($activeCompanyId);
             if ($company && $company->code) {
                 $query->where(function($q) use ($company, $isMarketing) {
-                    $q->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                    $q->where('t_sample_request.company_id', $company->id);
                     
                     if (!$isMarketing) {
                         $q->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
@@ -1159,9 +1174,7 @@ class FormulaController extends Controller
                     $query->where(function($q) use ($companyCodes, $isMarketing) {
                         $q->whereHas('sampleRequest', function($srQuery) use ($companyCodes) {
                             $srQuery->where(function($codeQuery) use ($companyCodes) {
-                                foreach ($companyCodes as $code) {
-                                    $codeQuery->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
-                                }
+                                $codeQuery->orWhereIn('t_sample_request.company_id', \App\Models\Company::whereIn('code', $companyCodes)->select('id'));
                             });
                         });
                         
@@ -1178,7 +1191,7 @@ class FormulaController extends Controller
             if ($company && $company->code) {
                 $query->where(function($q) use ($company, $isMarketing) {
                     $q->whereHas('sampleRequest', function($srQuery) use ($company) {
-                        $srQuery->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                        $srQuery->where('t_sample_request.company_id', $company->id);
                     });
                     
                     if (!$isMarketing) {

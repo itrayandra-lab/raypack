@@ -37,6 +37,6 @@ class MixingQcItem extends Model
 
     public function viscoSamples()
     {
-        return $this->hasMany(MixingQcVisco::class, 'mixing_qc_item_id');
+        return $this->hasMany(MixingQcVisco::class, 'quality_check_item_id');
     }
 }
