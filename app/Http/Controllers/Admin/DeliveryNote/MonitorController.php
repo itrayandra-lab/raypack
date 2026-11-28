@@ -172,9 +172,7 @@ class MonitorController extends Controller
                     $query->where(function($q) use ($companyCodes, $isMarketing) {
                         $q->whereHas('items.formula.sampleRequest', function($srQuery) use ($companyCodes) {
                             $srQuery->where(function($codeQuery) use ($companyCodes) {
-                                foreach ($companyCodes as $code) {
-                                    $codeQuery->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
-                                }
+                                $codeQuery->orWhereIn('t_sample_request.company_id', \App\Models\Company::whereIn('code', $companyCodes)->select('id'));
                             });
                         });
                         
@@ -191,7 +189,7 @@ class MonitorController extends Controller
             if ($company && $company->code) {
                 $query->where(function($q) use ($company, $isMarketing) {
                     $q->whereHas('items.formula.sampleRequest', function($srQuery) use ($company) {
-                        $srQuery->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                        $srQuery->where('t_sample_request.company_id', $company->id);
                     });
                     
                     if (!$isMarketing) {

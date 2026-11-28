@@ -53,7 +53,7 @@
                             <thead>
                                 <tr>
                                     <th style="width:45px">No</th>
-                                    <th>Nama Item</th>
+                                    <th style="min-width:300px;width:300px">Nama Item</th>
                                     <th style="width:90px">MoQ (Pcs)</th>
                                     <th style="width:90px">Netto (g/ml)</th>
                                     <th style="width:150px">Penawaran Harga/Pcs</th>
@@ -161,17 +161,18 @@
         const itemCode = $block.find('.item-code').val() || '';
         const lockNote = data && data.is_locked ? ' disabled' : '';
         const currentStatus = (hppId && initialStatuses[hppId]) || $block.find('.item-status').val() || 'draft';
-        const statusSelect = '<label style="margin-top:6px;font-size:12px;margin-bottom:2px;">Status</label><select class="form-control input-sm item-status" name="items[' + idx + '][status]">' + statusOptions.map(o => '<option value="' + o[0] + '"' + (o[0] === currentStatus ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+        const statusSelect = '<select class="form-control input-sm item-status" name="items[' + idx + '][status]">' + statusOptions.map(o => '<option value="' + o[0] + '"' + (o[0] === currentStatus ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
         const head = `
             <td class="text-center block-no" rowspan="${data && data.rows.length ? data.rows.length : 1}"></td>
             <td rowspan="${data && data.rows.length ? data.rows.length : 1}">
                 <select class="form-control input-sm select-hpp" name="items[${idx}][hpp_calculation_id]" required>
                     <option value="">-- Pilih No HPP --</option>${options}
                 </select>
-                <div class="product-name" style="margin-top:6px;font-weight:bold;">${data ? escapeHtml(data.product_name + ' (' + data.formula_number + ')') : 'Pilih No HPP untuk memuat produk'}</div>
-                ${statusSelect}
+                <div style="display:flex;align-items:center;gap:6px;margin-top:6px;">
+                    <div style="flex:1;min-width:0;">${statusSelect}</div>
+                    <button type="button" class="btn btn-danger btn-sm remove-block" title="Hapus produk" aria-label="Hapus produk"><i class="fa fa-times"></i></button>
+                </div>
                 ${data && data.is_locked ? '<div class="text-danger small">HPP terkunci: keterangan tidak bisa diubah.</div>' : ''}
-                <button type="button" class="btn btn-danger btn-xs remove-block" style="margin-top:6px;"><i class="fa fa-times"></i> Hapus produk</button>
             </td>`;
 
         let html = '';

@@ -9,8 +9,8 @@ class MixingQcVisco extends Model
     protected $table = 't_quality_check_visco';
 
     protected $fillable = [
-        'mixing_qc_item_id',
-        'mixing_qc_id',
+        'quality_check_item_id',
+        'quality_check_id',
         'qc_round',
         'rotor',
         'revs',
@@ -20,11 +20,11 @@ class MixingQcVisco extends Model
 
     public function item()
     {
-        return $this->belongsTo(MixingQcItem::class, 'mixing_qc_item_id');
+        return $this->belongsTo(MixingQcItem::class, 'quality_check_item_id');
     }
 
     public function qc()
     {
-        return $this->belongsTo(MixingQc::class, 'mixing_qc_id');
+        return $this->belongsTo(MixingQc::class, 'quality_check_id');
     }
 }

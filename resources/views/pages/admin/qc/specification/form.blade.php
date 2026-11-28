@@ -63,6 +63,7 @@
                             </div>
                         </div>
 
+                        @if($type !== 'BULK')
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>{{ \App\Models\QcSpecification::physicalFormLabel($type) }}</label>
@@ -71,6 +72,7 @@
                                        placeholder="{{ $type === 'RAW_MATERIAL' ? 'Contoh: Cairan Kental' : ($type === 'PACKAGING' ? 'Contoh: Lip Case' : ($type === 'BULK' ? 'Contoh: Krim' : 'Contoh: Krim')) }}">
                             </div>
                         </div>
+                        @endif
 
                         @if($type === 'BULK')
                         <div class="col-md-6">
@@ -179,6 +181,19 @@ $(document).ready(function () {
 
     $(tbody).on('input', 'textarea.spec-value', function () { autosize(this); });
 
+    // Ruahan: Warna, Bentuk Sediaan, Bau, Homogenitas dan semua kolom metode otomatis berhuruf kapital di awal kata.
+    var PROPER_POINTS = @json(\App\Models\QcSpecification::PROPER_POINTS);
+    function properCase(v) {
+        return String(v).replace(/\S+/g, function (w) { return /[A-Z]/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1); });
+    }
+    if (TYPE === 'BULK') {
+        $(tbody).on('blur', 'textarea.spec-value', function () {
+            var point = $(this).closest('tr').find('.spec-point').val().trim().toLowerCase();
+            if (PROPER_POINTS.indexOf(point) > -1) { this.value = properCase(this.value); autosize(this); }
+        });
+        $(tbody).on('blur', 'input[name$="[method]"]', function () { this.value = properCase(this.value); });
+    }
+
     var PREFILL = @json($prefill);
     initialItems.forEach(addRow);
     fillPomNa(PREFILL && PREFILL.no_bpom);
@@ -218,7 +233,7 @@ $(document).ready(function () {
         }
         fillPomNa(d.no_bpom);
         // Bentuk sediaan / jenis kemasan: isi otomatis dari data induk bila kolom masih kosong (tetap bisa diedit).
-        if (d.physical_form && ! $('#physical_form').val().trim()) {
+        if (d.physical_form && $('#physical_form').length && ! $('#physical_form').val().trim()) {
             $('#physical_form').val(d.physical_form);
         }
     });

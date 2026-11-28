@@ -175,11 +175,10 @@
                                         </label>
                                         <span class="innovation-side" id="innovation-label-yes">Ya</span>
                                     </div>
-                                    <br>
-                                    <small class="text-muted">Aktifkan jika formulasi ini merupakan produk inovasi dari R&D</small>
+                                    <small class="text-muted" style="display:block; margin-top:6px;">Aktifkan jika formulasi ini merupakan produk inovasi dari R&D</small>
                                 </div>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-5">
                                 <div class="form-group" style="margin-top: 10px;">
                                     <label style="font-weight: 600; display: block;">Customer Request Price ?</label>
                                     <div class="innovation-switch-wrap">
@@ -189,18 +188,18 @@
                                             <span class="innovation-slider"></span>
                                         </label>
                                         <span class="innovation-side" id="crp-label-yes">Ya</span>
+                                        <span id="for-marketing-wrap" style="margin-left:18px; display:none;">
+                                            <label style="font-weight: 600; margin:0; cursor:pointer;">
+                                                <input type="checkbox" name="for_marketing" value="1" id="for-marketing-check" style="margin-right:6px;">Untuk Marketing
+                                            </label>
+                                        </span>
                                     </div>
-                                    <br>
-                                    <small class="text-muted">Ya: nomor request memakai kode CRP (CRPyy-nnn, urutan reset tiap tahun)</small>
                                 </div>
                             </div>
-                            <div class="col-md-4" id="for-marketing-wrap" style="display:none;">
+                            <div class="col-md-3">
                                 <div class="form-group" style="margin-top: 10px;">
-                                    <label style="font-weight: 600; display: block;">&nbsp;</label>
-                                    <div class="checkbox checkbox-success" style="margin-top: 0;">
-                                        <input type="checkbox" name="for_marketing" value="1" id="for-marketing-check">
-                                        <label for="for-marketing-check" style="font-weight: 600;">Untuk Marketing</label>
-                                    </div>
+                                    <label style="font-weight: 600;">No Request</label>
+                                    <input type="text" id="request-no-preview" class="form-control" value="" readonly style="background-color:#f5f5f5; font-weight:700;">
                                     <small class="text-muted">Nomor request memakai kode dan urutan terakhir dari Sales (Marketing) yang dipilih</small>
                                 </div>
                             </div>
@@ -319,7 +318,22 @@ $(document).ready(function() {
         $('#crp-label-no').toggleClass('active', !this.checked);
         $('#for-marketing-wrap').toggle(this.checked);
         if (!this.checked) { $('#for-marketing-check').prop('checked', false); }
+        refreshRequestNo();
     });
+
+    // No Request: pratinjau nomor sesuai Customer Request Price / Untuk Marketing / Sales (Marketing).
+    function refreshRequestNo() {
+        $.get(@json(route('formulas.request-number-preview')), {
+            is_customer_request_price: $('#crp-toggle').is(':checked') ? 1 : 0,
+            for_marketing: $('#for-marketing-check').is(':checked') ? 1 : 0,
+            sales_id: $('select[name="sales_id"]').val() || ''
+        }).done(function (res) {
+            $('#request-no-preview').val(res.no_request || '').attr('placeholder', res.message || '');
+        });
+    }
+    $('#for-marketing-check').on('change', refreshRequestNo);
+    $('select[name="sales_id"]').on('change', refreshRequestNo);
+    refreshRequestNo();
 
     $('form').has('#crp-toggle').on('submit', function(e) {
         if ($('#for-marketing-check').is(':checked') && !$('select[name="sales_id"]').val()) {

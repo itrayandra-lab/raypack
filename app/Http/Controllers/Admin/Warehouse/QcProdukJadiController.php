@@ -234,7 +234,25 @@ class QcProdukJadiController extends Controller
         $specMissing = $specMap === [] ? 'Spesifikasi Produk Jadi' : null;
         $page = 'QC - Produk Jadi';
 
-        return view('pages.admin.warehouse.qc.proses_fg', compact('item', 'inspection', 'qcNo', 'testRows', 'page', 'specMissing'));
+        $cfg = \App\Models\QcSpecification::TYPES[\App\Models\QcSpecification::TYPE_FINISHED_GOOD];
+        $fgSpec = \App\Models\QcSpecification::findFor(\App\Models\QcSpecification::TYPE_FINISHED_GOOD, (int) $item->product_id);
+        $specCreate = [
+            'label' => $cfg['label'],
+            'slug' => $cfg['slug'],
+            'exists' => (bool) $fgSpec,
+            'can_edit' => auth()->user()->can('edit ' . $cfg['permission']),
+            'url' => $fgSpec ? route('qc.specifications.update', [$cfg['slug'], $fgSpec->id]) : route('qc.specifications.store', $cfg['slug']),
+            'update_base' => route('qc.specifications.update', [$cfg['slug'], '__ID__']),
+            'physical_form' => $fgSpec?->physical_form,
+            'items' => $fgSpec ? $fgSpec->items()->get(['specification_point', 'specification', 'method'])->keyBy('specification_point')->map(fn ($i) => ['specification' => $i->specification, 'method' => $i->method])->all() : (object) [],
+            'key' => 'product_id',
+            'id' => (int) $item->product_id,
+            'subject' => trim(($item->brand_name ? mb_strtoupper($item->brand_name) . ' ' : '') . \App\Models\QcSpecification::properCase((string) $item->product_name)),
+            'points' => \App\Models\QcSpecification::defaultPoints(\App\Models\QcSpecification::TYPE_FINISHED_GOOD),
+            'can' => auth()->user()->can('create ' . $cfg['permission']),
+        ];
+
+        return view('pages.admin.warehouse.qc.proses_fg', compact('item', 'inspection', 'qcNo', 'testRows', 'page', 'specMissing', 'specCreate'));
     }
 
     public function detail($id, $poItemId)
@@ -269,6 +287,16 @@ class QcProdukJadiController extends Controller
         DB::transaction(function () use ($request, $item, $tests, $statusMap) {
             $now = now();
             $qc = $this->qcRow($item->id, $item->po_item_id);
+
+            // Pengujian yang sudah punya item tersimpan = edit: perbaikan spesifikasi ikut memperbarui spesifikasi masternya.
+            if ($qc && DB::table('t_quality_check_item')->where('quality_check_id', $qc->id)->exists()) {
+                $standards = [];
+                foreach (MixingQc::FINISHED_GOOD_TESTS as $i => $tes) {
+                    $standards[$tes] = $tests[$i]['spesifikasi'] ?? null;
+                }
+                \App\Models\QcSpecification::syncStandards(\App\Models\QcSpecification::TYPE_FINISHED_GOOD, (int) $item->product_id, null, $standards);
+            }
+
             $fields = [
                 'batch_no' => $item->batch_no,
                 'product_name' => $item->nama_produk,
@@ -342,6 +370,13 @@ class QcProdukJadiController extends Controller
         $inspection = (new MixingQc)->newFromBuilder((array) $row);
         $items = DB::table('t_quality_check_item')->where('quality_check_id', $row->id)->get()
             ->map(fn ($r) => (new MixingQcItem)->newFromBuilder((array) $r));
+        // Standar kosong dilengkapi dari Spesifikasi Produk Jadi (hanya untuk cetak, tidak disimpan).
+        $specMap = \App\Models\QcSpecification::specificationMap(\App\Models\QcSpecification::TYPE_FINISHED_GOOD, (int) $item->product_id);
+        $items->each(function ($it) use ($specMap) {
+            if (trim((string) $it->standard) === '' && ! empty($specMap[$it->check_point])) {
+                $it->standard = $specMap[$it->check_point];
+            }
+        });
         $inspection->setRelation('items', $items);
 
         // Kop dokumen (relasi penandatangan dipakai class FPDF).

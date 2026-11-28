@@ -49,7 +49,29 @@ class QcSpecification extends Model
     ];
 
     /** Poin awal ruahan (lampiran Spesifikasi Produk Ruahan). */
-    public const BULK_POINTS = ['Warna', 'Bau', 'pH', 'Viskositas', 'Berat Jenis', 'Homogenitas'];
+    public const BULK_POINTS = ['Warna', 'Bentuk Sediaan', 'Bau', 'pH', 'Rotor', 'Revs', 'Angel', 'Viskositas', 'Berat Jenis', 'Homogenitas'];
+
+    /** Poin ruahan yang nilainya (spesifikasi/standar/hasil) otomatis berhuruf kapital di awal kata. */
+    public const PROPER_POINTS = ['warna', 'bentuk sediaan', 'bau', 'homogenitas'];
+
+    public static function isProperPoint(?string $point): bool
+    {
+        return in_array(strtolower(trim((string) $point)), self::PROPER_POINTS, true);
+    }
+
+    /** Huruf pertama tiap kata dikapitalkan; kata yang sudah memuat huruf kapital (pH, mPa.s) dibiarkan. */
+    public static function properCase(?string $value): ?string
+    {
+        if ($value === null || trim($value) === '') {
+            return $value;
+        }
+
+        return preg_replace_callback('/\S+/u', function ($m) {
+            $w = $m[0];
+
+            return preg_match('/\p{Lu}/u', $w) ? $w : mb_strtoupper(mb_substr($w, 0, 1)) . mb_substr($w, 1);
+        }, $value);
+    }
 
     /** Poin produk jadi yang nilainya otomatis dari No. NA (BPOM) produk, tetap bisa diedit. */
     public const POM_NA_POINT = 'Kesesuaian POM NA';
@@ -179,14 +201,96 @@ class QcSpecification extends Model
             ->all();
     }
 
+    /** Spesifikasi (header) milik bahan/kemasan/produk; ruahan juga dicocokkan dengan formulasi. */
+    public static function findFor(string $type, ?int $subjectId, ?int $formulaId = null): ?self
+    {
+        if (! $subjectId) {
+            return null;
+        }
+
+        $column = match ($type) {
+            self::TYPE_RAW_MATERIAL => 'ingredient_technical_id',
+            self::TYPE_PACKAGING => 'packaging_type_id',
+            default => 'product_id',
+        };
+
+        return static::query()->where('type', $type)->where($column, $subjectId)
+            ->when($type === self::TYPE_BULK, fn ($q) => $q->whereRaw('formula_id <=> ?', [$formulaId]))
+            ->latest('id')->first();
+    }
+
+    /**
+     * Perbaikan standar saat mengedit pengujian ikut memperbarui spesifikasinya (t_qc_specification_item).
+     * $standards: poin => nilai. Hanya poin yang nilainya berubah (dan tidak kosong) yang ditulis.
+     * Hanya dijalankan bila user boleh mengedit spesifikasi jenis ini. Mengembalikan jumlah poin yang diperbarui.
+     */
+    public static function syncStandards(string $type, ?int $subjectId, ?int $formulaId, array $standards): int
+    {
+        if (! auth()->user()?->can('edit ' . self::TYPES[$type]['permission'])) {
+            return 0;
+        }
+        $spec = self::findFor($type, $subjectId, $formulaId);
+        if (! $spec) {
+            return 0;
+        }
+
+        $changed = 0;
+        $items = $spec->items()->get()->keyBy(fn ($i) => strtolower(trim($i->specification_point)));
+        foreach ($standards as $point => $value) {
+            $value = trim((string) $value);
+            if ($value === '') {
+                continue;
+            }
+            $value = \App\Support\QcUnit::normalize($point, $value);
+            if ($type === self::TYPE_BULK && self::isProperPoint($point)) {
+                $value = self::properCase($value);
+            }
+            $item = $items->get(strtolower(trim($point)));
+            if ($item && trim((string) $item->specification) !== $value) {
+                $item->update(['specification' => $value]);
+                $changed++;
+            } elseif (! $item && in_array($point, self::defaultPoints($type), true)) {
+                $spec->items()->create(['specification_point' => $point, 'specification' => $value]);
+                $changed++;
+            }
+        }
+        if ($changed) {
+            $spec->update(['updated_by' => auth()->id()]);
+        }
+
+        return $changed;
+    }
+
     /** Nama bahan/kemasan/produk untuk daftar dan PDF (relasi harus sudah di-eager load). */
     public function subjectName(): string
     {
         return match ($this->type) {
             self::TYPE_RAW_MATERIAL => $this->ingredientTechnical?->ingredient_name ?? '-',
-            self::TYPE_PACKAGING => $this->packagingType ? PackagingType::formatDisplayName($this->packagingType) : '-',
-            default => $this->product ? trim(($this->product->brand?->brand_name ?? '') . ' ' . $this->product->name) : '-',
+            self::TYPE_PACKAGING => $this->packagingType ? self::packagingDisplayName($this->packagingType) : '-',
+            default => $this->product ? self::formatBrandProduct($this->product->brand?->brand_name, $this->product->name) : '-',
         };
+    }
+
+    /** Merek kapital semua, nama produk huruf kapital di awal kata. */
+    public static function formatBrandProduct(?string $brand, ?string $name): string
+    {
+        return trim(mb_strtoupper((string) $brand) . ' ' . self::properCase((string) $name));
+    }
+
+    /** Nama kemasan: MEREK Nama Produk Jenis Kemasan 30 ml (relasi product.brand dan uom harus sudah dimuat). */
+    public static function packagingDisplayName(PackagingType $pt): string
+    {
+        $parts = [];
+        if ($pt->product) {
+            $parts[] = self::formatBrandProduct($pt->product->brand?->brand_name, $pt->product->name);
+        }
+        $parts[] = self::properCase(mb_strtolower((string) $pt->package_name));
+        if ($pt->netto && $pt->uom) {
+            $netto = floor($pt->netto) == $pt->netto ? (int) $pt->netto : $pt->netto;
+            $parts[] = $netto . ' ' . $pt->uom->symbol;
+        }
+
+        return trim(implode(' ', array_filter($parts)));
     }
 
     public function supplierName(): string

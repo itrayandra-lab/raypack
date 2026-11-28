@@ -151,6 +151,7 @@
                                     <th style="width:180px;">Qty / Dus</th>
                                     <th>Status Gudang</th>
                                     <th style="width:40px;">Pilih</th>
+                                    <th style="width:50px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -209,6 +210,13 @@
                                     <td class="text-center">
                                         @if((float) $b->outgoing_quantity <= 0 && in_array($b->warehouse_status, ['draft', 'dikembalikan', 'dikirim', 'diterima'], true))
                                         <input type="checkbox" class="merge-check" value="{{ $b->id }}" title="Pilih untuk digabung">
+                                        @else
+                                        <span class="text-muted">-</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
+                                        @if($editable && (float) $b->outgoing_quantity <= 0 && !$b->stock_id)
+                                        <button type="button" class="btn btn-danger btn-xs btn-hapus-dus" data-url="{{ route('ppic.sekunder-label.destroy-box', $b->id) }}" title="Hapus dus"><i class="fa fa-trash"></i></button>
                                         @else
                                         <span class="text-muted">-</span>
                                         @endif
@@ -439,6 +447,44 @@ $(function () {
             success: function (res) { Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, showConfirmButton: false, timer: 1500 }); setTimeout(function () { location.reload(); }, 1500); },
             error: function (xhr) { Swal.fire({ icon: 'error', title: 'Gagal', html: (xhr.responseJSON && xhr.responseJSON.message) || 'Gagal menyimpan label.' }); },
             complete: function () { btn.prop('disabled', false).html('<i class="fa fa-save"></i> Simpan'); }
+        });
+    });
+
+    $(document).on('click', '.btn-hapus-dus', function () {
+        var btn = $(this);
+        var row = btn.closest('tr');
+        var original = btn.html();
+
+        Swal.fire({
+            title: 'Apakah Anda yakin?',
+            text: 'Data yang dihapus tidak dapat dikembalikan!',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, hapus!',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+
+            btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+            $.ajax({
+                url: btn.data('url'),
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                data: { _token: '{{ csrf_token() }}', _method: 'DELETE' },
+                success: function (res) {
+                    row.remove();
+                    if (res.qty_dikerjakan !== null && res.qty_dikerjakan !== undefined) {
+                        $('input[name="qty_dikerjakan"]').val(res.qty_dikerjakan);
+                    }
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message, showConfirmButton: false, timer: 2500 });
+                },
+                error: function (xhr) {
+                    btn.prop('disabled', false).html(original);
+                    Swal.fire('Gagal!', (xhr.responseJSON && xhr.responseJSON.message) || 'Gagal menghapus dus.', 'error');
+                }
+            });
         });
     });
 

@@ -622,9 +622,7 @@ class SampleRequestController extends Controller
                 
                 if (!empty($companyCodes)) {
                     $query->where(function($q) use ($companyCodes, $isMarketing) {
-                        foreach ($companyCodes as $code) {
-                            $q->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
-                        }
+                        $q->orWhereIn('t_sample_request.company_id', \App\Models\Company::whereIn('code', $companyCodes)->select('id'));
                         
                         if (!$isMarketing) {
                             $q->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);
@@ -636,7 +634,7 @@ class SampleRequestController extends Controller
             $company = \App\Models\Company::find($activeCompanyId);
             if ($company && $company->code) {
                 $query->where(function($q) use ($company, $isMarketing) {
-                    $q->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                    $q->where('t_sample_request.company_id', $company->id);
                     
                     if (!$isMarketing) {
                         $q->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);

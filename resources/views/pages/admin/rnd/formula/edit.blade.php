@@ -27,7 +27,7 @@
                 
                 <hr>
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <div class="form-group">
                             <label>Customer <span class="text-danger">*</span></label>
                             <select name="customer_id" class="form-control select2" data-field="customer_id" required>
@@ -40,22 +40,19 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>No Percobaan <span class="text-danger">*</span></label>
                             <input type="text" name="trial_no" class="form-control auto-save" data-field="trial_no" value="{{ $formula->trial_no }}" required>
                         </div>
                     </div>
-                </div>
-                
-                <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <div class="form-group">
                             <label>Nama Produk <span class="text-danger">*</span></label>
                             <input type="text" name="product_name" class="form-control auto-save" data-field="product_name" value="{{ $formula->product_name }}" required>
                         </div>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>Tanggal <span class="text-danger">*</span></label>
                             <input type="date" name="trial_date" class="form-control auto-save" data-field="trial_date" value="{{ $formula->trial_date->format('Y-m-d') }}" required>
@@ -99,13 +96,13 @@
                 </div>            
                 
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>Netto <span class="text-danger">*</span></label>
                             <input type="text" name="netto" class="form-control auto-save" data-field="netto" value="{{ rtrim(rtrim(number_format($formula->netto, 3, ',', '.'), '0'), ',') }}" required>
                         </div>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>Satuan <span class="text-danger">*</span></label>
                             <select name="unit" class="form-control select2" data-field="unit" required>
@@ -118,10 +115,7 @@
                             </select>
                         </div>
                     </div>
-                </div>
-                
-                <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>Total %</label>
                             <input type="text" id="total-percentage-header" class="form-control" value="{{ rtrim(rtrim(number_format($formula->total_percentage, 4, ',', '.'), '0'), ',') }}%" readonly>
@@ -150,11 +144,10 @@
                                 <span class="label label-success innovation-badge" style="font-size: 13px; padding: 6px 10px;"><i class="fa fa-lightbulb-o"></i> Produk Inovasi</span>
                             @endif
                         </div>
-                        <br>
-                        <small class="text-muted">Aktifkan jika formulasi ini merupakan produk inovasi dari R&D</small>
+                        <small class="text-muted" style="display:block; margin-top:6px;">Aktifkan jika formulasi ini merupakan produk inovasi dari R&D</small>
                     </div>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-5">
                     <div class="form-group" style="margin-top: 5px;">
                         <label style="font-weight: 600; display: block;">Customer Request Price ?</label>
                         <div class="innovation-switch-wrap">
@@ -164,18 +157,19 @@
                                 <span class="innovation-slider"></span>
                             </label>
                             <span class="innovation-side {{ $formula->is_customer_request_price ? 'active' : '' }}" id="crp-label-yes">Ya</span>
+                            <span id="for-marketing-wrap" style="margin-left:18px; {{ $formula->is_customer_request_price ? '' : 'display:none;' }}">
+                                <label style="font-weight: 600; margin:0; cursor:pointer;">
+                                    <input type="checkbox" id="for-marketing-check" style="margin-right:6px;" {{ $formula->for_marketing ? 'checked' : '' }}>Untuk Marketing
+                                </label>
+                            </span>
                         </div>
-                        <br>
-                        <small class="text-muted">No Request: <strong id="request-no-info">{{ $formula->sampleRequest?->no_request ?? '-' }}</strong></small>
+                        <small class="text-muted" style="display:block; margin-top:6px;">Ya: nomor request memakai kode CRP</small>
                     </div>
                 </div>
-                <div class="col-md-4" id="for-marketing-wrap" style="{{ $formula->is_customer_request_price ? '' : 'display:none;' }}">
+                <div class="col-md-3">
                     <div class="form-group" style="margin-top: 5px;">
-                        <label style="font-weight: 600; display: block;">&nbsp;</label>
-                        <div class="checkbox checkbox-success" style="margin-top: 0;">
-                            <input type="checkbox" id="for-marketing-check" {{ $formula->for_marketing ? 'checked' : '' }}>
-                            <label for="for-marketing-check" style="font-weight: 600;">Untuk Marketing</label>
-                        </div>
+                        <label style="font-weight: 600;">No Request</label>
+                        <input type="text" id="request-no-info" class="form-control" value="{{ $formula->sampleRequest?->no_request ?? '-' }}" readonly style="background-color:#f5f5f5; font-weight:700;">
                         <small class="text-muted">Nomor request memakai kode dan urutan terakhir dari Sales (Marketing)</small>
                     </div>
                 </div>
@@ -949,7 +943,7 @@ $(document).ready(function() {
                     console.log('Auto-save success:', field, value);
 
                     if (response.no_request !== undefined && response.no_request !== null) {
-                        $('#request-no-info').text(response.no_request);
+                        $('#request-no-info').val(response.no_request);
                     }
                     if (field === 'is_customer_request_price' || field === 'for_marketing') {
                         Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'No Request: ' + (response.no_request || '-'), showConfirmButton: false, timer: 2500 });

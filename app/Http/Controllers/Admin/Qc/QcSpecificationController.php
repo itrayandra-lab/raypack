@@ -66,15 +66,36 @@ class QcSpecificationController extends Controller
 
         $data = $this->validated($request, $type);
 
-        DB::transaction(function () use ($request, $type, $data) {
+        $createdId = null;
+        DB::transaction(function () use ($request, $type, $data, &$createdId) {
             $spec = QcSpecification::create($this->headerData($request, $type, $data) + [
                 'company_id' => $this->userCompanyId(),
                 'created_by' => auth()->id(),
             ]);
             $this->syncItems($spec, $data['items']);
+            $createdId = $spec->id;
         });
 
-        return $this->done($request, 'Spesifikasi berhasil disimpan.', route('qc.specifications.index', $slug));
+        return $this->done($request, 'Spesifikasi berhasil disimpan.', route('qc.specifications.index', $slug), ['id' => $createdId]);
+    }
+
+    public function show(string $slug, QcSpecification $specification)
+    {
+        $type = $this->resolveType($slug);
+        $this->authorizeAction($type, 'view');
+        abort_unless($specification->type === $type, 404);
+
+        $page = QcSpecification::TYPES[$type]['label'];
+        $cfg = QcSpecification::TYPES[$type];
+        $specification->load([
+            'items', 'creator',
+            'ingredientTechnical.supplier',
+            'packagingType.supplier', 'packagingType.product.brand', 'packagingType.uom',
+            'product.brand', 'formula',
+        ]);
+        $spec = $specification;
+
+        return view('pages.admin.qc.specification.show', compact('page', 'type', 'slug', 'cfg', 'spec'));
     }
 
     public function edit(string $slug, QcSpecification $specification)
@@ -229,14 +250,14 @@ class QcSpecificationController extends Controller
             $base = 'm_ingredients_technical';
             $subjectCol = 'ingredient_technical_id';
             $nameCol = 'm_ingredients_technical.ingredient_name';
-            $extraCol = 'sp.supplier_name';
+            $extraCol = "TRIM(CONCAT_WS(' ', NULLIF(sp.prefix, ''), sp.supplier_name))";
             $query = IngredientsTechnical::query()
                 ->leftJoin('m_supplier as sp', 'sp.id', '=', 'm_ingredients_technical.supplier_id');
         } elseif ($type === QcSpecification::TYPE_PACKAGING) {
             $base = 'm_packaging_type';
             $subjectCol = 'packaging_type_id';
             $nameCol = 'm_packaging_type.package_name';
-            $extraCol = 'sp.supplier_name';
+            $extraCol = "TRIM(CONCAT_WS(' ', NULLIF(sp.prefix, ''), sp.supplier_name))";
             $query = PackagingType::query()
                 ->with(['product.brand', 'uom'])
                 ->leftJoin('m_supplier as sp', 'sp.id', '=', 'm_packaging_type.supplier_id')
@@ -290,6 +311,9 @@ class QcSpecificationController extends Controller
             });
         }
 
+        // Nama merek dan produk hanya ada pada spesifikasi ruahan dan produk jadi.
+        $productBased = in_array($type, [QcSpecification::TYPE_BULK, QcSpecification::TYPE_FINISHED_GOOD], true);
+
         $query->leftJoin('m_company as c', 'c.id', '=', 's.company_id')
             ->leftJoin('users as u', 'u.id', '=', 's.created_by')
             ->select(
@@ -297,6 +321,8 @@ class QcSpecificationController extends Controller
                 DB::raw($nameCol . ' as subject_name'),
                 DB::raw($extraCol . ' as extra_name'),
                 's.id as spec_id',
+                DB::raw(($productBased ? ($history ? 'p.name' : 'm_products.name') : 'NULL') . ' as product_raw'),
+                DB::raw(($productBased ? 'bd.brand_name' : 'NULL') . ' as brand_raw'),
                 DB::raw('(select count(*) from t_qc_specification_item i where i.qc_specification_id = s.id) as items_count'),
                 'c.nama as company_name',
                 'u.name as created_by_name'
@@ -326,10 +352,12 @@ class QcSpecificationController extends Controller
                 : $q->whereRaw($extraCol . ' like ?', ["%{$kw}%"]))
             ->orderColumn('subject_name', 'subject_name $1')
             ->orderColumn('extra_name', 'extra_name $1')
-            ->addColumn('subject_label', function ($r) use ($type) {
+            ->addColumn('subject_label', function ($r) use ($type, $productBased) {
                 return $type === QcSpecification::TYPE_PACKAGING
-                    ? PackagingType::formatDisplayName($r)
-                    : ($r->subject_name ?? '-');
+                    ? QcSpecification::packagingDisplayName($r)
+                    : ($productBased
+                        ? (QcSpecification::formatBrandProduct($r->brand_raw, $r->product_raw) ?: '-')
+                        : ($r->subject_name ?? '-'));
             })
             ->addColumn('extra_label', fn ($r) => $r->extra_name ?: '-')
             ->addColumn('status_label', fn ($r) => $history
@@ -353,6 +381,7 @@ class QcSpecificationController extends Controller
                         <i class="fa fa-cog"></i> Aksi <span class="caret"></span>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-right">
+                        <li><a href="' . route('qc.specifications.show', [$slug, $r->spec_id]) . '"><i class="fa fa-eye"></i> Detail</a></li>
                         <li><a href="' . route('qc.specifications.pdf', [$slug, $r->spec_id]) . '" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> PDF</a></li>';
                 if ($user->can('edit ' . $perm)) {
                     $html .= '<li><a href="' . route('qc.specifications.edit', [$slug, $r->spec_id]) . '"><i class="fa fa-edit"></i> Edit</a></li>';
@@ -454,6 +483,11 @@ class QcSpecificationController extends Controller
             $formulaId = ($current && (int) $current->product_id === (int) $request->input('product_id'))
                 ? $current->formula_id
                 : Product::where('id', $request->input('product_id'))->value('formulation_id');
+
+            // Dibuat dari halaman Checking Ruahan: ikuti formulasi batch yang sedang dicek.
+            if (! $current && $request->filled('formula_id') && \App\Models\Formula::whereKey($request->input('formula_id'))->exists()) {
+                $formulaId = (int) $request->input('formula_id');
+            }
         }
 
         $rules = [
@@ -539,14 +573,28 @@ class QcSpecificationController extends Controller
     {
         $spec->items()->delete();
         $now = now();
-        $spec->items()->insert(array_map(fn ($i) => [
+        $isBulk = $spec->type === QcSpecification::TYPE_BULK;
+        $spec->items()->insert(array_map(function ($i) use ($spec, $now, $isBulk) {
+            $point = trim($i['specification_point']);
+            $value = QcUnit::normalize($point, $i['specification'] ?? null);
+            $method = $i['method'] ?? null;
+            if ($isBulk) {
+                // Ruahan: Warna, Bentuk Sediaan, Bau, Homogenitas dan semua metode otomatis proper case.
+                if (QcSpecification::isProperPoint($point)) {
+                    $value = QcSpecification::properCase($value);
+                }
+                $method = QcSpecification::properCase($method);
+            }
+
+            return [
             'qc_specification_id' => $spec->id,
-            'specification_point' => trim($i['specification_point']),
-            'specification' => QcUnit::normalize(trim($i['specification_point']), $i['specification'] ?? null),
-            'method' => $i['method'] ?? null,
+            'specification_point' => $point,
+            'specification' => $value,
+            'method' => $method,
             'created_at' => $now,
             'updated_at' => $now,
-        ], $items));
+            ];
+        }, $items));
     }
 
     /** Company user yang menginput; bila sesi "semua company", pakai company pertama user. */
@@ -574,10 +622,10 @@ class QcSpecificationController extends Controller
         abort_unless(auth()->user()->can($action . ' ' . QcSpecification::TYPES[$type]['permission']), 403);
     }
 
-    private function done(Request $request, string $message, string $redirect)
+    private function done(Request $request, string $message, string $redirect, array $extra = [])
     {
         if ($request->expectsJson() || $request->ajax()) {
-            return response()->json(['success' => true, 'message' => $message, 'redirect' => $redirect]);
+            return response()->json(['success' => true, 'message' => $message, 'redirect' => $redirect] + $extra);
         }
 
         return redirect($redirect)->with('success', $message);

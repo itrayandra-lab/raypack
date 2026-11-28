@@ -281,3 +281,9 @@ Catatan: tiga menu Pengecekan di atas memakai permission sendiri dan tidak lagi 
 
 ## RIWAYAT BAHAN FORMULA (new 27 nov 2026)
 178. `view formula ingredient history` - Melihat riwayat perubahan bahan baku (tambah/ubah/hapus/import) pada halaman detail formula; hanya dicatat saat status Checking atau Release
+
+## MCP AKSES (new 28 nov 2026)
+179. `view mcp access` - Akses menu Manajemen Akses > MCP Akses: melihat daftar token OAuth yang dipakai untuk akses MCP (pengguna/client, scope, status, waktu dibuat dan kedaluwarsa)
+
+## CABUT KONEKSI MCP (new 28 nov 2026)
+180. `revoke mcp access` - Mencabut koneksi/token akses MCP dari halaman MCP Akses: menandai token OAuth beserta refresh token-nya sebagai dicabut sehingga koneksi tidak bisa dipakai atau diperpanjang kembali

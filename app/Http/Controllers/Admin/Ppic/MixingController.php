@@ -1641,7 +1641,7 @@ class MixingController extends Controller
                             $viskoValues[] = $viskoVal;
                         }
                         MixingQcVisco::create([
-                            'mixing_qc_item_id' => $qcItem->id,
+                            'quality_check_item_id' => $qcItem->id,
                             'rotor'             => $sample['rotor'] ?? null,
                             'revs'              => $sample['revs'] ?? null,
                             'angle'             => $sample['angle'] ?? null,

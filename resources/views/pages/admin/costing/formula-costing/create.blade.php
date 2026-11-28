@@ -279,11 +279,15 @@ $(function () {
                     <input type="hidden" name="items[${index}][existing_item_id]" value="${item.existing_item_id ?? ''}">
                     <input type="hidden" name="items[${index}][formula_detail_id]" value="${item.formula_detail_id ?? ''}">
                     <input type="hidden" name="items[${index}][master_id]" value="${item.master_id ?? ''}">
-                    ${lockComposition ? `<input type="hidden" class="material-hidden" name="items[${index}][raw_material_id]" value="">` : ''}
-                    <select class="form-control material-select" ${lockComposition ? '' : `name="items[${index}][raw_material_id]"`} ${item.formula_detail_id || item.existing_item_id || lockComposition ? '' : 'required'}>${materialOptions(item.raw_material_id, (item.formula_detail_id || item.existing_item_id) && !item.raw_material_id ? item.name : null)}</select>
+                    ${lockComposition
+                        ? `<input type="hidden" class="material-select" name="items[${index}][raw_material_id]" value="">
+                           <span class="material-label"></span>`
+                        : `<select class="form-control material-select" name="items[${index}][raw_material_id]" ${item.formula_detail_id || item.existing_item_id ? '' : 'required'}>${materialOptions(item.raw_material_id, (item.formula_detail_id || item.existing_item_id) && !item.raw_material_id ? item.name : null)}</select>`}
                 </td>
                 <td class="supplier-name">-</td>
-                <td><input class="form-control percentage-input" type="number" name="items[${index}][percentage]" min="0" max="100" step="0.0001" value="${item.percentage ?? 0}" required ${lockComposition ? 'readonly' : ''}></td>
+                <td>${lockComposition
+                    ? `<input type="hidden" class="percentage-input" name="items[${index}][percentage]" value="${item.percentage ?? 0}"><span class="percentage-label">${item.percentage ?? 0}</span>`
+                    : `<input class="form-control percentage-input" type="number" name="items[${index}][percentage]" min="0" max="100" step="0.0001" value="${item.percentage ?? 0}" required>`}</td>
                 <td>
                     <input class="form-control price-input" type="text" inputmode="decimal" autocomplete="off" ${canOverride ? '' : 'readonly'}>
                     <input type="hidden" class="price-value-input" name="items[${index}][price_per_kg]">
@@ -294,7 +298,7 @@ $(function () {
             </tr>`);
 
         $('#hpp-items tbody').append(row);
-        row.find('.material-select').select2({ width: '100%' });
+        if (!lockComposition) row.find('.material-select').select2({ width: '100%' });
         if (item.raw_material_id) {
             row.find('.material-select').val(item.raw_material_id);
         } else if (item.master_id) {
@@ -306,8 +310,8 @@ $(function () {
             row.find('.price-value-input').val(item.price_per_kg ?? 0);
         }
         if (lockComposition) {
-            row.find('.material-hidden').val(row.find('.material-select').val() || '');
-            row.find('.material-select').prop('disabled', true);
+            const selected = materials.find(m => String(m.id) === String(row.find('.material-select').val()));
+            row.find('.material-label').text(selected?.name || item.name || '-');
         }
         row.data('formula-item', item);
         updateRow(row, !item.keep_snapshot_price);
@@ -714,7 +718,11 @@ $(function () {
         $.get(formulaItemsUrl.replace('__FORMULA__', id)).done(response => {
             $('#hpp-items tbody').empty();
             response.items.forEach(item => addRow(item));
-            if (!response.items.length && !lockComposition) addRow();
+            if (!response.items.length) {
+                if (!lockComposition) addRow();
+                Swal.fire('Perhatian', 'Formulasi ini belum memiliki komposisi bahan.', 'warning');
+            }
+            recalculate();
         }).fail(xhr => {
             const message = xhr.responseJSON?.message || 'Komposisi formula gagal dimuat.';
             Swal.fire('Gagal!', `${message} (HTTP ${xhr.status})`, 'error');

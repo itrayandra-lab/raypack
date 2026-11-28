@@ -114,6 +114,17 @@
                         </div>
                     </div>
 
+                    <div id="spec-missing-box" class="alert alert-warning" style="display:none;">
+                        <i class="fa fa-exclamation-triangle"></i> <span id="spec-missing-text"></span>
+                        Standar dikunci dan data belum bisa disimpan sebelum spesifikasi dibuat.
+                        <button type="button" id="btn-open-spec" class="btn btn-warning btn-sm" style="margin-left:8px; display:none;"><i class="fa fa-plus"></i> Buat Spesifikasi</button>
+                        <span id="spec-no-permission" style="display:none;"><strong>Anda tidak punya akses membuat spesifikasi; hubungi QC.</strong></span>
+                    </div>
+
+                    <div id="spec-edit-bar" class="text-right" style="display:none; margin-bottom:8px;">
+                        <button type="button" id="btn-edit-spec" class="btn btn-default btn-sm"><i class="fa fa-edit"></i> Ubah Spesifikasi</button>
+                    </div>
+
                     <h5>Poin Pengecekan</h5>
                     <table class="table table-bordered table-striped">
                         <thead><tr><th style="width:30px;">No</th><th>Point</th><th>Standar</th><th>Hasil</th><th>Status</th></tr></thead>
@@ -124,10 +135,21 @@
                                 <td>{{ $i + 1 }}</td>
                                 <td>{{ $name }}<input type="hidden" name="items[{{ $i }}][point_pengecekan]" value="{{ $name }}"></td>
                                 <td>
-                                    <div style="display:flex;align-items:center;gap:6px;">
-                                        <input type="text" name="items[{{ $i }}][standar]" class="form-control standar-input" data-point="{{ $name }}" placeholder="{{ $name === 'Viscositas' ? 'mis. 2500 - 3000' : 'Otomatis dari spesifikasi' }}" value="{{ old('items.'.$i.'.standar', $name === 'Viscositas' ? trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', (string) ($existing->standard ?? ''))) : ($existing->standard ?? '')) }}">
-                                        @if($name === 'Viscositas')<span class="text-muted" style="white-space:nowrap;">mPa.s</span>@endif
-                                    </div>
+                                    @if($name === 'Viscositas')
+                                        {{-- Standar viskositas: Rotor, Revs, Angel, Visko dalam satu grid agar label dan input sejajar. --}}
+                                        <div style="display:grid; grid-template-columns:56px 1fr 46px; gap:6px 8px; align-items:center;">
+                                            @foreach(['Rotor' => 'Rotor', 'Revs' => 'Revs', 'Torq/Angle' => 'Angel'] as $vPoint => $vLabel)
+                                                <span style="white-space:nowrap; font-weight:600;">{{ $vLabel }}</span>
+                                                <input type="text" name="visco_std[{{ $vPoint }}]" class="form-control input-sm standar-input" data-point="{{ $vPoint }}" placeholder="Otomatis dari spesifikasi" value="{{ old('visco_std.'.$vPoint, ($qcItems->get($vPoint)->standard ?? '') !== '' ? $qcItems->get($vPoint)->standard : (($specMap ?? [])[$vPoint] ?? '')) }}">
+                                                <span></span>
+                                            @endforeach
+                                            <span style="white-space:nowrap; font-weight:600;">Visko</span>
+                                            <input type="text" name="items[{{ $i }}][standar]" class="form-control input-sm standar-input" data-point="{{ $name }}" placeholder="mis. 2500 - 3000" value="{{ old('items.'.$i.'.standar', trim(preg_replace('/\s*mPa\.?\s*s\s*$/i', '', (string) (($existing->standard ?? '') !== '' ? $existing->standard : (($specMap ?? [])[$name] ?? ''))))) }}">
+                                            <span class="text-muted" style="white-space:nowrap;">mPa.s</span>
+                                        </div>
+                                    @else
+                                        <input type="text" name="items[{{ $i }}][standar]" class="form-control standar-input" data-point="{{ $name }}" placeholder="Otomatis dari spesifikasi" value="{{ old('items.'.$i.'.standar', ($existing->standard ?? '') !== '' ? $existing->standard : (($specMap ?? [])[$name] ?? '')) }}">
+                                    @endif
                                 </td>
                                 <td>
                                     @if($name === 'Viscositas')
@@ -184,6 +206,25 @@
                 <div style="margin-top:12px;font-size:16px;font-weight:bold;">Rata-rata Visko: <span id="visco-avg-display">0</span> mPa.s</div>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button><button type="button" class="btn btn-primary" onclick="saveViscoData()"><i class="fa fa-check"></i> Simpan Data Visco</button></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="specModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title" id="spec-modal-title">Buat Spesifikasi Produk Ruahan</h4></div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6"><div class="form-group"><label>Nama Produk</label><input type="text" id="spec-modal-product" class="form-control" readonly></div></div>
+                    <div class="col-md-6"><div class="form-group"><label>No Formulasi</label><input type="text" id="spec-modal-formula" class="form-control" readonly></div></div>
+                </div>
+                <table class="table table-bordered">
+                    <thead><tr style="background:#bebebe;"><th class="text-center" style="width:50px;">No</th><th style="width:25%;">Tes</th><th>Spesifikasi</th><th style="width:25%;">Metode</th></tr></thead>
+                    <tbody id="spec-modal-body"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Batal</button><button type="button" id="btn-save-spec" class="btn btn-primary"><i class="fa fa-save"></i> Simpan Spesifikasi</button></div>
         </div>
     </div>
 </div>
@@ -277,21 +318,163 @@ $(document).ready(function() {
         });
     }
 
-    function loadSpec(batch) {
+    var specMissing = null;
+    var specInfo = null; // spesifikasi yang sudah ada (untuk Ubah Spesifikasi)
+
+    // Warna, Bentuk Sediaan, Bau, Homogenitas (standar, hasil, dan isi spesifikasi di modal) otomatis berhuruf kapital di awal kata.
+    var PROPER_POINTS = @json(\App\Models\QcSpecification::PROPER_POINTS);
+    function properCase(v) {
+        return String(v).replace(/\S+/g, function (w) { return /[A-Z]/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1); });
+    }
+    $('#ruahan-qc-form').on('blur', '.standar-input, input[name$="[hasil]"]', function () {
+        var point = $(this).closest('tr').find('input[name$="[point_pengecekan]"]').val() || '';
+        if (PROPER_POINTS.indexOf(point.trim().toLowerCase()) > -1) { this.value = properCase(this.value); }
+    });
+    $('#spec-modal-body').on('blur', '.sp-spec', function () {
+        var point = $(this).closest('tr').find('.sp-point').val() || '';
+        if (PROPER_POINTS.indexOf(point.trim().toLowerCase()) > -1) { this.value = properCase(this.value); }
+    });
+    $('#spec-modal-body').on('blur', '.sp-method', function () { this.value = properCase(this.value); });
+
+    // Spesifikasi wajib ada: selama belum dibuat, standar dikunci dan Simpan dinonaktifkan.
+    function setSpecLocked(locked, res) {
+        specMissing = locked ? res : null;
+        $('.standar-input').prop('readonly', locked);
+        $('#ruahan-qc-form button[type="submit"]').prop('disabled', locked);
+        $('#spec-missing-box').toggle(locked);
+        if (locked) {
+            $('#spec-missing-text').text(res.message || 'Spesifikasi belum dibuat.');
+            $('#btn-open-spec').toggle(!!res.can_create);
+            $('#spec-no-permission').toggle(!res.can_create);
+        }
+    }
+
+    // fill=false (halaman edit saat dibuka): hanya mengambil info spesifikasi untuk tombol Ubah Spesifikasi,
+    // standar yang tersimpan tidak ditimpa.
+    function loadSpec(batch, fill) {
+        fill = fill !== false;
         $.get('{{ route('ppic.ruahan-qc.api.specification') }}', { batch_no: batch })
             .done(function(res) {
                 if (res && res.success && res.spec) {
-                    $.each(res.spec, function(point, standar) {
-                        if (standar) {
-                            $('.standar-input[data-point="' + point + '"]').val(standar);
-                        }
-                    });
-                } else if (res && res.message) {
-                    // Spesifikasi belum dibuat: QC tetap bisa mengetik standar manual.
-                    Swal.fire({ icon: 'info', title: 'Spesifikasi belum dibuat', text: res.message + ' Standar bisa diisi manual.', confirmButtonText: 'Mengerti' });
+                    specInfo = res;
+                    if (fill) {
+                        setSpecLocked(false);
+                        $.each(res.spec, function(point, standar) {
+                            if (standar) {
+                                $('.standar-input[data-point="' + point + '"]').val(standar);
+                            }
+                        });
+                    }
+                    $('#spec-edit-bar').toggle(!!res.can_edit);
+                } else if (res && res.message && fill) {
+                    specInfo = null;
+                    $('#spec-edit-bar').hide();
+                    setSpecLocked(true, res);
                 }
             });
     }
+
+    // Halaman edit / cek ulang: muat info spesifikasi tanpa menimpa standar yang tersimpan.
+    @if(($mode ?? '') !== 'create')
+    var initialBatch = @json($ruahan->batch_no ?? null);
+    if (initialBatch) { loadSpec(initialBatch, false); }
+    @endif
+
+    function specEsc(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // Satu modal untuk Buat (spesifikasi belum ada) dan Ubah (sudah ada).
+    var specEditing = false;
+    function openSpecModal(editing) {
+        var src = editing ? specInfo : specMissing;
+        if (!src) return;
+        specEditing = editing;
+        $('#spec-modal-title').text((editing ? 'Ubah' : 'Buat') + ' Spesifikasi Produk Ruahan');
+        $('#spec-modal-product').val($('#product_name').val());
+        $('#spec-modal-formula').val($('#formula_no').val());
+        var rows = '';
+        $.each(src.points || [], function(i, p) {
+            var cur = editing ? ((src.items || {})[p.specification_point] || {}) : {};
+            rows += '<tr><td class="text-center">' + (i + 1) + '</td>' +
+                '<td>' + specEsc(p.specification_point) + '<input type="hidden" class="sp-point" value="' + specEsc(p.specification_point) + '"></td>' +
+                '<td><input type="text" class="form-control input-sm sp-spec" value="' + specEsc(cur.specification) + '"></td>' +
+                '<td><input type="text" class="form-control input-sm sp-method" value="' + specEsc(cur.method) + '"></td></tr>';
+        });
+        $('#spec-modal-body').html(rows);
+        $('#specModal').modal('show');
+    }
+    $('#btn-open-spec').on('click', function() { openSpecModal(false); });
+    $('#btn-edit-spec').on('click', function() { openSpecModal(true); });
+
+    $('#btn-save-spec').on('click', function() {
+        var btn = this;
+        var original = btn.innerHTML;
+        var filled = $('#spec-modal-body .sp-spec').filter(function() { return $.trim($(this).val()) !== ''; }).length;
+        if (!filled) {
+            Swal.fire('Data belum lengkap', 'Isi minimal satu spesifikasi.', 'warning');
+            return;
+        }
+
+        var src = specEditing ? specInfo : specMissing;
+        var fd = new FormData();
+        fd.append('product_id', src.product_id);
+        if (specEditing) { fd.append('_method', 'PUT'); }
+        else if (src.formula_id) { fd.append('formula_id', src.formula_id); }
+        $('#spec-modal-body tr').each(function(i) {
+            fd.append('items[' + i + '][specification_point]', $(this).find('.sp-point').val());
+            fd.append('items[' + i + '][specification]', $(this).find('.sp-spec').val());
+            fd.append('items[' + i + '][method]', $(this).find('.sp-method').val());
+        });
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Memproses...';
+
+        fetch(specEditing ? src.update_url : '{{ route('qc.specifications.store', 'bulk') }}', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            body: fd
+        })
+        .then(function(response) {
+            return response.json().catch(function() { return {}; }).then(function(data) {
+                if (!response.ok) {
+                    var msg = data.message || 'HTTP ' + response.status;
+                    if (data.errors) { msg = Object.values(data.errors)[0][0]; }
+                    throw new Error(msg);
+                }
+                return data;
+            });
+        })
+        .then(function() {
+            var wasEditing = specEditing;
+            $('#specModal').modal('hide');
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: wasEditing ? 'Spesifikasi diperbarui' : 'Spesifikasi berhasil dibuat', showConfirmButton: false, timer: 2000 });
+            if (wasEditing) {
+                // Standar di lembar pengecekan mengikuti spesifikasi yang diubah (tersimpan ke pengecekan saat Simpan).
+                var toCheck = { 'Viskositas': 'Viscositas', 'Angel': 'Torq/Angle' };
+                $('#spec-modal-body tr').each(function() {
+                    var point = $(this).find('.sp-point').val();
+                    var value = $.trim($(this).find('.sp-spec').val());
+                    if (!value) return;
+                    var target = toCheck[point] || point;
+                    if (target === 'Viscositas') { value = value.replace(/\s*mPa\.?\s*s\s*$/i, ''); }
+                    $('.standar-input[data-point="' + target + '"]').val(value);
+                });
+            }
+            loadSpec($('#batch_no').val() || @json($ruahan->batch_no ?? null), !wasEditing);
+        })
+        .catch(function(error) {
+            Swal.fire('Gagal!', error.message || 'Terjadi kesalahan. Coba lagi.', 'error');
+        })
+        .finally(function() {
+            btn.disabled = false;
+            btn.innerHTML = original;
+        });
+    });
 });
 var currentViscoIdx = -1;
 var viscoRowCount = 0;
@@ -320,18 +503,29 @@ function fmtId(v) {
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     return parts.length > 1 ? parts[0] + ',' + parts[1] : parts[0];
 }
+function escAttr(v) {
+    return (v === null || v === undefined) ? '' : String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 function addViscoRow(data) {
     data = data || {};
     var no = viscoRowCount + 1;
     var row = '<tr><td>' + no + '</td>' +
-        '<td><input type="text" class="form-control visco-rotor" value="' + fmtId(data.rotor) + '"></td>' +
-        '<td><input type="text" class="form-control visco-revs" value="' + fmtId(data.revs) + '"></td>' +
-        '<td><input type="text" class="form-control visco-angle" value="' + fmtId(data.angle) + '"></td>' +
-        '<td><input type="text" class="form-control visco-value" value="' + fmtId(data.visko) + '" oninput="updateViscoAvg()"></td>' +
+        '<td><input type="text" class="form-control visco-rotor" value="' + escAttr(data.rotor) + '"></td>' +
+        '<td><input type="text" class="form-control visco-revs" value="' + escAttr(data.revs) + '"></td>' +
+        '<td><input type="text" class="form-control visco-angle" value="' + escAttr(data.angle) + '"></td>' +
+        '<td><input type="text" class="form-control visco-value" value="' + fmtId(data.visko) + '"></td>' +
         '<td><button type="button" class="btn btn-danger btn-xs" onclick="removeViscoRow(this)"><i class="fa fa-times"></i></button></td></tr>';
     $('#visco-table-body').append(row);
     viscoRowCount++;
 }
+// Kolom Visko: ribuan otomatis bertitik saat mengetik (120000 -> 120.000), koma untuk desimal.
+$(document).on('input', '.visco-value', function () {
+    var raw = this.value.replace(/[^\d,]/g, '');
+    var parts = raw.split(',');
+    var intPart = parts[0].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    this.value = parts.length > 1 ? intPart + ',' + parts.slice(1).join('') : intPart;
+    updateViscoAvg();
+});
 function removeViscoRow(btn) {
     if ($('#visco-table-body tr').length <= 1) { return; }
     $(btn).closest('tr').remove();
@@ -353,13 +547,13 @@ function parseIdr(v) { if (!v) return ''; return v.toString().replace(/\./g, '')
 function saveViscoData() {
     var samples = [];
     $('#visco-table-body tr').each(function() {
-        var rotor = parseIdr($(this).find('.visco-rotor').val());
-        var revs = parseIdr($(this).find('.visco-revs').val());
-        var angle = parseIdr($(this).find('.visco-angle').val());
+        var rotor = $.trim($(this).find('.visco-rotor').val());
+        var revs = $.trim($(this).find('.visco-revs').val());
+        var angle = $.trim($(this).find('.visco-angle').val());
         var visko = parseIdr($(this).find('.visco-value').val());
         if (visko || rotor || revs || angle) { samples.push({rotor: rotor, revs: revs, angle: angle, visko: visko}); }
     });
-    if (samples.length === 0) { alert('Masukkan minimal 1 sampel visco.'); return; }
+    if (samples.length === 0) { Swal.fire('Data belum lengkap', 'Masukkan minimal 1 sampel visco.', 'warning'); return; }
     viscoData[currentViscoIdx] = samples;
     var total = 0, count = 0;
     $.each(samples, function(i, s) { var v = parseFloat(s.visko); if (!isNaN(v) && v > 0) { total += v; count++; } });
@@ -371,9 +565,9 @@ function saveViscoData() {
     var container = $('#visco-container-' + currentViscoIdx);
     container.empty();
     $.each(samples, function(i, s) {
-        container.append('<input type="hidden" name="visco_samples[' + currentViscoIdx + '][' + i + '][rotor]" value="' + s.rotor + '">');
-        container.append('<input type="hidden" name="visco_samples[' + currentViscoIdx + '][' + i + '][revs]" value="' + s.revs + '">');
-        container.append('<input type="hidden" name="visco_samples[' + currentViscoIdx + '][' + i + '][angle]" value="' + s.angle + '">');
+        container.append($('<input type="hidden">').attr('name', 'visco_samples[' + currentViscoIdx + '][' + i + '][rotor]').val(s.rotor));
+        container.append($('<input type="hidden">').attr('name', 'visco_samples[' + currentViscoIdx + '][' + i + '][revs]').val(s.revs));
+        container.append($('<input type="hidden">').attr('name', 'visco_samples[' + currentViscoIdx + '][' + i + '][angle]').val(s.angle));
         container.append('<input type="hidden" name="visco_samples[' + currentViscoIdx + '][' + i + '][visko]" value="' + s.visko + '">');
     });
     $('#viscoModal').modal('hide');

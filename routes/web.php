@@ -48,6 +48,7 @@ use App\Http\Controllers\Admin\MasterData\EmployeeController;
 use App\Http\Controllers\Admin\MasterData\EmployeeInventoryController;
 use App\Http\Controllers\Admin\MasterData\PackagingMasterController;
 use App\Http\Controllers\Admin\MasterData\ProductController;
+use App\Http\Controllers\Admin\McpAccessController;
 use App\Http\Controllers\Admin\Messaging\ContextualMessageController;
 use App\Http\Controllers\Admin\Ppic\KopBatchRecordController;
 use App\Http\Controllers\Admin\Ppic\MixingController;
@@ -215,6 +216,17 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('upload-image', 'uploadImage')->name('uploadImage');
         Route::post('delete-image', 'deleteImage')->name('deleteImage');
     });
+
+    # MCP Akses (daftar token akses MCP / OAuth)
+    Route::get('mcp-access', [McpAccessController::class, 'index'])
+        ->name('mcp-access.index')
+        ->middleware('permission:view mcp access');
+    Route::get('mcp-access/activity', [McpAccessController::class, 'activity'])
+        ->name('mcp-access.activity')
+        ->middleware('permission:view mcp access');
+    Route::post('mcp-access/{token}/revoke', [McpAccessController::class, 'revoke'])
+        ->name('mcp-access.revoke')
+        ->middleware('permission:revoke mcp access');
 
     # User management
     Route::group(['prefix' => 'users', 'controller' => UserController::class], function () {
@@ -486,6 +498,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::get('formulas-pending-requests', [FormulaController::class , 'pendingSampleRequests'])->name('formulas.pending-requests')->middleware('permission:view pending requests');
     Route::get('formulas/{id}/print', [FormulaController::class , 'print'])->name('formulas.print')->middleware('permission:view formulas');
     Route::get('formulas/create', [FormulaController::class , 'create'])->name('formulas.create');
+    Route::get('formulas/request-number-preview', [FormulaController::class , 'requestNumberPreview'])->name('formulas.request-number-preview');
     Route::post('formulas', [FormulaController::class , 'store'])->name('formulas.store');
     Route::get('formulas/{formula}/edit', [FormulaController::class , 'edit'])->name('formulas.edit');
     Route::group(['middleware' => 'permission:view formulas'], function () {
@@ -1335,6 +1348,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('/proses/{stock}',   'prosesQc')->name('proses')->middleware('permission:qc.process');
         Route::get('/detail/{stock}',   'detail')->name('detail')->middleware('permission:qc.bahan-baku.view|qc.kemasan.view');
         Route::post('/update/{stock}',  'updateQc')->name('update')->middleware('permission:qc.process');
+        Route::delete('/photo/{photo}', 'destroyPhoto')->name('photo.destroy')->middleware('permission:qc.process');
         Route::get('/proses/{stock}/pdf', 'pdf')->name('pdf')->middleware('permission:qc.bahan-baku.view|qc.kemasan.view');
         Route::get('/riwayat',          'riwayat')->name('riwayat')->middleware('permission:qc.bahan-baku.view|qc.kemasan.view');
     });
@@ -1619,7 +1633,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::post('/save', 'save')->name('save')->middleware('permission:ppic.sekunder-label.create|ppic.sekunder-label.edit');
             Route::post('/kirim', 'kirim')->name('kirim')->middleware('permission:ppic.sekunder-label.send');
             Route::post('/merge-dus', 'mergeDus')->name('merge-dus')->middleware('permission:ppic.sekunder-label.edit');
-            Route::post('/{box}/tarik-kembali', 'tarikKembali')->name('tarik-kembali')->middleware('permission:ppic.sekunder-label.edit');
+            Route::delete('/dus/{box}', 'destroyBox')->name('destroy-box')->middleware('permission:ppic.sekunder-label.view|ppic.sekunder-label.create|ppic.sekunder-label.edit|ppic.sekunder-label.delete');
+            Route::post('/{box}/tarik-kembali','tarikKembali')->name('tarik-kembali')->middleware('permission:ppic.sekunder-label.edit');
             Route::get('/{item}/edit', 'edit')->name('edit')->middleware('permission:ppic.sekunder-label.edit');
             Route::put('/{item}', 'update')->name('update')->middleware('permission:ppic.sekunder-label.edit');
             Route::delete('/{item}', 'destroy')->name('destroy')->middleware('permission:ppic.sekunder-label.delete');
@@ -1734,6 +1749,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
                 Route::get('/create', 'create')->name('create');
                 Route::post('/', 'store')->name('store');
                 Route::get('/{specification}/pdf', 'pdf')->name('pdf');
+                Route::get('/{specification}', 'show')->name('show');
                 Route::get('/{specification}/edit', 'edit')->name('edit');
                 Route::put('/{specification}', 'update')->name('update');
                 Route::delete('/{specification}', 'destroy')->name('destroy');

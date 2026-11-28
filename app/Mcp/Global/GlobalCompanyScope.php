@@ -24,9 +24,7 @@ class GlobalCompanyScope
         }
 
         return $query->where(function (Builder $query) use ($companyCodes, $includeRnd): void {
-            foreach ($companyCodes as $code) {
-                $query->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
-            }
+            $query->orWhereIn('t_sample_request.company_id', \App\Models\Company::whereIn('code', $companyCodes)->select('id'));
 
             if ($includeRnd) {
                 $query->orWhereRaw('LEFT(no_request, 3) = ?', ['RND']);

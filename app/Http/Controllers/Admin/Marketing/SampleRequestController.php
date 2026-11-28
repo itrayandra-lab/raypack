@@ -342,6 +342,8 @@ class SampleRequestController extends Controller
             $data['no_request'] = SampleRequest::generateRequestNumber();
         }
         
+        // Company request = company utama (primary) user yang membuat request.
+        $data['company_id'] = $user->primaryCompanyId();
         $data['created_by'] = $user->id;
         $data['status'] = 'new';
 
@@ -766,16 +768,14 @@ class SampleRequestController extends Controller
                 
                 if (!empty($companyCodes)) {
                     $query->where(function($q) use ($companyCodes) {
-                        foreach ($companyCodes as $code) {
-                            $q->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
-                        }
+                        $q->orWhereIn('t_sample_request.company_id', \App\Models\Company::whereIn('code', $companyCodes)->select('id'));
                     });
                 }
             }
         } elseif ($activeCompanyId) {
             $company = Company::find($activeCompanyId);
             if ($company && $company->code) {
-                $query->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                $query->where('t_sample_request.company_id', $company->id);
             }
         }
         

@@ -969,6 +969,65 @@ class SekunderLabelController extends Controller
     }
 
     /**
+     * Hapus satu dus. Hanya dus Draft/Return yang belum punya pengeluaran.
+     */
+    public function destroyBox(Request $request, SekunderBox $box)
+    {
+        abort_unless(auth()->user()->canAny([
+            'ppic.sekunder-label.view',
+            'ppic.sekunder-label.create',
+            'ppic.sekunder-label.edit',
+            'ppic.sekunder-label.delete',
+        ]), 403);
+
+        try {
+            $label = DB::transaction(function () use ($box) {
+                $locked = SekunderBox::lockForUpdate()->findOrFail($box->id);
+                $label = $locked->box_code ?? $locked->box_number;
+
+                if (!in_array($locked->warehouse_status, ['draft', 'dikembalikan'], true)) {
+                    throw new \Exception("Dus {$label} berstatus {$locked->warehouse_status_label}, tidak bisa dihapus.");
+                }
+                if ((float) $locked->outgoing_quantity > 0 || $locked->stock_id) {
+                    throw new \Exception("Dus {$label} sudah tercatat di stok/pengeluaran, tidak bisa dihapus.");
+                }
+
+                $deletedQty = (float) $locked->total_units;
+                $jobId = $locked->secondary_job_id;
+                $locked->delete();
+
+                // Qty Dikerjakan ikut turun sebesar qty dus yang dihapus,
+                // tapi tidak di bawah total qty label yang tersisa.
+                $job = SekunderJob::lockForUpdate()->find($jobId);
+                if ($job) {
+                    $labeled = (float) SekunderBox::where('secondary_job_id', $jobId)->sum('total_units');
+                    $job->qty_dikerjakan = (int) max($labeled, ceil((float) $job->qty_dikerjakan - $deletedQty));
+                    $job->updated_by = Auth::id();
+                    $job->save();
+                    $qtyDikerjakan = (int) $job->qty_dikerjakan;
+                }
+
+                return [$label, $qtyDikerjakan ?? null];
+            });
+
+            [$label, $qtyDikerjakan] = $label;
+            $message = "Dus {$label} berhasil dihapus.";
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => true, 'message' => $message, 'qty_dikerjakan' => $qtyDikerjakan]);
+            }
+
+            return back()->with('success', $message);
+        } catch (\Exception $e) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    /**
      * Hapus seluruh label dus satu batch. Hanya boleh jika semua dus
      * masih Draft (yang sudah dikirim/diterima/dikeluarkan dikunci).
      */

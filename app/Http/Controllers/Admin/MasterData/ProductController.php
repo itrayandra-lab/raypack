@@ -915,9 +915,7 @@ class ProductController extends Controller
                         $q->where(function($subQ) use ($companyCodes) {
                             $subQ->whereHas('formulation.sampleRequest', function($srQuery) use ($companyCodes) {
                                 $srQuery->where(function($codeQuery) use ($companyCodes) {
-                                    foreach ($companyCodes as $code) {
-                                        $codeQuery->orWhereRaw('LEFT(no_request, 3) = ?', [$code]);
-                                    }
+                                    $codeQuery->orWhereIn('t_sample_request.company_id', \App\Models\Company::whereIn('code', $companyCodes)->select('id'));
                                 });
                             })->orWhereHas('brand.customer.salesPic.employee', function($empQuery) use ($companyCodes) {
                                 $empQuery->whereIn('company_id', function($companyQuery) use ($companyCodes) {
@@ -942,7 +940,7 @@ class ProductController extends Controller
                 $query->where(function($q) use ($company, $isMarketing) {
                     $q->where(function($subQ) use ($company) {
                         $subQ->whereHas('formulation.sampleRequest', function($srQuery) use ($company) {
-                            $srQuery->whereRaw('LEFT(no_request, 3) = ?', [$company->code]);
+                            $srQuery->where('t_sample_request.company_id', $company->id);
                         })->orWhereHas('brand.customer.salesPic.employee', function($empQuery) use ($company) {
                             $empQuery->where('company_id', $company->id);
                         });
