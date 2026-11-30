@@ -31,6 +31,13 @@ class BahanBakuReportController extends Controller
         'Stok Awal' => 'badge-info',
     ];
 
+    private const SORT_LABELS = [
+        'date_desc'  => 'Terbaru',
+        'date_asc'   => 'Terlama',
+        'name_asc'   => 'A-Z',
+        'name_desc'  => 'Z-A',
+    ];
+
     public function index(Request $request)
     {
         abort_unless(auth()->user()->can('view report wh-ing'), 403);
@@ -83,11 +90,13 @@ class BahanBakuReportController extends Controller
         $page = 'Report Gudang BB';
         $activeTab = $request->get('tab', 'rekap');
         $action = $request->filled('action') ? $request->input('action') : 'list';
+        $sortOptions = self::SORT_LABELS;
 
         return view('pages.admin.report.bahan_baku.index', compact(
             'suppliers',
             'statusQc',
             'movementTypes',
+            'sortOptions',
             'page',
             'activeTab',
             'action'
@@ -98,10 +107,19 @@ class BahanBakuReportController extends Controller
 
     private function rekapData(Request $request)
     {
+        $stockTable = (new Stock)->getTable();
+
         $query = Stock::with(['item', 'supplier', 'warehouse', 'uom'])
             ->where('warehouses_category', self::CATEGORY);
 
         $this->applyStockFilters($query, $request, false);
+        $this->applyQuerySort(
+            $query,
+            $request,
+            $stockTable . '.date_in',
+            $stockTable . '.id',
+            $this->stockItemNameExpression()
+        );
 
         return DataTables::of($query)
             ->addIndexColumn()
@@ -219,6 +237,8 @@ class BahanBakuReportController extends Controller
                     'masuk'       => 0.0,
                     'keluar'      => 0.0,
                     'saldo_akhir' => 0.0,
+                    '_first_date' => null,
+                    '_last_date'  => null,
                 ];
             }
 
@@ -239,6 +259,16 @@ class BahanBakuReportController extends Controller
                 }
 
                 // dalam periode
+                $dateKey = $d ? $d->format('Y-m-d') : null;
+                if ($dateKey) {
+                    if ($perItem[$key]['_first_date'] === null || $dateKey < $perItem[$key]['_first_date']) {
+                        $perItem[$key]['_first_date'] = $dateKey;
+                    }
+                    if ($perItem[$key]['_last_date'] === null || $dateKey > $perItem[$key]['_last_date']) {
+                        $perItem[$key]['_last_date'] = $dateKey;
+                    }
+                }
+
                 if ($qty >= 0) {
                     $masuk += $qty;
                 } else {
@@ -254,7 +284,7 @@ class BahanBakuReportController extends Controller
             $perItem[$key]['batch_count']++;
         }
 
-        return collect($perItem)->map(function ($r) {
+        $rows = collect($perItem)->map(function ($r) {
             return [
                 'item_name'   => $r['item_name'],
                 'uom_name'    => $r['uom_name'],
@@ -263,8 +293,30 @@ class BahanBakuReportController extends Controller
                 'masuk'       => fmt_qty($r['masuk']),
                 'keluar'      => fmt_qty($r['keluar']),
                 'saldo_akhir' => fmt_qty($r['saldo_akhir']),
+                // Baris tanpa transaksi dalam periode ditaruh di bawah saat sort tanggal.
+                '_first_date' => $r['_first_date'] ?? '9999-12-31',
+                '_last_date'  => $r['_last_date'] ?? '0000-00-00',
             ];
-        })->values()->all();
+        });
+
+        $sort = $this->sortKey($request);
+
+        if ($sort === 'name_asc' || $sort === 'name_desc') {
+            $rows = $rows->sortBy(
+                'item_name',
+                SORT_NATURAL | SORT_FLAG_CASE,
+                $sort === 'name_desc'
+            );
+        } elseif ($sort === 'date_asc') {
+            $rows = $rows->sortBy('item_name', SORT_NATURAL | SORT_FLAG_CASE)->sortBy('_first_date');
+        } else {
+            $rows = $rows->sortBy('item_name', SORT_NATURAL | SORT_FLAG_CASE)->sortByDesc('_last_date');
+        }
+
+        return $rows->values()->map(function ($r) {
+            unset($r['_first_date'], $r['_last_date']);
+            return $r;
+        })->all();
     }
 
     // ── Pergerakan Detail ──────────────────────────────────────────────────────
@@ -311,6 +363,14 @@ class BahanBakuReportController extends Controller
             });
         }
 
+        $this->applyQuerySort(
+            $query,
+            $request,
+            $table . '.transaction_date',
+            $table . '.id',
+            $this->movementItemNameExpression()
+        );
+
         return DataTables::of($query)
             ->addIndexColumn()
             ->addColumn('tanggal', fn($r) => $r->transaction_date ? $r->transaction_date->format('d/m/Y') : '-')
@@ -332,10 +392,19 @@ class BahanBakuReportController extends Controller
 
     private function opnameData(Request $request)
     {
+        $stockTable = (new Stock)->getTable();
+
         $query = Stock::with(['item', 'supplier'])
             ->where('warehouses_category', self::CATEGORY);
 
         $this->applyStockFilters($query, $request, false);
+        $this->applyQuerySort(
+            $query,
+            $request,
+            $stockTable . '.date_in',
+            $stockTable . '.id',
+            $this->stockItemNameExpression()
+        );
 
         return DataTables::of($query)
             ->addIndexColumn()
@@ -504,6 +573,7 @@ class BahanBakuReportController extends Controller
             'supplier'  => $this->supplierLabel($request->get('supplier_id')),
             'status_qc' => $request->get('status_qc'),
             'movement'  => $request->get('movement_type'),
+            'sort'      => $this->sortLabel($request),
         ];
 
         $titles = [
@@ -556,6 +626,7 @@ class BahanBakuReportController extends Controller
             'supplier'  => $this->supplierLabel($request->get('supplier_id')),
             'status_qc' => $request->get('status_qc'),
             'movement'  => $request->get('movement_type'),
+            'sort'      => $this->sortLabel($request),
         ];
 
         return (new BahanBakuReportExport())->download($rows, $tab, $filters);
@@ -563,6 +634,8 @@ class BahanBakuReportController extends Controller
 
     private function buildExportRows(Request $request, string $tab): array
     {
+        $stockTable = (new Stock)->getTable();
+
         if ($tab === 'pergerakan') {
             $table = (new StockMovement)->getTable();
             $stockTable = (new Stock)->getTable();
@@ -601,7 +674,13 @@ class BahanBakuReportController extends Controller
                 });
             }
 
-            $query->orderBy($table . '.transaction_date', 'desc')->orderBy($table . '.id', 'desc');
+            $this->applyQuerySort(
+                $query,
+                $request,
+                $table . '.transaction_date',
+                $table . '.id',
+                $this->movementItemNameExpression()
+            );
 
             return $query->get()->map(fn($r) => [
                 'tanggal'       => $r->transaction_date ? $r->transaction_date->format('d/m/Y') : '-',
@@ -620,7 +699,13 @@ class BahanBakuReportController extends Controller
                 ->where('warehouses_category', self::CATEGORY);
 
             $this->applyStockFilters($query, $request, false);
-            $query->orderBy('date_in', 'desc')->orderBy('batch_number', 'asc');
+            $this->applyQuerySort(
+                $query,
+                $request,
+                $stockTable . '.date_in',
+                $stockTable . '.id',
+                $this->stockItemNameExpression()
+            );
 
             return $query->get()->map(fn($r) => [
                 'batch_number'  => $r->batch_number ?? '-',
@@ -638,7 +723,13 @@ class BahanBakuReportController extends Controller
             ->where('warehouses_category', self::CATEGORY);
 
         $this->applyStockFilters($query, $request, false);
-        $query->orderBy('date_in', 'desc')->orderBy('batch_number', 'asc');
+        $this->applyQuerySort(
+            $query,
+            $request,
+            $stockTable . '.date_in',
+            $stockTable . '.id',
+            $this->stockItemNameExpression()
+        );
 
         return $query->get()->map(fn($r) => [
             'batch_number'   => $r->batch_number ?? '-',
@@ -653,6 +744,81 @@ class BahanBakuReportController extends Controller
             'date_in'        => $r->date_in ? $r->date_in->format('d/m/Y') : '-',
             'expiry_date'    => $r->expiry_date ? $r->expiry_date->format('d/m/Y') : '-',
         ])->all();
+    }
+
+    // ── Sorting ─────────────────────────────────────────────────────────────────
+
+    private function sortKey(Request $request): string
+    {
+        $sort = (string) $request->get('filter_sort', 'date_desc');
+
+        return array_key_exists($sort, self::SORT_LABELS) ? $sort : 'date_desc';
+    }
+
+    private function sortLabel(Request $request): string
+    {
+        return self::SORT_LABELS[$this->sortKey($request)];
+    }
+
+    /**
+     * DataTables mengirim order[0][column] hanya ketika user meng-klik header kolom.
+     * Jika ada, urutan dari header tabel menang atas filter Urutan.
+     */
+    private function hasExplicitDataTableOrder(Request $request): bool
+    {
+        $order = $request->input('order');
+
+        return is_array($order)
+            && isset($order[0])
+            && is_array($order[0])
+            && array_key_exists('column', $order[0]);
+    }
+
+    private function stockItemNameExpression(): string
+    {
+        $stockTable = (new Stock)->getTable();
+        $itemTable = (new IngredientsTechnical)->getTable();
+
+        return "(SELECT i.ingredient_name FROM {$itemTable} i "
+            . "WHERE i.id = {$stockTable}.item_id AND {$stockTable}.item_type = 'IngredientsTechnical')";
+    }
+
+    private function movementItemNameExpression(): string
+    {
+        $movementTable = (new StockMovement)->getTable();
+        $stockTable = (new Stock)->getTable();
+        $itemTable = (new IngredientsTechnical)->getTable();
+
+        return "(SELECT i.ingredient_name FROM {$itemTable} i "
+            . "INNER JOIN {$stockTable} s ON s.id = {$movementTable}.stock_id "
+            . "WHERE i.id = s.item_id AND s.item_type = 'IngredientsTechnical')";
+    }
+
+    private function applyQuerySort(
+        $query,
+        Request $request,
+        string $dateColumn,
+        string $idColumn,
+        ?string $nameExpression = null
+    ): void {
+        if ($this->hasExplicitDataTableOrder($request)) {
+            return;
+        }
+
+        $sort = $this->sortKey($request);
+        $direction = str_ends_with($sort, '_asc') ? 'asc' : 'desc';
+
+        if (str_starts_with($sort, 'name_') && $nameExpression !== null) {
+            // Nama kosong ditaruh di paling bawah untuk A-Z maupun Z-A.
+            $query->orderByRaw(
+                '(' . $nameExpression . ' IS NULL OR TRIM(' . $nameExpression . ") = '') ASC"
+            );
+            $query->orderByRaw('LOWER(COALESCE(' . $nameExpression . ", '')) {$direction}");
+            $query->orderBy($dateColumn, 'desc')->orderBy($idColumn, 'desc');
+            return;
+        }
+
+        $query->orderBy($dateColumn, $direction)->orderBy($idColumn, 'desc');
     }
 
     private function itemLabel($id): string

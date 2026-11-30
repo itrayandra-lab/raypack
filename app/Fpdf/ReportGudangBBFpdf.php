@@ -155,6 +155,9 @@ class ReportGudangBBFpdf extends Fpdf
         if (!empty($f['movement']) && $f['movement'] !== 'all') {
             $parts[] = 'Jenis: ' . $f['movement'];
         }
+        if (!empty($f['sort']) && $f['sort'] !== '-') {
+            $parts[] = 'Urutan: ' . $f['sort'];
+        }
         $parts[] = 'Tanggal Cetak: ' . $this->fmtIndoDate(date('Y-m-d')) . ' ' . date('H:i');
 
         $this->MultiCell(0, 4, implode('   |   ', $parts), 0, 'L');

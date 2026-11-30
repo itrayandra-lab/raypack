@@ -62,11 +62,19 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-2">
+                                <label class="control-label" style="font-size:11px;">Urutan</label>
+                                <select id="filter-sort" class="form-control input-sm">
+                                    @foreach ($sortOptions as $value => $label)
+                                        <option value="{{ $value }}" {{ $value === 'date_desc' ? 'selected' : '' }}>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-md-3">
                                 <label class="control-label" style="font-size:11px;">Cari Batch / Nama Item</label>
                                 <input type="text" id="filter-search" class="form-control input-sm" placeholder="Ketik untuk mencari...">
                             </div>
-                            <div class="col-md-6 text-right" style="padding-top:24px;">
+                            <div class="col-md-5 text-right" style="padding-top:24px;">
                                 <button id="btn-filter" class="btn btn-primary btn-sm">
                                     <i class="fa fa-search"></i> Filter
                                 </button>
@@ -415,7 +423,8 @@ $(document).ready(function() {
             movement_type: $('#filter-movement').val(),
             date_from:     $('#filter-start').val(),
             date_to:       $('#filter-end').val(),
-            search:        $('#filter-search').val()
+            search:        $('#filter-search').val(),
+            filter_sort:   $('#filter-sort').val() || 'date_desc'
         };
     }
 
@@ -441,7 +450,8 @@ $(document).ready(function() {
             { data: 'date_in_disp', name: 'date_in', orderable: true },
             { data: 'expiry_disp', name: 'expiry_date', orderable: true },
         ],
-        order: [[1, 'asc']],
+        // Urutan diatur server-side lewat filter Urutan; kosongkan order default DataTables.
+        order: [],
         pageLength: 25,
         language: { processing: "Memuat...", zeroRecords: "Tidak ada data", emptyTable: "Tidak ada data" }
     });
@@ -466,7 +476,8 @@ $(document).ready(function() {
             { data: 'reference_no', name: 'reference_no', orderable: false, searchable: false },
             { data: 'notes', name: 'notes', orderable: false, searchable: false },
         ],
-        order: [[1, 'desc']],
+        // Urutan diatur server-side lewat filter Urutan; kosongkan order default DataTables.
+        order: [],
         pageLength: 25,
         language: { processing: "Memuat...", zeroRecords: "Tidak ada data", emptyTable: "Tidak ada data" }
     });
@@ -490,7 +501,8 @@ $(document).ready(function() {
             { data: 'selisih', name: 'selisih', orderable: false, searchable: false },
             { data: 'ed_disp', name: 'expiry_date', orderable: true },
         ],
-        order: [[1, 'asc']],
+        // Urutan diatur server-side lewat filter Urutan; kosongkan order default DataTables.
+        order: [],
         pageLength: 25,
         language: { processing: "Memuat...", zeroRecords: "Tidak ada data", emptyTable: "Tidak ada data" }
     });
@@ -503,7 +515,7 @@ $(document).ready(function() {
     function handleDtError(e, settings, techNote, message) {
         try {
             const err = JSON.parse(message);
-            if (err.error) alert(err.error);
+            if (err.error) Swal.fire('Gagal!', err.error, 'error');
         } catch(_) {}
     }
 
@@ -511,6 +523,8 @@ $(document).ready(function() {
     const tableMutasi = $('#table-mutasi').DataTable({
         ordering: true,
         searching: false,
+        // Urutan mengikuti filter Urutan dari server, bukan order header sebelumnya.
+        order: [],
         pageLength: 25,
         columns: [
             { data: 'no', orderable: false, searchable: false },
@@ -529,10 +543,10 @@ $(document).ready(function() {
         $.get("{{ route('report.bahan-baku.index') }}", Object.assign(filterParams(), { tab: 'mutasi' }))
             .done(function(res) {
                 const rows = (res.data || []).map((r, i) => Object.assign({ no: i + 1 }, r));
-                tableMutasi.clear().rows.add(rows).draw();
+                tableMutasi.clear().rows.add(rows).order([]).draw();
             })
             .fail(function(xhr) {
-                if (xhr.status === 422 && xhr.responseJSON?.error) alert(xhr.responseJSON.error);
+                if (xhr.status === 422 && xhr.responseJSON?.error) Swal.fire('Gagal!', xhr.responseJSON.error, 'error');
             });
     }
 
@@ -578,7 +592,7 @@ $(document).ready(function() {
     $('#btn-filter').on('click', function() {
         const s = $('#filter-start').val(), e = $('#filter-end').val();
         if (s && e && daysBetween(s, e) > 366) {
-            alert('Rentang tanggal maksimal 1 tahun (366 hari).');
+            Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Rentang tanggal maksimal 1 tahun (366 hari).' });
             return;
         }
         if ($('#view-chart').is(':visible')) loadCharts();
@@ -599,6 +613,7 @@ $(document).ready(function() {
         $('#filter-start').val(currentYear + '-01-01');
         $('#filter-end').val(currentYear + '-12-31');
         $('#filter-search').val('');
+        $('#filter-sort').val('date_desc');
         if ($('#view-chart').is(':visible')) loadCharts();
         else {
             const tab = $('.btn-tab.active').data('tab');
@@ -619,7 +634,7 @@ $(document).ready(function() {
         const tab = $('.btn-tab.active').data('tab');
         const s = $('#filter-start').val(), e = $('#filter-end').val();
         if ((tab === 'mutasi' || tab === 'pergerakan') && isOverMaxRange(s, e)) {
-            alert('Rentang tanggal maksimal 3 bulan untuk export.');
+            Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Rentang tanggal maksimal 3 bulan untuk export.' });
             return;
         }
         const params = new URLSearchParams();
@@ -642,7 +657,7 @@ $(document).ready(function() {
         const tab = $('.btn-tab.active').data('tab');
         const s = $('#filter-start').val(), e = $('#filter-end').val();
         if ((tab === 'mutasi' || tab === 'pergerakan') && isOverMaxRange(s, e)) {
-            alert('Rentang tanggal maksimal 3 bulan untuk print.');
+            Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Rentang tanggal maksimal 3 bulan untuk print.' });
             return;
         }
         const params = new URLSearchParams();
@@ -776,7 +791,7 @@ $(document).ready(function() {
                 });
             })
             .fail(function(xhr) {
-                if (xhr.status === 422 && xhr.responseJSON?.error) alert(xhr.responseJSON.error);
+                if (xhr.status === 422 && xhr.responseJSON?.error) Swal.fire('Gagal!', xhr.responseJSON.error, 'error');
             });
     }
 
@@ -802,17 +817,17 @@ $(document).ready(function() {
     }
 
     $('#btn-download-status').on('click', function() {
-        if (!chartStatus) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        if (!chartStatus) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
         downloadPanel(this, 'distribusi-status-qc.png');
     });
 
     $('#btn-download-top').on('click', function() {
-        if (!$('#view-chart').is(':visible')) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        if (!$('#view-chart').is(':visible')) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
         downloadPanel(this, 'top-10-item-bahan-baku.png');
     });
 
     $('#btn-download-month').on('click', function() {
-        if (!chartMonth) { alert('Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.'); return; }
+        if (!chartMonth) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
         downloadPanel(this, 'mutasi-stok-per-bulan.png');
     });
 

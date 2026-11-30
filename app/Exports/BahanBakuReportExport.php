@@ -100,6 +100,9 @@ class BahanBakuReportExport
         if (!empty($filters['movement']) && $filters['movement'] !== 'all') {
             $infoParts[] = 'Jenis: ' . $filters['movement'];
         }
+        if (!empty($filters['sort']) && $filters['sort'] !== '-') {
+            $infoParts[] = 'Urutan: ' . $filters['sort'];
+        }
         $infoParts[] = 'Tanggal Cetak: ' . date('d/m/Y H:i');
 
         $hs->mergeCells('A3:' . $lastCol . '3');
