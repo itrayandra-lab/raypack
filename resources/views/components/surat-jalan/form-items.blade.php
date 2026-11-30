@@ -77,7 +77,7 @@
                     @if($d && $d->items && $d->items->count())
                         @foreach($d->items as $i => $item)
                         <tr data-item-type="{{ $item->item_type }}" data-item-id="{{ $item->item_id }}"
-                            data-product-id="{{ $item->product_id }}">
+                            data-po-item-id="{{ $item->po_item_id }}" data-product-id="{{ $item->product_id }}">
                             <td class="text-center row-no">{{ $i + 1 }}</td>
                             <td><input type="text" class="form-control input-sm item-nama" value="{{ $item->nama_produk }}"></td>
                             <td class="na-col"><input type="text" class="form-control input-sm item-na" value="{{ $item->na_number }}"></td>

@@ -388,13 +388,8 @@ class StabilityHeaderController extends Controller
     {
         abort_unless(auth()->user()->can('view stability'), 403);
 
-        $params = $this->jadwalFilterParams($request);
-
-        return view('pages.admin.rnd.stability_header.jadwal_preview', [
-            'page' => 'Preview PDF Jadwal Stabtest',
-            'pdfUrl' => route('stability-headers.jadwal-pdf', $params),
-            'downloadUrl' => route('stability-headers.jadwal-pdf', $params + ['download' => 1]),
-        ]);
+        // Tampilkan PDF penuh secara inline, tanpa bar preview — sama seperti halaman cetak lainnya.
+        return $this->jadwalPdf($request);
     }
 
     public function jadwalPdf(Request $request)

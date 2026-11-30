@@ -113,6 +113,34 @@
                                     <span class="badge {{ $statusBadgeClass }}">{{ $purchaseOrder->statusOrder ? $purchaseOrder->statusOrder->name : '-' }}</span>
                                 </td>
                             </tr>
+                            <tr>
+                                <th>Surat Jalan</th>
+                                <td>
+                                    @if($sjDeliveryNotes->isNotEmpty())
+                                        <span class="label label-success">
+                                            <i class="fa fa-check-circle"></i>
+                                            Sudah ada surat jalan ({{ $sjDeliveryNotes->count() }})
+                                        </span>
+                                        <div style="margin-top:5px;">
+                                            @foreach($sjDeliveryNotes as $sj)
+                                                <span style="display:inline-block;margin-right:10px;margin-bottom:3px;">
+                                                    @can('view surat jalan')
+                                                        <a href="{{ route('surat-jalan.show', $sj->id) }}" target="_blank" title="Lihat surat jalan {{ $sj->sj_no }}">
+                                                            <i class="fa fa-file-text-o"></i> {{ $sj->sj_no }}
+                                                        </a>
+                                                    @else
+                                                        <i class="fa fa-file-text-o"></i> {{ $sj->sj_no }}
+                                                    @endcan
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <span class="label label-default">
+                                            <i class="fa fa-info-circle"></i> Belum ada surat jalan
+                                        </span>
+                                    @endif
+                                </td>
+                            </tr>
                         </table>
                     </div>
                     <div class="col-md-6">
@@ -180,6 +208,11 @@
                         $columns = array_values(array_diff($columns, ['price', 'total']));
                     }
 
+                    // Marker surat jalan ditempatkan sebelum kolom harga agar footer total tetap sejajar.
+                    $sjColumnPosition = array_search('qty', $columns, true);
+                    $sjColumnPosition = $sjColumnPosition === false ? count($columns) : $sjColumnPosition + 1;
+                    array_splice($columns, $sjColumnPosition, 0, ['surat_jalan']);
+
                     $columnLabels = [
                         'deskripsi' => 'Deskripsi',
                         'brand'     => 'Brand',
@@ -188,9 +221,10 @@
                         'netto'     => 'Netto',
                         'satuan'    => 'Satuan',
                         'formulasi' => 'Formulasi',
-                        'qty'       => 'Qty',
-                        'price'     => 'Price',
-                        'total'     => 'Total',
+                        'qty'         => 'Qty',
+                        'surat_jalan' => 'Surat Jalan',
+                        'price'       => 'Price',
+                        'total'       => 'Total',
                     ];
 
                     // Jumlah kolom sebelum kolom Total (untuk colspan footer).
@@ -248,6 +282,7 @@
                                     : '-';
 
                                 $formulaDisplay = $item->formula?->formula_no ?? '';
+                                $itemSjs = $sjByPoItem[$item->id] ?? collect();
                             @endphp
                             @foreach($columns as $col)
                                 @switch($col)
@@ -282,6 +317,41 @@
                                         @break
                                     @case('qty')
                                         <td data-field="qty">{{ formatIndo($item->qty) }}</td>
+                                        @break
+                                    @case('surat_jalan')
+                                        <td data-field="surat_jalan">
+                                            @if($itemSjs->isNotEmpty())
+                                                @php
+                                                    $sjTitles = $itemSjs->map(function ($sj) {
+                                                        return $sj->sj_no . ' (' . $sj->status . ')';
+                                                    })->implode(', ');
+                                                @endphp
+                                                <span class="label label-success" title="{{ $sjTitles }}">
+                                                    <i class="fa fa-check-circle"></i>
+                                                    Sudah ada
+                                                    @if($itemSjs->count() > 1)
+                                                        ({{ $itemSjs->count() }})
+                                                    @endif
+                                                </span>
+                                                <div style="margin-top:4px;">
+                                                    @foreach($itemSjs as $sj)
+                                                        <span style="display:inline-block;margin-right:8px;margin-bottom:2px;">
+                                                            @can('view surat jalan')
+                                                                <a href="{{ route('surat-jalan.show', $sj->id) }}" target="_blank" title="Lihat surat jalan {{ $sj->sj_no }}">
+                                                                    <small>{{ $sj->sj_no }}</small>
+                                                                </a>
+                                                            @else
+                                                                <small>{{ $sj->sj_no }}</small>
+                                                            @endcan
+                                                        </span>
+                                                    @endforeach
+                                                </div>
+                                            @else
+                                                <span class="label label-default">
+                                                    <i class="fa fa-info-circle"></i> Belum ada
+                                                </span>
+                                            @endif
+                                        </td>
                                         @break
                                     @case('price')
                                         <td data-field="price_per_qty">{{ $purchaseOrder->currency->code ?? 'IDR' }} {{ number_format($item->price_per_qty, 2, ',', '.') }}</td>
@@ -1052,6 +1122,9 @@
                             break;
                         case 'qty':
                             newCells += '<td>' + qty + '</td>';
+                            break;
+                        case 'surat_jalan':
+                            newCells += '<td><span class="label label-default">Belum ada</span></td>';
                             break;
                         case 'price':
                             newCells += '<td>' + price + '</td>';

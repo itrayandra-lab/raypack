@@ -367,6 +367,7 @@ class SuratJalanController extends Controller
             'items.*.nama_produk' => 'required|string',
             'items.*.qty'         => 'required|numeric|min:0',
             'items.*.uom_id'      => 'nullable|exists:m_uom,id',
+            'items.*.po_item_id'  => 'nullable|exists:t_purchase_orders_items,id',
         ];
 
         if ($isManualSjNo) {
@@ -444,6 +445,7 @@ class SuratJalanController extends Controller
                         'row_number'       => $i + 1,
                         'item_type'        => $item['item_type'] ?? 'product',
                         'item_id'          => $item['item_id'] ?? null,
+                        'po_item_id'       => ($item['po_item_id'] ?? null) ?: null,
                         'product_id'       => $item['product_id'] ?? null,
                         'nama_produk'      => $item['nama_produk'],
                         'na_number'        => $item['na_number'] ?? null,
@@ -525,6 +527,7 @@ class SuratJalanController extends Controller
             'items.*.nama_produk' => 'required|string',
             'items.*.qty'         => 'required|numeric|min:0',
             'items.*.uom_id'      => 'nullable|exists:m_uom,id',
+            'items.*.po_item_id'  => 'nullable|exists:t_purchase_orders_items,id',
         ]);
 
         // Nomor surat jalan yang diubah manual juga harus memakai kode company
@@ -567,6 +570,7 @@ class SuratJalanController extends Controller
                         'row_number'       => $i + 1,
                         'item_type'        => $item['item_type'] ?? 'product',
                         'item_id'          => $item['item_id'] ?? null,
+                        'po_item_id'       => ($item['po_item_id'] ?? null) ?: null,
                         'product_id'       => $item['product_id'] ?? null,
                         'nama_produk'      => $item['nama_produk'],
                         'na_number'        => $item['na_number'] ?? null,
@@ -892,6 +896,7 @@ class SuratJalanController extends Controller
                             'key'         => 'ingredient-' . $ing->id,
                             'item_type'   => 'ingredient',
                             'item_id'     => $ing->id,
+                            'po_item_id'  => $it->id,
                             'product_id'  => null,
                             'nama_produk' => $ing->ingredient_name,
                             'na_number'   => null,
@@ -906,6 +911,7 @@ class SuratJalanController extends Controller
                             'key'         => 'packaging-' . $pkg->id,
                             'item_type'   => 'packaging',
                             'item_id'     => $pkg->id,
+                            'po_item_id'  => $it->id,
                             'product_id'  => null,
                             'nama_produk' => $pkg->full_name,
                             'na_number'   => null,
@@ -924,6 +930,7 @@ class SuratJalanController extends Controller
                             'key'         => 'product-' . $prod->id,
                             'item_type'   => 'product',
                             'item_id'     => $prod->id,
+                            'po_item_id'  => $it->id,
                             'product_id'  => $prod->id,
                             'nama_produk' => $nama,
                             'na_number'   => $it->na_number ?: $prod->no_bpom,

@@ -693,18 +693,20 @@ class PurchaseOrderController extends Controller
 
     public function show($id)
     {
-        $purchaseOrder = PurchaseOrder::with([
-            'items.product.brand', 
+        $isJsonRequest = request()->ajax() || request()->wantsJson();
+
+        $with = [
+            'items.product.brand',
             'items.product.formulation',
             'items.formula',
             'items.uom',
             'items.ingredient',
             'items.packaging',
             'items.brand',
-            'customer', 
-            'supplier', 
-            'brand', 
-            'statusOrder', 
+            'customer',
+            'supplier',
+            'brand',
+            'statusOrder',
             'currency',
             'creator',
             'signoffs.signedBy',
@@ -716,7 +718,14 @@ class PurchaseOrderController extends Controller
             'invoices.items',
             'invoices.paymentLogs',
             'invoices.finalInvoice',
-        ])->findOrFail($id);
+        ];
+
+        // Relasi surat jalan hanya dipakai view HTML, jangan membengkakkan response JSON.
+        if (! $isJsonRequest) {
+            $with[] = 'items.deliveryNoteItems.deliveryNote';
+        }
+
+        $purchaseOrder = PurchaseOrder::with($with)->findOrFail($id);
         
         $purchaseOrder->load(['category' => function($query) {
             $query->select('id', 'name', 'code');
@@ -736,7 +745,7 @@ class PurchaseOrderController extends Controller
         // Reload signoffs setelah create
         $purchaseOrder->load('signoffs.signedBy');
 
-        if (request()->ajax() || request()->wantsJson()) {
+        if ($isJsonRequest) {
             $purchaseOrder->items->each(function ($item) {
                 if ($item->relationLoaded('packaging') && $item->packaging) {
                     $item->packaging->loadMissing(['product.brand', 'uom', 'supplier']);
@@ -752,11 +761,37 @@ class PurchaseOrderController extends Controller
             return response()->json($json);
         }
         
+        // Surat jalan dikelompokkan per item PO sekaligus untuk marker header.
+        // Relasi sudah eager-loaded, jadi tidak ada query di dalam loop.
+        $sjByPoItem = [];
+        $sjDeliveryNotes = collect();
+
+        foreach ($purchaseOrder->items as $item) {
+            $notes = $item->deliveryNoteItems
+                ->filter(fn ($deliveryNoteItem) => $deliveryNoteItem->deliveryNote)
+                ->map(fn ($deliveryNoteItem) => $deliveryNoteItem->deliveryNote)
+                ->unique('id')
+                ->sortBy('id')
+                ->values();
+
+            $sjByPoItem[$item->id] = $notes;
+            $sjDeliveryNotes = $sjDeliveryNotes->concat($notes);
+        }
+
+        $sjDeliveryNotes = $sjDeliveryNotes->unique('id')->sortBy('id')->values();
+
         $page = 'Purchase Order';
         $type = $this->type;
         $routePrefix = $this->routePrefix;
-        
-        return view($this->viewPath . '.show', compact('purchaseOrder', 'page', 'type', 'routePrefix'));
+
+        return view($this->viewPath . '.show', compact(
+            'purchaseOrder',
+            'sjByPoItem',
+            'sjDeliveryNotes',
+            'page',
+            'type',
+            'routePrefix'
+        ));
     }
 
     public function edit($id)

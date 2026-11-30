@@ -267,7 +267,12 @@
         }).on('select2:select', function (e) {
             var d = e.params.data;
             var $tr = $(this).closest('tr');
-            $tr.attr({ 'data-item-type': d.item_type || 'other', 'data-item-id': d.item_id || '', 'data-product-id': d.product_id || '' });
+            $tr.attr({
+                'data-item-type': d.item_type || 'other',
+                'data-item-id': d.item_id || '',
+                'data-po-item-id': d.po_item_id || '',
+                'data-product-id': d.product_id || ''
+            });
             $tr.find('.item-nama').val(d.nama_produk || d.text || '');
             $tr.find('.item-na').val(d.na_number || '');
             if (d.qty_po !== null && d.qty_po !== undefined && d.qty_po !== '') {
@@ -275,7 +280,7 @@
             }
         }).on('select2:clear', function () {
             var $tr = $(this).closest('tr');
-            $tr.attr({ 'data-item-type': 'other', 'data-item-id': '', 'data-product-id': '' });
+            $tr.attr({ 'data-item-type': 'other', 'data-item-id': '', 'data-po-item-id': '', 'data-product-id': '' });
             $tr.find('.item-nama').val('');
             $tr.find('.item-na').val('');
         });
@@ -286,6 +291,7 @@
         var tr = $('<tr>').attr({
             'data-item-type': p.item_type || 'product',
             'data-item-id': p.item_id || '',
+            'data-po-item-id': p.po_item_id || '',
             'data-product-id': p.product_id || ''
         });
 
@@ -668,6 +674,7 @@
             SJ.selectedProduct = {
                 item_type: data.item_type || 'product',
                 item_id: data.item_id || null,
+                po_item_id: data.po_item_id || null,
                 product_id: data.product_id || null,
                 nama_produk: data.nama_produk || '',
                 na_number: data.na_number || '',
@@ -687,6 +694,7 @@
             addRow({
                 item_type: 'other',
                 item_id: null,
+                po_item_id: null,
                 product_id: null,
                 nama_produk: '',
                 na_number: '',
@@ -794,6 +802,7 @@
                 items.push({
                     item_type: $tr.data('item-type') || 'product',
                     item_id: $tr.data('item-id') || null,
+                    po_item_id: $tr.data('po-item-id') || null,
                     product_id: $tr.data('product-id') || null,
                     nama_produk: $tr.find('.item-nama').val(),
                     na_number: $tr.find('.item-na').val(),
