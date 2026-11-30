@@ -298,10 +298,28 @@ class StabilityHeaderController extends Controller
         return [$rangeFrom, $rangeTo];
     }
 
+    /** Detail minggu pertama yang jadi patokan hitung tanggal (sama seperti tombol "Sesuaikan Tanggal"). */
+    private function jadwalBaseDateSql(): string
+    {
+        return "COALESCE((SELECT b.actual_date FROM t_stability_details b "
+            . "WHERE b.stability_id = t_stability_headers.id AND b.actual_date IS NOT NULL "
+            . "AND COALESCE(b.point_type_weeks, b.week) > 0 "
+            . "ORDER BY COALESCE(b.point_type_weeks, b.week) ASC, b.id ASC LIMIT 1), "
+            . "t_stability_headers.dev_date)";
+    }
+
+    private function jadwalBaseWeeksSql(): string
+    {
+        return "COALESCE((SELECT b.point_type_weeks FROM t_stability_details b "
+            . "WHERE b.stability_id = t_stability_headers.id AND b.actual_date IS NOT NULL "
+            . "AND COALESCE(b.point_type_weeks, b.week) > 0 "
+            . "ORDER BY COALESCE(b.point_type_weeks, b.week) ASC, b.id ASC LIMIT 1), 1)";
+    }
+
     /**
      * Ekspresi SQL untuk tanggal yang benar-benar tampil di satu kolom titik uji.
      * Sama aturannya dengan jadwalPointStatus(): actual_date lebih dulu, kalau belum ada
-     * memakai tanggal jadwal hasil hitungan dev_date.
+     * memakai patokan minggu ke-1 + selisih minggu * 7 hari.
      *
      * @param array{0: string, 1: int} $point
      */
@@ -309,21 +327,20 @@ class StabilityHeaderController extends Controller
     {
         [$unit, $n] = $point;
 
-        $sql = $unit === 'weeks'
-            ? "DATE_ADD(t_stability_headers.dev_date, INTERVAL {$n} WEEK)"
-            : "DATE_ADD(t_stability_headers.dev_date, INTERVAL {$n} MONTH)";
-
+        // Mg 0 tetap memakai tanggal develop.
         if ($n === 0) {
-            return $sql;
+            return 't_stability_headers.dev_date';
         }
 
         // point_type_weeks: 1 bulan = 4 minggu (3 bln = 12, 6 bln = 24, dst.)
         $weeks = $unit === 'weeks' ? $n : $n * 4;
+        $schedule = 'DATE_ADD(' . $this->jadwalBaseDateSql() . ', INTERVAL (('
+            . $weeks . ' - (' . $this->jadwalBaseWeeksSql() . ')) * 7) DAY)';
 
         return "COALESCE((SELECT MAX(d.actual_date) FROM t_stability_details d "
             . "WHERE d.stability_id = t_stability_headers.id "
             . "AND COALESCE(d.point_type_weeks, d.week) = {$weeks} "
-            . "AND d.actual_date IS NOT NULL), {$sql})";
+            . "AND d.actual_date IS NOT NULL), {$schedule})";
     }
 
     /** Query jadwal: filter rentang, tanggal hari ini di paling atas, lalu Tanggal Develop terbaru. */
@@ -399,10 +416,25 @@ class StabilityHeaderController extends Controller
             ->map(fn ($group) => $group->first()['date']);
     }
 
+    /** Patokan tanggal minggu ke-1: actual_date detail pertama, fallback ke dev_date. */
+    private function jadwalBase(StabilityHeader $h): array
+    {
+        $first = $h->details
+            ->filter(fn ($d) => $d->actual_date !== null && (int) ($d->point_type_weeks ?: $d->week) > 0)
+            ->sortBy(fn ($d) => (int) ($d->point_type_weeks ?: $d->week))
+            ->first();
+
+        if ($first) {
+            return [$first->actual_date->copy(), (int) ($first->point_type_weeks ?: $first->week)];
+        }
+
+        return [$h->dev_date->copy(), 1];
+    }
+
     /**
      * @return array{0: Carbon, 1: string} tanggal titik uji dan status ('done', 'late', atau '')
      * Mg 0 memakai tanggal develop. Titik lain: actual_date bila ada, kalau belum ada
-     * diisi tanggal jadwal hasil hitungan dev_date (sama seperti halaman jadwal).
+     * dihitung dari minggu ke-1 + (point_type_weeks - 1) * 7 hari (sama seperti halaman detail).
      */
     private function jadwalPointStatus(StabilityHeader $h, string $unit, int $n, $actualByWeek = null): array
     {
@@ -419,8 +451,8 @@ class StabilityHeaderController extends Controller
             return [$actual->copy(), 'done'];
         }
 
-        $schedule = $h->dev_date->copy();
-        $schedule = $unit === 'weeks' ? $schedule->addWeeks($n) : $schedule->addMonthsNoOverflow($n);
+        [$baseDate, $baseWeeks] = $this->jadwalBase($h);
+        $schedule = $baseDate->copy()->addDays(($weeks - $baseWeeks) * 7);
 
         return [$schedule, $schedule->lt(today()) ? 'late' : ''];
     }
