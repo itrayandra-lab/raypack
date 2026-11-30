@@ -334,7 +334,6 @@
         @php
             $rupiah = fn ($value) => number_format(ceil((float) $value - 1e-9), 0, ',', '.');
             $quotationRows = $calculation->quotationRows;
-            $quotationCostNames = $quotationRows->flatMap(fn ($row) => array_keys($row->costs ?? []))->unique()->values();
             $quotationExtraNames = $calculation->quotationExtraCosts->pluck('name')->unique()->values();
             $showVat = $calculation->quotation_vat_status === 'vat';
         @endphp
