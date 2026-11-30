@@ -50,7 +50,6 @@ class BahanBakuReportExport
 
         $typeLabels = [
             'rekap'      => 'REKAP STOK GUDANG BB',
-            'mutasi'     => 'MUTASI STOK GUDANG BB',
             'pergerakan' => 'PERGERAKAN STOK GUDANG BB',
             'opname'     => 'STOCK OPNAME GUDANG BB',
         ];
@@ -60,9 +59,6 @@ class BahanBakuReportExport
             'rekap' => [
                 'No', 'Batch Number', 'Nama Item', 'Kategori', 'Supplier', 'Satuan',
                 'Qty Total', 'Qty Tersedia', 'Qty Reserved', 'Status QC', 'Tgl Masuk', 'Tgl Exp',
-            ],
-            'mutasi' => [
-                'No', 'Nama Item', 'Jumlah Batch', 'Satuan', 'Saldo Awal', 'Masuk', 'Keluar', 'Saldo Akhir',
             ],
             'pergerakan' => [
                 'No', 'Tanggal', 'Batch Number', 'Nama Item', 'Jenis Movement', 'Qty Perubahan', 'Sisa', 'No. Referensi', 'Catatan',
@@ -93,9 +89,6 @@ class BahanBakuReportExport
         }
         if (!empty($filters['supplier']) && $filters['supplier'] !== '-') {
             $infoParts[] = 'Supplier: ' . $filters['supplier'];
-        }
-        if (!empty($filters['status_qc']) && $filters['status_qc'] !== 'all') {
-            $infoParts[] = 'Status QC: ' . $filters['status_qc'];
         }
         if (!empty($filters['movement']) && $filters['movement'] !== 'all') {
             $infoParts[] = 'Jenis: ' . $filters['movement'];
@@ -167,17 +160,6 @@ class BahanBakuReportExport
     private function mapRow(string $type, array $r): array
     {
         switch ($type) {
-            case 'mutasi':
-                return [
-                    'no'            => '',
-                    'item_name'     => $r['item_name'] ?? '-',
-                    'batch_count'   => $r['batch_count'] ?? 0,
-                    'uom_name'      => $r['uom_name'] ?? '-',
-                    'saldo_awal'    => $r['saldo_awal'] ?? '-',
-                    'masuk'         => $r['masuk'] ?? '-',
-                    'keluar'        => $r['keluar'] ?? '-',
-                    'saldo_akhir'   => $r['saldo_akhir'] ?? '-',
-                ];
             case 'pergerakan':
                 return [
                     'no'            => '',
