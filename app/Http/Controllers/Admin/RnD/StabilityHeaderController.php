@@ -273,6 +273,12 @@ class StabilityHeaderController extends Controller
                 $rangeFrom = today()->startOfWeek();
                 $rangeTo = today()->endOfWeek()->startOfDay();
                 break;
+            case 'day':
+                $day = (int) $request->input('day');
+                if ($day >= 0 && $day <= 6) {
+                    $rangeFrom = $rangeTo = today()->startOfWeek(Carbon::MONDAY)->addDays($day);
+                }
+                break;
             case 'custom':
                 try {
                     $rangeFrom = filled($request->input('from')) ? Carbon::parse($request->input('from'))->startOfDay() : null;
@@ -370,6 +376,7 @@ class StabilityHeaderController extends Controller
     {
         return array_filter([
             'range' => $request->input('range'),
+            'day' => $request->input('day'),
             'from' => $request->input('from'),
             'to' => $request->input('to'),
             'search' => $request->input('search'),
@@ -433,6 +440,7 @@ class StabilityHeaderController extends Controller
         $rangeLabel = match ($request->input('range')) {
             'today' => 'Jadwal hari ini (' . today()->format('d/m/Y') . ')',
             'week' => 'Jadwal minggu ini (' . today()->startOfWeek()->format('d/m/Y') . ' - ' . today()->endOfWeek()->format('d/m/Y') . ')',
+            'day' => $rangeFrom ? 'Jadwal hari ' . $rangeFrom->locale('id')->isoFormat('dddd') . ' (' . $rangeFrom->format('d/m/Y') . ')' : 'Semua jadwal',
             'custom' => $rangeFrom ? 'Jadwal ' . $rangeFrom->format('d/m/Y') . ' s/d ' . $rangeTo->format('d/m/Y') : 'Semua jadwal',
             default => 'Semua jadwal',
         };

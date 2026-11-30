@@ -22,6 +22,16 @@
                             <button type="button" class="btn btn-default" data-range="week">Minggu Ini</button>
                             <button type="button" class="btn btn-default" data-range="custom">Custom</button>
                         </div>
+                        <select id="dayFilter" class="form-control input-sm" style="width:auto;" title="Filter berdasarkan hari">
+                            <option value="">Pilih Hari</option>
+                            <option value="0">Senin</option>
+                            <option value="1">Selasa</option>
+                            <option value="2">Rabu</option>
+                            <option value="3">Kamis</option>
+                            <option value="4">Jumat</option>
+                            <option value="5">Sabtu</option>
+                            <option value="6">Minggu</option>
+                        </select>
                         <div id="customRange" style="display:none;align-items:center;gap:6px;">
                             <input type="date" id="rangeFrom" class="form-control input-sm" style="width:auto;">
                             <span>s/d</span>
@@ -65,6 +75,7 @@
     .tbl-jadwal > thead > tr > th { vertical-align:middle !important; padding:10px 8px; font-size:12px; font-weight:700; color:#2c3e50; }
     .tbl-jadwal > tbody > tr > td { vertical-align:middle !important; padding:8px; }
     .tbl-jadwal > tbody > tr:hover > td { filter:brightness(.97); }
+    .jadwal-date-hl { background:#fff59d; padding:0 3px; border-radius:2px; }
     .tbl-jadwal { border-collapse: separate !important; border-spacing: 0; border-top: 1px solid #ddd; border-left: 1px solid #ddd; }
     .tbl-jadwal > thead > tr > th, .tbl-jadwal > tbody > tr > td { border: 0 !important; border-right: 1px solid #ddd !important; border-bottom: 1px solid #ddd !important; }
     .stk { position: sticky; background: #fff; z-index: 2; }
@@ -86,7 +97,11 @@
             columns.push({
                 data: 'p' + i, orderable: false, searchable: false, className: 'text-center',
                 render: function (d, type) {
-                    return type === 'display' ? String(d).split('|')[0] : d;
+                    if (type !== 'display') return d;
+                    var parts = String(d).split('|');
+                    return parts[2] === '1'
+                        ? '<span class="jadwal-date-hl">' + parts[0] + '</span>'
+                        : parts[0];
                 },
                 createdCell: function (td, d) {
                     var st = String(d).split('|')[1];
@@ -98,18 +113,20 @@
                     if (String(d).split('|')[2] === '1') {
                         td.style.outline = '2px solid #337ab7';
                         td.style.outlineOffset = '-2px';
-                        td.style.fontWeight = '700';
+                        td.style.fontWeight = '900';
                     }
                 }
             });
         }
 
         var currentRange = 'all';
+        var dayNames = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
         var table;
 
         function rangeLabel() {
             if (currentRange === 'today') return 'Menampilkan jadwal hari ini';
             if (currentRange === 'week') return 'Menampilkan jadwal minggu ini (Senin - Minggu)';
+            if (currentRange === 'day') return 'Menampilkan jadwal hari ' + (dayNames[$('#dayFilter').val()] || '?');
             if (currentRange === 'custom') return 'Menampilkan jadwal ' + ($('#rangeFrom').val() || '?') + ' s/d ' + ($('#rangeTo').val() || $('#rangeFrom').val() || '?');
             return '';
         }
@@ -117,12 +134,19 @@
         $('#rangeGroup button').on('click', function () {
             $('#rangeGroup button').removeClass('active btn-info').addClass('btn-default');
             $(this).addClass('active btn-info').removeClass('btn-default');
+            $('#dayFilter').val('');
             currentRange = $(this).data('range');
             $('#customRange').css('display', currentRange === 'custom' ? 'flex' : 'none');
             if (currentRange !== 'custom') {
                 
                 table.ajax.reload();
             }
+        });
+        $('#dayFilter').on('change', function () {
+            $('#rangeGroup button').removeClass('active btn-info').addClass('btn-default');
+            $('#customRange').hide();
+            currentRange = $(this).val() === '' ? 'all' : 'day';
+            table.ajax.reload();
         });
         $('#btnApplyRange').on('click', function () {
             if (!$('#rangeFrom').val()) { Swal.fire('Perhatian', 'Pilih tanggal awal', 'warning'); return; }
@@ -139,6 +163,7 @@
                 url: '{{ route('stability-headers.jadwal') }}',
                 data: function (d) {
                     d.range = currentRange;
+                    d.day = $('#dayFilter').val();
                     d.from = $('#rangeFrom').val();
                     d.to = $('#rangeTo').val();
                 }
@@ -171,6 +196,9 @@
 
             var params = new URLSearchParams();
             params.set('range', currentRange);
+            if (currentRange === 'day') {
+                params.set('day', $('#dayFilter').val());
+            }
             if (currentRange === 'custom') {
                 params.set('from', $('#rangeFrom').val());
                 if ($('#rangeTo').val()) params.set('to', $('#rangeTo').val());
