@@ -240,10 +240,10 @@ class StabilityHeaderController extends Controller
             $key = 'p' . $i++;
             $keys[] = $key;
             $dt->addColumn($key, function ($h) use ($unit, $n, $hlFrom, $hlTo) {
-                [$date, $status] = $this->jadwalPointStatus($h, $unit, $n);
-                $inRange = $date->between($hlFrom, $hlTo) ? '1' : '';
+                [$date, $status] = $this->jadwalPointStatus($h, $unit, $n, $this->jadwalActualByWeek($h));
+                $inRange = $date && $date->between($hlFrom, $hlTo) ? '1' : '';
 
-                return $date->format('d/m/y') . '|' . $status . '|' . $inRange;
+                return ($date ? $date->format('d/m/y') : '-') . '|' . $status . '|' . $inRange;
             });
         }
 
@@ -298,33 +298,66 @@ class StabilityHeaderController extends Controller
         return [$rangeFrom, $rangeTo];
     }
 
-    /** Query jadwal: filter rentang, jadwal hari ini di paling atas, lalu Tanggal Develop terbaru. */
+    /**
+     * Ekspresi SQL untuk tanggal yang benar-benar tampil di satu kolom titik uji.
+     * Sama aturannya dengan jadwalPointStatus(): actual_date lebih dulu, kalau belum ada
+     * memakai tanggal jadwal hasil hitungan dev_date.
+     *
+     * @param array{0: string, 1: int} $point
+     */
+    private function jadwalPointDateSql(array $point): string
+    {
+        [$unit, $n] = $point;
+
+        $sql = $unit === 'weeks'
+            ? "DATE_ADD(t_stability_headers.dev_date, INTERVAL {$n} WEEK)"
+            : "DATE_ADD(t_stability_headers.dev_date, INTERVAL {$n} MONTH)";
+
+        if ($n === 0) {
+            return $sql;
+        }
+
+        // point_type_weeks: 1 bulan = 4 minggu (3 bln = 12, 6 bln = 24, dst.)
+        $weeks = $unit === 'weeks' ? $n : $n * 4;
+
+        return "COALESCE((SELECT MAX(d.actual_date) FROM t_stability_details d "
+            . "WHERE d.stability_id = t_stability_headers.id "
+            . "AND COALESCE(d.point_type_weeks, d.week) = {$weeks} "
+            . "AND d.actual_date IS NOT NULL), {$sql})";
+    }
+
+    /** Query jadwal: filter rentang, tanggal hari ini di paling atas, lalu Tanggal Develop terbaru. */
     private function jadwalQuery(array $points, ?Carbon $rangeFrom, ?Carbon $rangeTo)
     {
         $query = StabilityHeader::query()
             ->select('t_stability_headers.*')
-            ->with(['formula.product.brand', 'details:id,stability_id,point_type_weeks,week'])
+            ->with(['formula.product.brand', 'details:id,stability_id,point_type,point_type_weeks,week,actual_date'])
             ->whereNotNull('dev_date');
 
-        // Data tampil jika ada titik pengujian yang jatuh di rentang
+        // Filter mengikuti tanggal yang tampil di tabel (actual_date lebih dulu, sisanya jadwal).
         if ($rangeFrom && $rangeTo) {
-            $query->where(function ($q) use ($points, $rangeFrom, $rangeTo) {
-                foreach ($points as [$unit, $n]) {
-                    $unitSql = $unit === 'weeks' ? 'WEEK' : 'MONTH';
-                    $q->orWhereRaw(
-                        "DATE_ADD(t_stability_headers.dev_date, INTERVAL {$n} {$unitSql}) BETWEEN ? AND ?",
-                        [$rangeFrom->toDateString(), $rangeTo->toDateString()]
-                    );
-                }
-            });
+            $from = $rangeFrom->toDateString();
+            $to = $rangeTo->toDateString();
+            $conds = [];
+            $binds = [];
+
+            foreach ($points as $point) {
+                $conds[] = $this->jadwalPointDateSql($point) . ' BETWEEN ? AND ?';
+                $binds[] = $from;
+                $binds[] = $to;
+            }
+
+            $query->whereRaw('(' . implode(' OR ', $conds) . ')', $binds);
         }
 
+        // Titik yang tanggal tampilannya jatuh hari ini ditampilkan lebih dulu.
+        $today = today()->toDateString();
         $todayConds = [];
         $todayBind = [];
-        foreach ($points as [$unit, $n]) {
-            $unitSql = $unit === 'weeks' ? 'WEEK' : 'MONTH';
-            $todayConds[] = "DATE_ADD(t_stability_headers.dev_date, INTERVAL {$n} {$unitSql}) = ?";
-            $todayBind[] = today()->toDateString();
+
+        foreach ($points as $point) {
+            $todayConds[] = $this->jadwalPointDateSql($point) . ' = ?';
+            $todayBind[] = $today;
         }
 
         return $query->orderByRaw('CASE WHEN (' . implode(' OR ', $todayConds) . ') THEN 0 ELSE 1 END', $todayBind)
@@ -348,27 +381,48 @@ class StabilityHeaderController extends Controller
         });
     }
 
-    /** @return array{0: Carbon, 1: string} tanggal titik uji dan status ('done', 'late', atau '') */
-    private function jadwalPointStatus(StabilityHeader $h, string $unit, int $n): array
+    /**
+     * Tanggal aktual per titik uji, dikelompokkan berdasarkan point_type_weeks.
+     * Kalau ada lebih dari satu entri untuk titik yang sama, ambil actual_date terbaru.
+     */
+    private function jadwalActualByWeek(StabilityHeader $h)
     {
-        $doneWeeks = $h->details
-            ->map(fn ($d) => (int) ($d->point_type_weeks ?: $d->week))
-            ->filter()->flip();
+        return $h->details
+            ->filter(fn ($d) => $d->actual_date !== null)
+            ->map(fn ($d) => [
+                'weeks' => (int) ($d->point_type_weeks ?: $d->week),
+                'date' => $d->actual_date,
+            ])
+            ->filter(fn ($d) => $d['weeks'] > 0)
+            ->sortByDesc('date')
+            ->groupBy('weeks')
+            ->map(fn ($group) => $group->first()['date']);
+    }
 
-        $date = $h->dev_date->copy();
-        $date = $unit === 'weeks' ? $date->addWeeks($n) : $date->addMonthsNoOverflow($n);
-
-        // point_type_weeks: 1 bulan = 4 minggu (3 bln = 12, 6 bln = 24, dst.)
-        $w = $unit === 'weeks' ? $n : $n * 4;
-        if ($w === 0 || $doneWeeks->has($w)) {
-            $status = 'done';
-        } elseif ($date->lt(today())) {
-            $status = 'late';
-        } else {
-            $status = '';
+    /**
+     * @return array{0: Carbon, 1: string} tanggal titik uji dan status ('done', 'late', atau '')
+     * Mg 0 memakai tanggal develop. Titik lain: actual_date bila ada, kalau belum ada
+     * diisi tanggal jadwal hasil hitungan dev_date (sama seperti halaman jadwal).
+     */
+    private function jadwalPointStatus(StabilityHeader $h, string $unit, int $n, $actualByWeek = null): array
+    {
+        if ($n === 0) {
+            return [$h->dev_date->copy(), 'done'];
         }
 
-        return [$date, $status];
+        // point_type_weeks: 1 bulan = 4 minggu (3 bln = 12, 6 bln = 24, dst.)
+        $weeks = $unit === 'weeks' ? $n : $n * 4;
+        $actualByWeek = $actualByWeek ?? $this->jadwalActualByWeek($h);
+        $actual = $actualByWeek->get($weeks);
+
+        if ($actual) {
+            return [$actual->copy(), 'done'];
+        }
+
+        $schedule = $h->dev_date->copy();
+        $schedule = $unit === 'weeks' ? $schedule->addWeeks($n) : $schedule->addMonthsNoOverflow($n);
+
+        return [$schedule, $schedule->lt(today()) ? 'late' : ''];
     }
 
     /** Parameter filter jadwal yang diteruskan dari halaman jadwal ke preview/PDF. */
@@ -415,12 +469,13 @@ class StabilityHeaderController extends Controller
             $name = $h->formula ? $h->formula->product_name : '-';
 
             $cells = [];
+            $actualByWeek = $this->jadwalActualByWeek($h);
             foreach ($points as [$unit, $n]) {
-                [$date, $status] = $this->jadwalPointStatus($h, $unit, $n);
+                [$date, $status] = $this->jadwalPointStatus($h, $unit, $n, $actualByWeek);
                 $cells[] = [
-                    'date' => $date->format('d/m/y'),
+                    'date' => $date ? $date->format('d/m/y') : '-',
                     'status' => $status,
-                    'highlight' => $date->between($hlFrom, $hlTo),
+                    'highlight' => $date && $date->between($hlFrom, $hlTo),
                 ];
             }
 
@@ -433,11 +488,11 @@ class StabilityHeaderController extends Controller
         })->all();
 
         $rangeLabel = match ($request->input('range')) {
-            'today' => 'Jadwal hari ini (' . today()->format('d/m/Y') . ')',
-            'week' => 'Jadwal minggu ini (' . today()->startOfWeek()->format('d/m/Y') . ' - ' . today()->endOfWeek()->format('d/m/Y') . ')',
-            'day' => $rangeFrom ? 'Jadwal hari ' . $rangeFrom->locale('id')->isoFormat('dddd') . ' (' . $rangeFrom->format('d/m/Y') . ')' : 'Semua jadwal',
-            'custom' => $rangeFrom ? 'Jadwal ' . $rangeFrom->format('d/m/Y') . ' s/d ' . $rangeTo->format('d/m/Y') : 'Semua jadwal',
-            default => 'Semua jadwal',
+            'today' => 'Tanggal uji (aktual/jadwal) hari ini (' . today()->format('d/m/Y') . ')',
+            'week' => 'Tanggal uji (aktual/jadwal) minggu ini (' . today()->startOfWeek()->format('d/m/Y') . ' - ' . today()->endOfWeek()->format('d/m/Y') . ')',
+            'day' => $rangeFrom ? 'Tanggal uji (aktual/jadwal) hari ' . $rangeFrom->locale('id')->isoFormat('dddd') . ' (' . $rangeFrom->format('d/m/Y') . ')' : 'Semua tanggal uji (aktual/jadwal)',
+            'custom' => $rangeFrom ? 'Tanggal uji (aktual/jadwal) ' . $rangeFrom->format('d/m/Y') . ' s/d ' . $rangeTo->format('d/m/Y') : 'Semua tanggal uji (aktual/jadwal)',
+            default => 'Semua tanggal uji (aktual/jadwal)',
         };
 
         $pdf = new \App\Fpdf\StabilityJadwalFpdf(array_keys($points), $rows, $rangeLabel);
