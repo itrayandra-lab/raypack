@@ -17,9 +17,9 @@ class CatatanPengkajianBatchFpdf extends Fpdf
     protected $pageH = 297;
 
     protected $rows = [
-        ['1', ['@ Catatan Pengolahan Batch memakai versi yang sah No Lamp.PD.144.1.R4', '@ Catatan Pengolahan Batch tercantum nomor yang benar']],
+        ['1', ['@ Catatan Pengolahan Batch memakai versi yang sah No {nomor}', '@ Catatan Pengolahan Batch tercantum nomor yang benar']],
         ['2', ['Halaman Catatan Pengolahan Batch lengkap']],
-        ['3', ['@ Catatan Pengemasan Batch memakai versi yang sah No Lamp.PD.145.1.R3', '@ Catatan Pengemasan Batch tercantum nomor yang benar']],
+        ['3', ['@ Catatan Pengemasan Batch memakai versi yang sah No {nomor}', '@ Catatan Pengemasan Batch tercantum nomor yang benar']],
         ['4', ['Halaman Catatan Pengemasan Batch lengkap']],
         ['5', ['Semua tahapan proses produksi dilaksanakan']],
         ['6', ['Pembersihan alat menggunakan alkohol 70% pada bilasan terakhir']],
@@ -33,7 +33,7 @@ class CatatanPengkajianBatchFpdf extends Fpdf
         ['14', ['Pelaksana dan Pengawas telah mendapatkan pelatihan']],
     ];
 
-    public function __construct($kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature)
+    public function __construct($kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature, $pengolahanBatchNumber = null, $pengemasanBatchNumber = null)
     {
         parent::__construct('P', 'mm', 'A4');
         $this->kop = $kop;
@@ -41,6 +41,11 @@ class CatatanPengkajianBatchFpdf extends Fpdf
         $this->preparedBySignature = $preparedBySignature;
         $this->reviewedBySignature = $reviewedBySignature;
         $this->approvedBySignature = $approvedBySignature;
+
+        $this->rows[0][1][0] = '@ Catatan Pengolahan Batch memakai versi yang sah No '
+            . ($pengolahanBatchNumber ?: '-');
+        $this->rows[2][1][0] = '@ Catatan Pengemasan Batch memakai versi yang sah No '
+            . ($pengemasanBatchNumber ?: '-');
     }
 
     public function Header()
