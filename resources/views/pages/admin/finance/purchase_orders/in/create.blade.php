@@ -165,7 +165,7 @@
                                         <option value="">Pilih Formulasi</option>
                                     </select>
                                 </td>
-                                <td class="col-qty"><input type="number" name="items[0][qty]" class="form-control qty-input" value="1" min="1"></td>
+                                <td class="col-qty"><input type="text" inputmode="decimal" name="items[0][qty]" class="form-control qty-input" value="1" placeholder="0,50"></td>
                                 <td><input type="text" name="items[0][price_per_qty]" class="form-control price-input" value="0"></td>
                                 <td><input type="text" class="form-control subtotal-input" readonly></td>
                                 <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
@@ -306,6 +306,18 @@ $(document).ready(function() {
         if (!value) return 0;
         let clean = value.toString().replace(/\./g, '').replace(',', '.');
         return parseFloat(clean) || 0;
+    }
+
+    // Qty boleh desimal dengan koma (0,50) atau titik (0.50).
+    function parseQty(value) {
+        if (value === null || value === undefined) return 0;
+        let raw = value.toString().trim();
+        if (!raw) return 0;
+        if (raw.indexOf(',') !== -1) {
+            // Format Indonesia: titik = ribuan, koma = desimal.
+            raw = raw.replace(/\./g, '').replace(',', '.');
+        }
+        return parseFloat(raw) || 0;
     }
 
     function formatNetto(value) {
@@ -533,7 +545,7 @@ $(document).ready(function() {
                         <option value="">Pilih Formulasi</option>
                     </select>
                 </td>
-                <td class="col-qty"><input type="number" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" min="1"></td>
+                <td class="col-qty"><input type="text" inputmode="decimal" name="items[${rowIdx}][qty]" class="form-control qty-input" value="1" placeholder="0,50"></td>
                 <td><input type="text" name="items[${rowIdx}][price_per_qty]" class="form-control price-input" value="0"></td>
                 <td><input type="text" class="form-control subtotal-input" readonly></td>
                 <td><button type="button" class="btn btn-danger btn-sm remove-row"><i class="fa fa-trash"></i></button></td>
@@ -587,7 +599,7 @@ $(document).ready(function() {
 
         let productId = row.find('.product-select').val();
         let netto = row.find('.netto-select').val();
-        let qty = parseFloat(row.find('.qty-input').val()) || 1;
+        let qty = parseQty(row.find('.qty-input').val()) || 1;
 
         if (!productId || !netto) return;
 
@@ -630,7 +642,7 @@ $(document).ready(function() {
     $(document).on('input change blur', '.qty-input, .price-input, .tax-status', function() {
         let row = $(this).closest('tr');
         if (row.length) {
-            let qty = parseFloat(row.find('.qty-input').val()) || 0;
+            let qty = parseQty(row.find('.qty-input').val());
             let priceVal = row.find('.price-input').val();
             let price = parseCurrency(priceVal);
             let subtotal = qty * price;
