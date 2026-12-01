@@ -339,7 +339,7 @@
                                                 @if($item->formula)<br><small class="text-muted"><i class="fa fa-flask"></i> {{ $item->formula->formula_no }}</small>@endif
                                             </td>
                                             <td class="text-center">{{ $item->netto ? number_format($item->netto,2,',','.') : '-' }} @if($item->netto && $item->uom)<small class="text-muted">{{ $item->uom->symbol }}</small>@endif</td>
-                                            <td class="text-right">{{ number_format($item->qty,0,',','.') }}</td>
+                                            <td class="text-right">{{ rtrim(rtrim(number_format((float) $item->qty, 3, ',', '.'), '0'), ',') }}</td>
                                             <td><input type="number" name="items[{{ $idx }}][qty]" class="form-control input-sm item-qty" value="{{ $item->qty }}" step="any" min="0" required></td>
                                             <td><input type="number" name="items[{{ $idx }}][price]" class="form-control input-sm item-price" value="{{ $item->price_per_qty ?? 0 }}" step="any" required></td>
                                             <td><input type="text" class="form-control input-sm item-subtotal" readonly></td>
