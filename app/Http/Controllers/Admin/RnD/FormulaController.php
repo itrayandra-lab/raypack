@@ -10,21 +10,32 @@ use App\Models\Employee;
 use App\Models\FeedbackRevision;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
+use App\Models\FormulaDetailHistory;
 use App\Models\IngredientFunction;
 use App\Models\IngredientMaster;
 use App\Models\IngredientsTechnical;
 use App\Models\Notification;
+use App\Models\PpicMaterialCheckDetailHistory;
 use App\Models\ProductCategory;
 use App\Models\SampleRequest;
 use App\Models\Uom;
 use App\Models\User;
+use App\Services\FormulaIngredientHistoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
 
 class FormulaController extends Controller
 {
+    private FormulaIngredientHistoryService $history;
+
+    public function __construct(FormulaIngredientHistoryService $history)
+    {
+        $this->history = $history;
+    }
+
     private function checkRnDAccess()
     {
         $user = Auth::user();
@@ -572,6 +583,216 @@ class FormulaController extends Controller
 
         $page = 'Detail Formulasi';
         return view('pages.admin.rnd.formula.show', compact('page', 'formula'));
+    }
+
+    public function ingredientHistory(Request $request, $id)
+    {
+        abort_unless(Auth::user()->can('view formula ingredient history'), 403);
+
+        $formula = Formula::findOrFail($id);
+
+        $rows = FormulaDetailHistory::with(['creator', 'ingredientMaster'])
+            ->where('formula_id', $formula->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        // Riwayat lama yang per-field digabung jadi satu entri per kali edit.
+        $grouped = $rows->groupBy(function ($row) {
+            return implode('|', [
+                $row->formula_detail_id ?? '0',
+                $row->created_by ?? '0',
+                $row->created_at ? $row->created_at->format('Y-m-d H:i:s') : '',
+            ]);
+        })->map(function ($group) {
+            $first = $group->first();
+            $ingredient = e($first->ingredientMaster?->name ?? '-');
+            $fieldOrder = [
+                'ingredient_master_id' => 1, 'phase' => 2, 'supplier_id' => 3,
+                'function_id' => 4, 'percentage' => 5, 'quantity_weighted' => 6,
+                'note_change' => 7,
+            ];
+            $parts = $group->sortBy(function ($row) use ($fieldOrder) {
+                return $fieldOrder[$row->field_changed] ?? 99;
+            })->map(function ($row) {
+                return $this->formatHistoryPart($row);
+            })->filter()->implode(', ');
+
+            return [
+                'id' => $first->id,
+                'deskripsi' => 'Bahan <strong>'.$ingredient.'</strong> '.$parts,
+                'user' => e($first->creator?->name ?? 'Sistem'),
+                'waktu' => $first->created_at ? $first->created_at->format('d/m/Y H:i') : '-',
+                'created_at' => $first->created_at ? $first->created_at->getTimestamp() : 0,
+            ];
+        })->values();
+
+        return DataTables::of($grouped)
+            ->addIndexColumn()
+            ->addColumn('deskripsi', function ($row) {
+                return $row['deskripsi'];
+            })
+            ->addColumn('user', function ($row) {
+                return $row['user'];
+            })
+            ->addColumn('waktu', function ($row) {
+                return $row['waktu'];
+            })
+            ->rawColumns(['deskripsi'])
+            ->make(true);
+    }
+
+    private function formatHistoryPart(FormulaDetailHistory $history): string
+    {
+        $old = $history->old_value ?? [];
+        $new = $history->new_value ?? [];
+
+        return match ($history->action) {
+            'tambah_bahan' => 'ditambahkan dengan persentase <strong>'.e($this->historyText($new, 'percentage'))."%</strong>",
+            'ubah_bahan' => $this->formatIngredientChange($history->field_changed, $old, $new),
+            'hapus_bahan' => 'dihapus dari komposisi',
+            'hapus_massal' => 'dihapus dari komposisi (massal)',
+            'import_komposisi' => $old
+                ? 'diganti saat import komposisi'
+                : 'ditambahkan saat import komposisi',
+            default => e($history->action),
+        };
+    }
+
+    private function formatIngredientChange(?string $fields, array $old, array $new): string
+    {
+        $changed = array_values(array_filter(array_map('trim', explode(',', (string) $fields))));
+        if (empty($changed)) {
+            return 'diubah';
+        }
+
+        $parts = [];
+        foreach ($changed as $field) {
+            $oldText = e($this->historyText($old, $field));
+            $newText = e($this->historyText($new, $field));
+
+            $parts[] = match ($field) {
+                'ingredient_master_id' => 'bahan diganti dari <strong>'.$oldText.'</strong> menjadi <strong>'.$newText.'</strong>',
+                'supplier_id' => 'supplier diubah dari <strong>'.$oldText.'</strong> menjadi <strong>'.$newText.'</strong>',
+                'function_id' => 'fungsi diubah dari <strong>'.$oldText.'</strong> menjadi <strong>'.$newText.'</strong>',
+                'phase' => 'fase diubah dari <strong>'.$oldText.'</strong> menjadi <strong>'.$newText.'</strong>',
+                'percentage' => 'persentase diubah dari <strong>'.$oldText.'%</strong> menjadi <strong>'.$newText.'%</strong>',
+                'quantity_weighted' => 'jumlah ditimbang diubah dari <strong>'.$oldText.'</strong> menjadi <strong>'.$newText.'</strong>',
+                'note_change' => 'catatan diubah dari <strong>'.$oldText.'</strong> menjadi <strong>'.$newText.'</strong>',
+                default => $field.' diubah',
+            };
+        }
+
+        return implode(', ', $parts);
+    }
+
+    private function historyText(array $snapshot, string $field): string
+    {
+        $nameField = match ($field) {
+            'ingredient_master_id' => 'ingredient_master_name',
+            'supplier_id' => 'supplier_name',
+            'function_id' => 'function_name',
+            default => null,
+        };
+
+        if ($nameField !== null && array_key_exists($nameField, $snapshot)) {
+            return $this->displayHistoryValue($snapshot[$nameField]);
+        }
+        if (array_key_exists('nama', $snapshot)) {
+            return $this->displayHistoryValue($snapshot['nama']);
+        }
+
+        return $this->displayHistoryValue($snapshot[$field] ?? null);
+    }
+
+    private function displayHistoryValue($value): string
+    {
+        return ($value === null || $value === '') ? '-' : (string) $value;
+    }
+
+    public function materialCheckHistory(Request $request, $id)
+    {
+        abort_unless(Auth::user()->can('view formula ingredient history'), 403);
+
+        $formula = Formula::findOrFail($id);
+
+        $historyQuery = PpicMaterialCheckDetailHistory::whereHas('check', function ($q) use ($formula) {
+            $q->where('formula_id', $formula->id);
+        });
+
+        // Ambil nama bahan lama dalam satu query agar tidak N+1.
+        $oldIngredientIds = (clone $historyQuery)
+            ->whereNotNull('old_value')
+            ->pluck('old_value')
+            ->map(function ($value) {
+                $decoded = $this->decodeHistoryValue($value);
+
+                return $decoded['ingredient_master_id'] ?? null;
+            })
+            ->filter()
+            ->unique()
+            ->all();
+        $oldIngredientNames = IngredientMaster::whereIn('id', $oldIngredientIds)->pluck('name', 'id');
+
+        $query = PpicMaterialCheckDetailHistory::with(['creator', 'ingredientMaster', 'check.purchaseOrder'])
+            ->whereHas('check', function ($q) use ($formula) {
+                $q->where('formula_id', $formula->id);
+            })
+            ->orderByDesc('id');
+
+        return DataTables::of($query)
+            ->addIndexColumn()
+            ->addColumn('check', function ($row) {
+                $poNumber = $row->check?->purchaseOrder?->po_number;
+
+                return e($poNumber ? 'PO '.$poNumber : 'Cek #'.($row->check_id ?? '-'));
+            })
+            ->addColumn('deskripsi', function ($row) use ($oldIngredientNames) {
+                return $this->formatMaterialCheckHistory($row, $oldIngredientNames);
+            })
+            ->addColumn('user', function ($row) {
+                return e($row->creator?->name ?? 'Sistem');
+            })
+            ->addColumn('waktu', function ($row) {
+                return $row->created_at ? $row->created_at->format('d/m/Y H:i') : '-';
+            })
+            ->rawColumns(['deskripsi'])
+            ->make(true);
+    }
+
+    private function decodeHistoryValue($value): array
+    {
+        if (empty($value)) {
+            return [];
+        }
+        if (is_array($value)) {
+            return $value;
+        }
+
+        $decoded = json_decode($value, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private function formatMaterialCheckHistory(PpicMaterialCheckDetailHistory $history, $oldIngredientNames): string
+    {
+        $old = $this->decodeHistoryValue($history->old_value);
+        $new = $this->decodeHistoryValue($history->new_value);
+        $name = e($history->ingredientMaster?->name ?? '-');
+        $oldName = e($oldIngredientNames[$old['ingredient_master_id'] ?? null] ?? '-');
+
+        return match ($history->action) {
+            'tambah_bahan' => "<strong>{$name}</strong> ditambahkan ke formula",
+            'hapus_bahan' => "<strong>{$name}</strong> dihapus dari formula",
+            'ubah_persen' => "<strong>{$name}</strong> persentase diubah dari <strong>".e((string) ($old['percentage'] ?? '-'))."%</strong> menjadi <strong>".e((string) ($new['percentage'] ?? '-'))."%</strong>",
+            'ganti_bahan' => "Bahan <strong>{$oldName}</strong> diganti menjadi <strong>{$name}</strong>",
+            'ganti_supplier' => "<strong>{$name}</strong> - supplier diubah",
+            'booking' => "<strong>{$name}</strong> booking batch ".e((string) ($new['batch'] ?? '-'))." qty ".e((string) ($new['qty'] ?? '-')),
+            'cancel_booking' => "<strong>{$name}</strong> booking dibatalkan",
+            'create_pr' => "<strong>{$name}</strong> PR diajukan: ".e((string) ($new['pr_number'] ?? '-')),
+            'cancel_pr' => "<strong>{$name}</strong> PR dibatalkan",
+            default => e($history->action),
+        };
     }
 
     public function edit($id)
@@ -1338,6 +1559,15 @@ class FormulaController extends Controller
 
         DB::beginTransaction();
         try {
+            // Catat komposisi lama sebelum dihapus (hanya checking/release).
+            $operationId = Str::uuid()->toString();
+            $oldDetails = $targetFormula->details()
+                ->with(['ingredientMaster', 'supplier', 'function'])
+                ->get();
+            foreach ($oldDetails as $oldDetail) {
+                $this->history->recordDelete($targetFormula, $oldDetail, 'import_komposisi', $operationId);
+            }
+
             // Hapus semua komposisi lama, replace dengan komposisi dari formula sumber
             $targetFormula->details()->delete();
 
@@ -1345,7 +1575,7 @@ class FormulaController extends Controller
             
             foreach ($sourceFormula->details as $sourceDetail) {
                 // Create new detail for target formula
-                FormulaDetail::create([
+                $newDetail = FormulaDetail::create([
                     'formula_id' => $targetFormula->id,
                     'phase' => $sourceDetail->phase,
                     'ingredient_master_id' => $sourceDetail->ingredient_master_id,
@@ -1356,7 +1586,8 @@ class FormulaController extends Controller
                     'note_change' => $sourceDetail->note_change,
                     'logged_at' => now()
                 ]);
-                
+                $this->history->recordCreate($targetFormula, $newDetail, 'import_komposisi', $operationId);
+
                 $importedCount++;
             }
 

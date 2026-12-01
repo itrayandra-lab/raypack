@@ -102,6 +102,12 @@ class HppCalculationController extends Controller
 
         $quotationCalculator = app(HppQuotationCalculator::class);
         $operationalCosts = $quotationCalculator->operationalCosts();
+        $quotationCosts = $operationalCosts->map(fn ($cost) => [
+            'moq' => (float) $cost->basis_quantity,
+            'name' => $cost->name,
+            'value' => (float) $cost->value,
+            'stage' => $cost->application_stage,
+        ])->values();
 
         $materialRows = IngredientsTechnical::with(['ingredientMaster', 'supplier'])->orderBy('ingredient_name')->get();
         $priceRows = Price::query()
@@ -181,17 +187,13 @@ class HppCalculationController extends Controller
                 : [],
             'quotationMoqs' => $quotationCalculator->moqs($operationalCosts),
             'quotationCostNames' => $operationalCosts->pluck('name')->unique()->values(),
-            'quotationCosts' => $operationalCosts->map(fn ($cost) => [
-                'moq' => (float) $cost->basis_quantity,
-                'name' => $cost->name,
-                'value' => (float) $cost->value,
-                'stage' => $cost->application_stage,
-            ])->values(),
+            'quotationCosts' => $quotationCosts,
             'initialQuotationRows' => $hppCalculation
                 ? $hppCalculation->quotationRows->map(fn ($row) => [
                     'moq' => (float) $row->moq,
                     'netto_ml' => (float) $row->netto_ml,
                     'keterangan' => $row->keterangan ?: self::DEFAULT_KETERANGAN,
+                    'costs' => (array) ($row->costs ?? []),
                 ])->values()
                 : [],
             'canOverridePrice' => auth()->user()->can('override hpp prices'),
@@ -363,6 +365,8 @@ class HppCalculationController extends Controller
             'quotation_rows.*.moq' => ['required', 'numeric', 'min:0'],
             'quotation_rows.*.netto_ml' => ['required', 'numeric', 'min:0'],
             'quotation_rows.*.keterangan' => ['nullable', 'string', 'max:500'],
+            'quotation_rows.*.costs' => ['nullable', 'array'],
+            'quotation_rows.*.costs.*' => ['nullable', 'numeric', 'min:0'],
             'quotation_vat_status' => ['required', 'in:vat,non_vat'],
             'quotation_loss_value' => ['required', 'numeric', 'gt:0', 'max:999999'],
             'quotation_extra_costs' => ['nullable', 'array', 'max:50'],
@@ -508,6 +512,13 @@ class HppCalculationController extends Controller
         $quotationVatEnabled = $validated['quotation_vat_status'] === 'vat';
         $quotationVatRate = (float) ($this->activeParameter('VAT_QUOTATION')?->value ?? 11);
         $quotationExtras = array_values($validated['quotation_extra_costs'] ?? []);
+        $quotationOperationalCosts = app(HppQuotationCalculator::class)->operationalCosts();
+        $quotationCosts = $quotationOperationalCosts->map(fn ($cost) => [
+            'moq' => (float) $cost->basis_quantity,
+            'name' => $cost->name,
+            'value' => (float) $cost->value,
+            'stage' => $cost->application_stage,
+        ])->values();
         $quotationRows = app(HppQuotationCalculator::class)->calculate(
             array_values($validated['quotation_rows'] ?? []),
             (float) $summary['final_price_per_gram'],
@@ -517,7 +528,20 @@ class HppCalculationController extends Controller
             (float) $validated['quotation_loss_value']
         );
 
-        $calculation = DB::transaction(function () use ($validated, $formula, $snapshotItems, $summary, $isVat, $existing, $quotationRows, $quotationExtras, $quotationVatEnabled, $quotationVatRate) {
+        // Nilai biaya dari form bisa berbentuk "12.000" (format ribuan Indonesia).
+        // Normalisasi ke angka murni agar tidak terbaca 12 oleh (float).
+        foreach ($validated['quotation_rows'] ?? [] as $rowIndex => $quotationRow) {
+            if (empty($quotationRow['costs']) || ! is_array($quotationRow['costs'])) {
+                continue;
+            }
+
+            $validated['quotation_rows'][$rowIndex]['costs'] = array_map(
+                fn ($value) => $this->normalizeCostValue($value),
+                $quotationRow['costs']
+            );
+        }
+
+        $calculation = DB::transaction(function () use ($validated, $formula, $snapshotItems, $summary, $isVat, $existing, $quotationRows, $quotationExtras, $quotationCosts, $quotationVatEnabled, $quotationVatRate) {
             if ($existing) {
                 // Edit: perbarui HPP di tempat (tidak membuat formulasi atau request baru).
                 $calculation = HppCalculation::query()->whereKey($existing->id)->lockForUpdate()->firstOrFail();
@@ -577,12 +601,35 @@ class HppCalculationController extends Controller
 
             // Setiap baris rincian juga dicatat ke m_prices: context = formula, qty = MOQ, price = offer price.
             foreach ($quotationRows as $index => $row) {
+                // Nilai biaya yang diedit di form prioritas lebih tinggi dari parameter global.
+                $userCosts = $validated['quotation_rows'][$index]['costs'] ?? [];
+                $rowCosts = is_array($userCosts)
+                    ? array_merge((array) ($row['costs'] ?? []), $userCosts)
+                    : (array) ($row['costs'] ?? []);
+
+                // Hitung ulang Harga / Total Price / Offer Price berdasarkan biaya yang diedit.
+                $pricedCostNames = $quotationCosts
+                    ->filter(fn ($c) => in_array($c['stage'], ['quotation', 'both'], true))
+                    ->pluck('name')
+                    ->unique()
+                    ->all();
+                $pricedSum = 0.0;
+                foreach ($pricedCostNames as $name) {
+                    if (isset($rowCosts[$name])) {
+                        $pricedSum += (float) $rowCosts[$name];
+                    }
+                }
+                $harga = ceil((float) $row['jumlah_netto'] + $pricedSum - 1e-9);
+                $extraTotal = (float) ($row['extra_total'] ?? 0);
+                $totalPrice = $harga + $extraTotal;
+                $offerPrice = ceil(($totalPrice - 1e-9) / 100) * 100;
+
                 $price = Price::create([
                     'context_type' => Formula::class,
                     'context_id' => $calculation->formula_id,
                     'start_qty' => $row['moq'],
                     'end_qty' => $row['moq'],
-                    'price' => $row['offer_price'],
+                    'price' => $offerPrice,
                     'currency_code' => 'IDR',
                     'status' => 'active',
                     'created_by' => auth()->id(),
@@ -591,6 +638,11 @@ class HppCalculationController extends Controller
 
                 $rowData = $row;
                 unset($rowData['extra_prices']);
+                $rowData['costs'] = $rowCosts;
+                $rowData['harga'] = $harga;
+                $rowData['extra_total'] = $extraTotal;
+                $rowData['total_price'] = $totalPrice;
+                $rowData['offer_price'] = $offerPrice;
                 $rowData['keterangan'] = trim((string) ($validated['quotation_rows'][$index]['keterangan'] ?? '')) ?: self::DEFAULT_KETERANGAN;
 
                 $calculation->quotationRows()->create($rowData + [
@@ -626,6 +678,37 @@ class HppCalculationController extends Controller
     }
 
     /**
+     * Ubah nilai biaya dari form menjadi angka murni.
+     * Mendukung format Indonesia ("12.000", "1.000,50") maupun angka biasa ("12000", "12.5").
+     */
+    private function normalizeCostValue(mixed $value): float
+    {
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        $raw = trim((string) $value);
+        if ($raw === '') {
+            return 0.0;
+        }
+
+        $raw = preg_replace('/[^\d,.\-]/', '', $raw);
+
+        if (str_contains($raw, ',')) {
+            // Koma = desimal, titik = ribuan (format Indonesia).
+            $raw = str_replace('.', '', $raw);
+            $raw = str_replace(',', '.', $raw);
+        } elseif (preg_match('/^\d{1,3}(\.\d{3})+$/', $raw)) {
+            // Titik sebagai pemisah ribuan: 12.000 -> 12000.
+            $raw = str_replace('.', '', $raw);
+        } elseif (substr_count($raw, '.') > 1) {
+            $raw = str_replace('.', '', $raw);
+        }
+
+        return (float) $raw;
+    }
+
+    /**
      * Nomor quotation dengan format CS/{urut 3 digit}/{ddmmyy}.
      * Urut reset setiap bulan (dihitung dari jumlah quotation yang dibuat di bulan berjalan).
      * Contoh: CS/015/051126 = urut ke-15, dibuat 05 November 2026.
@@ -657,9 +740,26 @@ class HppCalculationController extends Controller
 
         $hppCalculation->load(['formula', 'items', 'creator', 'approver', 'quotationRows', 'quotationExtraCosts']);
 
+        // Urutan kolom biaya mengikuti urutan parameter biaya operasional (sama seperti form create/edit).
+        // Nama lama yang tidak ada di parameter lagi tetap ditampilkan di akhir.
+        $quotationCostNames = app(HppQuotationCalculator::class)
+            ->operationalCosts()
+            ->pluck('name')
+            ->unique()
+            ->values()
+            ->all();
+        foreach ($hppCalculation->quotationRows as $quotationRow) {
+            foreach (array_keys($quotationRow->costs ?? []) as $name) {
+                if (! in_array($name, $quotationCostNames, true)) {
+                    $quotationCostNames[] = $name;
+                }
+            }
+        }
+
         return view('pages.admin.costing.history.show', [
             'page' => 'Detail HPP',
             'calculation' => $hppCalculation,
+            'quotationCostNames' => $quotationCostNames,
         ]);
     }
 

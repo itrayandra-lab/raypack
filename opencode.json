@@ -1,0 +1,10 @@
+{
+  "mcp": {
+    "servers": {
+      "erp": {
+        "type": "remote",
+        "url": "https://erp_new_latest.test/mcp"
+      }
+    }
+  }
+}

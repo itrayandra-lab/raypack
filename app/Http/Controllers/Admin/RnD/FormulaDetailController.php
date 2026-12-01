@@ -13,13 +13,22 @@ use App\Models\PpicMaterialCheckDetail;
 use App\Models\PpicMaterialCheckDetailHistory;
 use App\Models\Stock;
 use App\Models\StockReserve;
+use App\Services\FormulaIngredientHistoryService;
 use App\Services\StockService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class FormulaDetailController extends Controller
 {
+    private FormulaIngredientHistoryService $history;
+
+    public function __construct(FormulaIngredientHistoryService $history)
+    {
+        $this->history = $history;
+    }
+
     private function checkRnDAccess()
     {
         $user = Auth::user();
@@ -215,6 +224,7 @@ class FormulaDetailController extends Controller
 
         $newIngName = $detail->ingredientMaster?->name ?? '-';
         $this->syncMaterialChecks($formula);
+        $this->history->recordCreate($formula, $detail);
 
         $relatedChecks = PpicMaterialCheck::where('formula_id', $formula->id)
             ->with('creator')
@@ -270,6 +280,7 @@ class FormulaDetailController extends Controller
         $detail->load(['ingredientMaster', 'supplier', 'function']);
         $oldIngredient = $detail->ingredientMaster?->name ?? '-';
         $oldIngId = $detail->ingredient_master_id;
+        $oldSnapshot = $this->history->snapshot($detail);
 
         $detail->update([
             'phase' => $request->phase ?? '-',
@@ -283,6 +294,7 @@ class FormulaDetailController extends Controller
         ]);
 
         $detail->load(['ingredientMaster', 'supplier', 'function']);
+        $this->history->recordUpdate($formula, $detail, $oldSnapshot, $this->history->snapshot($detail));
 
         $this->applyStockAndHalalStatus($detail);
 
@@ -537,6 +549,7 @@ class FormulaDetailController extends Controller
                 return $check->details->isNotEmpty() && $check->creator;
             });
 
+        $this->history->recordDelete($formula, $detail);
         $detail->delete();
 
         $this->syncMaterialChecks($formula);
@@ -572,7 +585,9 @@ class FormulaDetailController extends Controller
             'ids.*' => 'exists:t_formula_detail,id',
         ]);
 
-        $details = FormulaDetail::whereIn('id', $request->ids)->get();
+        $details = FormulaDetail::whereIn('id', $request->ids)
+            ->with(['ingredientMaster', 'supplier', 'function'])
+            ->get();
         if ($details->isEmpty()) {
             return response()->json(['error' => 'Tidak ada bahan yang dipilih.'], 422);
         }
@@ -627,7 +642,9 @@ class FormulaDetailController extends Controller
                 return $check->details->isNotEmpty() && $check->creator;
             });
 
+        $operationId = Str::uuid()->toString();
         foreach ($details as $detail) {
+            $this->history->recordDelete($formula, $detail, 'hapus_massal', $operationId);
             $detail->delete();
         }
 

@@ -16,6 +16,7 @@ class DeliveryNoteItem extends Model
         'row_number',
         'item_type',
         'item_id',
+        'po_item_id',
         'product_id',
         'nama_produk',
         'na_number',
@@ -36,6 +37,11 @@ class DeliveryNoteItem extends Model
     public function deliveryNote()
     {
         return $this->belongsTo(DeliveryNote::class, 'delivery_note_id');
+    }
+
+    public function poItem()
+    {
+        return $this->belongsTo(PurchaseOrderItem::class, 'po_item_id');
     }
 
     public function product()

@@ -200,6 +200,7 @@
                                 <div class="form-group" style="margin-top: 10px;">
                                     <label style="font-weight: 600;">No Request</label>
                                     <input type="text" id="request-no-preview" class="form-control" value="" readonly style="background-color:#f5f5f5; font-weight:700;">
+                                    <small class="text-muted">Nomor request memakai kode dan urutan terakhir dari Sales (Marketing) yang dipilih</small>
                                 </div>
                             </div>
                         </div>

@@ -85,23 +85,19 @@
             step('#btn-export-excel', 'Export Excel', 'Ekspor data hasil filter ke Excel.', 'top')
         ],
         'bahan-baku': [
-            step('#filter-item', 'Item', 'Filter berdasarkan bahan baku / item.'),
-            step('#filter-supplier', 'Supplier', 'Filter berdasarkan supplier.'),
-            step('#filter-status', 'Status', 'Filter berdasarkan status mutasi stok.'),
-            step('#filter-start', 'Dari Tanggal', 'Pilih tanggal mulai periode laporan.'),
-            step('#filter-end', 'Sampai Tanggal', 'Pilih tanggal akhir periode laporan.'),
-            step('#filter-movement', 'Jenis Mutasi', 'Filter berdasarkan jenis pergerakan stok.'),
-            step('#filter-search', 'Pencarian', 'Ketik untuk mencari data.'),
+            step('#filter-item', 'Item', 'Filter berdasarkan bahan baku / item. Filter langsung diterapkan saat dipilih.'),
+            step('#filter-supplier', 'Supplier', 'Filter berdasarkan supplier. Filter langsung diterapkan saat dipilih.'),
+            step('#filter-start', 'Dari Tanggal', 'Pilih tanggal mulai periode laporan. Filter langsung diterapkan.'),
+            step('#filter-end', 'Sampai Tanggal', 'Pilih tanggal akhir periode laporan. Filter langsung diterapkan.'),
+            step('#filter-movement', 'Jenis Movement', 'Hanya muncul di tab Riwayat Transaksi Stok. Filter berdasarkan jenis pergerakan stok dan langsung diterapkan.'),
+            step('#filter-sort', 'Urutan', 'Atur urutan data (terbaru, terlama, A-Z, atau Z-A).'),
             step('#btn-print-pdf', 'Print PDF', 'Cetak laporan dalam format PDF.', 'top'),
             step('#btn-export-excel', 'Export Excel', 'Ekspor data hasil filter ke file Excel.', 'top'),
             step('#btn-view-list', 'Tab List', 'Menampilkan data dalam bentuk tabel.'),
             step('#btn-view-chart', 'Tab Grafik', 'Menampilkan ringkasan dalam bentuk grafik.'),
-            step('[data-tab="rekap"]', 'Tab Rekap Stok', 'Daftar seluruh batch stok bahan baku di Gudang BB saat ini.'),
-            step('[data-tab="mutasi"]', 'Tab Mutasi (Kartu Stok)', 'Rekapitulasi saldo per item: saldo awal, masuk, keluar, dan saldo akhir.'),
-            step('[data-tab="pergerakan"]', 'Tab Pergerakan Detail', 'Riwayat seluruh transaksi pergerakan stok per batch.'),
-            step('[data-tab="opname"]', 'Tab Opname', 'Daftar batch untuk keperluan stock opname, kolom stok real diisi manual.'),
-            step('#btn-filter', 'Tombol Filter', 'Klik untuk menerapkan filter.', 'top'),
-            step('#btn-reset', 'Tombol Reset', 'Klik untuk mengembalikan filter.', 'top')
+            step('[data-tab="rekap"]', 'Rekap Stok Perbatch', 'Daftar seluruh batch stok bahan baku di Gudang BB saat ini.'),
+            step('[data-tab="pergerakan"]', 'Riwayat Transaksi Stok', 'Riwayat seluruh transaksi stok per batch.'),
+            step('[data-tab="opname"]', 'Opname', 'Daftar batch untuk keperluan stock opname, kolom stok real diisi manual.')
         ],
         'packaging': [
             step('#filter-item', 'Item', 'Filter berdasarkan jenis kemasan / item.'),

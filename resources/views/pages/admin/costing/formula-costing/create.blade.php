@@ -140,6 +140,8 @@
                     #quotation-rows .quotation-harga,
                     #quotation-rows .quotation-offer,
                     #quotation-rows .quotation-offer-vat { font-weight: 600; }
+                    #quotation-rows .quotation-cost { width: 80px; }
+                    #quotation-rows input.quotation-cost-input { width: 100%; background: #fffdf0; }
                 </style>
 
                 <div class="form-inline" style="margin-bottom: 6px;">
@@ -405,11 +407,22 @@ $(function () {
     }
 
     function readQuotationRows() {
-        return $('#quotation-rows tbody tr').map((_, tr) => ({
-            moq: Number($(tr).find('.quotation-moq').val()),
-            netto: $(tr).find('.quotation-netto').val(),
-            keterangan: $(tr).find('.quotation-keterangan').val()
-        })).get();
+        return $('#quotation-rows tbody tr').map((_, tr) => {
+            const current = $(tr);
+            const costs = {};
+            current.find('input.quotation-cost-input').each((_, inp) => {
+                const $inp = $(inp);
+                const name = $inp.attr('data-cost');
+                const raw = $inp.siblings('.quotation-cost-value').val();
+                if (raw !== undefined && raw !== '') costs[name] = Number(raw);
+            });
+            return {
+                moq: Number(current.find('.quotation-moq').val()),
+                netto: current.find('.quotation-netto').val(),
+                keterangan: current.find('.quotation-keterangan').val(),
+                costs
+            };
+        }).get();
     }
 
     function renderQuotationTable(rows) {
@@ -437,7 +450,16 @@ $(function () {
             const moqOptions = quotationMoqs.map(moq =>
                 `<option value="${moq}" ${Math.abs(Number(row.moq) - moq) < 0.0001 ? 'selected' : ''}>${moq}</option>`
             ).join('');
-            const costCells = quotationCostNames.map(name => `<td class="text-right" data-cost="${escapeHtml(name)}"></td>`).join('');
+            const costCells = quotationCostNames.map(name => {
+                const rawCost = row.costs?.[name];
+                const parsedCost = rawCost !== undefined && rawCost !== null && rawCost !== ''
+                    ? parsePriceInput(rawCost)
+                    : null;
+                return `<td class="text-right">`
+                    + `<input type="text" inputmode="decimal" autocomplete="off" class="form-control input-sm quotation-cost-input text-right quotation-cost" data-cost="${escapeHtml(name)}" value="${escapeHtml(parsedCost ? parsedCost.display : '')}">`
+                    + `<input type="hidden" class="quotation-cost-value" name="quotation_rows[${index}][costs][${escapeHtml(name)}]" value="${escapeHtml(parsedCost ? parsedCost.value : '')}">`
+                    + `</td>`;
+            }).join('');
             const extraCells = activeExtras().map((_, extraIndex) =>`<td class="text-right" data-extra="${extraIndex}"></td>`).join('');
             const vatCells = vat ? '<td class="text-right quotation-vat"></td><td class="text-right quotation-offer-vat"></td>' : '';
             tbody.append(`
@@ -531,15 +553,31 @@ $(function () {
             const moq = Number(current.find('.quotation-moq').val());
             const netto = safeNumber(current.find('.quotation-netto').val());
             const jumlahNetto = quotationCeil(hppPerGram * (netto / quotationLossValue()));
-            const harga = quotationCeil(jumlahNetto + quotationPricedCosts(moq));
+
+            // Biaya operasional: gunakan nilai yang diedit di input, kalau kosong fallback ke parameter global.
+            let pricedCosts = 0;
+            current.find('input.quotation-cost-input').each((_, inp) => {
+                const $inp = $(inp);
+                const name = $inp.attr('data-cost');
+                const isEmpty = $inp.val().trim() === '';
+                const parsed = parsePriceInput($inp.val());
+                let val = Number(parsed.value);
+                let raw = parsed.value;
+                // Hanya input kosong yang memakai nilai parameter global; nilai 0 tetap dihormati.
+                if (isEmpty) {
+                    const cost = quotationCostValue(moq, name);
+                    val = cost === null ? 0 : cost;
+                    raw = String(val);
+                    $inp.val(formatQuotationNumber(val));
+                }
+                $inp.siblings('.quotation-cost-value').val(raw);
+                pricedCosts += quotationCeil(val);
+            });
+            const harga = quotationCeil(jumlahNetto + pricedCosts);
 
             current.find('.quotation-no').text(i + 1);
             current.find('.quotation-hpp').text(formatQuotationNumber(hppPerGram));
             current.find('.quotation-jumlah').text(formatQuotationNumber(jumlahNetto));
-            current.find('td[data-cost]').each((_, td) => {
-                const value = quotationCostValue(moq, $(td).attr('data-cost'));
-                $(td).text(value === null ? '-' : formatQuotationNumber(value));
-            });
             current.find('.quotation-harga').text(formatQuotationNumber(harga));
 
             let extraTotal = 0;
@@ -563,7 +601,7 @@ $(function () {
     }
 
     function formatQuotationNumber(value) {
-        return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(quotationCeil(Number(value) || 0));
+        return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value) || 0);
     }
 
     $('#add-quotation-row').on('click', () => {
@@ -576,6 +614,12 @@ $(function () {
         recalcQuotation();
     });
     $('#quotation-rows').on('input change', 'select, input', recalcQuotation);
+    $('#quotation-rows').on('change', '.quotation-cost-input', function () {
+        const $inp = $(this);
+        const parsed = parsePriceInput($inp.val());
+        $inp.val(parsed.display);
+        recalcQuotation();
+    });
     $('input[name="quotation_vat_status"]').on('change', () => renderQuotationTable(readQuotationRows()));
     $('#quotation_loss_value').on('input change', recalcQuotation);
 
@@ -605,7 +649,7 @@ $(function () {
     $('#extras-toggle').prop('checked', quotationExtras.length > 0);
     $('#extras-wrapper').toggle(extrasEnabled());
     renderQuotationExtras();
-    renderQuotationTable(initialQuotationRows.map(row => ({ moq: row.moq, netto: row.netto_ml, keterangan: row.keterangan })));
+    renderQuotationTable(initialQuotationRows.map(row => ({ moq: row.moq, netto: row.netto_ml, keterangan: row.keterangan, costs: row.costs ?? {} })));
 
     if (lockComposition) { $('#add-item').closest('tr').hide(); }
     $('#add-item').on('click', () => addRow());
@@ -644,6 +688,7 @@ $(function () {
     $('#vat_percentage, #addition_input').on('input change', recalculate);
     $('#hpp-form').on('submit', function (e) {
         $('#hpp-items .price-input').trigger('input');
+        recalcQuotation();
         @if($editingCalculation)
         e.preventDefault();
         $('#btn-save-edit').trigger('click');
@@ -660,6 +705,7 @@ $(function () {
 
     function submitHpp(btn) {
         const original = btn.innerHTML;
+        recalcQuotation();
         const body = new FormData(document.getElementById('hpp-form'));
 
         btn.disabled = true;

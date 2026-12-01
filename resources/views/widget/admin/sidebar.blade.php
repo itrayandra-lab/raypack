@@ -1153,10 +1153,10 @@
                 @endcanany
 
                 <!-- Manajemen Akses -->
-                @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions'))
+                @if(auth()->user()->can('view users') || auth()->user()->can('manage roles') || auth()->user()->can('manage permissions') || auth()->user()->can('view mcp access'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Pengguna', 'Peran', 'Izin']) }}">
+                        class="waves-effect {{ isActive($page, ['Pengguna', 'Peran', 'Izin', 'MCP Akses']) }}">
                         <i class="fa fa-shield"></i> <span>Manajemen Akses</span> <span class="pull-right"><i
                                 class="mdi mdi-plus"></i></span>
                     </a>
@@ -1179,6 +1179,13 @@
                         <li>
                             <a class="{{ isActive($page, 'Izin') }}" href="{{ route('permissions.index') }}">
                                 <i class="mdi mdi-circle-small"></i> Izin
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view mcp access')
+                        <li>
+                            <a class="{{ isActive($page, 'MCP Akses') }}" href="{{ route('mcp-access.index') }}">
+                                <i class="mdi mdi-circle-small"></i> MCP Akses
                             </a>
                         </li>
                         @endcan

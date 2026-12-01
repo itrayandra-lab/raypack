@@ -81,6 +81,14 @@ class PurchaseOrderItem extends Model
     }
 
     /**
+     * Baris surat jalan yang berasal dari item PO ini.
+     */
+    public function deliveryNoteItems()
+    {
+        return $this->hasMany(DeliveryNoteItem::class, 'po_item_id');
+    }
+
+    /**
      * Relasi ke Formula Teknis.
      */
     public function formula()

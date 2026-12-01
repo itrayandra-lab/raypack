@@ -2011,6 +2011,8 @@ class ProduksiController extends Controller
                 'kopBatchRecords.batchReviewRecord.reviewedBy.employee',
                 'kopBatchRecords.batchReviewRecord.approvedBy.employee',
                 'kopBatchRecords.batchReviewRecord.replaces',
+                'kopBatchRecords.rawMaterial',
+                'kopBatchRecords.packaging',
             ])->where('batch_no', $batchNo)->first();
         }
 
@@ -2022,12 +2024,31 @@ class ProduksiController extends Controller
             ])->where('is_active', true)->where('type', 'batch_review_record')->latest()->first();
         }
 
+        // Nomor Catatan Pengolahan Batch (raw_material) untuk checklist pengkajian
+        $pengolahanKop = $item?->kopBatchRecords?->rawMaterial;
+        if (!$pengolahanKop) {
+            $pengolahanKop = KopBatchRecord::where('is_active', true)
+                ->where('type', 'raw_material')
+                ->latest()
+                ->first();
+        }
+
+        // Nomor Catatan Pengemasan Batch (packaging) untuk checklist pengkajian
+        $pengemasanKop = $item?->kopBatchRecords?->packaging;
+        if (!$pengemasanKop) {
+            $pengemasanKop = KopBatchRecord::where('is_active', true)
+                ->where('type', 'packaging')
+                ->latest()
+                ->first();
+        }
+
         $preparedBySignature = $kop?->preparedBy?->employee?->signature;
         $reviewedBySignature = $kop?->reviewedBy?->employee?->signature;
         $approvedBySignature = $kop?->approvedBy?->employee?->signature;
 
         $pdf = new \App\Fpdf\CatatanPengkajianBatchFpdf(
-            $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature
+            $kop, $item, $preparedBySignature, $reviewedBySignature, $approvedBySignature,
+            $pengolahanKop?->number, $pengemasanKop?->number
         );
 
         $content = $pdf->build();

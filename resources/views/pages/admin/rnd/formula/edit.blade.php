@@ -170,6 +170,7 @@
                     <div class="form-group" style="margin-top: 5px;">
                         <label style="font-weight: 600;">No Request</label>
                         <input type="text" id="request-no-info" class="form-control" value="{{ $formula->sampleRequest?->no_request ?? '-' }}" readonly style="background-color:#f5f5f5; font-weight:700;">
+                        <small class="text-muted">Nomor request memakai kode dan urutan terakhir dari Sales (Marketing)</small>
                     </div>
                 </div>
             </div>

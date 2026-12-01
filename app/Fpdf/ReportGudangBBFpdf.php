@@ -149,11 +149,11 @@ class ReportGudangBBFpdf extends Fpdf
         if (!empty($f['supplier']) && $f['supplier'] !== '-') {
             $parts[] = 'Supplier: ' . $f['supplier'];
         }
-        if (!empty($f['status_qc']) && $f['status_qc'] !== 'all') {
-            $parts[] = 'Status QC: ' . $f['status_qc'];
-        }
         if (!empty($f['movement']) && $f['movement'] !== 'all') {
             $parts[] = 'Jenis: ' . $f['movement'];
+        }
+        if (!empty($f['sort']) && $f['sort'] !== '-') {
+            $parts[] = 'Urutan: ' . $f['sort'];
         }
         $parts[] = 'Tanggal Cetak: ' . $this->fmtIndoDate(date('Y-m-d')) . ' ' . date('H:i');
 
@@ -170,12 +170,6 @@ class ReportGudangBBFpdf extends Fpdf
                 'widths'  => [10, 30, 56, 18, 45, 14, 18, 20, 18, 16, 18, 18],
                 'keys'    => ['batch_number', 'item_name', 'item_category', 'supplier_name', 'uom_name', 'qty_total', 'qty_available', 'qty_reserved', 'status_qc', 'date_in', 'expiry_date'],
                 'aligns'  => ['C', 'L', 'L', 'C', 'L', 'C', 'R', 'R', 'R', 'C', 'C', 'C'],
-            ],
-            'mutasi' => [
-                'headers' => ['No', 'Nama Item', 'Jumlah Batch', 'Satuan', 'Saldo Awal', 'Masuk', 'Keluar', 'Saldo Akhir'],
-                'widths'  => [10, 121, 22, 18, 28, 27, 27, 28],
-                'keys'    => ['item_name', 'batch_count', 'uom_name', 'saldo_awal', 'masuk', 'keluar', 'saldo_akhir'],
-                'aligns'  => ['C', 'L', 'C', 'C', 'R', 'R', 'R', 'R'],
             ],
             'pergerakan' => [
                 'headers' => ['No', 'Tanggal', 'Batch Number', 'Nama Item', 'Jenis', 'Qty Perubahan', 'Sisa', 'No. Referensi', 'Catatan'],

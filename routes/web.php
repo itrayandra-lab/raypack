@@ -48,6 +48,7 @@ use App\Http\Controllers\Admin\MasterData\EmployeeController;
 use App\Http\Controllers\Admin\MasterData\EmployeeInventoryController;
 use App\Http\Controllers\Admin\MasterData\PackagingMasterController;
 use App\Http\Controllers\Admin\MasterData\ProductController;
+use App\Http\Controllers\Admin\McpAccessController;
 use App\Http\Controllers\Admin\Messaging\ContextualMessageController;
 use App\Http\Controllers\Admin\Ppic\KopBatchRecordController;
 use App\Http\Controllers\Admin\Ppic\MixingController;
@@ -215,6 +216,14 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::post('upload-image', 'uploadImage')->name('uploadImage');
         Route::post('delete-image', 'deleteImage')->name('deleteImage');
     });
+
+    # MCP Akses (daftar token akses MCP / OAuth)
+    Route::get('mcp-access', [McpAccessController::class, 'index'])
+        ->name('mcp-access.index')
+        ->middleware('permission:view mcp access');
+    Route::post('mcp-access/{token}/revoke', [McpAccessController::class, 'revoke'])
+        ->name('mcp-access.revoke')
+        ->middleware('permission:revoke mcp access');
 
     # User management
     Route::group(['prefix' => 'users', 'controller' => UserController::class], function () {
@@ -492,6 +501,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::group(['middleware' => 'permission:view formulas'], function () {
         Route::get('formulas/{formula}', [FormulaController::class , 'show'])->name('formulas.show');
     });
+    Route::get('formulas/{formula}/ingredient-history', [FormulaController::class , 'ingredientHistory'])->name('formulas.ingredient-history')->middleware('permission:view formula ingredient history');
+    Route::get('formulas/{formula}/material-check-history', [FormulaController::class , 'materialCheckHistory'])->name('formulas.material-check-history')->middleware('permission:view formula ingredient history');
     Route::put('formulas/{formula}', [FormulaController::class , 'update'])->name('formulas.update');
     Route::delete('formulas/{formula}', [FormulaController::class , 'destroy'])->name('formulas.destroy');
     Route::get('formulas-from-request/{id}', [FormulaController::class , 'createFromRequest'])->name('formulas.create-from-request')->middleware('permission:create formulasi request');
