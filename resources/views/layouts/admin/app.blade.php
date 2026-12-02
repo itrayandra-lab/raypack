@@ -4,6 +4,7 @@
 <head>
     <meta charset="utf-8" />
     <title>@yield('title', 'erp')</title>
+    <link rel="icon" type="image/png" href="{{ asset('assets/favicon-lunaray.png') }}">
 
     <!-- Meta Tags -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />

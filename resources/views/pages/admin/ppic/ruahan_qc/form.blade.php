@@ -395,7 +395,7 @@ $(document).ready(function() {
         $('#spec-modal-formula').val($('#formula_no').val());
         var rows = '';
         $.each(src.points || [], function(i, p) {
-            var cur = editing ? ((src.items || {})[p.specification_point] || {}) : {};
+            var cur = (src.items || {})[p.specification_point] || {};
             rows += '<tr><td class="text-center">' + (i + 1) + '</td>' +
                 '<td>' + specEsc(p.specification_point) + '<input type="hidden" class="sp-point" value="' + specEsc(p.specification_point) + '"></td>' +
                 '<td><input type="text" class="form-control input-sm sp-spec" value="' + specEsc(cur.specification) + '"></td>' +
