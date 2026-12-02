@@ -134,7 +134,7 @@
                     <div class="tab-panel" data-tabpanel="rekap">
                         <div class="alert alert-info" style="padding:8px 12px; margin-bottom:10px; font-size:12px;">
                             <i class="fa fa-info-circle"></i>
-                            <strong>Rekap Stok Perbatch:</strong> Daftar batch stok bahan baku di Gudang BB yang masuk dalam rentang tanggal terpilih.
+                            <strong>Rekap Stok Perbatch:</strong> Daftar batch stok bahan baku di Gudang BB. Qty Tersedia dihitung sebagai saldo per <strong>Sampai Tanggal</strong> yang dipilih.
                         </div>
                         <table id="table-rekap" class="table table-striped table-bordered" style="width:100%">
                             <thead>
@@ -184,7 +184,7 @@
                     <div class="tab-panel" data-tabpanel="opname" style="display:none;">
                         <div class="alert alert-info" style="padding:8px 12px; margin-bottom:10px; font-size:12px;">
                             <i class="fa fa-info-circle"></i>
-                            <strong>Opname (per Batch):</strong> Daftar batch untuk keperluan stock opname — kolom <em>Stok Real (SO)</em> dan <em>Selisih</em> sengaja dikosongkan untuk diisi manual saat stock opname (cetak-friendly).
+                            <strong>Opname (per Batch):</strong> Daftar batch untuk stock opname. Stok dihitung sebagai saldo per <strong>Sampai Tanggal</strong> yang dipilih — kolom <em>Stok Real (SO)</em> dan <em>Selisih</em> sengaja dikosongkan untuk diisi manual (cetak-friendly).
                         </div>
                         <table id="table-opname" class="table table-striped table-bordered" style="width:100%">
                             <thead>
@@ -200,7 +200,7 @@
                                 </tr>
                             </thead>
                         </table>
-                        @include('pages.admin.report.bahan_baku._item_summary_table')
+                        @include('pages.admin.report.bahan_baku._item_summary_table', ['showTotalQty' => false])
                     </div>
 
                 </div>
@@ -209,43 +209,89 @@
                 <div id="view-chart" style="display:none;">
                     <div class="row" id="summary-cards" style="margin-bottom:20px;"></div>
 
+                    <!-- Filter tahun untuk grafik -->
+                    <div class="row" style="margin-bottom:15px;">
+                        <div class="col-md-3">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label style="font-size:12px; font-weight:600;">Tahun Grafik:</label>
+                                <select id="filter-chart-year" class="form-control input-sm" style="max-width:120px;"></select>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="row">
-                        <div class="col-md-5">
+                        <div class="col-md-6">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
                                     <div style="display:flex; align-items:center; justify-content:space-between;">
-                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
-                                            <i class="fa fa-pie-chart text-primary"></i> Distribusi Status QC
+                                        <h4 class="panel-title" style="font-size:13px; font-weight:600; margin:0;">
+                                            <i class="fa fa-arrow-circle-down text-success"></i> Gudang Bahan Baku – Masuk per Bulan
                                         </h4>
-                                        <button id="btn-download-status" class="btn btn-primary btn-xs btn-download-chart">
+                                        <button id="btn-download-masuk" class="btn btn-success btn-xs btn-download-chart">
                                             <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
                                         </button>
                                     </div>
-                                    <small class="text-muted" id="chart-status-period-label" style="font-weight:400;"></small>
+                                    <small class="text-muted" id="chart-masuk-period-label" style="font-weight:400;"></small>
                                 </div>
                                 <div class="panel-body" style="text-align:center;">
-                                    <div style="max-width:240px; margin:0 auto;">
-                                        <canvas id="chart-status" height="180"></canvas>
-                                    </div>
-                                    <div id="status-legend" style="margin-top:12px;"></div>
+                                    <canvas id="chart-masuk" height="160"></canvas>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-7">
+                        <div class="col-md-6">
                             <div class="panel panel-default">
                                 <div class="panel-heading">
                                     <div style="display:flex; align-items:center; justify-content:space-between;">
-                                        <h4 class="panel-title" style="font-size:14px; font-weight:600; margin:0;">
-                                            <i class="fa fa-trophy text-warning"></i> Top 10 Item (by Qty Tersedia)
+                                        <h4 class="panel-title" style="font-size:13px; font-weight:600; margin:0;">
+                                            <i class="fa fa-arrow-circle-up text-danger"></i> Gudang Bahan Baku – Keluar per Bulan
                                         </h4>
-                                        <button id="btn-download-top" class="btn btn-warning btn-xs btn-download-chart">
+                                        <button id="btn-download-keluar" class="btn btn-danger btn-xs btn-download-chart">
                                             <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
                                         </button>
                                     </div>
-                                    <small class="text-muted" id="chart-top-period-label" style="font-weight:400;"></small>
+                                    <small class="text-muted" id="chart-keluar-period-label" style="font-weight:400;"></small>
                                 </div>
-                                <div class="panel-body">
-                                    <canvas id="chart-top" height="220"></canvas>
+                                <div class="panel-body" style="text-align:center;">
+                                    <canvas id="chart-keluar" height="160"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row" style="margin-top:15px;">
+                        <div class="col-md-6">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:13px; font-weight:600; margin:0;">
+                                            <i class="fa fa-arrow-circle-down text-success"></i> Gudang Bahan Baku – Masuk (kg) per Bulan
+                                        </h4>
+                                        <button id="btn-download-masuk-kg" class="btn btn-success btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-masuk-kg-period-label" style="font-weight:400;"></small>
+                                </div>
+                                <div class="panel-body" style="text-align:center;">
+                                    <canvas id="chart-masuk-kg" height="160"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:13px; font-weight:600; margin:0;">
+                                            <i class="fa fa-arrow-circle-up text-danger"></i> Gudang Bahan Baku – Keluar (kg) per Bulan
+                                        </h4>
+                                        <button id="btn-download-keluar-kg" class="btn btn-danger btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-keluar-kg-period-label" style="font-weight:400;"></small>
+                                </div>
+                                <div class="panel-body" style="text-align:center;">
+                                    <canvas id="chart-keluar-kg" height="160"></canvas>
                                 </div>
                             </div>
                         </div>
@@ -326,6 +372,8 @@
 <script src="{{ asset('js/driver-report-tour.js') }}"></script>
 <script>initReportTour('bahan-baku', 'bahan_baku_report_tour_seen');</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+<script>Chart.register(ChartDataLabels);</script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 <script>
@@ -379,9 +427,11 @@ $(document).ready(function() {
         return toInput(new Date(Math.min(limit.getTime(), today.getTime())));
     }
 
-    const defaultStart = toInput(new Date(today.getFullYear(), today.getMonth() - 2, 1));
+    const defaultStart = toInput(new Date(today.getFullYear(), 0, 1));
+    const defaultEnd   = toInput(new Date(today.getFullYear(), 11, 31));
     $('#filter-start').attr('max', toInput(today)).val(defaultStart);
-    $('#filter-end').val(toInput(today));
+    $('#filter-end').attr('max', toInput(today)).val(defaultEnd);
+    refreshEndBounds();
 
     function refreshEndBounds() {
         const s = $('#filter-start').val();
@@ -590,11 +640,23 @@ $(document).ready(function() {
         $('.tab-panel').hide();
         $('.tab-panel[data-tabpanel="' + tab + '"]').show();
 
+        // Lepas memori chart saat pindah ke tampilan List agar tidak lemot.
+        if (tab !== 'chart' && !$('#view-chart').is(':visible')) {
+            destroyCharts();
+        }
+
         if ($('#view-list').is(':visible')) {
             if (tab === 'rekap') tableRekap.ajax.reload();
             if (tab === 'pergerakan') tablePergerakan.ajax.reload();
             if (tab === 'opname') tableOpname.ajax.reload();
         }
+    }
+
+    function destroyCharts() {
+        if (chartMasuk) { chartMasuk.destroy(); chartMasuk = null; }
+        if (chartKeluar) { chartKeluar.destroy(); chartKeluar = null; }
+        if (chartMasukKg) { chartMasukKg.destroy(); chartMasukKg = null; }
+        if (chartKeluarKg) { chartKeluarKg.destroy(); chartKeluarKg = null; }
     }
 
     $('.tab-status-filter').on('click', function() { showTab($(this).data('tab')); });
@@ -637,6 +699,10 @@ $(document).ready(function() {
 
     $('#filter-item, #filter-supplier, #filter-movement, #filter-show-empty, #filter-sort, #filter-start, #filter-end')
         .on('change', applyFilter);
+
+    $('#filter-chart-year').on('change', function() {
+        if ($('#view-chart').is(':visible')) loadCharts();
+    });
 
     // ── Export ────────────────────────────────────────────────────────────────
     function resetExportButton() {
@@ -685,7 +751,8 @@ $(document).ready(function() {
     });
 
     // ── Charts ────────────────────────────────────────────────────────────────
-    let chartStatus = null, chartTop = null;
+    let chartMasuk = null, chartKeluar = null;
+    let chartMasukKg = null, chartKeluarKg = null;
 
     function formatDateId(dateStr) {
         if (!dateStr) return '';
@@ -704,15 +771,33 @@ $(document).ready(function() {
     }
 
     function loadCharts() {
-        $.get("{{ route('report.bahan-baku.charts') }}", filterParams())
+        // Grafik selalu menampilkan 1 tahun penuh (Jan–Des), lewati filter tanggal.
+        const chartParams = Object.assign({}, filterParams());
+        delete chartParams.date_from;
+        delete chartParams.date_to;
+        chartParams.year = $('#filter-chart-year').val() || '';
+
+        $.get("{{ route('report.bahan-baku.charts') }}", chartParams)
             .done(function(res) {
                 updateTabCounts(res.tab_counts);
                 updateItemSummary(res.item_summary);
                 updateMovementSummary(res.movement_summary);
-                const s = $('#filter-start').val(), e = $('#filter-end').val();
-                const periodText = s && e ? ' — ' + formatDateId(s) + ' s/d ' + formatDateId(e) : '';
-                $('#chart-status-period-label').text(periodText);
-                $('#chart-top-period-label').text(periodText);
+
+                // Populate dropdown tahun
+                const $yearSel = $('#filter-chart-year');
+                $yearSel.empty();
+                (res.years || []).forEach(function(y) {
+                    $yearSel.append($('<option>', { value: y, text: y }));
+                });
+                if (res.selected_year) {
+                    $yearSel.val(res.selected_year);
+                }
+
+                const periodText = ' — Tahun ' + (res.selected_year || new Date().getFullYear());
+                $('#chart-masuk-period-label').text(periodText);
+                $('#chart-keluar-period-label').text(periodText);
+                $('#chart-masuk-kg-period-label').text(periodText);
+                $('#chart-keluar-kg-period-label').text(periodText);
 
                 // Summary cards
                 const cards = [
@@ -734,54 +819,145 @@ $(document).ready(function() {
                 });
                 $('#summary-cards').html(cardHtml);
 
-                // Doughnut status QC
-                const sc = res.status_qc;
-                if (chartStatus) chartStatus.destroy();
-                chartStatus = new Chart(document.getElementById('chart-status'), {
-                    type: 'doughnut',
-                    data: { labels: sc.labels, datasets: [{ data: sc.values, backgroundColor: sc.colors, borderWidth: 2 }] },
-                    options: {
-                        responsive: true, cutout: '60%',
-                        plugins: { legend: { display: false },
-                            tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + ctx.parsed } } }
-                    }
-                });
-                let legendHtml = '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
-                const totalStatus = sc.values.reduce((a, b) => a + b, 0);
-                sc.labels.forEach((lbl, i) => {
-                    const pct = totalStatus > 0 ? Math.round(sc.values[i] / totalStatus * 100) : 0;
-                    legendHtml += `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:#f5f5f5;padding:3px 8px;border-radius:12px;">
-                        <span style="width:10px;height:10px;border-radius:50%;background:${sc.colors[i]};display:inline-block;"></span>
-                        ${lbl}: <strong>${sc.values[i]}</strong> <span class="text-muted">(${pct}%)</span>
-                    </span>`;
-                });
-                legendHtml += '</div>';
-                $('#status-legend').html(legendHtml);
-
-                // Top 10 items
-                if (chartTop) chartTop.destroy();
-                if (res.top_items && res.top_items.length > 0) {
-                    const labels = res.top_items.map(c => c.name).reverse();
-                    const values = res.top_items.map(c => c.qty).reverse();
-                    chartTop = new Chart(document.getElementById('chart-top'), {
-                        type: 'bar',
-                        data: { labels: labels, datasets: [{ data: values, backgroundColor: 'rgba(41,128,185,0.7)', borderWidth: 1 }] },
-                        options: {
-                            indexAxis: 'y', responsive: true,
-                            plugins: { legend: { display: false },
-                                tooltip: { callbacks: { label: ctx => ' ' + formatQty(ctx.parsed.x) } } },
-                            scales: {
-                                x: { beginAtZero: true, ticks: { font: { size: 10 } }, grid: { color: 'rgba(0,0,0,0.05)' } },
-                                y: { grid: { display: false }, ticks: { font: { size: 10 } } }
-                            }
+                const chartCommonOptions = {
+                    responsive: true,
+                    animation: false,
+                    layout: {
+                        padding: { bottom: 35, top: 10, left: 40, right: 20 }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + ctx.parsed.y + ' item' } },
+                        datalabels: {
+                            display: function(context) {
+                                if (!context || !context.parsed) {
+                                    return false;
+                                }
+                                return context.parsed.y > 0;
+                            },
+                            align: 'end',
+                            anchor: 'end',
+                            color: '#222',
+                            font: { weight: 'bold', size: 9 },
+                            formatter: function (value) { return value > 0 ? value : ''; }
                         }
-                    });
-                } else {
-                    const ctx = document.getElementById('chart-top').getContext('2d');
-                    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-                    ctx.font = '12px sans-serif'; ctx.fillStyle = '#999'; ctx.textAlign = 'center';
-                    ctx.fillText('Belum ada data', ctx.canvas.width / 2, ctx.canvas.height / 2);
-                }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, maxTicksLimit: 5, ticks: { stepSize: 1, font: { size: 9 } }, grid: { color: 'rgba(0,0,0,0.05)' } },
+                        x: { ticks: { font: { size: 9 } }, grid: { display: false } }
+                    }
+                };
+
+                // Chart: Masuk per bulan
+                if (chartMasuk) chartMasuk.destroy();
+                const masukLabels = res.months_id || [];
+                const masukData   = res.masuk_monthly || [];
+                chartMasuk = new Chart(document.getElementById('chart-masuk'), {
+                    type: 'bar',
+                    data: {
+                        labels: masukLabels,
+                        datasets: [{
+                            label: 'Masuk',
+                            data: masukData,
+                            backgroundColor: 'rgba(39,174,96,0.7)',
+                            borderColor: '#27ae60',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
+                        plugins: Object.assign({}, chartCommonOptions.plugins, {
+                            datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
+                                color: '#27ae60'
+                            })
+                        })
+                    })
+                });
+
+                // Chart: Keluar per bulan
+                if (chartKeluar) chartKeluar.destroy();
+                const keluarData = res.keluar_monthly || [];
+                chartKeluar = new Chart(document.getElementById('chart-keluar'), {
+                    type: 'bar',
+                    data: {
+                        labels: masukLabels,
+                        datasets: [{
+                            label: 'Keluar',
+                            data: keluarData,
+                            backgroundColor: 'rgba(192,57,43,0.7)',
+                            borderColor: '#c0392b',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
+                        plugins: Object.assign({}, chartCommonOptions.plugins, {
+                            datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
+                                color: '#c0392b'
+                            })
+                        })
+                    })
+                });
+
+                // Chart: Masuk (kg) per bulan
+                if (chartMasukKg) chartMasukKg.destroy();
+                const masukKgData = res.masuk_kg_monthly || [];
+                chartMasukKg = new Chart(document.getElementById('chart-masuk-kg'), {
+                    type: 'bar',
+                    data: {
+                        labels: masukLabels,
+                        datasets: [{
+                            label: 'Masuk (kg)',
+                            data: masukKgData,
+                            backgroundColor: 'rgba(39,174,96,0.7)',
+                            borderColor: '#27ae60',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
+                        plugins: Object.assign({}, chartCommonOptions.plugins, {
+                            datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
+                                color: '#27ae60',
+                                formatter: function (value) { return value > 0 ? formatQty(value) : ''; }
+                            })
+                        }),
+                        tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
+                    }),
+                    scales: Object.assign({}, chartCommonOptions.scales, {
+                        y: Object.assign({}, chartCommonOptions.scales.y, {
+                            ticks: { stepSize: 1, font: { size: 10 }, beginAtZero: true, precision: 0 }
+                        })
+                    })
+                });
+
+                // Chart: Keluar (kg) per bulan
+                if (chartKeluarKg) chartKeluarKg.destroy();
+                const keluarKgData = res.keluar_kg_monthly || [];
+                chartKeluarKg = new Chart(document.getElementById('chart-keluar-kg'), {
+                    type: 'bar',
+                    data: {
+                        labels: masukLabels,
+                        datasets: [{
+                            label: 'Keluar (kg)',
+                            data: keluarKgData,
+                            backgroundColor: 'rgba(192,57,43,0.7)',
+                            borderColor: '#c0392b',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
+                        plugins: Object.assign({}, chartCommonOptions.plugins, {
+                            datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
+                                color: '#c0392b',
+                                formatter: function (value) { return value > 0 ? formatQty(value) : ''; }
+                            })
+                        }),
+                        tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
+                    }),
+                    scales: Object.assign({}, chartCommonOptions.scales, {
+                        y: Object.assign({}, chartCommonOptions.scales.y, {
+                            ticks: { stepSize: 1, font: { size: 10 }, beginAtZero: true, precision: 0 }
+                        })
+                    })
+                });
 
             })
             .fail(function(xhr) {
@@ -810,14 +986,24 @@ $(document).ready(function() {
         });
     }
 
-    $('#btn-download-status').on('click', function() {
-        if (!chartStatus) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
-        downloadPanel(this, 'distribusi-status-qc.png');
+    $('#btn-download-masuk').on('click', function() {
+        if (!chartMasuk) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
+        downloadPanel(this, 'gudang-bahan-baku-masuk.png');
     });
 
-    $('#btn-download-top').on('click', function() {
-        if (!$('#view-chart').is(':visible')) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
-        downloadPanel(this, 'top-10-item-bahan-baku.png');
+    $('#btn-download-keluar').on('click', function() {
+        if (!chartKeluar) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
+        downloadPanel(this, 'gudang-bahan-baku-keluar.png');
+    });
+
+    $('#btn-download-masuk-kg').on('click', function() {
+        if (!chartMasukKg) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
+        downloadPanel(this, 'gudang-bahan-baku-masuk-kg.png');
+    });
+
+    $('#btn-download-keluar-kg').on('click', function() {
+        if (!chartKeluarKg) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
+        downloadPanel(this, 'gudang-bahan-baku-keluar-kg.png');
     });
 
     // ── Initial load ──────────────────────────────────────────────────────────

@@ -765,6 +765,7 @@ $(document).ready(function() {
                     var netto = parseFloat(item.netto)||0;
                     var uomSym = item.uom ? (item.uom.symbol||'') : '';
                     var qty = parseFloat(item.qty)||0;
+                    
                     var price = parseFloat(item.price_per_qty)||0;
                     var nettoCell = netto > 0 ? fmtNum(netto)+' <small class="text-muted">'+uomSym+'</small>' : '-';
                     var descHtml = '<strong>'+escHtml(label)+'</strong>';
