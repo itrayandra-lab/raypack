@@ -94,6 +94,49 @@ class BahanBakuReportController extends Controller
         return null;
     }
 
+    /**
+     * Kecualikan stok bahan baku yang ditandai unlimited dari laporan.
+     * Bahan unlimited tidak boleh ikut tampil maupun dihitung.
+     */
+    private function excludeUnlimitedStock($query, ?string $stockTable = null)
+    {
+        $stockTable = $stockTable ?: (new Stock)->getTable();
+        $ingredientTable = (new IngredientsTechnical)->getTable();
+
+        return $query->where(function ($q) use ($stockTable, $ingredientTable) {
+            $q->where($stockTable . '.item_type', '!=', 'IngredientsTechnical')
+                ->orWhereNotExists(function ($sub) use ($stockTable, $ingredientTable) {
+                    $sub->select(DB::raw(1))
+                        ->from($ingredientTable)
+                        ->whereColumn($ingredientTable . '.id', $stockTable . '.item_id')
+                        ->where($ingredientTable . '.is_unlimited', true);
+                });
+        });
+    }
+
+    /**
+     * Batasi query stok ke batch yang punya transaksi Keluar pada rentang tanggal.
+     * Dipakai tab Opname: hanya batch yang benar-benar keluar yang ditampilkan.
+     */
+    private function applyOutgoingMovementFilter($query, Request $request, string $stockTable): void
+    {
+        $movementTable = (new StockMovement)->getTable();
+
+        $query->whereExists(function ($sub) use ($movementTable, $stockTable, $request) {
+            $sub->select(DB::raw(1))
+                ->from($movementTable)
+                ->whereColumn($movementTable . '.stock_id', $stockTable . '.id')
+                ->where($movementTable . '.movement_type', 'Keluar');
+
+            if ($request->filled('date_from')) {
+                $sub->whereDate($movementTable . '.transaction_date', '>=', $request->date_from);
+            }
+            if ($request->filled('date_to')) {
+                $sub->whereDate($movementTable . '.transaction_date', '<=', $request->date_to);
+            }
+        });
+    }
+
     public function index(Request $request)
     {
         abort_unless(auth()->user()->can('view report wh-ing'), 403);
@@ -125,6 +168,8 @@ class BahanBakuReportController extends Controller
                 ->from((new Stock)->getTable())
                 ->where('warehouses_category', self::CATEGORY)
                 ->whereNotNull('supplier_id');
+
+            $this->excludeUnlimitedStock($q);
         })->orderBy('supplier_name')->orderBy('id')->get()
             ->map(fn($s) => [
                 'id'   => $s->id,
@@ -165,10 +210,20 @@ class BahanBakuReportController extends Controller
         $this->applyStockFilters($rekapQuery, $request, true);
         $rekapCount = $rekapQuery->count();
 
-        $movementQuery = StockMovement::whereHas(
-            'stock',
-            fn($q) => $q->where('warehouses_category', self::CATEGORY)
-        );
+        // Opname: hanya batch yang keluar pada rentang tanggal.
+        // Batch stok 0 tetap disembunyikan kecuali centang "Tampilkan stok habis".
+        $hasRange = $request->filled('date_from') || $request->filled('date_to');
+        $opnameQuery = Stock::where('warehouses_category', self::CATEGORY);
+        $this->applyStockFilters($opnameQuery, $request, true);
+        if ($hasRange) {
+            $this->applyOutgoingMovementFilter($opnameQuery, $request, (new Stock)->getTable());
+        }
+        $opnameCount = $opnameQuery->count();
+
+        $movementQuery = StockMovement::whereHas('stock', function ($q) {
+            $q->where('warehouses_category', self::CATEGORY);
+            $this->excludeUnlimitedStock($q);
+        });
         if ($request->filled('item_id')) {
             $movementQuery->whereHas('stock', fn($q) => $q
                 ->where('item_type', 'IngredientsTechnical')
@@ -190,7 +245,7 @@ class BahanBakuReportController extends Controller
         return [
             'rekap'      => $rekapCount,
             'pergerakan' => $movementQuery->count(),
-            'opname'     => $rekapCount,
+            'opname'     => $opnameCount,
         ];
     }
 
@@ -202,14 +257,21 @@ class BahanBakuReportController extends Controller
         }
 
         $stockTable = (new Stock)->getTable();
-        $converter  = app(UnitConverter::class);
 
         $query = Stock::with(['item', 'uom'])
             ->select($stockTable . '.*')
             ->where($stockTable . '.warehouses_category', self::CATEGORY)
             ->where($stockTable . '.item_type', 'IngredientsTechnical')
             ->where($stockTable . '.item_id', $request->item_id);
+
+        // Samakan ringkasan dengan tabel Opname: hanya batch yang keluar di rentang.
+        $isOpname = $request->get('tab') === 'opname';
+        $hasRange = $request->filled('date_from') || $request->filled('date_to');
+
         $asOfSql = $this->applyStockFilters($query, $request, true);
+        if ($isOpname && $hasRange) {
+            $this->applyOutgoingMovementFilter($query, $request, $stockTable);
+        }
         if ($asOfSql) {
             $query->addSelect(DB::raw("{$asOfSql} AS qty_asof_raw"));
         }
@@ -217,23 +279,22 @@ class BahanBakuReportController extends Controller
         $stocks = $query->get();
         $first  = $stocks->first();
         $item   = IngredientsTechnical::find($request->item_id);
-        // qty_*_display sudah dikonversi ke satuan tampilan (kg/L), bukan satuan terendah.
-        $uom    = $first ? ($first->uom->symbol ?? ($first->uom_name ?? '')) : '';
+        // Qty tersimpan dalam satuan terkecil (gr/ml), jumlahkan apa adanya.
+        $uom    = $first ? (uom_lowest_label($first->uom) ?: ($first->uom_name ?? '')) : '';
 
-        $qtyAvailable = $stocks->sum(function ($s) use ($converter) {
-            if (property_exists($s, 'qty_asof_raw') && $s->qty_asof_raw !== null) {
-                $symbol = $s->uom->symbol ?? '';
-                return $symbol ? $converter->fromLowest((float) $s->qty_asof_raw, $symbol) : (float) $s->qty_asof_raw;
+        $qtyAvailable = $stocks->sum(function ($s) {
+            if ($s->qty_asof_raw !== null) {
+                return (float) $s->qty_asof_raw;
             }
 
-            return (float) $s->qty_available_display;
+            return (float) $s->qty_available;
         });
 
         return [
             'item_name'     => $item->ingredient_name ?? ('Item #' . $request->item_id),
             'batches'       => $stocks->count(),
             'qty_available' => fmt_qty($qtyAvailable),
-            'qty_total'     => fmt_qty($stocks->sum(fn($s) => (float) $s->qty_total_display)),
+            'qty_total'     => fmt_qty($stocks->sum(fn($s) => (float) $s->qty_total)),
             'uom'           => $uom,
         ];
     }
@@ -253,8 +314,11 @@ class BahanBakuReportController extends Controller
             ->where($stockTable . '.warehouses_category', self::CATEGORY)
             ->whereNull($stockTable . '.deleted_at')
             ->where($stockTable . '.item_type', 'IngredientsTechnical')
-            ->where($stockTable . '.item_id', $request->item_id)
-            ->select(
+            ->where($stockTable . '.item_id', $request->item_id);
+
+        $this->excludeUnlimitedStock($query, $stockTable);
+
+        $query->select(
                 $movementTable . '.movement_type',
                 DB::raw('COUNT(*) AS trx_count'),
                 DB::raw('SUM(' . $movementTable . '.qty_change) AS qty_total')
@@ -315,7 +379,6 @@ class BahanBakuReportController extends Controller
     private function rekapData(Request $request)
     {
         $stockTable = (new Stock)->getTable();
-        $converter  = app(UnitConverter::class);
 
         $query = Stock::with(['item', 'supplier', 'warehouse', 'uom'])
             ->select($stockTable . '.*')
@@ -334,13 +397,13 @@ class BahanBakuReportController extends Controller
             $this->stockItemNameExpression()
         );
 
-        $qtyAvailable = function ($r) use ($converter) {
-            if (property_exists($r, 'qty_asof_raw') && $r->qty_asof_raw !== null) {
-                $symbol = $r->uom->symbol ?? '';
-                return $symbol ? $converter->fromLowest((float) $r->qty_asof_raw, $symbol) : (float) $r->qty_asof_raw;
+        // Qty di database tersimpan dalam satuan terkecil (gr/ml), samakan dengan halaman warehouse.
+        $qtyAvailable = function ($r) {
+            if ($r->qty_asof_raw !== null) {
+                return (float) $r->qty_asof_raw;
             }
 
-            return (float) $r->qty_available_display;
+            return (float) $r->qty_available;
         };
 
         return DataTables::of($query)
@@ -348,9 +411,9 @@ class BahanBakuReportController extends Controller
             ->addColumn('item_name', fn($r) => optional($r->item)->ingredient_name ?? '-')
             ->addColumn('supplier_name', fn($r) => $r->supplier_name ?? optional($r->supplier)->full_name ?? '-')
             ->addColumn('uom_name', fn($r) => uom_lowest_label($r->uom) ?: ($r->uom_name ?? '-'))
-            ->addColumn('qty_total_disp', fn($r) => fmt_qty($r->qty_total_display))
+            ->addColumn('qty_total_disp', fn($r) => fmt_qty($r->qty_total))
             ->addColumn('qty_available_disp', fn($r) => fmt_qty($qtyAvailable($r)))
-            ->addColumn('qty_reserved_disp', fn($r) => fmt_qty($r->qty_reserved_display))
+            ->addColumn('qty_reserved_disp', fn($r) => fmt_qty($r->qty_reserved))
             ->addColumn('status_badge', function ($r) {
                 $color = self::STATUS_QC_COLORS[$r->status_qc] ?? 'badge-secondary';
                 return '<span class="badge ' . $color . '">' . e($r->status_qc ?? '-') . '</span>';
@@ -372,6 +435,9 @@ class BahanBakuReportController extends Controller
         $asOfDate      = $useDates ? $this->asOfDate($request) : null;
         $asOfSql       = $asOfDate ? $this->asOfQtySql($stockTable, $movementTable, $asOfDate) : null;
 
+        // Bahan unlimited tidak ikut laporan.
+        $this->excludeUnlimitedStock($query, $stockTable);
+
         if ($request->filled('item_id')) {
             $query->where($stockTable . '.item_type', 'IngredientsTechnical')
                 ->where($stockTable . '.item_id', $request->item_id);
@@ -387,6 +453,7 @@ class BahanBakuReportController extends Controller
         }
 
         // Default: batch dengan stok 0 (atau kurang) disembunyikan.
+        // Centang "Tampilkan stok habis" untuk memunculkannya.
         if (!$request->boolean('show_empty')) {
             if ($asOfSql) {
                 $query->whereRaw("{$asOfSql} > 0");
@@ -415,7 +482,10 @@ class BahanBakuReportController extends Controller
                                OR (m2.transaction_date = {$table}.transaction_date AND m2.id > {$table}.id))
                     ), 0) AS sisa, {$table}.*"
             )
-            ->whereHas('stock', fn($q) => $q->where('warehouses_category', self::CATEGORY));
+            ->whereHas('stock', function ($q) {
+                $q->where('warehouses_category', self::CATEGORY);
+                $this->excludeUnlimitedStock($q);
+            });
 
         if ($request->filled('item_id')) {
             $query->whereHas('stock', fn($q) => $q->where('item_type', 'IngredientsTechnical')->where('item_id', $request->item_id));
@@ -450,8 +520,16 @@ class BahanBakuReportController extends Controller
                 $color = self::MOVEMENT_COLORS[$r->movement_type] ?? 'badge-secondary';
                 return '<span class="badge ' . $color . '">' . e($r->movement_type ?? '-') . '</span>';
             })
-            ->addColumn('qty_change_disp', fn($r) => ($r->qty_change >= 0 ? '+' : '') . fmt_qty($r->qty_change))
-            ->addColumn('sisa_disp', fn($r) => fmt_qty($r->sisa ?? 0))
+            ->addColumn('qty_change_disp', function ($r) {
+                $unit = uom_lowest_label($r->stock?->uom);
+
+                return trim(($r->qty_change >= 0 ? '+' : '') . fmt_qty($r->qty_change) . ' ' . $unit);
+            })
+            ->addColumn('sisa_disp', function ($r) {
+                $unit = uom_lowest_label($r->stock?->uom);
+
+                return trim(fmt_qty($r->sisa ?? 0) . ' ' . $unit);
+            })
             ->addColumn('reference_no', fn($r) => $r->reference_no ?? '-')
             ->addColumn('notes', fn($r) => $r->notes ?? '-')
             ->rawColumns(['movement_badge'])
@@ -467,13 +545,19 @@ class BahanBakuReportController extends Controller
     private function opnameData(Request $request)
     {
         $stockTable = (new Stock)->getTable();
-        $converter  = app(UnitConverter::class);
 
         $query = Stock::with(['item', 'supplier', 'uom'])
             ->select($stockTable . '.*')
             ->where($stockTable . '.warehouses_category', self::CATEGORY);
 
+        // Opname = batch yang ada transaksi Keluar di rentang tanggal.
+        // Batch stok 0 disembunyikan kecuali centang "Tampilkan stok habis".
+        $hasRange = $request->filled('date_from') || $request->filled('date_to');
+
         $asOfSql = $this->applyStockFilters($query, $request, true);
+        if ($hasRange) {
+            $this->applyOutgoingMovementFilter($query, $request, $stockTable);
+        }
         if ($asOfSql) {
             $query->addSelect(DB::raw("{$asOfSql} AS qty_asof_raw"));
         }
@@ -486,20 +570,24 @@ class BahanBakuReportController extends Controller
             $this->stockItemNameExpression()
         );
 
-        $qtyAvailable = function ($r) use ($converter) {
-            if (property_exists($r, 'qty_asof_raw') && $r->qty_asof_raw !== null) {
-                $symbol = $r->uom->symbol ?? '';
-                return $symbol ? $converter->fromLowest((float) $r->qty_asof_raw, $symbol) : (float) $r->qty_asof_raw;
+        // Qty di database tersimpan dalam satuan terkecil (gr/ml), tampilkan apa adanya + satuannya.
+        $qtyAvailable = function ($r) {
+            if ($r->qty_asof_raw !== null) {
+                return (float) $r->qty_asof_raw;
             }
 
-            return (float) $r->qty_available_display;
+            return (float) $r->qty_available;
         };
 
         return DataTables::of($query)
             ->addIndexColumn()
             ->addColumn('item_name', fn($r) => optional($r->item)->ingredient_name ?? '-')
             ->addColumn('supplier_name', fn($r) => $r->supplier_name ?? optional($r->supplier)->full_name ?? '-')
-            ->addColumn('stok_disp', fn($r) => fmt_qty($qtyAvailable($r)))
+            ->addColumn('stok_disp', function ($r) use ($qtyAvailable) {
+                $unit = uom_lowest_label($r->uom) ?: ($r->uom_name ?? '');
+
+                return trim(fmt_qty($qtyAvailable($r)) . ' ' . $unit);
+            })
             ->addColumn('stok_real', fn($r) => '')
             ->addColumn('selisih', fn($r) => '')
             ->addColumn('ed_disp', fn($r) => $r->expiry_date ? $r->expiry_date->format('d/m/Y') : 'no ED')
@@ -533,7 +621,7 @@ class BahanBakuReportController extends Controller
         $stocks = $stockQuery->get();
 
         $qtyAvailableOf = function ($s) use ($converter) {
-            if (property_exists($s, 'qty_asof_raw') && $s->qty_asof_raw !== null) {
+            if ($s->qty_asof_raw !== null) {
                 $symbol = $s->uom->symbol ?? '';
                 return $symbol ? $converter->fromLowest((float) $s->qty_asof_raw, $symbol) : (float) $s->qty_asof_raw;
             }
@@ -573,20 +661,17 @@ class BahanBakuReportController extends Controller
             ->whereNull($stockTable . '.deleted_at')
             ->where($stockTable . '.item_type', 'IngredientsTechnical');
 
+        $this->excludeUnlimitedStock($mvQuery, $stockTable);
+
         if ($request->filled('item_id')) {
             $mvQuery->where($stockTable . '.item_id', $request->item_id);
         }
         if ($request->filled('supplier_id')) {
             $mvQuery->where($stockTable . '.supplier_id', $request->supplier_id);
         }
-        if ($request->filled('date_from')) {
-            $mvQuery->whereDate($movementTable . '.transaction_date', '>=', $request->date_from);
-        }
-        if ($request->filled('date_to')) {
-            $mvQuery->whereDate($movementTable . '.transaction_date', '<=', $request->date_to);
-        }
 
         // Grafik selalu 1 tahun penuh: batasi ke tahun yang dipilih (default tahun ini).
+        // CATATAN: Jangan filter date_from/date_to di sini—grafik harus menampilkan Jan-Des penuh.
         $selectedYear = $request->filled('year') ? (int) $request->year : now()->year;
         $mvQuery->whereYear($movementTable . '.transaction_date', $selectedYear);
 
@@ -626,23 +711,27 @@ class BahanBakuReportController extends Controller
                 (new \App\Models\Uom)->getTable() . '.symbol as uom_symbol'
             );
 
+        $this->excludeUnlimitedStock($mvKgQuery, $stockTable);
+
         if ($request->filled('item_id')) {
             $mvKgQuery->where($stockTable . '.item_id', $request->item_id);
         }
         if ($request->filled('supplier_id')) {
             $mvKgQuery->where($stockTable . '.supplier_id', $request->supplier_id);
         }
-        if ($request->filled('date_from')) {
-            $mvKgQuery->whereDate($movementTable . '.transaction_date', '>=', $request->date_from);
-        }
-        if ($request->filled('date_to')) {
-            $mvKgQuery->whereDate($movementTable . '.transaction_date', '<=', $request->date_to);
-        }
 
         $masukKgMonthly  = array_fill(0, 12, 0.0);
         $keluarKgMonthly = array_fill(0, 12, 0.0);
 
-        $mvKgQuery->get()->each(function ($row) use ($converter, &$masukKgMonthly, &$keluarKgMonthly) {
+        // Threshold untuk mendeteksi outlier (qty_change > 10 juta gram = 10,000 kg dianggap anomali)
+        $outlierThreshold = 10_000_000; // 10 juta gram = 10,000 kg
+
+        $mvKgQuery->get()->each(function ($row) use ($converter, &$masukKgMonthly, &$keluarKgMonthly, $outlierThreshold) {
+            // Validasi: skip jika qty_change terlalu besar (outlier)
+            if (abs((float) $row->qty_change) > $outlierThreshold) {
+                return; // skip record ini
+            }
+
             $date = \Carbon\Carbon::parse($row->transaction_date);
             $m = (int) $date->month - 1;
             if ($m < 0 || $m > 11) {
@@ -697,6 +786,7 @@ class BahanBakuReportController extends Controller
         $id = (int) $request->get('id', 0);
 
         $query = IngredientsTechnical::orderBy('ingredient_name')
+            ->where('is_unlimited', false)
             ->whereIn('id', function ($q) {
                 $q->select('item_id')
                     ->from((new Stock)->getTable())
@@ -808,7 +898,10 @@ class BahanBakuReportController extends Controller
                                    OR (m2.transaction_date = {$table}.transaction_date AND m2.id > {$table}.id))
                         ), 0) AS sisa, {$table}.*"
                 )
-                ->whereHas('stock', fn($q) => $q->where('warehouses_category', self::CATEGORY));
+                ->whereHas('stock', function ($q) {
+                    $q->where('warehouses_category', self::CATEGORY);
+                    $this->excludeUnlimitedStock($q);
+                });
 
             if ($request->filled('item_id')) {
                 $query->whereHas('stock', fn($q) => $q->where('item_type', 'IngredientsTechnical')->where('item_id', $request->item_id));
@@ -834,26 +927,29 @@ class BahanBakuReportController extends Controller
                 $this->movementItemNameExpression()
             );
 
-            return $query->get()->map(fn($r) => [
-                'tanggal'       => $r->transaction_date ? $r->transaction_date->format('d/m/Y') : '-',
-                'batch_number'  => $r->batch_number ?? $r->stock->batch_number ?? '-',
-                'item_name'     => optional($r->stock?->item)->ingredient_name ?? '-',
-                'movement_type' => $r->movement_type ?? '-',
-                'qty_change'    => ($r->qty_change >= 0 ? '+' : '') . fmt_qty($r->qty_change),
-                'sisa'          => fmt_qty($r->sisa ?? 0),
-                'reference_no'  => $r->reference_no ?? '-',
-                'notes'         => $r->notes ?? '-',
-            ])->all();
+            return $query->get()->map(function ($r) {
+                $unit = uom_lowest_label($r->stock?->uom);
+
+                return [
+                    'tanggal'       => $r->transaction_date ? $r->transaction_date->format('d/m/Y') : '-',
+                    'batch_number'  => $r->batch_number ?? $r->stock->batch_number ?? '-',
+                    'item_name'     => optional($r->stock?->item)->ingredient_name ?? '-',
+                    'movement_type' => $r->movement_type ?? '-',
+                    'qty_change'    => trim(($r->qty_change >= 0 ? '+' : '') . fmt_qty($r->qty_change) . ' ' . $unit),
+                    'sisa'          => trim(fmt_qty($r->sisa ?? 0) . ' ' . $unit),
+                    'reference_no'  => $r->reference_no ?? '-',
+                    'notes'         => $r->notes ?? '-',
+                ];
+            })->all();
         }
 
-        $converter = app(UnitConverter::class);
-        $qtyAvailable = function ($r) use ($converter) {
-            if (property_exists($r, 'qty_asof_raw') && $r->qty_asof_raw !== null) {
-                $symbol = $r->uom->symbol ?? '';
-                return $symbol ? $converter->fromLowest((float) $r->qty_asof_raw, $symbol) : (float) $r->qty_asof_raw;
+        // Qty tersimpan dalam satuan terkecil (gr/ml), sama seperti halaman warehouse.
+        $qtyAvailable = function ($r) {
+            if ($r->qty_asof_raw !== null) {
+                return (float) $r->qty_asof_raw;
             }
 
-            return (float) $r->qty_available_display;
+            return (float) $r->qty_available;
         };
 
         if ($tab === 'opname') {
@@ -861,7 +957,13 @@ class BahanBakuReportController extends Controller
                 ->select($stockTable . '.*')
                 ->where($stockTable . '.warehouses_category', self::CATEGORY);
 
+            // Sama seperti tabel: hanya batch yang keluar pada rentang tanggal.
+            $hasRange = $request->filled('date_from') || $request->filled('date_to');
+
             $asOfSql = $this->applyStockFilters($query, $request, true);
+            if ($hasRange) {
+                $this->applyOutgoingMovementFilter($query, $request, $stockTable);
+            }
             if ($asOfSql) {
                 $query->addSelect(DB::raw("{$asOfSql} AS qty_asof_raw"));
             }
@@ -873,15 +975,19 @@ class BahanBakuReportController extends Controller
                 $this->stockItemNameExpression()
             );
 
-            return $query->get()->map(fn($r) => [
-                'batch_number'  => $r->batch_number ?? '-',
-                'item_name'     => optional($r->item)->ingredient_name ?? '-',
-                'supplier_name' => $r->supplier_name ?? optional($r->supplier)->full_name ?? '-',
-                'stok'          => fmt_qty($qtyAvailable($r)),
-                'stok_real'     => '',
-                'selisih'       => '',
-                'ed'            => $r->expiry_date ? $r->expiry_date->format('d/m/Y') : 'no ED',
-            ])->all();
+            return $query->get()->map(function ($r) use ($qtyAvailable) {
+                $unit = uom_lowest_label($r->uom) ?: ($r->uom_name ?? '');
+
+                return [
+                    'batch_number'  => $r->batch_number ?? '-',
+                    'item_name'     => optional($r->item)->ingredient_name ?? '-',
+                    'supplier_name' => $r->supplier_name ?? optional($r->supplier)->full_name ?? '-',
+                    'stok'          => trim(fmt_qty($qtyAvailable($r)) . ' ' . $unit),
+                    'stok_real'     => '',
+                    'selisih'       => '',
+                    'ed'            => $r->expiry_date ? $r->expiry_date->format('d/m/Y') : 'no ED',
+                ];
+            })->all();
         }
 
         // Default: rekap
@@ -907,9 +1013,9 @@ class BahanBakuReportController extends Controller
             'item_category'  => $r->item_category ?? '-',
             'supplier_name'  => $r->supplier_name ?? optional($r->supplier)->full_name ?? '-',
             'uom_name'       => uom_lowest_label($r->uom) ?: ($r->uom_name ?? '-'),
-            'qty_total'      => fmt_qty($r->qty_total_display),
+            'qty_total'      => fmt_qty($r->qty_total),
             'qty_available'  => fmt_qty($qtyAvailable($r)),
-            'qty_reserved'   => fmt_qty($r->qty_reserved_display),
+            'qty_reserved'   => fmt_qty($r->qty_reserved),
             'status_qc'      => $r->status_qc ?? '-',
             'date_in'        => $r->date_in ? $r->date_in->format('d/m/Y') : '-',
             'expiry_date'    => $r->expiry_date ? $r->expiry_date->format('d/m/Y') : '-',

@@ -184,7 +184,7 @@
                     <div class="tab-panel" data-tabpanel="opname" style="display:none;">
                         <div class="alert alert-info" style="padding:8px 12px; margin-bottom:10px; font-size:12px;">
                             <i class="fa fa-info-circle"></i>
-                            <strong>Opname (per Batch):</strong> Daftar batch untuk stock opname. Stok dihitung sebagai saldo per <strong>Sampai Tanggal</strong> yang dipilih — kolom <em>Stok Real (SO)</em> dan <em>Selisih</em> sengaja dikosongkan untuk diisi manual (cetak-friendly).
+                            <strong>Opname (per Batch):</strong> Daftar batch yang memiliki transaksi <strong>Keluar</strong> pada rentang <strong>Dari Tanggal</strong> s.d. <strong>Sampai Tanggal</strong> yang dipilih. Batch dengan stok 0 disembunyikan secara default; centang <strong>Tampilkan stok habis</strong> untuk memunculkannya. Stok dihitung sebagai saldo per <strong>Sampai Tanggal</strong> dan ditampilkan dalam satuan terkecil batch (gr/ml), sama seperti halaman Gudang BB — kolom <em>Stok Real (SO)</em> dan <em>Selisih</em> sengaja dikosongkan untuk diisi manual (cetak-friendly).
                         </div>
                         <table id="table-opname" class="table table-striped table-bordered" style="width:100%">
                             <thead>
@@ -747,7 +747,8 @@ $(document).ready(function() {
         $(this).prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Processing...');
         window.addEventListener('focus', resetPrintButton, { once: true });
         setTimeout(resetPrintButton, 10000);
-        window.location.href = "{{ route('report.bahan-baku.print-pdf') }}?" + params.toString();
+        // PDF dibuka di tab baru, halaman report tetap di tempatnya.
+        window.open("{{ route('report.bahan-baku.print-pdf') }}?" + params.toString(), '_blank');
     });
 
     // ── Charts ────────────────────────────────────────────────────────────────
@@ -915,15 +916,29 @@ $(document).ready(function() {
                     options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
                         plugins: Object.assign({}, chartCommonOptions.plugins, {
                             datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
+                                display: function(context) {
+                                    if (!context || !context.parsed) return false;
+                                    return context.parsed.y > 0;
+                                },
+                                anchor: 'end',
+                                align: 'end',
                                 color: '#27ae60',
+                                font: { weight: 'bold', size: 10 },
                                 formatter: function (value) { return value > 0 ? formatQty(value) : ''; }
-                            })
+                            }),
+                            tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
                         }),
-                        tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
-                    }),
-                    scales: Object.assign({}, chartCommonOptions.scales, {
-                        y: Object.assign({}, chartCommonOptions.scales.y, {
-                            ticks: { stepSize: 1, font: { size: 10 }, beginAtZero: true, precision: 0 }
+                        scales: Object.assign({}, chartCommonOptions.scales, {
+                            y: Object.assign({}, chartCommonOptions.scales.y, {
+                                beginAtZero: true,
+                                ticks: Object.assign({}, chartCommonOptions.scales.y.ticks, {
+                                    stepSize: 500000,
+                                    beginAtZero: true,
+                                    precision: 0,
+                                    font: { size: 10 },
+                                    callback: function (value) { return formatQty(value); }
+                                })
+                            })
                         })
                     })
                 });
@@ -946,15 +961,29 @@ $(document).ready(function() {
                     options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
                         plugins: Object.assign({}, chartCommonOptions.plugins, {
                             datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
+                                display: function(context) {
+                                    if (!context || !context.parsed) return false;
+                                    return context.parsed.y > 0;
+                                },
+                                anchor: 'end',
+                                align: 'end',
                                 color: '#c0392b',
+                                font: { weight: 'bold', size: 10 },
                                 formatter: function (value) { return value > 0 ? formatQty(value) : ''; }
-                            })
+                            }),
+                            tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
                         }),
-                        tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
-                    }),
-                    scales: Object.assign({}, chartCommonOptions.scales, {
-                        y: Object.assign({}, chartCommonOptions.scales.y, {
-                            ticks: { stepSize: 1, font: { size: 10 }, beginAtZero: true, precision: 0 }
+                        scales: Object.assign({}, chartCommonOptions.scales, {
+                            y: Object.assign({}, chartCommonOptions.scales.y, {
+                                beginAtZero: true,
+                                ticks: Object.assign({}, chartCommonOptions.scales.y.ticks, {
+                                    stepSize: 500000,
+                                    beginAtZero: true,
+                                    precision: 0,
+                                    font: { size: 10 },
+                                    callback: function (value) { return formatQty(value); }
+                                })
+                            })
                         })
                     })
                 });
