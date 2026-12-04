@@ -294,6 +294,27 @@
                                     <canvas id="chart-keluar-kg" height="160"></canvas>
                                 </div>
                             </div>
+                    </div>
+                </div>
+
+                    <div class="row" style="margin-top:15px;">
+                        <div class="col-md-12">
+                            <div class="panel panel-default">
+                                <div class="panel-heading">
+                                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                                        <h4 class="panel-title" style="font-size:13px; font-weight:600; margin:0;">
+                                            <i class="fa fa-fire text-warning"></i> Bahan Baku Paling Banyak Keluar per Tahun
+                                        </h4>
+                                        <button id="btn-download-fast-moving" class="btn btn-warning btn-xs btn-download-chart">
+                                            <i class="fa fa-download"></i><span class="btn-download-label">Download Grafik</span>
+                                        </button>
+                                    </div>
+                                    <small class="text-muted" id="chart-fast-moving-period-label" style="font-weight:400;"></small>
+                                </div>
+                                <div class="panel-body" style="text-align:center;">
+                                    <canvas id="chart-fast-moving" height="200"></canvas>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -754,6 +775,7 @@ $(document).ready(function() {
     // ── Charts ────────────────────────────────────────────────────────────────
     let chartMasuk = null, chartKeluar = null;
     let chartMasukKg = null, chartKeluarKg = null;
+    let chartFastMoving = null;
 
     function formatDateId(dateStr) {
         if (!dateStr) return '';
@@ -778,6 +800,7 @@ $(document).ready(function() {
         delete chartParams.date_to;
         chartParams.year = $('#filter-chart-year').val() || '';
 
+        // 1. Summary cards + tab counts + item summary + movement summary (ringan)
         $.get("{{ route('report.bahan-baku.charts') }}", chartParams)
             .done(function(res) {
                 updateTabCounts(res.tab_counts);
@@ -799,6 +822,7 @@ $(document).ready(function() {
                 $('#chart-keluar-period-label').text(periodText);
                 $('#chart-masuk-kg-period-label').text(periodText);
                 $('#chart-keluar-kg-period-label').text(periodText);
+                $('#chart-fast-moving-period-label').text(periodText);
 
                 // Summary cards
                 const cards = [
@@ -819,15 +843,32 @@ $(document).ready(function() {
                         </div>`;
                 });
                 $('#summary-cards').html(cardHtml);
-
-                renderCharts(res);
             })
             .fail(function(xhr) {
                 if (xhr.status === 422 && xhr.responseJSON?.error) Swal.fire('Gagal!', xhr.responseJSON.error, 'error');
             });
+
+        // 2. Movement charts (masuk/keluar count + kg per bulan) — endpoint terpisah agar tidak berat
+        $.get("{{ route('report.bahan-baku.charts-movement') }}", chartParams)
+            .done(function(res) {
+                renderMovementCharts(res);
+            })
+            .fail(function(xhr) {
+                console.error('Charts movement endpoint failed:', xhr.status);
+            });
+
+        // 3. Fast moving chart — endpoint terpisah agar tidak berat
+        $.get("{{ route('report.bahan-baku.charts-fast-moving') }}", chartParams)
+            .done(function(res) {
+                renderFastMovingCharts(res);
+            })
+            .fail(function(xhr) {
+                console.error('Charts fast-moving endpoint failed:', xhr.status);
+            });
     }
 
-    function renderCharts(res) {
+    function renderMovementCharts(res) {
+        const monthsId = res.months_id || [];
         const chartCommonOptions = {
             responsive: true,
             animation: false,
@@ -839,9 +880,7 @@ $(document).ready(function() {
                 tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + ctx.parsed.y + ' item' } },
                 datalabels: {
                     display: function(context) {
-                        if (!context || !context.parsed) {
-                            return false;
-                        }
+                        if (!context || !context.parsed) return false;
                         return context.parsed.y > 0;
                     },
                     align: 'end',
@@ -859,12 +898,11 @@ $(document).ready(function() {
 
         // Chart: Masuk per bulan
         if (chartMasuk) chartMasuk.destroy();
-        const masukLabels = res.months_id || [];
-        const masukData   = res.masuk_monthly || [];
+        const masukData = res.masuk_monthly || [];
         chartMasuk = new Chart(document.getElementById('chart-masuk'), {
             type: 'bar',
             data: {
-                labels: masukLabels,
+                labels: monthsId,
                 datasets: [{
                     label: 'Masuk',
                     data: masukData,
@@ -888,7 +926,7 @@ $(document).ready(function() {
         chartKeluar = new Chart(document.getElementById('chart-keluar'), {
             type: 'bar',
             data: {
-                labels: masukLabels,
+                labels: monthsId,
                 datasets: [{
                     label: 'Keluar',
                     data: keluarData,
@@ -912,7 +950,7 @@ $(document).ready(function() {
         chartMasukKg = new Chart(document.getElementById('chart-masuk-kg'), {
             type: 'bar',
             data: {
-                labels: masukLabels,
+                labels: monthsId,
                 datasets: [{
                     label: 'Masuk (kg)',
                     data: masukKgData,
@@ -926,16 +964,16 @@ $(document).ready(function() {
                     datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
                         display: function(context) {
                             if (!context || !context.parsed) return false;
-                            return context.parsed.y > 0;
+                            return context.parsed.x > 0;
                         },
                         anchor: 'end',
                         align: 'end',
-                        color: '#27ae60',
-                        font: { weight: 'bold', size: 10 },
-                        formatter: function (value) { return value > 0 ? formatQty(value) : ''; }
-                    }),
-                    tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
+                        color: '#222',
+                        font: { weight: 'bold', size: 9 },
+                        formatter: function (value) { return value > 0 ? Math.round(value).toLocaleString('id-ID') + ' kg' : ''; }
+                    })
                 }),
+                tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } },
                 scales: Object.assign({}, chartCommonOptions.scales, {
                     y: Object.assign({}, chartCommonOptions.scales.y, {
                         beginAtZero: true,
@@ -957,7 +995,7 @@ $(document).ready(function() {
         chartKeluarKg = new Chart(document.getElementById('chart-keluar-kg'), {
             type: 'bar',
             data: {
-                labels: masukLabels,
+                labels: monthsId,
                 datasets: [{
                     label: 'Keluar (kg)',
                     data: keluarKgData,
@@ -994,6 +1032,67 @@ $(document).ready(function() {
                     })
                 })
             })
+        });
+    }
+
+    function renderFastMovingCharts(res) {
+        const periodText = ' — Tahun ' + (res.selected_year || new Date().getFullYear());
+        $('#chart-fast-moving-period-label').text(periodText);
+
+        if (chartFastMoving) chartFastMoving.destroy();
+        const fmData = res.fast_moving_items || [];
+        const fmLabels = fmData.map(d => d.name || '-');
+        const fmValues = fmData.map(d => d.qty || 0);
+        chartFastMoving = new Chart(document.getElementById('chart-fast-moving'), {
+            type: 'bar',
+            data: {
+                labels: fmLabels,
+                datasets: [{
+                    label: 'Total Keluar (kg)',
+                    data: fmValues,
+                    backgroundColor: 'rgba(243,156,18,0.7)',
+                    borderColor: '#f39c12',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                animation: false,
+                layout: {
+                    padding: { bottom: 35, top: 10, left: 40, right: 20 }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => ' ' + ctx.label + ': ' + Math.round(ctx.parsed.y).toLocaleString('id-ID') + ' kg'
+                        }
+                    },
+                    datalabels: {
+                        display: function(context) {
+                            if (!context || !context.parsed) return false;
+                            return context.parsed.y > 0;
+                        },
+                        anchor: 'end',
+                        align: 'end',
+                        color: '#222',
+                        font: { weight: 'bold', size: 9 },
+                        formatter: function (value) {
+                            return value > 0 ? Math.round(value).toLocaleString('id-ID') + ' kg' : '';
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true
+                    },
+                    y: {
+                        ticks: {
+                            font: { size: 9 }
+                        }
+                    }
+                }
+            }
         });
     }
 
@@ -1036,6 +1135,11 @@ $(document).ready(function() {
     $('#btn-download-keluar-kg').on('click', function() {
         if (!chartKeluarKg) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
         downloadPanel(this, 'gudang-bahan-baku-keluar-kg.png');
+    });
+
+    $('#btn-download-fast-moving').on('click', function() {
+        if (!chartFastMoving) { Swal.fire('Perhatian', 'Grafik belum dimuat. Buka tampilan Grafik terlebih dahulu.', 'warning'); return; }
+        downloadPanel(this, 'gudang-bahan-baku-fast-moving.png');
     });
 
     // ── Initial load ──────────────────────────────────────────────────────────

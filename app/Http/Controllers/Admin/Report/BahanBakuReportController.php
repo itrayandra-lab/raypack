@@ -639,15 +639,58 @@ class BahanBakuReportController extends Controller
             ->values()
             ->all();
 
-        // ── Jumlah item movement per bulan (Jan–Des) untuk chart Masuk / Keluar ──
-        $movementTable = (new StockMovement)->getTable();
-        $stockTable    = (new Stock)->getTable();
+        return response()->json([
+            'summary' => [
+                'total_batch'    => $totalBatch,
+                'total_item'     => $totalItem,
+                'qty_available'  => fmt_qty($qtyAvailable),
+                'expiring'       => $expiring,
+            ],
+            'status_qc' => [
+                'labels' => $statusLabels,
+                'values' => $statusValues,
+                'colors' => $statusColors,
+            ],
+            'top_items' => $topItems,
+            'tab_counts' => $this->tabCounts($request),
+            'item_summary' => $this->itemSummary($request),
+            'movement_summary' => $this->movementSummary($request),
+            'years'         => range(now()->year - 3, now()->year + 1),
+        ]);
+    }
 
+    // ── Charts Movement (ringan: hanya data grafik masuk/keluar per bulan) ──────
+
+    public function chartsMovement(Request $request)
+    {
+        abort_unless(auth()->user()->can('view report wh-ing'), 403);
+
+        $stockTable = (new Stock)->getTable();
+        $movementTable = (new StockMovement)->getTable();
+
+        $selectedYear = $request->filled('year') ? (int) $request->year : now()->year;
+
+        $monthsId = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        $masukMonthly  = array_fill(0, 12, 0);
+        $keluarMonthly = array_fill(0, 12, 0);
+        $masukKgMonthly  = array_fill(0, 12, 0.0);
+        $keluarKgMonthly = array_fill(0, 12, 0.0);
+
+        $outlierThreshold = 10_000_000;
+        $converter = app(UnitConverter::class);
+
+        // ── Count per bulan ──
         $mvQuery = DB::table($movementTable)
             ->join($stockTable, $stockTable . '.id', '=', $movementTable . '.stock_id')
             ->where($stockTable . '.warehouses_category', self::CATEGORY)
             ->whereNull($stockTable . '.deleted_at')
-            ->where($stockTable . '.item_type', 'IngredientsTechnical');
+            ->where($stockTable . '.item_type', 'IngredientsTechnical')
+            ->whereYear($movementTable . '.transaction_date', $selectedYear)
+            ->select(
+                DB::raw('MONTH(' . $movementTable . '.transaction_date) AS month'),
+                $movementTable . '.movement_type',
+                DB::raw('COUNT(*) AS cnt')
+            );
 
         $this->excludeUnlimitedStock($mvQuery, $stockTable);
 
@@ -658,20 +701,7 @@ class BahanBakuReportController extends Controller
             $mvQuery->where($stockTable . '.supplier_id', $request->supplier_id);
         }
 
-        // Grafik selalu 1 tahun penuh: batasi ke tahun yang dipilih (default tahun ini).
-        // CATATAN: Jangan filter date_from/date_to di sini—grafik harus menampilkan Jan-Des penuh.
-        $selectedYear = $request->filled('year') ? (int) $request->year : now()->year;
-        $mvQuery->whereYear($movementTable . '.transaction_date', $selectedYear);
-
-        $monthsId = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-        $masukMonthly  = array_fill(0, 12, 0);
-        $keluarMonthly = array_fill(0, 12, 0);
-
-        $mvQuery->select(
-            DB::raw('MONTH(' . $movementTable . '.transaction_date) AS month'),
-            $movementTable . '.movement_type',
-            DB::raw('COUNT(*) AS cnt')
-        )->groupBy('month', $movementTable . '.movement_type')->get()->each(function ($row) use (&$masukMonthly, &$keluarMonthly) {
+        $mvQuery->groupBy('month', $movementTable . '.movement_type')->get()->each(function ($row) use (&$masukMonthly, &$keluarMonthly) {
             $m = (int) $row->month - 1;
             if ($m < 0 || $m > 11) {
                 return;
@@ -683,8 +713,7 @@ class BahanBakuReportController extends Controller
             }
         });
 
-        // ── Jumlah qty (kg/L) movement per bulan untuk chart Masuk / Keluar (kg) ──
-        $converter = app(UnitConverter::class);
+        // ── Qty (kg/L) per bulan ──
         $mvKgQuery = DB::table($movementTable)
             ->join($stockTable, $stockTable . '.id', '=', $movementTable . '.stock_id')
             ->join((new \App\Models\Uom)->getTable(), $stockTable . '.uom_id', '=', (new \App\Models\Uom)->getTable() . '.id')
@@ -708,18 +737,10 @@ class BahanBakuReportController extends Controller
             $mvKgQuery->where($stockTable . '.supplier_id', $request->supplier_id);
         }
 
-        $masukKgMonthly  = array_fill(0, 12, 0.0);
-        $keluarKgMonthly = array_fill(0, 12, 0.0);
-
-        // Threshold untuk mendeteksi outlier (qty_change > 10 juta gram = 10,000 kg dianggap anomali)
-        $outlierThreshold = 10_000_000; // 10 juta gram = 10,000 kg
-
         $mvKgQuery->get()->each(function ($row) use ($converter, &$masukKgMonthly, &$keluarKgMonthly, $outlierThreshold) {
-            // Validasi: skip jika qty_change terlalu besar (outlier)
             if (abs((float) $row->qty_change) > $outlierThreshold) {
-                return; // skip record ini
+                return;
             }
-
             $date = \Carbon\Carbon::parse($row->transaction_date);
             $m = (int) $date->month - 1;
             if ($m < 0 || $m > 11) {
@@ -739,26 +760,69 @@ class BahanBakuReportController extends Controller
         });
 
         return response()->json([
-            'summary' => [
-                'total_batch'    => $totalBatch,
-                'total_item'     => $totalItem,
-                'qty_available'  => fmt_qty($qtyAvailable),
-                'expiring'       => $expiring,
-            ],
-            'status_qc' => [
-                'labels' => $statusLabels,
-                'values' => $statusValues,
-                'colors' => $statusColors,
-            ],
-            'top_items' => $topItems,
-            'tab_counts' => $this->tabCounts($request),
-            'item_summary' => $this->itemSummary($request),
-            'movement_summary' => $this->movementSummary($request),
             'months_id'     => $monthsId,
             'masuk_monthly' => $masukMonthly,
             'keluar_monthly' => $keluarMonthly,
             'masuk_kg_monthly'  => $masukKgMonthly,
             'keluar_kg_monthly' => $keluarKgMonthly,
+            'selected_year' => $selectedYear,
+            'years'         => range(now()->year - 3, now()->year + 1),
+        ]);
+    }
+
+    // ── Charts Fast Moving (ringan: bahan paling banyak keluar per tahun) ──────
+
+    public function chartsFastMoving(Request $request)
+    {
+        abort_unless(auth()->user()->can('view report wh-ing'), 403);
+
+        $stockTable = (new Stock)->getTable();
+        $movementTable = (new StockMovement)->getTable();
+        $itemTable = (new \App\Models\IngredientsTechnical)->getTable();
+
+        $selectedYear = $request->filled('year') ? (int) $request->year : now()->year;
+
+        // Ambil hanya movement yang converted_uom_id = 3 (kg), cocok dengan SQL referensi.
+        // Item dalam liter (bukan kg) diabaikan karena butuh massa jenis untuk konversi ke kg.
+        $fmQuery = DB::table($movementTable)
+            ->join($stockTable, $stockTable . '.id', '=', $movementTable . '.stock_id')
+            ->join($itemTable, $itemTable . '.id', '=', $stockTable . '.item_id')
+            ->where($stockTable . '.warehouses_category', self::CATEGORY)
+            ->whereNull($stockTable . '.deleted_at')
+            ->where($stockTable . '.item_type', 'IngredientsTechnical')
+            ->where($movementTable . '.movement_type', 'Keluar')
+            ->where($movementTable . '.converted_uom_id', 3) // kg
+            ->whereYear($movementTable . '.transaction_date', $selectedYear)
+            ->select(
+                $itemTable . '.ingredient_name',
+                DB::raw('SUM(ABS(' . $movementTable . '.converted_qty)) / 1000 as total_kg')
+            );
+
+        $this->excludeUnlimitedStock($fmQuery, $stockTable);
+
+        if ($request->filled('item_id')) {
+            $fmQuery->where($stockTable . '.item_id', $request->item_id);
+        }
+        if ($request->filled('supplier_id')) {
+            $fmQuery->where($stockTable . '.supplier_id', $request->supplier_id);
+        }
+
+        $fastMovingItems = $fmQuery
+            ->groupBy($itemTable . '.ingredient_name')
+            ->orderByDesc('total_kg')
+            ->limit(15)
+            ->get()
+            ->map(function ($row) {
+                return [
+                    'name' => $row->ingredient_name,
+                    'qty'  => (float) $row->total_kg,
+                ];
+            })
+            ->values()
+            ->all();
+
+        return response()->json([
+            'fast_moving_items' => $fastMovingItems,
             'selected_year' => $selectedYear,
             'years'         => range(now()->year - 3, now()->year + 1),
         ]);

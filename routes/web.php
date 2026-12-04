@@ -1119,6 +1119,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
         Route::get('bahan-baku/print-pdf', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'printPdf'])->name('bahan-baku.print-pdf')->middleware('permission:view report wh-ing');
         Route::get('bahan-baku/charts', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'charts'])->name('bahan-baku.charts')->middleware('permission:view report wh-ing');
+        Route::get('bahan-baku/charts-movement', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'chartsMovement'])->name('bahan-baku.charts-movement')->middleware('permission:view report wh-ing');
+        Route::get('bahan-baku/charts-fast-moving', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'chartsFastMoving'])->name('bahan-baku.charts-fast-moving')->middleware('permission:view report wh-ing');
         Route::get('bahan-baku/search-items', [\App\Http\Controllers\Admin\Report\BahanBakuReportController::class, 'searchItems'])->name('bahan-baku.search-items')->middleware('permission:view report wh-ing');
 
         # Report Gudang PK (Bahan Pengemas) — sama seperti Report Gudang BB
