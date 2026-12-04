@@ -61,7 +61,7 @@ class BahanBakuReportExport
                 'Qty Total', 'Qty Tersedia', 'Qty Reserved', 'Status QC', 'Tgl Masuk', 'Tgl Exp',
             ],
             'pergerakan' => [
-                'No', 'Tanggal', 'Batch Number', 'Nama Item', 'Jenis Movement', 'Qty Perubahan', 'Sisa', 'No. Referensi', 'Catatan',
+                'No', 'Tanggal', 'Batch Number', 'Nama Item', 'Jenis Movement', 'Qty Perubahan', 'No. Referensi', 'Catatan', 'Operator',
             ],
             'opname' => [
                 'No', 'Batch', 'Nama Dagang', 'Supplier', 'Stok', 'Stok Real (SO)', 'Selisih', 'ED',
@@ -168,9 +168,9 @@ class BahanBakuReportExport
                     'item_name'     => $r['item_name'] ?? '-',
                     'movement_type' => $r['movement_type'] ?? '-',
                     'qty_change'    => $r['qty_change'] ?? '-',
-                    'sisa'          => $r['sisa'] ?? '-',
                     'reference_no'  => $r['reference_no'] ?? '-',
                     'notes'         => $r['notes'] ?? '-',
+                    'operator'      => $r['operator'] ?? '-',
                 ];
             case 'opname':
                 return [

@@ -778,12 +778,9 @@ $(document).ready(function() {
         delete chartParams.date_to;
         chartParams.year = $('#filter-chart-year').val() || '';
 
-        $.get("{{ route('report.bahan-baku.charts') }}", chartParams)
+        // Ambil data grafik dari endpoint ringan (charts-movement) agar tidak berat.
+        $.get("{{ route('report.bahan-baku.charts-movement') }}", chartParams)
             .done(function(res) {
-                updateTabCounts(res.tab_counts);
-                updateItemSummary(res.item_summary);
-                updateMovementSummary(res.movement_summary);
-
                 // Populate dropdown tahun
                 const $yearSel = $('#filter-chart-year');
                 $yearSel.empty();
@@ -800,12 +797,25 @@ $(document).ready(function() {
                 $('#chart-masuk-kg-period-label').text(periodText);
                 $('#chart-keluar-kg-period-label').text(periodText);
 
+                renderCharts(res);
+            })
+            .fail(function(xhr) {
+                console.error('Charts movement endpoint failed:', xhr.status, xhr.responseText);
+            });
+
+        // Ambil summary dan ringkasan dari endpoint lengkap (charts) untuk kartu dan tabel.
+        $.get("{{ route('report.bahan-baku.charts') }}", chartParams)
+            .done(function(res) {
+                updateTabCounts(res.tab_counts);
+                updateItemSummary(res.item_summary);
+                updateMovementSummary(res.movement_summary);
+
                 // Summary cards
                 const cards = [
-                    { label: 'Total Batch',  val: res.summary.total_batch,   color: '#2c3e50', icon: 'fa-cubes' },
-                    { label: 'Total Item',   val: res.summary.total_item,    color: '#2980b9', icon: 'fa-tag' },
-                    { label: 'Qty Tersedia', val: formatQty(res.summary.qty_available), color: '#27ae60', icon: 'fa-database' },
-                    { label: 'Exp ≤ 30 hari',val: res.summary.expiring,      color: '#e67e22', icon: 'fa-clock-o' },
+                    { label: 'Total Batch',  val: res.summary?.total_batch ?? 0,   color: '#2c3e50', icon: 'fa-cubes' },
+                    { label: 'Total Item',   val: res.summary?.total_item ?? 0,    color: '#2980b9', icon: 'fa-tag' },
+                    { label: 'Qty Tersedia', val: formatQty(res.summary?.qty_available ?? '0'), color: '#27ae60', icon: 'fa-database' },
+                    { label: 'Exp ≤ 30 hari',val: res.summary?.expiring ?? 0,      color: '#e67e22', icon: 'fa-clock-o' },
                 ];
                 let cardHtml = '';
                 cards.forEach(c => {
@@ -819,179 +829,181 @@ $(document).ready(function() {
                         </div>`;
                 });
                 $('#summary-cards').html(cardHtml);
-
-                const chartCommonOptions = {
-                    responsive: true,
-                    animation: false,
-                    layout: {
-                        padding: { bottom: 35, top: 10, left: 40, right: 20 }
-                    },
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + ctx.parsed.y + ' item' } },
-                        datalabels: {
-                            display: function(context) {
-                                if (!context || !context.parsed) {
-                                    return false;
-                                }
-                                return context.parsed.y > 0;
-                            },
-                            align: 'end',
-                            anchor: 'end',
-                            color: '#222',
-                            font: { weight: 'bold', size: 9 },
-                            formatter: function (value) { return value > 0 ? value : ''; }
-                        }
-                    },
-                    scales: {
-                        y: { beginAtZero: true, maxTicksLimit: 5, ticks: { stepSize: 1, font: { size: 9 } }, grid: { color: 'rgba(0,0,0,0.05)' } },
-                        x: { ticks: { font: { size: 9 } }, grid: { display: false } }
-                    }
-                };
-
-                // Chart: Masuk per bulan
-                if (chartMasuk) chartMasuk.destroy();
-                const masukLabels = res.months_id || [];
-                const masukData   = res.masuk_monthly || [];
-                chartMasuk = new Chart(document.getElementById('chart-masuk'), {
-                    type: 'bar',
-                    data: {
-                        labels: masukLabels,
-                        datasets: [{
-                            label: 'Masuk',
-                            data: masukData,
-                            backgroundColor: 'rgba(39,174,96,0.7)',
-                            borderColor: '#27ae60',
-                            borderWidth: 1
-                        }]
-                    },
-                    options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
-                        plugins: Object.assign({}, chartCommonOptions.plugins, {
-                            datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
-                                color: '#27ae60'
-                            })
-                        })
-                    })
-                });
-
-                // Chart: Keluar per bulan
-                if (chartKeluar) chartKeluar.destroy();
-                const keluarData = res.keluar_monthly || [];
-                chartKeluar = new Chart(document.getElementById('chart-keluar'), {
-                    type: 'bar',
-                    data: {
-                        labels: masukLabels,
-                        datasets: [{
-                            label: 'Keluar',
-                            data: keluarData,
-                            backgroundColor: 'rgba(192,57,43,0.7)',
-                            borderColor: '#c0392b',
-                            borderWidth: 1
-                        }]
-                    },
-                    options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
-                        plugins: Object.assign({}, chartCommonOptions.plugins, {
-                            datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
-                                color: '#c0392b'
-                            })
-                        })
-                    })
-                });
-
-                // Chart: Masuk (kg) per bulan
-                if (chartMasukKg) chartMasukKg.destroy();
-                const masukKgData = res.masuk_kg_monthly || [];
-                chartMasukKg = new Chart(document.getElementById('chart-masuk-kg'), {
-                    type: 'bar',
-                    data: {
-                        labels: masukLabels,
-                        datasets: [{
-                            label: 'Masuk (kg)',
-                            data: masukKgData,
-                            backgroundColor: 'rgba(39,174,96,0.7)',
-                            borderColor: '#27ae60',
-                            borderWidth: 1
-                        }]
-                    },
-                    options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
-                        plugins: Object.assign({}, chartCommonOptions.plugins, {
-                            datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
-                                display: function(context) {
-                                    if (!context || !context.parsed) return false;
-                                    return context.parsed.y > 0;
-                                },
-                                anchor: 'end',
-                                align: 'end',
-                                color: '#27ae60',
-                                font: { weight: 'bold', size: 10 },
-                                formatter: function (value) { return value > 0 ? formatQty(value) : ''; }
-                            }),
-                            tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
-                        }),
-                        scales: Object.assign({}, chartCommonOptions.scales, {
-                            y: Object.assign({}, chartCommonOptions.scales.y, {
-                                beginAtZero: true,
-                                ticks: Object.assign({}, chartCommonOptions.scales.y.ticks, {
-                                    stepSize: 500000,
-                                    beginAtZero: true,
-                                    precision: 0,
-                                    font: { size: 10 },
-                                    callback: function (value) { return formatQty(value); }
-                                })
-                            })
-                        })
-                    })
-                });
-
-                // Chart: Keluar (kg) per bulan
-                if (chartKeluarKg) chartKeluarKg.destroy();
-                const keluarKgData = res.keluar_kg_monthly || [];
-                chartKeluarKg = new Chart(document.getElementById('chart-keluar-kg'), {
-                    type: 'bar',
-                    data: {
-                        labels: masukLabels,
-                        datasets: [{
-                            label: 'Keluar (kg)',
-                            data: keluarKgData,
-                            backgroundColor: 'rgba(192,57,43,0.7)',
-                            borderColor: '#c0392b',
-                            borderWidth: 1
-                        }]
-                    },
-                    options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
-                        plugins: Object.assign({}, chartCommonOptions.plugins, {
-                            datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
-                                display: function(context) {
-                                    if (!context || !context.parsed) return false;
-                                    return context.parsed.y > 0;
-                                },
-                                anchor: 'end',
-                                align: 'end',
-                                color: '#c0392b',
-                                font: { weight: 'bold', size: 10 },
-                                formatter: function (value) { return value > 0 ? formatQty(value) : ''; }
-                            }),
-                            tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
-                        }),
-                        scales: Object.assign({}, chartCommonOptions.scales, {
-                            y: Object.assign({}, chartCommonOptions.scales.y, {
-                                beginAtZero: true,
-                                ticks: Object.assign({}, chartCommonOptions.scales.y.ticks, {
-                                    stepSize: 500000,
-                                    beginAtZero: true,
-                                    precision: 0,
-                                    font: { size: 10 },
-                                    callback: function (value) { return formatQty(value); }
-                                })
-                            })
-                        })
-                    })
-                });
-
             })
             .fail(function(xhr) {
+                console.error('Charts endpoint failed:', xhr.status, xhr.responseText);
                 if (xhr.status === 422 && xhr.responseJSON?.error) Swal.fire('Gagal!', xhr.responseJSON.error, 'error');
             });
+    }
+
+    function renderCharts(res) {
+        const chartCommonOptions = {
+            responsive: true,
+            animation: false,
+            layout: {
+                padding: { bottom: 35, top: 10, left: 40, right: 20 }
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + ctx.parsed.y + ' item' } },
+                datalabels: {
+                    display: function(context) {
+                        if (!context || !context.parsed) {
+                            return false;
+                        }
+                        return context.parsed.y > 0;
+                    },
+                    align: 'end',
+                    anchor: 'end',
+                    color: '#222',
+                    font: { weight: 'bold', size: 9 },
+                    formatter: function (value) { return value > 0 ? value : ''; }
+                }
+            },
+            scales: {
+                y: { beginAtZero: true, maxTicksLimit: 5, ticks: { stepSize: 1, font: { size: 9 } }, grid: { color: 'rgba(0,0,0,0.05)' } },
+                x: { ticks: { font: { size: 9 } }, grid: { display: false } }
+            }
+        };
+
+        // Chart: Masuk per bulan
+        if (chartMasuk) chartMasuk.destroy();
+        const masukLabels = res.months_id || [];
+        const masukData   = res.masuk_monthly || [];
+        chartMasuk = new Chart(document.getElementById('chart-masuk'), {
+            type: 'bar',
+            data: {
+                labels: masukLabels,
+                datasets: [{
+                    label: 'Masuk',
+                    data: masukData,
+                    backgroundColor: 'rgba(39,174,96,0.7)',
+                    borderColor: '#27ae60',
+                    borderWidth: 1
+                }]
+            },
+            options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
+                plugins: Object.assign({}, chartCommonOptions.plugins, {
+                    datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
+                        color: '#27ae60'
+                    })
+                })
+            })
+        });
+
+        // Chart: Keluar per bulan
+        if (chartKeluar) chartKeluar.destroy();
+        const keluarData = res.keluar_monthly || [];
+        chartKeluar = new Chart(document.getElementById('chart-keluar'), {
+            type: 'bar',
+            data: {
+                labels: masukLabels,
+                datasets: [{
+                    label: 'Keluar',
+                    data: keluarData,
+                    backgroundColor: 'rgba(192,57,43,0.7)',
+                    borderColor: '#c0392b',
+                    borderWidth: 1
+                }]
+            },
+            options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
+                plugins: Object.assign({}, chartCommonOptions.plugins, {
+                    datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
+                        color: '#c0392b'
+                    })
+                })
+            })
+        });
+
+        // Chart: Masuk (kg) per bulan
+        if (chartMasukKg) chartMasukKg.destroy();
+        const masukKgData = res.masuk_kg_monthly || [];
+        chartMasukKg = new Chart(document.getElementById('chart-masuk-kg'), {
+            type: 'bar',
+            data: {
+                labels: masukLabels,
+                datasets: [{
+                    label: 'Masuk (kg)',
+                    data: masukKgData,
+                    backgroundColor: 'rgba(39,174,96,0.7)',
+                    borderColor: '#27ae60',
+                    borderWidth: 1
+                }]
+            },
+            options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
+                plugins: Object.assign({}, chartCommonOptions.plugins, {
+                    datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
+                        display: function(context) {
+                            if (!context || !context.parsed) return false;
+                            return context.parsed.y > 0;
+                        },
+                        anchor: 'end',
+                        align: 'end',
+                        color: '#27ae60',
+                        font: { weight: 'bold', size: 10 },
+                        formatter: function (value) { return value > 0 ? formatQty(value) : ''; }
+                    }),
+                    tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
+                }),
+                scales: Object.assign({}, chartCommonOptions.scales, {
+                    y: Object.assign({}, chartCommonOptions.scales.y, {
+                        beginAtZero: true,
+                        ticks: Object.assign({}, chartCommonOptions.scales.y.ticks, {
+                            stepSize: 500000,
+                            beginAtZero: true,
+                            precision: 0,
+                            font: { size: 10 },
+                            callback: function (value) { return formatQty(value); }
+                        })
+                    })
+                })
+            })
+        });
+
+        // Chart: Keluar (kg) per bulan
+        if (chartKeluarKg) chartKeluarKg.destroy();
+        const keluarKgData = res.keluar_kg_monthly || [];
+        chartKeluarKg = new Chart(document.getElementById('chart-keluar-kg'), {
+            type: 'bar',
+            data: {
+                labels: masukLabels,
+                datasets: [{
+                    label: 'Keluar (kg)',
+                    data: keluarKgData,
+                    backgroundColor: 'rgba(192,57,43,0.7)',
+                    borderColor: '#c0392b',
+                    borderWidth: 1
+                }]
+            },
+            options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
+                plugins: Object.assign({}, chartCommonOptions.plugins, {
+                    datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
+                        display: function(context) {
+                            if (!context || !context.parsed) return false;
+                            return context.parsed.y > 0;
+                        },
+                        anchor: 'end',
+                        align: 'end',
+                        color: '#c0392b',
+                        font: { weight: 'bold', size: 10 },
+                        formatter: function (value) { return value > 0 ? formatQty(value) : ''; }
+                    }),
+                    tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } }
+                }),
+                scales: Object.assign({}, chartCommonOptions.scales, {
+                    y: Object.assign({}, chartCommonOptions.scales.y, {
+                        beginAtZero: true,
+                        ticks: Object.assign({}, chartCommonOptions.scales.y.ticks, {
+                            stepSize: 500000,
+                            beginAtZero: true,
+                            precision: 0,
+                            font: { size: 10 },
+                            callback: function (value) { return formatQty(value); }
+                        })
+                    })
+                })
+            })
+        });
     }
 
     // ── Download card as PNG ─────────────────────────────────────────────────
