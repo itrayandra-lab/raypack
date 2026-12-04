@@ -133,9 +133,9 @@ class QuotationPrintFpdf extends Fpdf
         $this->Ln(4);
         $this->Cell(0, 6, 'Hormat Saya', 0, 1);
         if ($this->signaturePath) {
-            $this->Image($this->signaturePath, $this->GetX(), $this->GetY() + 1, 0, 22);
+            $this->Image($this->signaturePath, $this->GetX(), $this->GetY() + 1, 0, 14);
         }
-        $this->Ln(26);
+        $this->Ln(18);
         $this->SetFont('Times', 'U', 11);
         $this->Cell(0, 6, $this->enc($this->signerName), 0, 1);
 
@@ -144,7 +144,7 @@ class QuotationPrintFpdf extends Fpdf
 
     protected function drawItem(int $no, $item, float $w): void
     {
-        $widths = [12, 26, 28, 44];
+        $widths = [12, 21, 23, 38];
         $widths[] = $w - array_sum($widths);
         $rows = $item->hpp?->quotationRows ?? collect();
 

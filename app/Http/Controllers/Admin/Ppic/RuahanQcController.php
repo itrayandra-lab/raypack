@@ -452,6 +452,28 @@ class RuahanQcController extends Controller
         return $spec;
     }
 
+    private function formulaSpecificationMap(?\App\Models\FormulaSpecification $source): array
+    {
+        $value = static function ($value): string {
+            $value = trim((string) ($value ?? ''));
+
+            return $value === '-' ? '' : $value;
+        };
+
+        return [
+            'Warna' => $value($source?->color),
+            'Bentuk Sediaan' => $value($source?->form_types),
+            'Bau' => $value($source?->odor),
+            'pH' => $value($source?->ph_standard),
+            'Rotor' => $value($source?->viscosity_standard_rotor),
+            'Revs' => $value($source?->revs_standard),
+            'Angel' => $value($source?->angle_standard),
+            'Viscositas' => self::normalizeValue('Viscositas', 'standar', $value($source?->range_standard)),
+            'Berat Jenis' => $value($source?->density_standard),
+            'Homogenitas' => $value($source?->homogeneity),
+        ];
+    }
+
     /** Perbaikan standar saat edit pengujian ruahan memperbarui Spesifikasi Produk Ruahan (produk + formulasi batch). */
     private function syncSpecFromRequest(MixingQc $qc, Request $request): void
     {
@@ -933,7 +955,7 @@ class RuahanQcController extends Controller
 
         $request->validate(['batch_no' => 'required|string']);
 
-        $item = ProductionItem::with(['production.formula', 'production.check.formula'])
+        $item = ProductionItem::with(['production.formula.specification', 'production.check.formula.specification'])
             ->where('batch_no', $request->batch_no)
             ->first();
 
@@ -944,7 +966,30 @@ class RuahanQcController extends Controller
         $productId = (int) ($prod?->product_id ?? $prod?->check?->product_id);
         $formulaId = (int) ($prod?->formula_id ?? $prod?->check?->formula_id) ?: null;
 
-        // Standar diambil dari menu Spesifikasi Produk Ruahan (produk + no formulasi batch).
+        $header = \App\Models\QcSpecification::findFor(\App\Models\QcSpecification::TYPE_BULK, $productId, $formulaId);
+        $perm = \App\Models\QcSpecification::TYPES[\App\Models\QcSpecification::TYPE_BULK]['permission'];
+        $points = \App\Models\QcSpecification::BULK_POINTS;
+
+        if (! $header) {
+            $rndSpecification = $prod?->formula?->specification ?? $prod?->check?->formula?->specification;
+            $rndSpec = $this->formulaSpecificationMap($rndSpecification);
+            $items = collect($points)->mapWithKeys(fn ($point) => [
+                $point => ['specification' => $rndSpec[$point] ?? '', 'method' => ''],
+            ])->all();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Spesifikasi Produk Ruahan QC belum dibuat. Nilai awal diambil dari spesifikasi R&D jika tersedia.',
+                'formula_no' => $formulaNo,
+                'product_id' => $productId ?: null,
+                'formula_id' => $formulaId,
+                'can_create' => (bool) $productId && auth()->user()->can('create ' . $perm),
+                'points' => array_map(fn ($point) => ['specification_point' => $point, 'specification' => '', 'method' => ''], $points),
+                'items' => $items,
+            ]);
+        }
+
+        // QC menjadi sumber utama setelah spesifikasi pertamanya disimpan.
         $qcSpec = \App\Models\QcSpecification::specificationMap(\App\Models\QcSpecification::TYPE_BULK, $productId, $formulaId);
         $pointMap = ['Viskositas' => 'Viscositas', 'Viscosity' => 'Viscositas', 'Viscositas' => 'Viscositas', 'Bentuk' => 'Bentuk Sediaan', 'Angel' => 'Torq/Angle', 'Angle' => 'Torq/Angle'];
         $spec = [];
@@ -954,28 +999,9 @@ class RuahanQcController extends Controller
         }
 
         // Bentuk Sediaan: bila tidak ada sebagai poin, pakai kolom Penampakan (header spesifikasi ruahan).
-        if (empty($spec['Bentuk Sediaan']) && $productId) {
-            $form = \App\Models\QcSpecification::where('type', \App\Models\QcSpecification::TYPE_BULK)
-                ->where('product_id', $productId)->whereRaw('formula_id <=> ?', [$formulaId])->value('physical_form');
-            if (filled($form)) {
-                $spec['Bentuk Sediaan'] = $form;
-            }
+        if (empty($spec['Bentuk Sediaan'])) {
+            $spec['Bentuk Sediaan'] = $header->physical_form ?? '';
         }
-
-        if (! $spec) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Spesifikasi Produk Ruahan belum dibuat untuk produk dan formulasi batch ini.',
-                'formula_no' => $formulaNo,
-                'product_id' => $productId ?: null,
-                'formula_id' => $formulaId,
-                'can_create' => (bool) $productId && auth()->user()->can('create ' . \App\Models\QcSpecification::TYPES[\App\Models\QcSpecification::TYPE_BULK]['permission']),
-                'points' => array_map(fn ($p) => ['specification_point' => $p, 'specification' => '', 'method' => ''], \App\Models\QcSpecification::BULK_POINTS),
-            ]);
-        }
-
-        $header = \App\Models\QcSpecification::findFor(\App\Models\QcSpecification::TYPE_BULK, $productId, $formulaId);
-        $perm = \App\Models\QcSpecification::TYPES[\App\Models\QcSpecification::TYPE_BULK]['permission'];
 
         return response()->json([
             'success' => true,
@@ -983,11 +1009,11 @@ class RuahanQcController extends Controller
             'spec' => $spec,
             'product_id' => $productId,
             'formula_id' => $formulaId,
-            'spec_id' => $header?->id,
-            'update_url' => $header ? route('qc.specifications.update', ['bulk', $header->id]) : null,
-            'can_edit' => $header && auth()->user()->can('edit ' . $perm),
-            'points' => array_map(fn ($p) => ['specification_point' => $p, 'specification' => '', 'method' => ''], \App\Models\QcSpecification::BULK_POINTS),
-            'items' => $header ? $header->items()->get(['specification_point', 'specification', 'method'])->keyBy('specification_point')->map(fn ($i) => ['specification' => $i->specification, 'method' => $i->method])->all() : (object) [],
+            'spec_id' => $header->id,
+            'update_url' => route('qc.specifications.update', ['bulk', $header->id]),
+            'can_edit' => auth()->user()->can('edit ' . $perm),
+            'points' => array_map(fn ($point) => ['specification_point' => $point, 'specification' => '', 'method' => ''], $points),
+            'items' => $header->items()->get(['specification_point', 'specification', 'method'])->keyBy('specification_point')->map(fn ($i) => ['specification' => $i->specification, 'method' => $i->method])->all(),
         ]);
     }
 

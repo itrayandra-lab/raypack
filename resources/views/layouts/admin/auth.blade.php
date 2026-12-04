@@ -7,7 +7,7 @@
     <meta content="Admin Dashboard" name="description" />
     <meta content="ThemeDesign" name="author" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <link rel="shortcut icon" href="{{ asset('dist/images/favicon.ico') }}">
+    <link rel="icon" type="image/png" href="{{ asset('assets/favicon-lunaray.png') }}">
     <link href="{{ asset('dist/css/bootstrap.min.css') }}" rel="stylesheet" type="text/css">
     <link href="{{ asset('dist/css/icons.css') }}" rel="stylesheet" type="text/css">
     <link href="{{ asset('dist/css/style.css') }}" rel="stylesheet" type="text/css">

@@ -55,6 +55,14 @@ class QcSpecificationController extends Controller
         ])->values();
 
         $prefill = $this->prefill($request, $type);
+        if ($type === QcSpecification::TYPE_BULK && $prefill) {
+            $specifications = $prefill['specifications'] ?? [];
+            $items = $items->map(function ($item) use ($specifications) {
+                $item['specification'] = $specifications[$item['specification_point']] ?? '';
+
+                return $item;
+            });
+        }
 
         return view('pages.admin.qc.specification.form', compact('page', 'type', 'slug', 'cfg', 'spec', 'items', 'prefill'));
     }
@@ -453,15 +461,43 @@ class QcSpecificationController extends Controller
 
             return $pt ? ['id' => $pt->id, 'text' => PackagingType::formatDisplayName($pt), 'physical_form' => $pt->package_name] : null;
         }
-        $p = Product::with(['formulation:id,formula_no', 'brand:id,brand_name'])->find($id);
+        $p = Product::with(['formulation:id,formula_no', 'formulation.specification', 'brand:id,brand_name'])->find($id);
+        if (! $p) {
+            return null;
+        }
 
-        return $p ? [
+        $prefill = [
             'id' => $p->id,
             'text' => trim(($p->brand?->brand_name ?? '') . ' ' . $p->name),
             'no_bpom' => $p->no_bpom,
             'formula_id' => $p->formulation_id,
             'formula_no' => $p->formulation?->formula_no,
-        ] : null;
+        ];
+
+        if ($type === QcSpecification::TYPE_BULK) {
+            $rndSpecification = $p->formulation?->specification;
+            $normalize = static function ($value): string {
+                $value = trim((string) ($value ?? ''));
+
+                return $value === '-' ? '' : $value;
+            };
+
+            $prefill['physical_form'] = $normalize($rndSpecification?->form_types);
+            $prefill['specifications'] = [
+                'Warna' => $normalize($rndSpecification?->color),
+                'Bentuk Sediaan' => $normalize($rndSpecification?->form_types),
+                'Bau' => $normalize($rndSpecification?->odor),
+                'pH' => $normalize($rndSpecification?->ph_standard),
+                'Rotor' => $normalize($rndSpecification?->viscosity_standard_rotor),
+                'Revs' => $normalize($rndSpecification?->revs_standard),
+                'Angel' => $normalize($rndSpecification?->angle_standard),
+                'Viskositas' => $normalize($rndSpecification?->range_standard),
+                'Berat Jenis' => $normalize($rndSpecification?->density_standard),
+                'Homogenitas' => $normalize($rndSpecification?->homogeneity),
+            ];
+        }
+
+        return $prefill;
     }
 
     private function validated(Request $request, string $type, ?QcSpecification $current = null): array
