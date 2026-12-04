@@ -778,9 +778,12 @@ $(document).ready(function() {
         delete chartParams.date_to;
         chartParams.year = $('#filter-chart-year').val() || '';
 
-        // Ambil data grafik dari endpoint ringan (charts-movement) agar tidak berat.
-        $.get("{{ route('report.bahan-baku.charts-movement') }}", chartParams)
+        $.get("{{ route('report.bahan-baku.charts') }}", chartParams)
             .done(function(res) {
+                updateTabCounts(res.tab_counts);
+                updateItemSummary(res.item_summary);
+                updateMovementSummary(res.movement_summary);
+
                 // Populate dropdown tahun
                 const $yearSel = $('#filter-chart-year');
                 $yearSel.empty();
@@ -797,25 +800,12 @@ $(document).ready(function() {
                 $('#chart-masuk-kg-period-label').text(periodText);
                 $('#chart-keluar-kg-period-label').text(periodText);
 
-                renderCharts(res);
-            })
-            .fail(function(xhr) {
-                console.error('Charts movement endpoint failed:', xhr.status, xhr.responseText);
-            });
-
-        // Ambil summary dan ringkasan dari endpoint lengkap (charts) untuk kartu dan tabel.
-        $.get("{{ route('report.bahan-baku.charts') }}", chartParams)
-            .done(function(res) {
-                updateTabCounts(res.tab_counts);
-                updateItemSummary(res.item_summary);
-                updateMovementSummary(res.movement_summary);
-
                 // Summary cards
                 const cards = [
-                    { label: 'Total Batch',  val: res.summary?.total_batch ?? 0,   color: '#2c3e50', icon: 'fa-cubes' },
-                    { label: 'Total Item',   val: res.summary?.total_item ?? 0,    color: '#2980b9', icon: 'fa-tag' },
-                    { label: 'Qty Tersedia', val: formatQty(res.summary?.qty_available ?? '0'), color: '#27ae60', icon: 'fa-database' },
-                    { label: 'Exp ≤ 30 hari',val: res.summary?.expiring ?? 0,      color: '#e67e22', icon: 'fa-clock-o' },
+                    { label: 'Total Batch',  val: res.summary.total_batch,   color: '#2c3e50', icon: 'fa-cubes' },
+                    { label: 'Total Item',   val: res.summary.total_item,    color: '#2980b9', icon: 'fa-tag' },
+                    { label: 'Qty Tersedia', val: formatQty(res.summary.qty_available), color: '#27ae60', icon: 'fa-database' },
+                    { label: 'Exp ≤ 30 hari',val: res.summary.expiring,      color: '#e67e22', icon: 'fa-clock-o' },
                 ];
                 let cardHtml = '';
                 cards.forEach(c => {
@@ -829,9 +819,10 @@ $(document).ready(function() {
                         </div>`;
                 });
                 $('#summary-cards').html(cardHtml);
+
+                renderCharts(res);
             })
             .fail(function(xhr) {
-                console.error('Charts endpoint failed:', xhr.status, xhr.responseText);
                 if (xhr.status === 422 && xhr.responseJSON?.error) Swal.fire('Gagal!', xhr.responseJSON.error, 'error');
             });
     }
