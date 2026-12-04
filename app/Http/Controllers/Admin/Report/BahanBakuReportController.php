@@ -876,7 +876,7 @@ class BahanBakuReportController extends Controller
             $table = (new StockMovement)->getTable();
             $stockTable = (new Stock)->getTable();
 
-            $query = StockMovement::with(['stock.item', 'stock.uom'])
+            $query = StockMovement::with(['stock.item', 'stock.uom', 'creator'])
                 ->selectRaw("{$table}.*")
                 ->whereHas('stock', function ($q) {
                     $q->where('warehouses_category', self::CATEGORY);
@@ -918,6 +918,7 @@ class BahanBakuReportController extends Controller
                     'qty_change'    => trim(($r->qty_change >= 0 ? '+' : '') . fmt_qty($r->qty_change) . ' ' . $unit),
                     'reference_no'  => $r->reference_no ?? '-',
                     'notes'         => $r->notes ?? '-',
+                    'operator'      => optional($r->creator)->name ?? '-',
                 ];
             })->all();
         }
