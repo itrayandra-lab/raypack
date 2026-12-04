@@ -16,6 +16,7 @@
                         <i class="fa fa-arrow-left"></i> Kembali ke Daftar
                     </a>
                     <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+                        @can('view stability')
                         <div class="btn-group">
                             <button type="button" class="btn btn-danger btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                 <i class="fa fa-print"></i> Print <span class="caret"></span>
@@ -25,9 +26,12 @@
                                 <li><a href="{{ route('stability-headers.print', ['stabilityHeader' => $header->id, 'kop' => 'dia']) }}" target="_blank">KOP Surat DIA</a></li>
                             </ul>
                         </div>
+                        @endcan
+                        @can('edit stability')
                         <a href="{{ route('stability-headers.edit', $header->id) }}" class="btn btn-warning btn-sm">
                             <i class="fa fa-pencil"></i> Edit Info
                         </a>
+                        @endcan
                     </div>
                 </div>
 
@@ -187,17 +191,23 @@
                         <small class="text-muted">(urutan dari Minggu 1)</small>
                     </h4>
                     <div style="display:flex;align-items:center;gap:8px;">
-                        <button type="button" class="btn btn-primary btn-sm" id="btnDuplicateDetail" style="display:none;">
-                            <i class="fa fa-copy"></i> Duplicate (<span id="duplicateCount">0</span>)
-                        </button>
+                        @can('edit stability')
                         <button type="button" class="btn btn-info btn-sm" onclick="sesuaikanTanggal({{ $header->id }})">
                             <i class="fa fa-calendar"></i> Sesuaikan Tanggal
                         </button>
+                        @endcan
+                        @can('import stability')
                         <button type="button" class="btn btn-warning btn-sm" data-toggle="modal" data-target="#importStabtestModal">
                             <i class="fa fa-download"></i> Import Stabtest
                         </button>
+                        @endcan
+                        @can('edit stability')
                         <button type="button" class="btn btn-success btn-sm" data-toggle="modal" data-target="#addDetailModal">
                             <i class="fa fa-plus"></i> Tambah Proses
+                        </button>
+                        @endcan
+                        <button type="button" class="btn btn-primary btn-sm" id="btnDuplicateDetail" style="display:none;">
+                            <i class="fa fa-copy"></i> Duplicate (<span id="duplicateCount">0</span>)
                         </button>
                         <button type="button" class="btn btn-danger btn-sm" id="btnDeleteDetail" style="display:none;">
                             <i class="fa fa-trash"></i> Hapus (<span id="deleteCount">0</span>)
@@ -292,12 +302,16 @@
                             <i class="fa fa-image"></i> Lampiran Gambar
                         </h4>
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            @can('import stability')
                             <button type="button" class="btn btn-warning btn-sm" data-toggle="modal" data-target="#importLampiranModal">
                                 <i class="fa fa-download"></i> Import Lampiran
                             </button>
+                            @endcan
+                            @can('edit stability')
                             <button type="button" class="btn btn-success btn-sm" id="btnTambahLampiranBaru">
                                 <i class="fa fa-plus"></i> Tambah Lampiran Baru
                             </button>
+                            @endcan
                         </div>
                     </div>
                     <div class="well well-sm" style="margin-bottom:0;">
@@ -361,42 +375,50 @@
                                                 <td class="text-muted"><i class="fa fa-link"></i> Menunggu diunggah</td>
                                                 <td class="text-muted">-</td>
                                                 <td class="text-muted"><small>Dibagikan via link</small><br><small class="text-muted">{{ $f->created_at ? $f->created_at->translatedFormat('d M Y H:i') : '' }}</small></td>
-                                                <td style="text-align:center;">
-                                                    <div style="display:flex;gap:4px;justify-content:center;">
-                                                        <button type="button" class="btn btn-xs btn-warning btn-edit-lampiran"
-                                                            data-id="{{ $f->id }}"
-                                                            data-point="{{ $f->point_type }}"
-                                                            data-week="{{ $f->point_type_weeks }}"
-                                                            data-date="{{ $f->actual_date ? $f->actual_date->format('Y-m-d') : '' }}"
-                                                            data-token="{{ $f->share_token ? 1 : 0 }}"
-                                                            title="Edit">
-                                                            <i class="fa fa-pencil"></i>
-                                                        </button>
-                                                        <button type="button" class="btn btn-xs btn-danger btn-delete-lampiran" data-id="{{ $f->id }}" title="Hapus">
-                                                            <i class="fa fa-trash"></i>
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            @else
-                                                <td><a href="#" class="file-preview-link" data-name="{{ $f->file_name }}" data-url="{{ $f->url }}">{{ $f->file_name }}</a></td>
-                                                <td>{{ $f->ext }} &middot; {{ $f->size_human }}</td>
-                                                <td>{{ $f->uploaded_display_name ?: '-' }}<br><small class="text-muted">{{ $f->created_at ? $f->created_at->translatedFormat('d M Y H:i') : '' }}</small></td>
-                                                <td style="text-align:center;">
-                                                    <div style="display:flex;gap:4px;justify-content:center;">
-                                                        <button type="button" class="btn btn-xs btn-warning btn-edit-lampiran"
-                                                            data-id="{{ $f->id }}"
-                                                            data-point="{{ $f->point_type }}"
-                                                            data-week="{{ $f->point_type_weeks }}"
-                                                            data-date="{{ $f->actual_date ? $f->actual_date->format('Y-m-d') : '' }}"
-                                                            data-token="{{ $f->share_token ? 1 : 0 }}"
-                                                            title="Edit">
-                                                            <i class="fa fa-pencil"></i>
-                                                        </button>
-                                                        <button type="button" class="btn btn-xs btn-danger btn-delete-lampiran" data-id="{{ $f->id }}" title="Hapus lampiran">
-                                                            <i class="fa fa-trash"></i>
-                                                        </button>
-                                                    </div>
-                                                </td>
+                                            <td style="text-align:center;">
+                                                <div style="display:flex;gap:4px;justify-content:center;">
+                                                    @can('edit stability')
+                                                    <button type="button" class="btn btn-xs btn-warning btn-edit-lampiran"
+                                                        data-id="{{ $f->id }}"
+                                                        data-point="{{ $f->point_type }}"
+                                                        data-week="{{ $f->point_type_weeks }}"
+                                                        data-date="{{ $f->actual_date ? $f->actual_date->format('Y-m-d') : '' }}"
+                                                        data-token="{{ $f->share_token ? 1 : 0 }}"
+                                                        title="Edit">
+                                                        <i class="fa fa-pencil"></i>
+                                                    </button>
+                                                    @endcan
+                                                    @can('delete stability')
+                                                    <button type="button" class="btn btn-xs btn-danger btn-delete-lampiran" data-id="{{ $f->id }}" title="Hapus">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                    @endcan
+                                                </div>
+                                            </td>
+                                        @else
+                                            <td><a href="#" class="file-preview-link" data-name="{{ $f->file_name }}" data-url="{{ $f->url }}">{{ $f->file_name }}</a></td>
+                                            <td>{{ $f->ext }} &middot; {{ $f->size_human }}</td>
+                                            <td>{{ $f->uploaded_display_name ?: '-' }}<br><small class="text-muted">{{ $f->created_at ? $f->created_at->translatedFormat('d M Y H:i') : '' }}</small></td>
+                                            <td style="text-align:center;">
+                                                <div style="display:flex;gap:4px;justify-content:center;">
+                                                    @can('edit stability')
+                                                    <button type="button" class="btn btn-xs btn-warning btn-edit-lampiran"
+                                                        data-id="{{ $f->id }}"
+                                                        data-point="{{ $f->point_type }}"
+                                                        data-week="{{ $f->point_type_weeks }}"
+                                                        data-date="{{ $f->actual_date ? $f->actual_date->format('Y-m-d') : '' }}"
+                                                        data-token="{{ $f->share_token ? 1 : 0 }}"
+                                                        title="Edit">
+                                                        <i class="fa fa-pencil"></i>
+                                                    </button>
+                                                    @endcan
+                                                    @can('delete stability')
+                                                    <button type="button" class="btn btn-xs btn-danger btn-delete-lampiran" data-id="{{ $f->id }}" title="Hapus lampiran">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                    @endcan
+                                                </div>
+                                            </td>
                                             @endif
                                         </tr>
                                         @endforeach

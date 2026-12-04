@@ -944,67 +944,8 @@ $(document).ready(function() {
             })
         });
 
-        // Chart: Masuk (kg) per bulan
-        if (chartMasukKg) chartMasukKg.destroy();
-        const masukKgData = res.masuk_kg_monthly || [];
-        chartMasukKg = new Chart(document.getElementById('chart-masuk-kg'), {
-            type: 'bar',
-            data: {
-                labels: monthsId,
-                datasets: [{
-                    label: 'Masuk (kg)',
-                    data: masukKgData,
-                    backgroundColor: 'rgba(39,174,96,0.7)',
-                    borderColor: '#27ae60',
-                    borderWidth: 1
-                }]
-            },
-            options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
-                plugins: Object.assign({}, chartCommonOptions.plugins, {
-                    datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
-                        display: function(context) {
-                            if (!context || !context.parsed) return false;
-                            return context.parsed.x > 0;
-                        },
-                        anchor: 'end',
-                        align: 'end',
-                        color: '#222',
-                        font: { weight: 'bold', size: 9 },
-                        formatter: function (value) { return value > 0 ? Math.round(value).toLocaleString('id-ID') + ' kg' : ''; }
-                    })
-                }),
-                tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + formatQty(ctx.parsed.y) + ' kg' } },
-                scales: Object.assign({}, chartCommonOptions.scales, {
-                    y: Object.assign({}, chartCommonOptions.scales.y, {
-                        beginAtZero: true,
-                        ticks: Object.assign({}, chartCommonOptions.scales.y.ticks, {
-                            stepSize: 500000,
-                            beginAtZero: true,
-                            precision: 0,
-                            font: { size: 10 },
-                            callback: function (value) { return formatQty(value); }
-                        })
-                    })
-                })
-            })
-        });
-
-        // Chart: Keluar (kg) per bulan
-        if (chartKeluarKg) chartKeluarKg.destroy();
-        const keluarKgData = res.keluar_kg_monthly || [];
-        chartKeluarKg = new Chart(document.getElementById('chart-keluar-kg'), {
-            type: 'bar',
-            data: {
-                labels: monthsId,
-                datasets: [{
-                    label: 'Keluar (kg)',
-                    data: keluarKgData,
-                    backgroundColor: 'rgba(192,57,43,0.7)',
-                    borderColor: '#c0392b',
-                    borderWidth: 1
-                }]
-            },
-            options: Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
+        function buildKgChartOptions(datalabelColor) {
+            return Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
                 plugins: Object.assign({}, chartCommonOptions.plugins, {
                     datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
                         display: function(context) {
@@ -1013,7 +954,7 @@ $(document).ready(function() {
                         },
                         anchor: 'end',
                         align: 'end',
-                        color: '#c0392b',
+                        color: datalabelColor,
                         font: { weight: 'bold', size: 10 },
                         formatter: function (value) { return value > 0 ? formatQty(value) : ''; }
                     }),
@@ -1031,7 +972,43 @@ $(document).ready(function() {
                         })
                     })
                 })
-            })
+            });
+        }
+
+        // Chart: Masuk (kg) per bulan
+        if (chartMasukKg) chartMasukKg.destroy();
+        const masukKgData = res.masuk_kg_monthly || [];
+        chartMasukKg = new Chart(document.getElementById('chart-masuk-kg'), {
+            type: 'bar',
+            data: {
+                labels: monthsId,
+                datasets: [{
+                    label: 'Masuk (kg)',
+                    data: masukKgData,
+                    backgroundColor: 'rgba(39,174,96,0.7)',
+                    borderColor: '#27ae60',
+                    borderWidth: 1
+                }]
+            },
+            options: buildKgChartOptions('#27ae60')
+        });
+
+        // Chart: Keluar (kg) per bulan
+        if (chartKeluarKg) chartKeluarKg.destroy();
+        const keluarKgData = res.keluar_kg_monthly || [];
+        chartKeluarKg = new Chart(document.getElementById('chart-keluar-kg'), {
+            type: 'bar',
+            data: {
+                labels: monthsId,
+                datasets: [{
+                    label: 'Keluar (kg)',
+                    data: keluarKgData,
+                    backgroundColor: 'rgba(192,57,43,0.7)',
+                    borderColor: '#c0392b',
+                    borderWidth: 1
+                }]
+            },
+            options: buildKgChartOptions('#c0392b')
         });
     }
 
