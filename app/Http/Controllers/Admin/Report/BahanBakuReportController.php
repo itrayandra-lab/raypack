@@ -473,15 +473,7 @@ class BahanBakuReportController extends Controller
         $stockTable = (new Stock)->getTable();
 
         $query = StockMovement::with(['stock.item', 'stock.uom', 'creator'])
-            ->selectRaw(
-                "(SELECT s.qty_available FROM {$stockTable} s WHERE s.id = {$table}.stock_id)
-                    - COALESCE((
-                        SELECT SUM(m2.qty_change) FROM {$table} m2
-                        WHERE m2.stock_id = {$table}.stock_id
-                          AND (m2.transaction_date > {$table}.transaction_date
-                               OR (m2.transaction_date = {$table}.transaction_date AND m2.id > {$table}.id))
-                    ), 0) AS sisa, {$table}.*"
-            )
+            ->selectRaw("{$table}.*")
             ->whereHas('stock', function ($q) {
                 $q->where('warehouses_category', self::CATEGORY);
                 $this->excludeUnlimitedStock($q);
@@ -525,13 +517,9 @@ class BahanBakuReportController extends Controller
 
                 return trim(($r->qty_change >= 0 ? '+' : '') . fmt_qty($r->qty_change) . ' ' . $unit);
             })
-            ->addColumn('sisa_disp', function ($r) {
-                $unit = uom_lowest_label($r->stock?->uom);
-
-                return trim(fmt_qty($r->sisa ?? 0) . ' ' . $unit);
-            })
             ->addColumn('reference_no', fn($r) => $r->reference_no ?? '-')
             ->addColumn('notes', fn($r) => $r->notes ?? '-')
+            ->addColumn('operator', fn($r) => optional($r->creator)->name ?? '-')
             ->rawColumns(['movement_badge'])
             ->with([
                 'tabCounts'       => $this->tabCounts($request),
@@ -889,15 +877,7 @@ class BahanBakuReportController extends Controller
             $stockTable = (new Stock)->getTable();
 
             $query = StockMovement::with(['stock.item', 'stock.uom'])
-                ->selectRaw(
-                    "(SELECT s.qty_available FROM {$stockTable} s WHERE s.id = {$table}.stock_id)
-                        - COALESCE((
-                            SELECT SUM(m2.qty_change) FROM {$table} m2
-                            WHERE m2.stock_id = {$table}.stock_id
-                              AND (m2.transaction_date > {$table}.transaction_date
-                                   OR (m2.transaction_date = {$table}.transaction_date AND m2.id > {$table}.id))
-                        ), 0) AS sisa, {$table}.*"
-                )
+                ->selectRaw("{$table}.*")
                 ->whereHas('stock', function ($q) {
                     $q->where('warehouses_category', self::CATEGORY);
                     $this->excludeUnlimitedStock($q);
@@ -936,7 +916,6 @@ class BahanBakuReportController extends Controller
                     'item_name'     => optional($r->stock?->item)->ingredient_name ?? '-',
                     'movement_type' => $r->movement_type ?? '-',
                     'qty_change'    => trim(($r->qty_change >= 0 ? '+' : '') . fmt_qty($r->qty_change) . ' ' . $unit),
-                    'sisa'          => trim(fmt_qty($r->sisa ?? 0) . ' ' . $unit),
                     'reference_no'  => $r->reference_no ?? '-',
                     'notes'         => $r->notes ?? '-',
                 ];

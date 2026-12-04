@@ -171,9 +171,9 @@
                                     <th>Nama Item</th>
                                     <th>Jenis</th>
                                     <th>Qty Perubahan</th>
-                                    <th>Sisa</th>
                                     <th>No. Referensi</th>
                                     <th>Catatan</th>
+                                    <th>Operator</th>
                                 </tr>
                             </thead>
                         </table>
@@ -565,9 +565,9 @@ $(document).ready(function() {
             { data: 'item_name', name: 'item_name', orderable: false, searchable: false },
             { data: 'movement_badge', name: 'movement_type', orderable: false, searchable: false },
             { data: 'qty_change_disp', name: 'qty_change', orderable: true },
-            { data: 'sisa_disp', name: 'sisa', orderable: false, searchable: false },
             { data: 'reference_no', name: 'reference_no', orderable: false, searchable: false },
             { data: 'notes', name: 'notes', orderable: false, searchable: false },
+            { data: 'operator', name: 'created_by', orderable: false, searchable: false },
         ],
         // Urutan diatur server-side lewat filter Urutan; kosongkan order default DataTables.
         order: [],
