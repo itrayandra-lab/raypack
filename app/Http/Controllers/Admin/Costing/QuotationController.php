@@ -90,6 +90,27 @@ class QuotationController extends Controller
         return $this->renderForm($quotation);
     }
 
+    /** Urutan keterangan quotation: biaya pengiriman, PPN, kemasan primer, sekunder, stiker; sisanya alfabetis. */
+    private function sortedQuotationNotes()
+    {
+        $order = ['pengiriman' => 1, 'ppn' => 2, 'primer' => 3, 'sekunder' => 4, 'stiker' => 5];
+
+        return \App\Models\CostingParameter::where('parameter_type', 'quotation')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->sortBy(function ($note) use ($order) {
+                foreach ($order as $keyword => $rank) {
+                    if (str_contains(mb_strtolower($note->name), $keyword)) {
+                        return $rank;
+                    }
+                }
+
+                return 99;
+            })
+            ->values();
+    }
+
     private function renderForm(?Quotation $quotation)
     {
         $hppOptions = HppCalculation::query()
@@ -110,7 +131,7 @@ class QuotationController extends Controller
             'hppOptions' => $hppOptions,
             'quotation' => $quotation,
             'companies' => Company::orderBy('nama')->get(['id', 'nama']),
-            'quotationNotes' => \App\Models\CostingParameter::where('parameter_type', 'quotation')->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'quotationNotes' => $this->sortedQuotationNotes(),
             'initialNoteIds' => $quotation ? $quotation->notes->pluck('id')->values()->all() : [],
             'initialCompanyId' => $quotation?->company_id,
             'initialCustomer' => $quotation?->customer ? ['id' => $quotation->customer->id, 'text' => $quotation->customer->full_name] : null,
