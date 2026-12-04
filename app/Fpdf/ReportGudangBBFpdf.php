@@ -172,10 +172,10 @@ class ReportGudangBBFpdf extends Fpdf
                 'aligns'  => ['C', 'L', 'L', 'C', 'L', 'C', 'R', 'R', 'R', 'C', 'C', 'C'],
             ],
             'pergerakan' => [
-                'headers' => ['No', 'Tanggal', 'Batch Number', 'Nama Item', 'Jenis', 'Qty Perubahan', 'Sisa', 'No. Referensi', 'Catatan'],
-                'widths'  => [10, 20, 28, 55, 22, 20, 20, 40, 66],
-                'keys'    => ['tanggal', 'batch_number', 'item_name', 'movement_type', 'qty_change', 'sisa', 'reference_no', 'notes'],
-                'aligns'  => ['C', 'C', 'L', 'L', 'C', 'R', 'R', 'C', 'L'],
+                'headers' => ['No', 'Tanggal', 'Batch Number', 'Nama Item', 'Jenis', 'Qty Perubahan', 'No. Referensi', 'Catatan', 'Operator'],
+                'widths'  => [10, 20, 28, 50, 20, 20, 35, 60, 30],
+                'keys'    => ['tanggal', 'batch_number', 'item_name', 'movement_type', 'qty_change', 'reference_no', 'notes', 'operator'],
+                'aligns'  => ['C', 'C', 'L', 'L', 'C', 'R', 'C', 'L', 'L'],
             ],
             'opname' => [
                 'headers' => ['No', 'Batch', 'Nama Dagang', 'Supplier', 'Stok', 'Stok Real (SO)', 'Selisih'],

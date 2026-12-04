@@ -347,7 +347,7 @@ class DeliveryNotePrintFpdf extends Fpdf
         $this->Cell(20, 3.5, 'Penerima', 0, 0, 'L');
         $this->Cell($boxWidth - 20, 3.5, ': ' . $receiver, 0, 1, 'L');
 
-        $alamat = $delivery?->customer?->address ?? '';
+        $alamat = $delivery->delivery_address ?? '';
         $this->Cell(20, 3.5, 'Alamat', 0, 0, 'L');
         $this->SetX($boxStartX + 20);
         $this->MultiCell($boxWidth - 20, 3.5, ': ' . $alamat, 0, 'L');

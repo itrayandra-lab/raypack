@@ -380,7 +380,7 @@ class PurchaseOrderPrintFpdf extends Fpdf
                 'netto'     => $netto,
                 'satuan'    => $item->uom?->symbol ?? '-',
                 'formulasi' => $item->formula?->formula_no ?? '-',
-                'qty'       => number_format((float) $item->qty, 0, ',', '.'),
+                'qty'       => rtrim(rtrim(number_format((float) $item->qty, 3, ',', '.'), '0'), ','),
                 'price'     => $fmt($item->price_per_qty),
                 'total'     => $fmt($item->qty * $item->price_per_qty),
             ];

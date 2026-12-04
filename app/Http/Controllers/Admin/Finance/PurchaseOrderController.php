@@ -49,7 +49,7 @@ class PurchaseOrderController extends Controller
 
     public function __construct()
     {
-        $routeName = Route::currentRouteName();
+        $routeName = (string) Route::currentRouteName();
         if (str_contains($routeName, 'purchase-orders-in')) {
             $this->type = 'in';
             $this->routePrefix = 'purchase-orders-in';
@@ -551,8 +551,52 @@ class PurchaseOrderController extends Controller
         ));
     }  
 
+    /**
+     * Qty bisa dikirim dengan format Indonesia (contoh: 0,50) atau
+     * format desimal biasa (contoh: 0.50).
+     */
+    private function normalizeQty($value): float
+    {
+        if ($value === null || $value === '') {
+            return 0;
+        }
+
+        $value = trim((string) $value);
+
+        if (str_contains($value, ',')) {
+            // Format Indonesia: titik = pemisah ribuan, koma = desimal.
+            $value = str_replace('.', '', $value);
+            $value = str_replace(',', '.', $value);
+        }
+
+        return (float) $value;
+    }
+
+    /**
+     * Normalisasi seluruh input items[*][qty] sebelum validasi agar
+     * "0,50" tetap lolos aturan numeric.
+     */
+    private function normalizeQtyInput(Request $request): void
+    {
+        $items = $request->input('items');
+
+        if (! is_array($items)) {
+            return;
+        }
+
+        foreach ($items as $index => $item) {
+            if (is_array($item) && array_key_exists('qty', $item)) {
+                $items[$index]['qty'] = $this->normalizeQty($item['qty']);
+            }
+        }
+
+        $request->merge(['items' => $items]);
+    }
+
     public function store(Request $request)
     {
+        $this->normalizeQtyInput($request);
+
         $request->validate([
             'type' => 'required|in:in,out',
             'po_number' => 'required|string|unique:t_purchase_orders,po_number', 
@@ -564,7 +608,7 @@ class PurchaseOrderController extends Controller
             'currency_id' => 'required|exists:m_attribute,id',
             'items' => 'required|array|min:1',
             'items.*.brand_id' => 'nullable|exists:m_brand,id',
-            'items.*.qty' => 'required|numeric|min:0.01',
+            'items.*.qty' => 'required|numeric|min:0.001',
             'items.*.price_per_qty' => 'required',
         ]);
 
@@ -838,12 +882,15 @@ class PurchaseOrderController extends Controller
     {
         $purchaseOrder = PurchaseOrder::with('items')->findOrFail($id);
 
+        $this->normalizeQtyInput($request);
+
         $request->validate([
             'po_number'   => 'required|string|unique:t_purchase_orders,po_number,' . $id,
             'po_date'     => 'required|date',
             'customer_id' => 'required|exists:m_customer,id',
             'items'       => 'required|array|min:1',
             'items.*.brand_id' => 'nullable|exists:m_brand,id',
+            'items.*.qty'      => 'required|numeric|min:0',
         ]);
 
         DB::beginTransaction();
@@ -919,7 +966,7 @@ class PurchaseOrderController extends Controller
                     'uom_id'        => $itemInput['uom_id'] ? (int)$itemInput['uom_id'] : null,
                     'formula_id'    => $itemInput['formula_id'] ? (int)$itemInput['formula_id'] : null,
                     'description'   => $description ?: null,
-                    'qty'           => (int)$itemInput['qty'],
+                    'qty'           => (float) $itemInput['qty'],
                     'price_per_qty' => round($parseCurrency($itemInput['price_per_qty']), 2),
                     'notes'         => $itemInput['notes'] ?? null,
                 ];
@@ -941,8 +988,8 @@ class PurchaseOrderController extends Controller
                             $oldNorm = round((float)$oldVal, 2);
                             $newNorm = round((float)$newVal, 2);
                         } elseif (in_array($field, ['product_id', 'brand_id', 'item_type', 'item_id', 'uom_id', 'formula_id', 'qty'])) {
-                            $oldNorm = $oldVal ? (int)$oldVal : null;
-                            $newNorm = $newVal ? (int)$newVal : null;
+                            $oldNorm = $oldVal ? (float)$oldVal : null;
+                            $newNorm = $newVal ? (float)$newVal : null;
                         } else {
                             $oldNorm = $oldVal ?: null;
                             $newNorm = $newVal ?: null;
@@ -2153,9 +2200,9 @@ class PurchaseOrderController extends Controller
                     $statusName,
                     (float) $item->netto,
                     $uomName,
-                    (int) $item->qty,
+                    (float) $item->qty,
                     (float) $item->price_per_qty,
-                    (float) $item->price_per_qty * (int) $item->qty,
+                    (float) $item->price_per_qty * (float) $item->qty,
                     $isFirstItem ? $ppnStatus : '',
                     $isFirstItem ? $ppn : '',
                     $isFirstItem ? $grandTotal : '',

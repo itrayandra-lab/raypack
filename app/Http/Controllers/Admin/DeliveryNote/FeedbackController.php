@@ -84,10 +84,11 @@ class FeedbackController extends Controller
                     return $html;
                 })
                 ->addColumn('formula_info', function($row) {
+                    $remark = $row->remark_item ? '<br><small class="text-muted"><i class="fa fa-sticky-note-o"></i> ' . e($row->remark_item) . '</small>' : '';
                     return '
                         <div>
                             <strong class="text-primary">' . ($row->formula->formula_no ?? '-') . '</strong><br>
-                            <small>' . ($row->formula->product_name ?? '-') . '</small>
+                            <small>' . ($row->formula->product_name ?? '-') . '</small>' . $remark . '
                         </div>
                     ';
                 })

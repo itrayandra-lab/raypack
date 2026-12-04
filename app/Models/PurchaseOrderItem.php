@@ -40,7 +40,7 @@ class PurchaseOrderItem extends Model
     ];
 
     protected $casts = [
-        'qty' => 'integer',
+        'qty' => 'decimal:3',
         'netto' => 'decimal:3',
         'price_per_qty' => 'decimal:2',
         'currency_rate' => 'decimal:2',

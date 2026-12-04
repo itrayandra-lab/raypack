@@ -110,6 +110,14 @@
                         </div>
                     </div>
 
+                    <div class="row mb-4">
+                        <div class="col-md-12">
+                            <button type="button" class="btn btn-info" id="btn-import-spesifikasi-edit" style="margin-bottom:8px;">
+                                <i class="fa fa-copy"></i> Import Spesifikasi
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="panel panel-default">
                         <div class="panel-heading">
                             <h4 class="panel-title">Spesifikasi</h4>
@@ -289,6 +297,57 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Import Spesifikasi -->
+<div class="modal fade" id="modal-import-spesifikasi-edit" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-copy"></i> Import Spesifikasi</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Cari Formulasi Sumber (No. Formulasi / Nama Produk)</label>
+                    <select id="select-formula-spec-import-edit" class="form-control" style="width:100%;"></select>
+                </div>
+                <div id="spec-import-preview-edit" style="display:none;margin-top:12px;">
+                    <div class="panel panel-default">
+                        <div class="panel-heading">
+                            <h5 class="panel-title">
+                                Spesifikasi dari <strong id="import-spec-formula-no-label-edit">-</strong>
+                                <span class="badge pull-right" id="import-spec-has-data-edit">Tidak ada spesifikasi</span>
+                            </h5>
+                        </div>
+                        <div class="panel-body" style="padding:0;">
+                            <div class="table-responsive">
+                                <table class="table table-bordered" style="margin-bottom:0;">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:30%;">Parameter</th>
+                                            <th style="width:35%">Standar</th>
+                                            <th style="width:35%">Hasil</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="import-spec-tbody-edit">
+                                        <tr><td colspan="3" class="text-center text-muted">Memuat...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-primary" id="btn-confirm-import-spec-edit" disabled>
+                    <i class="fa fa-import"></i> Terapkan Spesifikasi
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @endcannot
 
 @endsection
@@ -373,6 +432,172 @@ $(document).ready(function() {
     });
     
     captureOriginalData();
+
+    // === Import Spesifikasi Modal (Edit) ===
+    $('#select-formula-spec-import-edit').select2({
+        dropdownParent: $('#modal-import-spesifikasi-edit'),
+        ajax: {
+            url: '{{ route("formula-specifications.search-formulas") }}',
+            dataType: 'json',
+            delay: 250,
+            data: function(params) {
+                return { q: params.term, page: params.page || 1 };
+            },
+            processResults: function(data) {
+                return {
+                    results: data.results || []
+                };
+            },
+            cache: true
+        },
+        placeholder: 'Ketik no. formulasi atau nama produk...',
+        minimumInputLength: 1,
+        allowClear: true,
+        width: '100%',
+    });
+
+    var importSpecDataEdit = null;
+
+    $('#select-formula-spec-import-edit').on('change', function() {
+        var data = $(this).select2('data');
+        if (!data || !data[0] || !data[0].id) {
+            $('#spec-import-preview-edit').hide();
+            $('#btn-confirm-import-spec-edit').prop('disabled', true);
+            importSpecDataEdit = null;
+            return;
+        }
+        var id = data[0].id;
+        $('#import-spec-tbody-edit').html('<tr><td colspan="3" class="text-center"><i class="fa fa-spinner fa-spin"></i> Memuat...</td></tr>');
+        $('#spec-import-preview-edit').show();
+        $('#btn-confirm-import-spec-edit').prop('disabled', true);
+
+        $.get("{{ route('formula-specifications.get-by-formula') }}", { formula_id: id })
+            .done(function(res) {
+                importSpecDataEdit = res.specification || null;
+                $('#import-spec-formula-no-label-edit').text(res.formula ? res.formula.formula_no : '-');
+
+                var tbody = $('#import-spec-tbody-edit');
+                tbody.empty();
+
+                if (!importSpecDataEdit) {
+                    tbody.append('<tr><td colspan="3" class="text-center text-muted">Formulasi ini belum memiliki spesifikasi</td></tr>');
+                    $('#import-spec-has-data-edit').text('Tidak ada spesifikasi').removeClass('badge-success').addClass('badge-warning');
+                    $('#btn-confirm-import-spec-edit').prop('disabled', true);
+                    return;
+                }
+
+                $('#import-spec-has-data-edit').text('Tersedia').removeClass('badge-warning').addClass('badge-success');
+
+                var spec = importSpecDataEdit;
+                var formula = res.formula || {};
+
+                function fmtDateISO(v) {
+                    if (!v) return '-';
+                    var d = new Date(v);
+                    if (isNaN(d.getTime())) return '-';
+                    var dd = String(d.getDate()).padStart(2, '0');
+                    var mm = String(d.getMonth() + 1).padStart(2, '0');
+                    var yyyy = d.getFullYear();
+                    return dd + '/' + mm + '/' + yyyy;
+                }
+
+                var html = '';
+
+                html += '<tr style="background:#f8f9fa;font-weight:bold;"><td colspan="3">Informasi Formulasi</td></tr>';
+                html += '<tr><td>No. Formula</td><td colspan="2">' + (formula.formula_no || '-') + '</td></tr>';
+                html += '<tr><td>Nama Produk</td><td colspan="2">' + (formula.product_name || '-') + '</td></tr>';
+                html += '<tr><td>Customer</td><td colspan="2">' + (formula.customer ? formula.customer.nama_customer : '-') + '</td></tr>';
+                html += '<tr><td>Operator</td><td colspan="2">' + (formula.operator ? formula.operator.name : '-') + '</td></tr>';
+                html += '<tr><td>Tanggal Dev R&D</td><td colspan="2">' + fmtDateISO(spec.dev_rnd_date) + '</td></tr>';
+                html += '<tr><td>Status</td><td colspan="2">' + (spec.status || '-') + '</td></tr>';
+
+                html += '<tr style="background:#f8f9fa;font-weight:bold;"><td colspan="3">Spesifikasi Fisik</td></tr>';
+                html += '<tr><td>Warna</td><td>' + (spec.color || '-') + '</td><td>-</td></tr>';
+                html += '<tr><td>Bentuk</td><td>' + (spec.form_types || '-') + '</td><td>-</td></tr>';
+                html += '<tr><td>Bau</td><td>' + (spec.odor || '-') + '</td><td>-</td></tr>';
+                html += '<tr><td>Kemasan</td><td colspan="2">' + (spec.packaging_type_id ? '(terpilih)' : '-') + '</td></tr>';
+                html += '<tr><td>Homogenitas</td><td>' + (spec.homogeneity || '-') + '</td><td>-</td></tr>';
+
+                html += '<tr style="background:#f8f9fa;font-weight:bold;"><td colspan="3">Parameter Uji</td></tr>';
+                var paramRows = [
+                    { label: 'pH', std: spec.ph_standard, res: spec.ph_result },
+                    { label: 'Viskositas Rotor', std: spec.viscosity_standard_rotor, res: spec.viscosity_result_rotor },
+                    { label: 'Rev (Revs)', std: spec.revs_standard, res: spec.revs_result },
+                    { label: 'Viskositas Time', std: spec.viscosity_time_standard, res: spec.viscosity_time_result },
+                    { label: 'Angle', std: spec.angle_standard, res: spec.angle_result },
+                    { label: 'Range', std: spec.range_standard, res: spec.range_result },
+                    { label: 'Density', std: spec.density_standard, res: spec.density_result },
+                ];
+                paramRows.forEach(function(p) {
+                    html += '<tr><td>' + p.label + '</td><td>' + (p.std !== null && p.std !== undefined && p.std !== '' ? p.std : '-') + '</td><td>' + (p.res !== null && p.res !== undefined && p.res !== '' ? p.res : '-') + '</td></tr>';
+                });
+
+                tbody.html(html);
+
+                $('#btn-confirm-import-spec-edit').prop('disabled', false);
+            })
+            .fail(function() {
+                $('#import-spec-tbody-edit').html('<tr><td colspan="3" class="text-center text-danger">Gagal memuat spesifikasi</td></tr>');
+                importSpecDataEdit = null;
+                $('#btn-confirm-import-spec-edit').prop('disabled', true);
+            });
+    });
+
+    $('#btn-import-spesifikasi-edit').on('click', function() {
+        importSpecDataEdit = null;
+        $('#select-formula-spec-import-edit').val(null).trigger('change');
+        $('#spec-import-preview-edit').hide();
+        $('#btn-confirm-import-spec-edit').prop('disabled', true);
+        $('#modal-import-spesifikasi-edit').modal('show');
+    });
+
+    $('#btn-confirm-import-spec-edit').on('click', function() {
+        if (!importSpecDataEdit) return;
+
+        var spec = importSpecDataEdit;
+
+        $('#color').val(spec.color || '');
+        $('#odor').val(spec.odor || '');
+        $('#homogeneity').val(spec.homogeneity || '');
+        $('#packaging_type_id').val(spec.packaging_type_id || '').trigger('change');
+        $('#form_types').val(spec.form_types || '').trigger('change');
+
+        $('[name="ph_standard"]').val(spec.ph_standard || '');
+        $('[name="ph_result"]').val(spec.ph_result || '');
+        $('[name="viscosity_standard_rotor"]').val(spec.viscosity_standard_rotor || '');
+        $('[name="viscosity_result_rotor"]').val(spec.viscosity_result_rotor || '');
+        $('[name="revs_standard"]').val(spec.revs_standard || '');
+        $('[name="revs_result"]').val(spec.revs_result || '');
+        $('[name="viscosity_time_standard"]').val(spec.viscosity_time_standard || '');
+        $('[name="viscosity_time_result"]').val(spec.viscosity_time_result || '');
+        $('[name="angle_standard"]').val(spec.angle_standard || '');
+        $('[name="angle_result"]').val(spec.angle_result || '');
+        $('[name="range_standard"]').val(spec.range_standard || '');
+        $('[name="range_result"]').val(spec.range_result || '');
+        $('[name="density_standard"]').val(spec.density_standard || '');
+        $('[name="density_result"]').val(spec.density_result || '');
+        $('#status').val(spec.status || 'PENDING');
+        $('#note').val(spec.note || '');
+
+        if (spec.dev_rnd_date) {
+            $('#dev_rnd_date').val(spec.dev_rnd_date);
+        }
+        if (spec.expired !== null && spec.expired !== undefined) {
+            $('#expired').val(spec.expired);
+        }
+
+        checkForChanges();
+
+        $('#modal-import-spesifikasi-edit').modal('hide');
+        Swal.fire('Sukses', 'Data spesifikasi berhasil diimpor dari formulasi sumber.', 'success');
+    });
+
+    $('#modal-import-spesifikasi-edit').on('hidden.bs.modal', function() {
+        $('#select-formula-spec-import-edit').val(null).trigger('change');
+        $('#spec-import-preview-edit').hide();
+        $('#btn-confirm-import-spec-edit').prop('disabled', true);
+        importSpecDataEdit = null;
+    });
 });
 </script>
 @endpush
