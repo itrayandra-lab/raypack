@@ -348,7 +348,7 @@ class StabilityHeaderController extends Controller
     {
         $query = StabilityHeader::query()
             ->select('t_stability_headers.*')
-            ->with(['formula.product.brand', 'details:id,stability_id,point_type,point_type_weeks,week,actual_date'])
+            ->with(['formula.product.brand', 'details:id,stability_id,point_type,point_type_weeks,week,actual_date,visual_observation_status'])
             ->whereNotNull('dev_date');
 
         // Filter mengikuti tanggal yang tampil di tabel (actual_date lebih dulu, sisanya jadwal).
@@ -399,8 +399,8 @@ class StabilityHeaderController extends Controller
     }
 
     /**
-     * Tanggal aktual per titik uji, dikelompokkan berdasarkan point_type_weeks.
-     * Kalau ada lebih dari satu entri untuk titik yang sama, ambil actual_date terbaru.
+     * Tanggal aktual dan visual observation status per titik uji, dikelompokkan berdasarkan point_type_weeks.
+     * Kalau ada lebih dari satu entri untuk titik yang sama, ambil entri dengan actual_date terbaru.
      */
     private function jadwalActualByWeek(StabilityHeader $h)
     {
@@ -409,11 +409,12 @@ class StabilityHeaderController extends Controller
             ->map(fn ($d) => [
                 'weeks' => (int) ($d->point_type_weeks ?: $d->week),
                 'date' => $d->actual_date,
+                'visual_observation_status' => $d->visual_observation_status,
             ])
             ->filter(fn ($d) => $d['weeks'] > 0)
             ->sortByDesc('date')
             ->groupBy('weeks')
-            ->map(fn ($group) => $group->first()['date']);
+            ->map(fn ($group) => $group->first());
     }
 
     /** Patokan tanggal minggu ke-1: actual_date detail pertama, fallback ke dev_date. */
@@ -433,8 +434,8 @@ class StabilityHeaderController extends Controller
 
     /**
      * @return array{0: Carbon, 1: string} tanggal titik uji dan status ('done', 'late', atau '')
-     * Mg 0 memakai tanggal develop. Titik lain: actual_date bila ada, kalau belum ada
-     * dihitung dari minggu ke-1 + (point_type_weeks - 1) * 7 hari (sama seperti halaman detail).
+     * Mg 0 memakai tanggal develop. Titik lain: 'done' (hijau) bila visual_observation_status
+     * sudah diisi, kalau belum ada dihitung dari minggu ke-1 + selisih minggu * 7 hari.
      */
     private function jadwalPointStatus(StabilityHeader $h, string $unit, int $n, $actualByWeek = null): array
     {
@@ -447,8 +448,9 @@ class StabilityHeaderController extends Controller
         $actualByWeek = $actualByWeek ?? $this->jadwalActualByWeek($h);
         $actual = $actualByWeek->get($weeks);
 
-        if ($actual) {
-            return [$actual->copy(), 'done'];
+        // Hijau ('done') hanya jika visual observation sudah diisi untuk titik tersebut.
+        if ($actual && filled($actual['visual_observation_status'])) {
+            return [$actual['date']->copy(), 'done'];
         }
 
         [$baseDate, $baseWeeks] = $this->jadwalBase($h);
