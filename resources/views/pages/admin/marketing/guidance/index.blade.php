@@ -26,13 +26,22 @@
             <div class="panel-body">
                 @can('create guidance')
                 <div style="margin-bottom:15px;">
-                    <a href="{{ route('marketing.guidance.create') }}" class="btn btn-success"><i class="fa fa-plus"></i> Buat Guidance</a>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-success dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <i class="fa fa-plus"></i> Buat Guidance <span class="caret"></span>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a href="{{ route('marketing.guidance.create') }}"><i class="fa fa-file-text-o"></i> Buat dari Template</a></li>
+                            <li><a href="{{ route('marketing.guidance.create.upload') }}"><i class="fa fa-upload"></i> Upload File Langsung</a></li>
+                        </ul>
+                    </div>
                 </div>
                 @endcan
                 <table id="guidance-table" class="table table-striped table-bordered" style="width:100%;">
                     <thead>
                         <tr>
                             <th>No</th>
+                            <th>Tipe</th>
                             <th>Doc Number</th>
                             <th>Brand</th>
                             <th>Customer</th>
@@ -93,6 +102,7 @@ $(document).ready(function() {
         ajax: "{{ route('marketing.guidance.index') }}",
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+            { data: 'type_badge', name: 'type_badge', orderable: false, searchable: false },
             { data: 'doc_number', name: 'doc_number' },
             { data: 'brand_name', name: 'brand_name', orderable: false },
             { data: 'customer_name', name: 'customer_name', orderable: false },
@@ -101,7 +111,7 @@ $(document).ready(function() {
             { data: 'created_by_name', name: 'created_by_name', orderable: false },
             { data: 'action', name: 'action', orderable: false, searchable: false },
         ],
-        order: [[1, 'desc']],
+        order: [[2, 'desc']],
         pageLength: 10,
     });
 

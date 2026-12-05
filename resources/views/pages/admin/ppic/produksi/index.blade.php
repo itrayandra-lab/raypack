@@ -52,6 +52,7 @@
                                     <button type="button" class="print-item" id="print-catatan-pengolahan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Batch</button>
                                     <button type="button" class="print-item" id="print-catatan-pengolahan-sample"><i class="fa fa-file-text-o"></i> Catatan Pengolahan Sample</button>
                                     <button type="button" class="print-item" id="print-catatan-pengemasan-batch"><i class="fa fa-file-text-o"></i> Catatan Pengemasan Batch</button>
+                                    <button type="button" class="print-item" id="btn-guidance"><i class="fa fa-book"></i> Guidance</button>
                                 </div>
                             </div>
                             <div class="print-popup-row print-row-inspeksi">
@@ -241,6 +242,34 @@
         </form>
     </div>
 </div>
+
+{{-- Modal Guidance List --}}
+<div class="modal fade" id="modalGuidanceList" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="fa fa-book"></i> Guidance Kemasan</h4>
+            </div>
+            <div class="modal-body">
+                <div id="guidance-loading" style="text-align:center;padding:40px;">
+                    <i class="fa fa-spinner fa-spin" style="font-size:32px;color:#ccc;"></i>
+                    <p style="margin-top:15px;color:#999;">Memuat data guidance...</p>
+                </div>
+                <div id="guidance-content" style="display:none;">
+                    <div id="guidance-list"></div>
+                    <div id="guidance-empty" style="display:none;text-align:center;padding:40px;">
+                        <i class="fa fa-inbox" style="font-size:48px;color:#ddd;"></i>
+                        <p style="margin-top:15px;color:#999;">Tidak ada guidance untuk produk ini</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('styles')
@@ -398,6 +427,22 @@ td.td-status-rejected { background: #f2dede !important; }
 }
 .print-item.disabled { color: #b3b3b3; cursor: not-allowed; }
 .print-item.disabled .fa { color: #ccc; }
+
+/* Guidance Card Styles */
+.guidance-card { border: 2px solid #e0e0e0; border-radius: 8px; padding: 15px; margin-bottom: 15px; transition: all 0.2s; background: #fff; }
+.guidance-card:hover { border-color: #337ab7; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.guidance-card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #f0f0f0; }
+.guidance-card-title { font-size: 14px; font-weight: 700; color: #333; margin: 0; flex: 1; }
+.guidance-card-badge { background: #337ab7; color: #fff; padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; margin-left: 10px; }
+.guidance-card-badge.badge-upload { background: #5cb85c; }
+.guidance-card-info { font-size: 12px; color: #666; line-height: 1.6; margin-bottom: 10px; }
+.guidance-card-info strong { color: #333; }
+.guidance-card-variants { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.variant-tag { background: #f5f5f5; border: 1px solid #ddd; padding: 4px 10px; border-radius: 4px; font-size: 11px; color: #555; }
+.guidance-card-actions { display: flex; gap: 8px; margin-top: 12px; }
+.modal-xl { max-width: 1200px; }
+#preview-content iframe { width: 100%; height: 80vh; border: none; }
+#preview-content img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 </style>
 @endpush
 
@@ -872,6 +917,94 @@ $(document).ready(function () {
             + '&batch=' + encodeURIComponent($('#print_batch').val());
         window.open(url, '_blank');
     });
+
+    // ====== GUIDANCE ======
+    $('#btn-guidance').on('click', function () {
+        if (!$('#print_batch').val().trim()) {
+            Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Batch harus dipilih terlebih dahulu.' });
+            return;
+        }
+
+        // Fetch guidance list
+        $('#guidance-loading').show();
+        $('#guidance-content').hide();
+        $('#modalGuidanceList').modal('show');
+
+        $.ajax({
+            url: '{{ route("ppic.produksi.api.guidance-list") }}',
+            method: 'GET',
+            data: { batch: $('#print_batch').val() },
+            success: function (response) {
+                $('#guidance-loading').hide();
+                $('#guidance-content').show();
+
+                if (response.success && response.data && response.data.length > 0) {
+                    renderGuidanceList(response.data);
+                    $('#guidance-list').show();
+                    $('#guidance-empty').hide();
+                } else {
+                    $('#guidance-list').hide();
+                    $('#guidance-empty').show();
+                }
+            },
+            error: function (xhr) {
+                $('#guidance-loading').hide();
+                $('#modalGuidanceList').modal('hide');
+                Swal.fire({ 
+                    icon: 'error', 
+                    title: 'Gagal', 
+                    text: xhr.responseJSON?.message || 'Terjadi kesalahan saat memuat guidance.' 
+                });
+            }
+        });
+    });
+
+    function renderGuidanceList(guidances) {
+        var html = '';
+        guidances.forEach(function (g) {
+            var badgeClass = g.is_template ? '' : 'badge-upload';
+            var badgeText = g.is_template ? 'Template' : 'Upload';
+            
+            html += '<div class="guidance-card">';
+            html += '  <div class="guidance-card-header">';
+            html += '    <h5 class="guidance-card-title">' + escapeHtml(g.doc_number) + '</h5>';
+            html += '    <span class="guidance-card-badge ' + badgeClass + '">' + badgeText + '</span>';
+            html += '  </div>';
+            html += '  <div class="guidance-card-info">';
+            html += '    <div><strong>Produk:</strong> ' + escapeHtml(g.product_name) + '</div>';
+            html += '    <div><strong>Merk:</strong> ' + escapeHtml(g.brand_name) + '</div>';
+            html += '    <div><strong>No BPOM:</strong> ' + escapeHtml(g.no_bpom || '-') + '</div>';
+            html += '    <div><strong>Tgl Berlaku:</strong> ' + (g.effective_date || '-') + '</div>';
+            if (g.variants && g.variants.length > 0) {
+                html += '    <div style="margin-top:8px;"><strong>Varian:</strong></div>';
+                html += '    <div class="guidance-card-variants">';
+                g.variants.forEach(function (v) {
+                    html += '<span class="variant-tag">' + escapeHtml(v) + '</span>';
+                });
+                html += '    </div>';
+            }
+            html += '  </div>';
+            html += '  <div class="guidance-card-actions">';
+            html += '    <a href="' + g.preview_url + '" class="btn btn-sm btn-primary" target="_blank">';
+            html += '      <i class="fa fa-file-pdf-o"></i> Preview PDF';
+            html += '    </a>';
+            html += '  </div>';
+            html += '</div>';
+        });
+        $('#guidance-list').html(html);
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        var map = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        };
+        return String(text).replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
 });
 </script>
 <form id="form-delete-produksi-item" method="POST" style="display:none;">

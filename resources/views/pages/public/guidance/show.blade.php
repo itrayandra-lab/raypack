@@ -125,12 +125,81 @@
                                     <tr><th style="width:150px;">Nama Merk</th><td><strong>{{ $guidance->brand->brand_name ?? '-' }}</strong></td></tr>
                                     <tr><th>Customer</th><td><strong>{{ $guidance->customer?->full_name ?? '-' }}</strong></td></tr>
                                     <tr><th>Nama Produk</th><td><strong>{{ $guidance->product->name ?? '-' }}</strong></td></tr>
-                                    <tr><th>No BPOM</th><td><strong>{{ $guidance->bpom_number ?? '-' }}</strong></td></tr>
+                                    @if($guidance->product_variant)
+                                    <tr>
+                                        <th>Varian Produk</th>
+                                        <td>
+                                            <strong>
+                                                @php
+                                                    $variantIds = is_array($guidance->product_variant) ? $guidance->product_variant : json_decode($guidance->product_variant, true);
+                                                    if (!empty($variantIds)) {
+                                                        $variants = \App\Models\ProductVariant::whereIn('id', $variantIds)
+                                                            ->with('uom:id,name,symbol')
+                                                            ->orderBy('netto')
+                                                            ->get();
+                                                        $variantNames = $variants->map(function($v) {
+                                                            $formatted = rtrim(rtrim(number_format($v->netto, 3, '.', ''), '0'), '.');
+                                                            $uomSymbol = $v->uom?->symbol ?? $v->uom?->name ?? 'UOM';
+                                                            return $formatted . ' ' . $uomSymbol;
+                                                        })->toArray();
+                                                        echo !empty($variantNames) ? implode(', ', $variantNames) : '-';
+                                                    } else {
+                                                        echo '-';
+                                                    }
+                                                @endphp
+                                            </strong>
+                                        </td>
+                                    </tr>
+                                    @endif
+                                    <tr><th>No BPOM</th><td><strong>{{ $guidance->no_bpom ?? '-' }}</strong></td></tr>
                                 </table>
                             </div>
                         </div>
                     </div>
                 </div>
+
+                @if(!$guidance->is_template && $guidance->file_path)
+                    <!-- UPLOADED FILE PREVIEW -->
+                    <div class="panel panel-default">
+                        <div class="panel-body">
+                            <div class="form-section-title">
+                                <i class="fa fa-file"></i> File Guidance
+                            </div>
+                            
+                            @php
+                                $extension = strtolower(pathinfo($guidance->file_path, PATHINFO_EXTENSION));
+                                $isPdf = $extension === 'pdf';
+                                $isImage = in_array($extension, ['jpg', 'jpeg', 'png', 'gif']);
+                            @endphp
+
+                            @if($isPdf || $isImage)
+                                <div style="margin-bottom: 20px; border: 2px solid #ddd; padding: 15px; background: #f9f9f9;">
+                                    @if($isPdf)
+                                        <iframe src="{{ asset('storage/' . $guidance->file_path) }}" style="width: 100%; height: 800px; border: 1px solid #ccc;"></iframe>
+                                    @elseif($isImage)
+                                        <div style="text-align: center;">
+                                            <img src="{{ asset('storage/' . $guidance->file_path) }}" style="max-width: 100%; height: auto; border: 1px solid #ccc;">
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
+
+                            <div style="text-align: center; padding: 20px; background: #fff; border: 2px dashed #007bff; border-radius: 8px;">
+                                <i class="fa fa-file" style="font-size: 48px; color: #007bff; margin-bottom: 15px;"></i>
+                                <h4 style="margin: 0 0 10px 0; font-weight: bold;">{{ basename($guidance->file_path) }}</h4>
+                                <a href="{{ asset('storage/' . $guidance->file_path) }}" class="btn btn-primary btn-lg" target="_blank" download>
+                                    <i class="fa fa-download"></i> Download File
+                                </a>
+                                @if($isPdf)
+                                <a href="{{ asset('storage/' . $guidance->file_path) }}" class="btn btn-info btn-lg" target="_blank">
+                                    <i class="fa fa-external-link"></i> Buka di Tab Baru
+                                </a>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @else
+                    <!-- TEMPLATE FORM (EXISTING) -->
 
                 <form id="guidance-form">
                     @csrf
@@ -171,6 +240,7 @@
                         </div>
                     </div>
                 </form>
+                @endif
             </div>
         </div>
     </div>
@@ -196,6 +266,8 @@
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
+    
+    @if($guidance->is_template)
     <script>
     const uploadUrl = '{{ route("public.guidance.upload-image", $guidance->token) }}';
     const updateUrl = '{{ route("public.guidance.update", $guidance->token) }}';
@@ -942,5 +1014,6 @@
         return result;
     }
     </script>
+    @endif
 </body>
 </html>

@@ -14,8 +14,11 @@ class Guidance extends Model
         'effective_date',
         'brand_id',
         'product_id',
+        'product_variant',
         'customer_id',
         'no_bpom',
+        'is_template',
+        'file_path',
         'primary_packaging',
         'secondary_packaging',
         'marking_design',
@@ -28,6 +31,8 @@ class Guidance extends Model
 
     protected $casts = [
         'effective_date' => 'date',
+        'is_template' => 'boolean',
+        'product_variant' => 'array',
         'primary_packaging' => 'array',
         'secondary_packaging' => 'array',
         'marking_design' => 'array',

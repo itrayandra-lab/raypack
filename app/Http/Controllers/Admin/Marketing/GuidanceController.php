@@ -39,6 +39,13 @@ class GuidanceController extends Controller
 
             return DataTables::of($query)
                 ->addIndexColumn()
+                ->addColumn('type_badge', function($row) {
+                    if ($row->is_template) {
+                        return '<span class="label label-primary"><i class="fa fa-file-text-o"></i> Template</span>';
+                    } else {
+                        return '<span class="label label-info"><i class="fa fa-upload"></i> Upload</span>';
+                    }
+                })
                 ->addColumn('brand_name', fn($row) => $row->brand?->brand_name ?? '-')
                 ->addColumn('product_name', fn($row) => $row->product?->name ?? '-')
                 ->addColumn('customer_name', fn($row) => $row->customer?->full_name ?? '-')
@@ -46,8 +53,21 @@ class GuidanceController extends Controller
                 ->editColumn('effective_date', fn($row) => $row->effective_date ? $row->effective_date->translatedFormat('j F Y') : '-')
                 ->addColumn('action', function ($row) {
                     $html = '<a href="' . route('marketing.guidance.show', $row->id) . '" class="btn btn-info btn-xs"><i class="fa fa-eye"></i></a>';
-                    $html .= ' <a href="' . route('marketing.guidance.edit', $row->id) . '" class="btn btn-warning btn-xs"><i class="fa fa-edit"></i></a>';
-                    $html .= ' <a href="' . route('marketing.guidance.pdf', $row->id) . '" class="btn btn-danger btn-xs" target="_blank"><i class="fa fa-file-pdf-o"></i></a>';
+                    
+                    // Edit button - berbeda untuk template vs upload
+                    if ($row->is_template) {
+                        $html .= ' <a href="' . route('marketing.guidance.edit', $row->id) . '" class="btn btn-warning btn-xs"><i class="fa fa-edit"></i></a>';
+                    } else {
+                        $html .= ' <a href="' . route('marketing.guidance.edit.upload', $row->id) . '" class="btn btn-warning btn-xs"><i class="fa fa-edit"></i></a>';
+                    }
+                    
+                    // PDF/File button - berbeda untuk template vs upload
+                    if ($row->is_template) {
+                        $html .= ' <a href="' . route('marketing.guidance.pdf', $row->id) . '" class="btn btn-danger btn-xs" target="_blank"><i class="fa fa-file-pdf-o"></i> PDF</a>';
+                    } else {
+                        $html .= ' <a href="' . route('marketing.guidance.download-file', $row->id) . '" class="btn btn-danger btn-xs" target="_blank"><i class="fa fa-download"></i> File</a>';
+                    }
+                    
                     $html .= ' <div class="btn-group">
                         <button type="button" class="btn btn-success btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                             <i class="fa fa-share-alt"></i> Bagikan <span class="caret"></span>
@@ -60,7 +80,7 @@ class GuidanceController extends Controller
                     $html .= ' <button type="button" class="btn btn-danger btn-xs btn-delete" data-id="' . $row->id . '"><i class="fa fa-trash"></i></button>';
                     return $html;
                 })
-                ->rawColumns(['action'])
+                ->rawColumns(['type_badge', 'action'])
                 ->make(true);
         }
 
@@ -91,6 +111,18 @@ class GuidanceController extends Controller
         ));
     }
 
+    public function createUpload()
+    {
+        if (!auth()->user()->can('create guidance')) {
+            abort(403);
+        }
+
+        $brands = Brand::with('customer')->orderBy('brand_name')->get();
+        $page = 'Buat Guidance Via Upload';
+        
+        return view('pages.admin.marketing.guidance.create-upload', compact('page', 'brands'));
+    }
+
     public function store(Request $request)
     {
         if (!auth()->user()->can('create guidance')) {
@@ -117,6 +149,96 @@ class GuidanceController extends Controller
 
         return redirect()->route('marketing.guidance.index')
             ->with('success', 'Guidance berhasil dibuat.');
+    }
+
+    public function storeUpload(Request $request)
+    {
+        if (!auth()->user()->can('create guidance')) {
+            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
+        $request->validate([
+            'doc_number' => 'required|string|max:50|unique:t_guidance,doc_number',
+            'effective_date' => 'nullable|date',
+            'brand_id' => 'required|exists:m_brand,id',
+            'product_id' => 'required|exists:m_products,id',
+            'customer_id' => 'nullable|exists:m_customer,id',
+            'guidance_file' => 'required|file|max:204800',
+        ], [
+            'guidance_file.required' => 'File wajib diupload.',
+            'guidance_file.file' => 'File harus berupa file yang valid.',
+            'guidance_file.max' => 'File terlalu besar (maksimal 200 MB).',
+        ]);
+
+        try {
+            $file = $request->file('guidance_file');
+            
+            // Debug: Log file info
+            \Log::info('Upload file:', [
+                'name' => $file->getClientOriginalName(),
+                'size' => $file->getSize(),
+                'mime' => $file->getMimeType()
+            ]);
+            
+            // Check if FileHelper exists, if not use direct storage
+            if (class_exists('\App\Helpers\FileHelper')) {
+                $filePath = \App\Helpers\FileHelper::saveFile($file, 'guidance', $request->doc_number);
+            } else {
+                // Fallback: save directly
+                $fileName = $request->doc_number . '_' . time() . '.' . $file->getClientOriginalExtension();
+                $filePath = $file->storeAs('guidance', $fileName, 'public');
+            }
+            
+            // Debug: Log variant data
+            $productVariants = $request->input('product_variants', []);
+            \Log::info('Product variants received:', ['variants' => $productVariants, 'type' => gettype($productVariants)]);
+
+            $data = [
+                'doc_number' => $request->doc_number,
+                'effective_date' => $request->effective_date,
+                'brand_id' => $request->brand_id,
+                'product_id' => $request->product_id,
+                'customer_id' => $request->customer_id,
+                'no_bpom' => $request->no_bpom,
+                'is_template' => false,
+                'file_path' => $filePath,
+                'created_by' => Auth::id(),
+                'primary_packaging' => [],
+                'secondary_packaging' => [],
+                'marking_design' => [],
+                'additional_notes' => [],
+                'signatures' => [],
+            ];
+
+            if (!empty($productVariants) && is_array($productVariants)) {
+                $productVariants = array_map('strval', $productVariants);
+                $data['product_variant'] = json_encode($productVariants);
+            } else {
+                $data['product_variant'] = null;
+            }
+            
+            \Log::info('Final data before save:', ['file_path' => $filePath, 'product_variant' => $data['product_variant']]);
+
+            $guidance = Guidance::create($data);
+
+            if ($request->ajax() || $request->wantsJson()) {
+                session()->flash('success', 'Guidance berhasil diupload.');
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Guidance berhasil diupload.',
+                    'redirect' => route('marketing.guidance.index')
+                ]);
+            }
+
+            return redirect()->route('marketing.guidance.index')
+                ->with('success', 'Guidance berhasil diupload.');
+        } catch (\Exception $e) {
+            \Log::error('Error upload guidance:', ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
+            }
+            return redirect()->back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 
     public function show($id)
@@ -159,6 +281,19 @@ class GuidanceController extends Controller
         ));
     }
 
+    public function editUpload($id)
+    {
+        if (!auth()->user()->can('edit guidance')) {
+            abort(403);
+        }
+
+        $guidance = Guidance::with(['brand', 'product', 'customer'])->findOrFail($id);
+        $brands = Brand::with('customer')->orderBy('brand_name')->get();
+        $page = 'Edit Guidance Via Upload - ' . $guidance->doc_number;
+        
+        return view('pages.admin.marketing.guidance.edit-upload', compact('page', 'guidance', 'brands'));
+    }
+
     public function update(Request $request, $id)
     {
         if (!auth()->user()->can('edit guidance')) {
@@ -180,6 +315,75 @@ class GuidanceController extends Controller
 
         return redirect()->route('marketing.guidance.index')
             ->with('success', 'Guidance berhasil diperbarui.');
+    }
+
+    public function updateUpload(Request $request, $id)
+    {
+        if (!auth()->user()->can('edit guidance')) {
+            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
+        $guidance = Guidance::findOrFail($id);
+
+        $request->validate([
+            'doc_number' => 'required|string|max:50|unique:t_guidance,doc_number,' . $id,
+            'effective_date' => 'nullable|date',
+            'brand_id' => 'required|exists:m_brand,id',
+            'product_id' => 'required|exists:m_products,id',
+            'customer_id' => 'nullable|exists:m_customer,id',
+            'guidance_file' => 'nullable|file|max:204800',
+        ], [
+            'guidance_file.file' => 'File harus berupa file yang valid.',
+            'guidance_file.max' => 'File terlalu besar (maksimal 200 MB).',
+        ]);
+
+        try {
+            $data = [
+                'doc_number' => $request->doc_number,
+                'effective_date' => $request->effective_date,
+                'brand_id' => $request->brand_id,
+                'product_id' => $request->product_id,
+                'customer_id' => $request->customer_id,
+                'no_bpom' => $request->no_bpom,
+                'updated_by' => Auth::id(),
+            ];
+
+            if ($request->hasFile('guidance_file')) {
+                if ($guidance->file_path && Storage::disk('public')->exists($guidance->file_path)) {
+                    Storage::disk('public')->delete($guidance->file_path);
+                }
+                $file = $request->file('guidance_file');
+                $filePath = \App\Helpers\FileHelper::saveFile($file, 'guidance', $request->doc_number);
+                $data['file_path'] = $filePath;
+            }
+
+            $productVariants = $request->input('product_variants', []);
+            if (!empty($productVariants) && is_array($productVariants)) {
+                $productVariants = array_map('strval', $productVariants);
+                $data['product_variant'] = json_encode($productVariants);
+            } else {
+                $data['product_variant'] = null;
+            }
+
+            $guidance->update($data);
+
+            if ($request->ajax() || $request->wantsJson()) {
+                session()->flash('success', 'Guidance berhasil diperbarui.');
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Guidance berhasil diperbarui.',
+                    'redirect' => route('marketing.guidance.index')
+                ]);
+            }
+
+            return redirect()->route('marketing.guidance.index')
+                ->with('success', 'Guidance berhasil diperbarui.');
+        } catch (\Exception $e) {
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
+            }
+            return redirect()->back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 
     private function buildData(Request $request)
@@ -484,6 +688,26 @@ class GuidanceController extends Controller
         return $pdf->build();
     }
 
+    public function downloadFile($id)
+    {
+        if (!auth()->user()->can('view guidance')) {
+            abort(403);
+        }
+
+        $guidance = Guidance::findOrFail($id);
+
+        if (!$guidance->file_path) {
+            abort(404, 'File tidak ditemukan.');
+        }
+
+        if (!Storage::disk('public')->exists($guidance->file_path)) {
+            abort(404, 'File sudah dihapus dari server.');
+        }
+
+        $fileName = basename($guidance->file_path);
+        return Storage::disk('public')->download($guidance->file_path, $fileName);
+    }
+
     public function share(Request $request, $id)
     {
         $guidance = Guidance::with(['brand', 'product'])->findOrFail($id);
@@ -562,5 +786,27 @@ class GuidanceController extends Controller
         $docNumber = Guidance::getNextDocNumber($customerCode);
 
         return response()->json(['doc_number' => $docNumber]);
+    }
+
+    public function getVariantsByProduct($productId)
+    {
+        $variants = \App\Models\ProductVariant::where('product_id', $productId)
+            ->with('uom:id,name,symbol')
+            ->orderBy('netto')
+            ->get(['id', 'netto', 'uom_id'])
+            ->map(function ($variant) {
+                $formatted = rtrim(rtrim(number_format($variant->netto, 3, '.', ''), '0'), '.');
+                $uomSymbol = $variant->uom?->symbol ?? $variant->uom?->name ?? 'UOM';
+                
+                return [
+                    'id' => $variant->id,
+                    'netto' => $variant->netto,
+                    'formatted_netto' => $formatted,
+                    'uom_symbol' => $uomSymbol,
+                    'display' => $formatted . ' ' . $uomSymbol,
+                ];
+            });
+
+        return response()->json($variants);
     }
 }

@@ -11,11 +11,136 @@
             <div class="panel-body">
 
                 <div class="pull-right" style="margin-bottom:15px;">
-                    <a href="{{ route('marketing.guidance.edit', $guidance->id) }}" class="btn btn-warning"><i class="fa fa-edit"></i> Edit</a>
-                    <a href="{{ route('marketing.guidance.pdf', $guidance->id) }}" class="btn btn-danger" target="_blank"><i class="fa fa-file-pdf-o"></i> PDF</a>
+                    @if($guidance->is_template)
+                        <a href="{{ route('marketing.guidance.edit', $guidance->id) }}" class="btn btn-warning"><i class="fa fa-edit"></i> Edit</a>
+                        <a href="{{ route('marketing.guidance.pdf', $guidance->id) }}" class="btn btn-danger" target="_blank"><i class="fa fa-file-pdf-o"></i> PDF</a>
+                    @else
+                        <a href="{{ route('marketing.guidance.edit.upload', $guidance->id) }}" class="btn btn-warning"><i class="fa fa-edit"></i> Edit</a>
+                        <a href="{{ route('marketing.guidance.download-file', $guidance->id) }}" class="btn btn-danger" target="_blank"><i class="fa fa-download"></i> Download File</a>
+                    @endif
                     <a href="{{ route('marketing.guidance.index') }}" class="btn btn-default"><i class="fa fa-arrow-left"></i> Kembali</a>
                 </div>
                 <div class="clearfix"></div>
+
+                @if(!$guidance->is_template && $guidance->file_path)
+                    <!-- UPLOADED FILE VIEW -->
+                    <div style="border: 2px solid #333; padding: 0; margin-bottom: 30px;">
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <tr>
+                                <td style="width: 25%; border-right: 2px solid #333; padding: 20px; text-align: center; vertical-align: middle;">
+                                    <div style="width: 120px; height: 120px; margin: 0 auto; display: flex; align-items: center; justify-content: center;">
+                                        <img src="{{ $companyLogo ?? asset('assets/logo.png') }}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                                    </div>
+                                    <div style="margin-top: 10px; font-size: 11px; font-weight: bold; color: #333;">PT Lunaray Beauty Factory</div>
+                                </td>
+                                <td style="width: 45%; border-right: 2px solid #333; padding: 20px; text-align: center; vertical-align: middle;">
+                                    <h3 style="margin: 0; font-size: 24px; font-weight: bold;">GUIDANCE KEMASAN</h3>
+                                    <p style="margin: 10px 0 0 0; font-size: 14px; color: #666;"><i class="fa fa-upload"></i> Uploaded File</p>
+                                </td>
+                                <td style="width: 30%; padding: 15px; vertical-align: top;">
+                                    <table style="width: 100%; font-size: 12px;">
+                                        <tr>
+                                            <td style="padding: 3px 0;"><strong>No. Dokumen</strong></td>
+                                            <td style="padding: 3px 5px;">:</td>
+                                            <td style="padding: 3px 0;">{{ $guidance->doc_number }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding: 3px 0;"><strong>Tanggal Berlaku</strong></td>
+                                            <td style="padding: 3px 5px;">:</td>
+                                            <td style="padding: 3px 0;">{{ $guidance->effective_date?->translatedFormat('j F Y') ?? '-' }}</td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div style="margin-bottom: 30px;">
+                        <div class="row">
+                            <div class="col-md-2"><strong>Nama Merek</strong></div>
+                            <div class="col-md-1" style="text-align: center;">:</div>
+                            <div class="col-md-9">{{ $guidance->brand->brand_name ?? '-' }}</div>
+                        </div>
+                        <div class="row" style="margin-top: 10px;">
+                            <div class="col-md-2"><strong>Customer</strong></div>
+                            <div class="col-md-1" style="text-align: center;">:</div>
+                            <div class="col-md-9">{{ $guidance->customer->full_name ?? '-' }}</div>
+                        </div>
+                        <div class="row" style="margin-top: 10px;">
+                            <div class="col-md-2"><strong>Nama Produk</strong></div>
+                            <div class="col-md-1" style="text-align: center;">:</div>
+                            <div class="col-md-9">{{ $guidance->product->name ?? '-' }}</div>
+                        </div>
+                        @if($guidance->product_variant)
+                        <div class="row" style="margin-top: 10px;">
+                            <div class="col-md-2"><strong>Varian Produk</strong></div>
+                            <div class="col-md-1" style="text-align: center;">:</div>
+                            <div class="col-md-9">
+                                @php
+                                    $variantIds = is_array($guidance->product_variant) ? $guidance->product_variant : json_decode($guidance->product_variant, true);
+                                    if (!empty($variantIds)) {
+                                        $variants = \App\Models\ProductVariant::whereIn('id', $variantIds)
+                                            ->with('uom:id,name,symbol')
+                                            ->orderBy('netto')
+                                            ->get();
+                                        $variantNames = $variants->map(function($v) {
+                                            $formatted = rtrim(rtrim(number_format($v->netto, 3, '.', ''), '0'), '.');
+                                            $uomSymbol = $v->uom?->symbol ?? $v->uom?->name ?? 'UOM';
+                                            return $formatted . ' ' . $uomSymbol;
+                                        })->toArray();
+                                        echo !empty($variantNames) ? implode(', ', $variantNames) : '-';
+                                    } else {
+                                        echo '-';
+                                    }
+                                @endphp
+                            </div>
+                        </div>
+                        @endif
+                        <div class="row" style="margin-top: 10px;">
+                            <div class="col-md-2"><strong>Nomor Notifikasi</strong></div>
+                            <div class="col-md-1" style="text-align: center;">:</div>
+                            <div class="col-md-9">{{ $guidance->no_bpom ?? '-' }}</div>
+                        </div>
+                    </div>
+
+                    <!-- File Preview -->
+                    @php
+                        $extension = strtolower(pathinfo($guidance->file_path, PATHINFO_EXTENSION));
+                        $isPdf = $extension === 'pdf';
+                        $isImage = in_array($extension, ['jpg', 'jpeg', 'png', 'gif']);
+                    @endphp
+
+                    @if($isPdf || $isImage)
+                    <div style="margin-top: 30px; margin-bottom: 30px;">
+                        <div style="font-size: 16px; font-weight: bold; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e0e0e0;">
+                            <i class="fa fa-eye"></i> Preview File
+                        </div>
+                        <div style="border: 2px solid #ddd; padding: 20px; background: #f9f9f9; text-align: center;">
+                            @if($isPdf)
+                                <iframe src="{{ asset('storage/' . $guidance->file_path) }}" style="width: 100%; height: 800px; border: 1px solid #ccc;"></iframe>
+                            @elseif($isImage)
+                                <img src="{{ asset('storage/' . $guidance->file_path) }}" style="max-width: 100%; height: auto; border: 1px solid #ccc;">
+                            @endif
+                        </div>
+                    </div>
+                    @endif
+
+                    <div style="margin-top: 30px; border: 3px dashed #007bff; padding: 40px; text-align: center; background: #f8f9fa; border-radius: 8px;">
+                        <i class="fa fa-file" style="font-size: 64px; color: #007bff; margin-bottom: 20px;"></i>
+                        <h4 style="margin: 0 0 10px 0; font-weight: bold;">File Guidance</h4>
+                        <p style="margin: 0 0 20px 0; color: #666;">{{ basename($guidance->file_path) }}</p>
+                        <a href="{{ route('marketing.guidance.download-file', $guidance->id) }}" class="btn btn-primary btn-lg" target="_blank">
+                            <i class="fa fa-download"></i> Download File
+                        </a>
+                        @if($isPdf)
+                        <a href="{{ asset('storage/' . $guidance->file_path) }}" class="btn btn-info btn-lg" target="_blank">
+                            <i class="fa fa-external-link"></i> Buka di Tab Baru
+                        </a>
+                        @endif
+                    </div>
+
+                @else
+                    <!-- TEMPLATE VIEW (EXISTING CODE) -->
 
                 <!-- KOP -->
                 <div style="border: 2px solid #333; padding: 0; margin-bottom: 30px;">
@@ -232,6 +357,8 @@
                         </tbody>
                     </table>
                 </div>
+                @endif
+
                 @endif
 
             </div>

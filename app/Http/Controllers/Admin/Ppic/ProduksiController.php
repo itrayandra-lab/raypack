@@ -3039,4 +3039,144 @@ class ProduksiController extends Controller
         }
     }
 
+    /**
+     * API: Get guidance list for selected batch
+     */
+    public function apiGuidanceList(Request $request)
+    {
+        try {
+            $batch = $request->input('batch');
+            if (empty($batch)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Batch tidak boleh kosong.',
+                    'data' => []
+                ], 400);
+            }
+
+            // Find production items by batch number
+            $productionItem = \App\Models\ProductionItem::where('batch_no', 'like', '%' . $batch . '%')
+                ->with(['production.product'])
+                ->first();
+
+            if (!$productionItem || !$productionItem->production || !$productionItem->production->product) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Produk tidak ditemukan untuk batch ini.',
+                    'data' => []
+                ], 404);
+            }
+
+            $productId = $productionItem->production->product_id;
+
+            // Get all guidance for this product
+            $guidances = \App\Models\Guidance::where('product_id', $productId)
+                ->with(['brand:id,brand_name', 'product:id,name', 'customer:id,nama_customer'])
+                ->orderByDesc('created_at')
+                ->get();
+
+            if ($guidances->isEmpty()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Tidak ada guidance untuk produk ini.',
+                    'data' => []
+                ]);
+            }
+
+            $data = $guidances->map(function ($guidance) {
+                $variants = [];
+                if ($guidance->product_variant) {
+                    $variantIds = is_array($guidance->product_variant) 
+                        ? $guidance->product_variant 
+                        : json_decode($guidance->product_variant, true);
+                    
+                    if (!empty($variantIds)) {
+                        $variantModels = \App\Models\ProductVariant::whereIn('id', $variantIds)
+                            ->with('uom:id,name,symbol')
+                            ->orderBy('netto')
+                            ->get();
+                        
+                        $variants = $variantModels->map(function($v) {
+                            $formatted = rtrim(rtrim(number_format($v->netto, 3, '.', ''), '0'), '.');
+                            $uomSymbol = $v->uom?->symbol ?? $v->uom?->name ?? 'UOM';
+                            return $formatted . ' ' . $uomSymbol;
+                        })->toArray();
+                    }
+                }
+
+                return [
+                    'id' => $guidance->id,
+                    'doc_number' => $guidance->doc_number,
+                    'product_name' => $guidance->product?->name ?? '-',
+                    'brand_name' => $guidance->brand?->brand_name ?? '-',
+                    'customer_name' => $guidance->customer?->nama_customer ?? '-',
+                    'no_bpom' => $guidance->no_bpom,
+                    'effective_date' => $guidance->effective_date ? $guidance->effective_date->translatedFormat('j F Y') : null,
+                    'is_template' => (bool) $guidance->is_template,
+                    'file_path' => $guidance->file_path,
+                    'variants' => $variants,
+                    'preview_url' => route('ppic.produksi.guidance-preview', $guidance->id),
+                    'public_url' => route('public.guidance.show', $guidance->token),
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Data guidance berhasil dimuat.',
+                'data' => $data
+            ]);
+
+        } catch (\Exception $e) {
+            \Log::error('Error in apiGuidanceList: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan: ' . $e->getMessage(),
+                'data' => []
+            ], 500);
+        }
+    }
+
+    /**
+     * Preview Guidance PDF (baik template maupun upload)
+     */
+    public function guidancePreview($id)
+    {
+        abort_unless(auth()->user()->can('ppic.produksi.view'), 403);
+
+        try {
+            $guidance = \App\Models\Guidance::findOrFail($id);
+
+            // Jika upload file, redirect langsung ke file
+            if (!$guidance->is_template && $guidance->file_path) {
+                $filePath = storage_path('app/public/' . $guidance->file_path);
+                
+                if (!file_exists($filePath)) {
+                    abort(404, 'File tidak ditemukan');
+                }
+
+                $extension = strtolower(pathinfo($guidance->file_path, PATHINFO_EXTENSION));
+                
+                if ($extension === 'pdf') {
+                    return response()->file($filePath, [
+                        'Content-Type' => 'application/pdf',
+                        'Content-Disposition' => 'inline; filename="' . basename($guidance->file_path) . '"'
+                    ]);
+                } else {
+                    // Untuk image atau file lain, tampilkan atau download
+                    $mimeType = mime_content_type($filePath);
+                    return response()->file($filePath, [
+                        'Content-Type' => $mimeType,
+                        'Content-Disposition' => 'inline; filename="' . basename($guidance->file_path) . '"'
+                    ]);
+                }
+            }
+
+            // Jika template, redirect ke route PDF guidance
+            return redirect()->route('public.guidance.pdf', $guidance->token);
+
+        } catch (\Exception $e) {
+            \Log::error('Error in guidancePreview: ' . $e->getMessage());
+            abort(500, 'Terjadi kesalahan saat memuat guidance');
+        }
+    }
 }

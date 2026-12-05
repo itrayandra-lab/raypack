@@ -860,15 +860,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::group(['middleware' => 'permission:view guidance'], function () {
             Route::get('guidance',                          [GuidanceController::class, 'index'])->name('guidance.index');
             Route::get('guidance/create',                   [GuidanceController::class, 'create'])->name('guidance.create');
+            Route::get('guidance/create/upload',            [GuidanceController::class, 'createUpload'])->name('guidance.create.upload');
             Route::get('guidance/{guidance}',               [GuidanceController::class, 'show'])->name('guidance.show');
             Route::get('guidance/{guidance}/edit',          [GuidanceController::class, 'edit'])->name('guidance.edit');
+            Route::get('guidance/{guidance}/edit/upload',   [GuidanceController::class, 'editUpload'])->name('guidance.edit.upload');
             Route::get('guidance/{guidance}/pdf',           [GuidanceController::class, 'printPdf'])->name('guidance.pdf');
+            Route::get('guidance/{guidance}/download-file', [GuidanceController::class, 'downloadFile'])->name('guidance.download-file');
         });
         Route::post('guidance',                             [GuidanceController::class, 'store'])->name('guidance.store')->middleware('permission:create guidance');
+        Route::post('guidance/upload',                      [GuidanceController::class, 'storeUpload'])->name('guidance.store-upload')->middleware('permission:create guidance');
         Route::put('guidance/{guidance}',                   [GuidanceController::class, 'update'])->name('guidance.update')->middleware('permission:edit guidance');
+        Route::put('guidance/{guidance}/upload',            [GuidanceController::class, 'updateUpload'])->name('guidance.update-upload')->middleware('permission:edit guidance');
         Route::delete('guidance/{guidance}',                [GuidanceController::class, 'destroy'])->name('guidance.destroy')->middleware('permission:delete guidance');
         Route::get('guidance/products-by-brand/{brandId}',  [GuidanceController::class, 'getProductsByBrand'])->name('guidance.products-by-brand');
         Route::get('guidance/customers-by-brand/{brandId}', [GuidanceController::class, 'getCustomersByBrand'])->name('guidance.customers-by-brand');
+        Route::get('guidance/variants-by-product/{productId}', [GuidanceController::class, 'getVariantsByProduct'])->name('guidance.variants-by-product');
         Route::get('guidance/doc-number/{brandId}',         [GuidanceController::class, 'getDocNumber'])->name('guidance.doc-number');
         Route::post('guidance/{guidance}/share',            [GuidanceController::class, 'share'])->name('guidance.share')->middleware('permission:view guidance');
     });
@@ -1484,6 +1490,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/api/checks', [ProduksiController::class, 'apiChecks'])->name('api.checks')->middleware('permission:ppic.produksi.view');
             Route::get('/api/batch-options', [ProduksiController::class, 'batchOptions'])->name('api.batch-options')->middleware('permission:ppic.produksi.view');
             Route::get('/api/packaging-options', [ProduksiController::class, 'packagingOptions'])->name('api.packaging-options')->middleware('permission:ppic.produksi.view');
+            Route::get('/api/guidance-list', [ProduksiController::class, 'apiGuidanceList'])->name('api.guidance-list')->middleware('permission:ppic.produksi.view');
+            Route::get('/guidance-preview/{id}', [ProduksiController::class, 'guidancePreview'])->name('guidance-preview')->middleware('permission:ppic.produksi.view');
             Route::post('/{item}/update-packaging', [ProduksiController::class, 'updatePackaging'])->name('update-packaging')->middleware('permission:ppic.produksi.update');
             Route::get('/penimbangan/{item}/proses', [PenimbanganController::class, 'proses'])->name('penimbangan.proses')->middleware('permission:ppic.produksi.view');
             Route::post('/penimbangan/{item}/selesai', [PenimbanganController::class, 'finish'])->name('penimbangan.finish')->middleware('permission:ppic.produksi.update');
