@@ -8,11 +8,14 @@
                 <h3 class="panel-title">{{ $page }}</h3>
             </div>
             <div class="panel-body">
-                <form action="{{ route('formulas.store') }}" method="POST">
+                <form id="create-formula-form" action="{{ $isCrpWorkspace ? route('formulas-crp.store') : route('formulas.store') }}" method="POST">
                     @csrf
                     
                     <input type="hidden" name="create_manual_request" value="1">
                     <input type="hidden" name="is_innovation" value="0">
+                    @if($isCrpWorkspace)
+                    <input type="hidden" name="is_customer_request_price" value="1">
+                    @endif
 
                     <!-- Manual Request Section -->
                     <div id="manual-request-section">
@@ -87,7 +90,7 @@
                         <div class="col-md-3">
                             <div class="form-group">
                                 <label>No Percobaan <span class="text-danger">*</span></label>
-                                <input type="text" name="trial_no" class="form-control" value="1" required>
+                                <input type="text" name="trial_no" class="form-control" value="{{ $isCrpWorkspace ? '001' : '1' }}" required>
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -100,7 +103,7 @@
                     
                     <!-- Team Information -->
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="{{ $isCrpWorkspace ? 'col-md-3' : 'col-md-6' }}">
                             <div class="form-group">
                                 <label>Sales (Marketing)</label>
                                 <select name="sales_id" class="form-control select2">
@@ -113,6 +116,29 @@
                                 </select>
                             </div>
                         </div>
+                        @if($isCrpWorkspace)
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Formulator (R&D)</label>
+                                <input type="text" class="form-control" value="{{ auth()->user()->employee?->name ?? auth()->user()->name }}" readonly style="background-color:#f5f5f5;">
+                                <input type="hidden" name="formulator_id" value="{{ auth()->user()->employee_id }}">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>&nbsp;</label>
+                                <label style="font-weight: 600; display: block; margin: 7px 0 0; cursor: pointer;">
+                                    <input type="checkbox" name="for_marketing" value="1" id="for-marketing-check" style="margin-right:6px;">Untuk Marketing
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>No Request</label>
+                                <input type="text" id="request-no-preview" class="form-control" value="" readonly style="background-color:#f5f5f5; font-weight:700;">
+                            </div>
+                        </div>
+                        @else
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>Formulator (R&D)</label>
@@ -124,6 +150,7 @@
                                 </select>
                             </div>
                         </div>
+                        @endif
                     </div>
                     
                     <!-- Formula Specifications -->
@@ -163,6 +190,7 @@
                             </div>
                         </div>
 
+                        @unless($isCrpWorkspace)
                         <div class="row">
                             <div class="col-md-4">
                                 <div class="form-group" style="margin-top: 10px;">
@@ -178,40 +206,16 @@
                                     <small class="text-muted" style="display:block; margin-top:6px;">Aktifkan jika formulasi ini merupakan produk inovasi dari R&D</small>
                                 </div>
                             </div>
-                            <div class="col-md-5">
-                                <div class="form-group" style="margin-top: 10px;">
-                                    <label style="font-weight: 600; display: block;">Customer Request Price ?</label>
-                                    <div class="innovation-switch-wrap">
-                                        <span class="innovation-side active" id="crp-label-no">Tidak</span>
-                                        <label class="innovation-switch">
-                                            <input type="checkbox" name="is_customer_request_price" value="1" id="crp-toggle">
-                                            <span class="innovation-slider"></span>
-                                        </label>
-                                        <span class="innovation-side" id="crp-label-yes">Ya</span>
-                                        <span id="for-marketing-wrap" style="margin-left:18px; display:none;">
-                                            <label style="font-weight: 600; margin:0; cursor:pointer;">
-                                                <input type="checkbox" name="for_marketing" value="1" id="for-marketing-check" style="margin-right:6px;">Untuk Marketing
-                                            </label>
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="form-group" style="margin-top: 10px;">
-                                    <label style="font-weight: 600;">No Request</label>
-                                    <input type="text" id="request-no-preview" class="form-control" value="" readonly style="background-color:#f5f5f5; font-weight:700;">
-                                    <small class="text-muted">Nomor request memakai kode dan urutan terakhir dari Sales (Marketing) yang dipilih</small>
-                                </div>
-                            </div>
                         </div>
+                        @endunless
 
                     <div class="row mt-4">
                         <div class="col-md-12 text-right">
-                            <a href="{{ route('formulas.index') }}" class="btn btn-default">
+                            <a href="{{ $isCrpWorkspace ? route('formulas-crp.index') : route('formulas.index') }}" class="btn btn-default">
                                 <i class="fa fa-arrow-left"></i> Batal
                             </a>
-                            <button type="submit" class="btn btn-success btn-lg">
-                                <i class="fa fa-save"></i> Buat Formulasi Inovasi
+                            <button type="submit" id="btn-create-formula" class="btn btn-success btn-lg">
+                                <i class="fa fa-save"></i> {{ $isCrpWorkspace ? 'Buat Formulasi CRP' : 'Buat Formulasi Inovasi' }}
                             </button>
                         </div>
                     </div>
@@ -312,34 +316,72 @@ $(document).ready(function() {
         $('#innovation-label-no').toggleClass('active', !this.checked);
     });
 
-    // Customer Request Price: Untuk Marketing hanya muncul bila Ya.
-    $('#crp-toggle').on('change', function() {
-        $('#crp-label-yes').toggleClass('active', this.checked);
-        $('#crp-label-no').toggleClass('active', !this.checked);
-        $('#for-marketing-wrap').toggle(this.checked);
-        if (!this.checked) { $('#for-marketing-check').prop('checked', false); }
-        refreshRequestNo();
-    });
-
     // No Request: pratinjau nomor sesuai Customer Request Price / Untuk Marketing / Sales (Marketing).
+    // Hanya di halaman Formulasi CRP; halaman formulasi biasa tidak punya pratinjau ini.
     function refreshRequestNo() {
         $.get(@json(route('formulas.request-number-preview')), {
-            is_customer_request_price: $('#crp-toggle').is(':checked') ? 1 : 0,
+            is_customer_request_price: $('#crp-toggle').length
+                ? ($('#crp-toggle').is(':checked') ? 1 : 0)
+                : ($('input[name="is_customer_request_price"]').val() || 0),
             for_marketing: $('#for-marketing-check').is(':checked') ? 1 : 0,
             sales_id: $('select[name="sales_id"]').val() || ''
         }).done(function (res) {
             $('#request-no-preview').val(res.no_request || '').attr('placeholder', res.message || '');
         });
     }
-    $('#for-marketing-check').on('change', refreshRequestNo);
-    $('select[name="sales_id"]').on('change', refreshRequestNo);
-    refreshRequestNo();
+    if ($('#request-no-preview').length) {
+        $('#for-marketing-check').on('change', refreshRequestNo);
+        $('select[name="sales_id"]').on('change', refreshRequestNo);
+        refreshRequestNo();
+    }
 
-    $('form').has('#crp-toggle').on('submit', function(e) {
+    $('#create-formula-form').on('submit', function(e) {
+        e.preventDefault();
+
         if ($('#for-marketing-check').is(':checked') && !$('select[name="sales_id"]').val()) {
-            e.preventDefault();
             Swal.fire('Data belum lengkap', 'Pilih Sales (Marketing) terlebih dahulu untuk request Untuk Marketing.', 'warning');
+            return;
         }
+
+        var form = this;
+        var btn = document.getElementById('btn-create-formula');
+        var originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Memproses...';
+
+        $.ajax({
+            url: form.action,
+            method: 'POST',
+            data: new FormData(form),
+            processData: false,
+            contentType: false,
+            dataType: 'json',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            }
+        })
+        .done(function(data) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil!',
+                text: data.message,
+                showConfirmButton: false,
+                timer: 1200
+            }).then(function() {
+                window.location.href = data.redirect_url;
+            });
+        })
+        .fail(function(xhr) {
+            var message = xhr.responseJSON && xhr.responseJSON.message
+                ? xhr.responseJSON.message
+                : 'Terjadi kesalahan saat membuat formulasi.';
+            Swal.fire('Gagal!', message, 'error');
+        })
+        .always(function() {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+        });
     });
 });
 </script>

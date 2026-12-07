@@ -30,7 +30,10 @@ class SampleRequestController extends Controller
             
         if ($request->ajax()) {
             $query = SampleRequest::with(['customer', 'brand', 'category', 'creator'])
-                ->select('t_sample_request.*')->orderBy('id', 'desc');
+                ->select('t_sample_request.*')
+                // Penanda CRP: request dibuat dari formulasi Customer Request Price.
+                ->withExists(['formulas as is_crp' => fn ($q) => $q->where('is_customer_request_price', true)])
+                ->orderBy('id', 'desc');
             
             $query = $this->applyCompanyFilter($query, $user);
             
@@ -154,6 +157,11 @@ class SampleRequestController extends Controller
 
                     return '<div style="display:flex;gap:4px;flex-wrap:wrap;">' . $actions . '</div>';
                 })
+                ->editColumn('no_request', function($row) {
+                    $badge = $row->is_crp ? ' <span class="label label-primary">CRP</span>' : '';
+
+                    return e($row->no_request) . $badge;
+                })
                 ->filterColumn('no_request', function($query, $keyword) {
                     $query->where('no_request', 'like', "%{$keyword}%");
                 })
@@ -173,7 +181,7 @@ class SampleRequestController extends Controller
                 ->orderColumn('created_at', function($query, $order) {
                     $query->orderBy('created_at', $order);
                 })
-                ->rawColumns(['status_badge', 'action'])
+                ->rawColumns(['no_request', 'status_badge', 'action'])
                 ->make(true);
         }
 

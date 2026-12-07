@@ -55,17 +55,19 @@
                 <div class="row">
                     <div class="col-md-12">
                         <div class="pull-right">
-                            @if(in_array($formula->status, ['draft', 'in_progress']))
+                            @if(in_array($formula->status, ['draft', 'in_progress']) && ($formula->is_customer_request_price
+                                ? Auth::user()->can('edit customer request price formulas')
+                                : Auth::user()->can('edit formulas')))
                                 <a href="{{ route('formulas.edit', $formula->id) }}" class="btn btn-warning btn-sm">
                                     <i class="fa fa-edit"></i> Edit Formulasi
                                 </a>
                             @endif
-                            @can('create formulas')
-                                <a href="{{ route('formulas.create-trial', $formula->id) }}" class="btn btn-primary btn-sm">
+                            @can('create trial')
+                                <button type="button" class="btn btn-primary btn-sm btn-create-trial" data-url="{{ route('formulas.create-trial', $formula->id) }}" data-is-crp="{{ (int) $formula->is_customer_request_price }}">
                                     <i class="fa fa-plus"></i> Buat Trial Baru
-                                </a>
+                                </button>
                             @endcan
-                            <a href="{{ route('formulas.index') }}" class="btn btn-default btn-sm">
+                            <a href="{{ $formula->is_customer_request_price ? route('formulas-crp.index') : route('formulas.index') }}" class="btn btn-default btn-sm">
                                 <i class="fa fa-arrow-left"></i> Kembali
                             </a>
                         </div>
@@ -234,7 +236,9 @@
                         <div class="col-md-12">
                             <div class="alert alert-warning">
                                 <i class="fa fa-exclamation-triangle"></i> Belum ada komposisi bahan yang ditambahkan.
-                                @if(in_array($formula->status, ['draft', 'in_progress']))
+                                @if(in_array($formula->status, ['draft', 'in_progress']) && ($formula->is_customer_request_price
+                                    ? Auth::user()->can('edit customer request price formulas')
+                                    : Auth::user()->can('edit formulas')))
                                     <a href="{{ route('formulas.edit', $formula->id) }}" class="btn btn-warning btn-sm">
                                         <i class="fa fa-plus"></i> Tambah Komposisi
                                     </a>
@@ -345,6 +349,7 @@
 @endsection
 
 @push('scripts')
+@include('pages.admin.rnd.formula.partials.trial-action-script')
 <script>
 $(document).ready(function() {
     var baseOptions = {

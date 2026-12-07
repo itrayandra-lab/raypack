@@ -839,4 +839,5 @@ $(document).ready(function() {
     });
 });
 </script>
+@include('pages.admin.rnd.formula.partials.trial-action-script')
 @endpush

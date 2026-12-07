@@ -44,13 +44,17 @@ class FormulaDetailController extends Controller
         return true;
     }
 
-    private function canEditFormulaStatus($status)
+    private function canEditFormulaStatus(Formula $formula)
     {
-        if ($status === 'draft') {
+        if ($formula->is_customer_request_price) {
+            return $formula->status === 'draft' && Auth::user()->can('edit customer request price formulas');
+        }
+
+        if ($formula->status === 'draft') {
             return Auth::user()->can('edit formulas draft');
-        } elseif ($status === 'checking') {
+        } elseif ($formula->status === 'checking') {
             return Auth::user()->can('edit formulas checking');
-        } elseif ($status === 'release') {
+        } elseif ($formula->status === 'release') {
             return Auth::user()->can('edit formulas checking');
         }
 
@@ -200,7 +204,7 @@ class FormulaDetailController extends Controller
 
         $formula = Formula::findOrFail($request->formula_id);
 
-        if (! $this->canEditFormulaStatus($formula->status)) {
+        if (! $this->canEditFormulaStatus($formula)) {
             return response()->json(['error' => 'Anda tidak memiliki akses untuk mengedit komposisi formulasi dengan status '.$formula->status_label.'.'], 403);
         }
 
@@ -261,7 +265,7 @@ class FormulaDetailController extends Controller
         $detail = FormulaDetail::findOrFail($id);
         $formula = $detail->formula;
 
-        if (! $this->canEditFormulaStatus($formula->status)) {
+        if (! $this->canEditFormulaStatus($formula)) {
             return response()->json(['error' => 'Anda tidak memiliki akses untuk mengedit komposisi formulasi dengan status '.$formula->status_label.'.'], 403);
         }
 
@@ -504,7 +508,7 @@ class FormulaDetailController extends Controller
         $detail = FormulaDetail::findOrFail($id);
         $formula = $detail->formula;
 
-        if (! $this->canEditFormulaStatus($formula->status)) {
+        if (! $this->canEditFormulaStatus($formula)) {
             return response()->json(['error' => 'Anda tidak memiliki akses untuk menghapus komposisi formulasi dengan status '.$formula->status_label.'.'], 403);
         }
 
@@ -593,7 +597,7 @@ class FormulaDetailController extends Controller
         }
 
         $formula = $details->first()->formula;
-        if (! $this->canEditFormulaStatus($formula->status)) {
+        if (! $this->canEditFormulaStatus($formula)) {
             return response()->json(['error' => 'Anda tidak memiliki akses untuk menghapus komposisi formulasi dengan status '.$formula->status_label.'.'], 403);
         }
 
@@ -678,7 +682,7 @@ class FormulaDetailController extends Controller
     {
         $formula = Formula::findOrFail($formulaId);
 
-        if (! $this->canEditFormulaStatus($formula->status)) {
+        if (! $this->canEditFormulaStatus($formula)) {
             return response()->json(['error' => 'Anda tidak memiliki akses untuk mengedit komposisi formulasi dengan status '.$formula->status_label.'.'], 403);
         }
 

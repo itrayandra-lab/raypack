@@ -214,25 +214,25 @@ class FeedbackController extends Controller
                                 ';
                             }
                             
-                            if ($revisionFormula->status === 'draft' && auth()->user()->can('create formulas')) {
+                            if ($revisionFormula->status === 'draft' && auth()->user()->can('create trial')) {
                                 $html .= '
-                                    <a href="' . route('formulas.create-trial', $row->formula_id) . '?feedback_item_id=' . $row->id . '" 
-                                       class="btn btn-warning btn-xs" 
-                                       style="margin-top: 4px;"
-                                       title="Buat Trial Baru">
+                                    <button type="button" class="btn btn-warning btn-xs btn-create-trial"
+                                        data-url="' . route('formulas.create-trial', $row->formula_id) . '"
+                                        data-is-crp="' . (int) ($row->formula?->is_customer_request_price ?? false) . '" data-feedback-item-id="' . $row->id . '"
+                                        style="margin-top: 4px;" title="Buat Trial Baru">
                                         <i class="fa fa-flask"></i> Trial Baru
-                                    </a>
+                                    </button>
                                 ';
                             }
                         } else {
-                            if (auth()->user()->can('create formulas')) {
+                            if (auth()->user()->can('create trial')) {
                                 $html .= '
-                                    <a href="' . route('formulas.create-trial', $row->formula_id) . '?feedback_item_id=' . $row->id . '" 
-                                       class="btn btn-warning btn-xs" 
-                                       style="margin-top: 4px;"
-                                       title="Buat Trial Baru">
+                                    <button type="button" class="btn btn-warning btn-xs btn-create-trial"
+                                        data-url="' . route('formulas.create-trial', $row->formula_id) . '"
+                                        data-is-crp="' . (int) ($row->formula?->is_customer_request_price ?? false) . '" data-feedback-item-id="' . $row->id . '"
+                                        style="margin-top: 4px;" title="Buat Trial Baru">
                                         <i class="fa fa-flask"></i> Trial Baru
-                                    </a>
+                                    </button>
                                 ';
                             }
                         }

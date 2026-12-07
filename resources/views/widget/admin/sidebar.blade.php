@@ -445,14 +445,21 @@
                 @endif
 
                 <!-- Product Costing -->
-                @if(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations') || auth()->user()->can('view quotations') || auth()->user()->can('create quotations') || auth()->user()->can('edit quotations') || auth()->user()->can('approve quotations') || auth()->user()->can('manage costing parameters') || auth()->user()->can('view raw prices'))
+                @if(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations') || auth()->user()->can('view quotations') || auth()->user()->can('create quotations') || auth()->user()->can('edit quotations') || auth()->user()->can('approve quotations') || auth()->user()->can('manage costing parameters') || auth()->user()->can('view raw prices') || auth()->user()->can('view customer request price formulas'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Perhitungan HPP', 'Hitung HPP', 'Detail HPP', 'Quotation', 'Buat Quotation', 'Parameter Biaya', 'Harga Produk']) }}">
+                        class="waves-effect {{ isActive($page, ['Perhitungan HPP', 'Hitung HPP', 'Detail HPP', 'Quotation', 'Buat Quotation', 'Parameter Biaya', 'Harga Produk', 'Formulasi CRP']) }}">
                         <i class="fa fa-calculator"></i> <span>Manajemen Biaya</span>
                         <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
                     <ul class="list-unstyled">
+                        @can('view customer request price formulas')
+                        <li>
+                            <a class="{{ isActive($page, 'Formulasi CRP') }}" href="{{ route('formulas-crp.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Formulasi CRP
+                            </a>
+                        </li>
+                        @endcan
                         @if(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations'))
                         <li>
                             <a class="{{ isActive($page, ['Perhitungan HPP', 'Detail HPP']) }}" href="{{ route('costing.hpp-calculations.index') }}">

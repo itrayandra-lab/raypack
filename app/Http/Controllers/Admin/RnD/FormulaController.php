@@ -74,7 +74,9 @@ class FormulaController extends Controller
         if ($request->ajax()) {
             $query = Formula::with([
                 'sampleRequest.brand', 'customer', 'formulator', 'operator', 'creator'
-            ])->whereIn('status', $allowedStatuses)->orderBy('created_at', 'desc');
+            ])->where('is_customer_request_price', false)
+                ->whereIn('status', $allowedStatuses)
+                ->orderBy('created_at', 'desc');
 
             // $query = $this->applyCompanyFilterForFormulas($query, $user);
 
@@ -149,7 +151,7 @@ class FormulaController extends Controller
                 $actions .= '<li><a href="' . route('formulas.print', $row->id) . '" target="_blank"><i class="fa fa-print text-primary"></i> Print PDF</a></li>';
 
                 if (Auth::user()->can('create trial')) {
-                    $actions .= '<li><a href="' . route('formulas.create-trial', $row->id) . '"><i class="fa fa-plus text-success"></i> Trial Baru</a></li>';
+                    $actions .= '<li><button type="button" class="btn btn-link btn-create-trial" data-url="' . route('formulas.create-trial', $row->id) . '" data-is-crp="' . (int) $row->is_customer_request_price . '"><i class="fa fa-plus text-success"></i> Trial Baru</button></li>';
                 }
 
                 $canEdit = false;
@@ -181,11 +183,11 @@ class FormulaController extends Controller
 
         // Calculate stats based on allowed statuses
         $stats = [
-            'total_count' => Formula::whereIn('status', $allowedStatuses)->count(),
-            'draft_count' => in_array('draft', $allowedStatuses) ?Formula::where('status', 'draft')->count() : 0,
-            'checking_count' => in_array('checking', $allowedStatuses) ?Formula::where('status', 'checking')->count() : 0,
-            'release_count' => in_array('release', $allowedStatuses) ?Formula::where('status', 'release')->count() : 0,
-            'update_count' => in_array('update', $allowedStatuses) ?Formula::where('status', 'update')->count() : 0,
+            'total_count' => Formula::where('is_customer_request_price', false)->whereIn('status', $allowedStatuses)->count(),
+            'draft_count' => in_array('draft', $allowedStatuses) ? Formula::where('is_customer_request_price', false)->where('status', 'draft')->count() : 0,
+            'checking_count' => in_array('checking', $allowedStatuses) ? Formula::where('is_customer_request_price', false)->where('status', 'checking')->count() : 0,
+            'release_count' => in_array('release', $allowedStatuses) ? Formula::where('is_customer_request_price', false)->where('status', 'release')->count() : 0,
+            'update_count' => in_array('update', $allowedStatuses) ? Formula::where('is_customer_request_price', false)->where('status', 'update')->count() : 0,
         ];
 
         $statusCounts = [
@@ -216,13 +218,13 @@ class FormulaController extends Controller
             $allowedStatuses = ['draft', 'checking', 'release', 'update'];
 
         $statusCounts = [
-            'draft' => in_array('draft', $allowedStatuses) ?Formula::where('status', 'draft')->count() : 0,
-            'checking' => in_array('checking', $allowedStatuses) ?Formula::where('status', 'checking')->count() : 0,
-            'release' => in_array('release', $allowedStatuses) ?Formula::where('status', 'release')->count() : 0,
-            'update' => in_array('update', $allowedStatuses) ?Formula::where('status', 'update')->count() : 0
+            'draft' => in_array('draft', $allowedStatuses) ? Formula::where('is_customer_request_price', false)->where('status', 'draft')->count() : 0,
+            'checking' => in_array('checking', $allowedStatuses) ? Formula::where('is_customer_request_price', false)->where('status', 'checking')->count() : 0,
+            'release' => in_array('release', $allowedStatuses) ? Formula::where('is_customer_request_price', false)->where('status', 'release')->count() : 0,
+            'update' => in_array('update', $allowedStatuses) ? Formula::where('is_customer_request_price', false)->where('status', 'update')->count() : 0
         ];
 
-        $totalCount = Formula::whereIn('status', $allowedStatuses)->count();
+        $totalCount = Formula::where('is_customer_request_price', false)->whereIn('status', $allowedStatuses)->count();
 
         return response()->json([
             'counts' => $statusCounts,
@@ -244,6 +246,7 @@ class FormulaController extends Controller
             ->leftJoin('m_employee as formulator', 'f.formulator_id', '=', 'formulator.id')
             ->leftJoin('m_employee as operator', 'f.operator_id', '=', 'operator.id')
             ->leftJoin('t_sample_request as sr', 'f.sample_request_id', '=', 'sr.id')
+            ->where('f.is_customer_request_price', false)
             ->select([
             'f.formula_no',
             'f.trial_date',
@@ -400,9 +403,14 @@ class FormulaController extends Controller
     /** Pratinjau nomor request di form create (sesuai Customer Request Price / Untuk Marketing / Sales). */
     public function requestNumberPreview(Request $request)
     {
-        abort_unless(Auth::user()->can('create formulas'), 403);
-
         $isCrp = $request->boolean('is_customer_request_price');
+        abort_unless(
+            $isCrp
+                ? Auth::user()->can('create customer request price formulas')
+                : Auth::user()->can('create formulas'),
+            403
+        );
+
         $forMarketing = $isCrp && $request->boolean('for_marketing');
 
         try {
@@ -418,6 +426,10 @@ class FormulaController extends Controller
     private function syncRequestNumber(Formula $formula): ?string
     {
         $isCrp = (bool) $formula->is_customer_request_price;
+        if ($formula->source_formula_id) {
+            return $formula->sampleRequest?->no_request;
+        }
+
         if (! $isCrp && $formula->for_marketing) {
             $formula->update(['for_marketing' => false]);
         }
@@ -448,11 +460,16 @@ class FormulaController extends Controller
         return $request->no_request;
     }
 
-    public function create()
+    public function create(bool $isCrpWorkspace = false)
     {
-        abort_unless(Auth::user()->can('create formulas'), 403);
+        abort_unless(
+            $isCrpWorkspace
+                ? Auth::user()->can('create customer request price formulas')
+                : Auth::user()->can('create formulas'),
+            403
+        );
 
-        $page = 'Buat Formulasi Inovasi';
+        $page = $isCrpWorkspace ? 'Buat Formulasi CRP' : 'Buat Formulasi Inovasi';
         $customers = Customer::orderBy('nama_customer', 'asc')
             ->get();
         $categories = ProductCategory::orderBy('category_name', 'asc')->get();
@@ -463,13 +480,31 @@ class FormulaController extends Controller
         $uoms = Uom::all();
 
         return view('pages.admin.rnd.formula.create', compact(
-            'page', 'customers', 'rndEmployees', 'companies', 'uoms', 'categories'
+            'page', 'customers', 'rndEmployees', 'companies', 'uoms', 'categories', 'isCrpWorkspace'
         ));
+    }
+
+    public function createCustomerRequestPrice()
+    {
+        return $this->create(true);
+    }
+
+    public function storeCustomerRequestPrice(Request $request)
+    {
+        $request->merge(['is_customer_request_price' => true]);
+
+        return $this->store($request);
     }
 
     public function store(Request $request)
     {
-        abort_unless(Auth::user()->can('create formulas'), 403);
+        $isCrp = $request->boolean('is_customer_request_price');
+        abort_unless(
+            $isCrp
+                ? Auth::user()->can('create customer request price formulas')
+                : Auth::user()->can('create formulas'),
+            403
+        );
 
         $user = Auth::user();
         $companyCode = $user->company_code ?? 'LRY';
@@ -491,7 +526,6 @@ class FormulaController extends Controller
             'for_marketing' => 'nullable|boolean',
         ]);
 
-        $isCrp = $request->boolean('is_customer_request_price');
         $forMarketing = $isCrp && $request->boolean('for_marketing');
 
         $uom = Uom::where('symbol', $request->unit)->first();
@@ -511,7 +545,8 @@ class FormulaController extends Controller
                     'product_purpose' => $request->product_purpose,
                     'netto_value' => $request->netto,
                     'netto_uom_id' => $uomId,
-                    'status' => 'release',
+                    // Request CRP tidak langsung release; masuk antrean Sample Request.
+                    'status' => $isCrp ? 'new' : 'release',
                     'request_source' => 'rnd',
                     'is_innovation' => $request->boolean('is_innovation'),
                     'created_by' => $user->id,
@@ -522,11 +557,12 @@ class FormulaController extends Controller
             }
 
 
-            $formulaNumbers = Formula::generateFormulaNumber($companyCode, $request->trial_no);
+            $formulaCode = $isCrp ? 'CRP' : $companyCode;
+            $formulaNumbers = Formula::generateFormulaNumber($formulaCode, $request->trial_no);
 
             $formula = Formula::create([
                 'formula_no' => $formulaNumbers['formula_no'],
-                'trial_no' => $formulaNumbers['trial_no'],
+                'trial_no' => $isCrp ? Formula::formatTrialSegment($formulaNumbers['trial_no']) : $formulaNumbers['trial_no'],
                 'sequence_no' => $formulaNumbers['sequence_no'],
                 'trial_date' => $request->trial_date,
                 'sample_request_id' => $request->sample_request_id,
@@ -562,24 +598,41 @@ class FormulaController extends Controller
                 }
             }
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Formulasi berhasil dibuat.',
+                    'redirect_url' => route('formulas.edit', $formula->id),
+                ]);
+            }
+
             return redirect()->route('formulas.edit', $formula->id)
                 ->with('success', 'Formulasi berhasil dibuat. Silakan tambahkan komposisi bahan.');
 
         }
         catch (\Exception $e) {
             DB::rollback();
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Gagal membuat formulasi: ' . $e->getMessage(),
+                ], 500);
+            }
             return back()->withInput()->with('error', 'Gagal membuat formulasi: ' . $e->getMessage());
         }
     }
 
     public function show($id)
     {
-        abort_unless(Auth::user()->can('view formulas'), 403);
-
         $formula = Formula::with([
             'sampleRequest', 'customer', 'sales', 'formulator', 'operator',
             'creator', 'updater', 'details.ingredientMaster', 'details.function', 'procedures'
         ])->findOrFail($id);
+        abort_unless(
+            $formula->is_customer_request_price
+                ? Auth::user()->can('view customer request price formulas')
+                : Auth::user()->can('view formulas'),
+            403
+        );
 
         $page = 'Detail Formulasi';
         return view('pages.admin.rnd.formula.show', compact('page', 'formula'));
@@ -797,18 +850,22 @@ class FormulaController extends Controller
 
     public function edit($id)
     {
-        abort_unless(Auth::user()->can('edit formulas'), 403);
-
         $formula = Formula::with(['details.ingredientMaster.technicalIngredients', 'details.function', 'sales', 'sampleRequest.nettoUom'])->findOrFail($id);
+        if ($formula->is_customer_request_price) {
+            abort_unless(
+                Auth::user()->can('edit customer request price formulas') && $formula->status === 'draft',
+                403
+            );
+        } else {
+            abort_unless(Auth::user()->can('edit formulas'), 403);
+        }
 
-        if ($formula->status === 'draft') {
-            abort_unless(Auth::user()->can('edit formulas draft'), 403);
-        }
-        elseif ($formula->status === 'checking') {
-            abort_unless(Auth::user()->can('edit formulas checking'), 403);
-        }
-        elseif ($formula->status === 'release') {
-            abort_unless(Auth::user()->can('edit formulas checking'), 403);
+        if (! $formula->is_customer_request_price) {
+            if ($formula->status === 'draft') {
+                abort_unless(Auth::user()->can('edit formulas draft'), 403);
+            } elseif ($formula->status === 'checking' || $formula->status === 'release') {
+                abort_unless(Auth::user()->can('edit formulas checking'), 403);
+            }
         }
 
         $page = 'Edit Formulasi';
@@ -943,7 +1000,8 @@ class FormulaController extends Controller
             return ['formula_no' => $candidate, 'sequence_no' => $formula->sequence_no];
         }
 
-        $nextSeq = Formula::nextMonthlySequence();
+        $formulaCode = $parts[0] ?? null;
+        $nextSeq = Formula::nextMonthlySequence($formulaCode === 'CRP' ? 'CRP' : null);
         do {
             $parts[1] = str_pad($nextSeq, 4, '0', STR_PAD_LEFT);
             $candidate = implode('/', $parts);
@@ -957,13 +1015,23 @@ class FormulaController extends Controller
 
     public function update(Request $request, $id)
     {
-        abort_unless(Auth::user()->can('edit formulas'), 403);
-
         $user = Auth::user();
         $formula = Formula::findOrFail($id);
+        if ($formula->is_customer_request_price) {
+            abort_unless(
+                Auth::user()->can('edit customer request price formulas') && $formula->status === 'draft',
+                403
+            );
+        } else {
+            abort_unless(Auth::user()->can('edit formulas'), 403);
+        }
 
         $currentStatus = $formula->status;
         $newStatus = $request->status;
+
+        if ($formula->is_customer_request_price && $newStatus !== null && $newStatus !== $currentStatus) {
+            abort(403);
+        }
 
         if ($currentStatus !== $newStatus) {
             if ($currentStatus === 'draft' && $newStatus === 'checking') {
@@ -977,19 +1045,31 @@ class FormulaController extends Controller
             }
         }
 
-        if ($currentStatus === 'draft') {
-            abort_unless(Auth::user()->can('edit formulas draft'), 403);
-        }
-        elseif ($currentStatus === 'checking') {
-            abort_unless(Auth::user()->can('edit formulas checking'), 403);
-        }
-        elseif ($currentStatus === 'release') {
-            abort_unless(Auth::user()->can('edit formulas checking'), 403);
+        if (! $formula->is_customer_request_price) {
+            if ($currentStatus === 'draft') {
+                abort_unless(Auth::user()->can('edit formulas draft'), 403);
+            } elseif ($currentStatus === 'checking' || $currentStatus === 'release') {
+                abort_unless(Auth::user()->can('edit formulas checking'), 403);
+            }
         }
 
         if ($request->ajax()) {
             $field = array_keys($request->except(['_token', '_method']))[0];
             $value = $request->input($field);
+            if ($formula->is_customer_request_price && $field === 'status') {
+                abort(403);
+            }
+            if ($field === 'is_customer_request_price' && filter_var($value, FILTER_VALIDATE_BOOLEAN) !== (bool) $formula->is_customer_request_price) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'is_customer_request_price' => 'Jenis formulasi tidak dapat diubah setelah formulasi dibuat.',
+                ]);
+            }
+            if ($formula->source_formula_id && $field === 'is_customer_request_price' && filter_var($value, FILTER_VALIDATE_BOOLEAN)) {
+                abort(403);
+            }
+            if ($formula->source_formula_id && $field === 'for_marketing' && filter_var($value, FILTER_VALIDATE_BOOLEAN)) {
+                abort(403);
+            }
 
             $rules = [];
             switch ($field) {
@@ -1061,7 +1141,7 @@ class FormulaController extends Controller
             else {
                 $formula->update([$field => $value, 'updated_by' => Auth::id()]);
 
-                if ($field === 'is_innovation' && $formula->sample_request_id) {
+                if ($field === 'is_innovation' && $formula->sample_request_id && ! $formula->source_formula_id) {
                     $formula->sampleRequest()->update(['is_innovation' => filter_var($value, FILTER_VALIDATE_BOOLEAN)]);
                 }
 
@@ -1108,6 +1188,9 @@ class FormulaController extends Controller
             'notes' => 'nullable|string'
         ]);
 
+        // Formulasi CRP selalu Draft; perubahan status hanya berlaku untuk formulasi inovasi.
+        $status = $formula->is_customer_request_price ? 'draft' : $request->status;
+
         if ($request->trial_no !== $formula->trial_no) {
             $resolved = $this->resolveFormulaNoForTrial($formula, $request->trial_no);
             $newFormulaNo = $resolved['formula_no'];
@@ -1124,7 +1207,7 @@ class FormulaController extends Controller
                 'formulator_id' => $request->formulator_id,
                 'netto' => $request->netto,
                 'unit' => $request->unit,
-                'status' => $request->status,
+                'status' => $status,
                 'notes' => $request->notes,
                 'updated_by' => Auth::id()
             ]);
@@ -1144,7 +1227,7 @@ class FormulaController extends Controller
                 'formulator_id' => $request->formulator_id,
                 'netto' => $request->netto,
                 'unit' => $request->unit,
-                'status' => $request->status,
+                'status' => $status,
                 'notes' => $request->notes,
                 'updated_by' => Auth::id()
             ]);
@@ -1232,6 +1315,7 @@ class FormulaController extends Controller
         abort_unless(Auth::user()->can('edit formulas'), 403);
 
         $formula = Formula::findOrFail($id);
+        abort_unless(! $formula->is_customer_request_price, 403);
 
         if ($formula->status === 'release') {
             return response()->json(['error' => 'Formula yang sudah release tidak dapat dihapus'], 403);
@@ -1246,17 +1330,42 @@ class FormulaController extends Controller
     {
         abort_unless(Auth::user()->can('create trial'), 403);
 
-        $originalFormula = Formula::findOrFail($id);
+        $originalFormula = Formula::with('sampleRequest')->findOrFail($id);
         $user = Auth::user();
         $feedbackItemId = $request->get('feedback_item_id'); 
 
         DB::beginTransaction();
         try {
-            $trialNumbers = $originalFormula->generateNextTrial();
+            $createAsCrp = $originalFormula->is_customer_request_price || $request->boolean('is_customer_request_price');
+            $sampleRequestId = $originalFormula->sample_request_id;
+
+            if ($createAsCrp && ! $originalFormula->is_customer_request_price) {
+                $crpRequest = $originalFormula->sampleRequest->replicate();
+                $crpRequest->no_request = SampleRequest::generateCustomerRequestPriceNumber();
+                $crpRequest->status = 'new';
+                $crpRequest->created_by = $user->id;
+                $crpRequest->updated_by = $user->id;
+                $crpRequest->created_at = now();
+                $crpRequest->updated_at = now();
+                $crpRequest->save();
+                $sampleRequestId = $crpRequest->id;
+
+                $trialNumbers = Formula::generateFormulaNumber('CRP', '001');
+            } else {
+                $trialNumbers = $originalFormula->generateNextTrial();
+            }
 
             $newFormula = $originalFormula->replicate();
             $newFormula->formula_no = $trialNumbers['formula_no'];
-            $newFormula->trial_no = $trialNumbers['trial_no'];
+            $newFormula->trial_no = $createAsCrp
+                ? Formula::formatTrialSegment($trialNumbers['trial_no'])
+                : $trialNumbers['trial_no'];
+            $newFormula->sequence_no = $trialNumbers['sequence_no'] ?? $originalFormula->sequence_no;
+            $newFormula->sample_request_id = $sampleRequestId;
+            $newFormula->is_customer_request_price = $createAsCrp;
+            $newFormula->for_marketing = $createAsCrp && $originalFormula->is_customer_request_price
+                ? $originalFormula->for_marketing
+                : false;
             $newFormula->status = 'draft';
             $newFormula->total_percentage = 0;
             $newFormula->created_by = $user->id;
@@ -1298,12 +1407,32 @@ class FormulaController extends Controller
 
             DB::commit();
 
-            return redirect()->route('formulas.edit', $newFormula->id)
-                ->with('success', "Trial baru ({$trialNumbers['trial_no']}) berhasil dibuat dari formulasi sebelumnya");
+            $redirectUrl = $createAsCrp
+                ? (Auth::user()->can('view customer request price formulas')
+                    ? route('formulas.show', $newFormula->id)
+                    : null)
+                : route('formulas.edit', $newFormula->id);
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Trial baru berhasil dibuat.',
+                    'redirect_url' => $redirectUrl,
+                ]);
+            }
+
+            return $redirectUrl
+                ? redirect($redirectUrl)->with('success', "Trial baru ({$trialNumbers['trial_no']}) berhasil dibuat dari formulasi sebelumnya")
+                : back()->with('success', "Trial baru ({$trialNumbers['trial_no']}) berhasil dibuat.");
 
         }
         catch (\Exception $e) {
             DB::rollback();
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Gagal membuat trial baru: ' . $e->getMessage(),
+                ], 500);
+            }
             return back()->with('error', 'Gagal membuat trial baru: ' . $e->getMessage());
         }
     }
@@ -1315,6 +1444,12 @@ class FormulaController extends Controller
             'details.ingredientMaster', 'details.function', 'details.supplier',
             'procedures', 'specification.packagingType'
         ])->findOrFail($id);
+        abort_unless(
+            $formula->is_customer_request_price
+                ? Auth::user()->can('view customer request price formulas')
+                : Auth::user()->can('view formulas'),
+            403
+        );
 
         $pdf = new FormulaPrintFpdf($formula);
         $output = $pdf->build();
@@ -1482,8 +1617,6 @@ class FormulaController extends Controller
      */
     public function getFormulaDetails($id)
     {
-        abort_unless(Auth::user()->can('view formulas'), 403);
-
         $formula = Formula::with([
             'details.ingredientMaster',
             'details.supplier',
@@ -1491,6 +1624,12 @@ class FormulaController extends Controller
             'customer',
             'sampleRequest'
         ])->findOrFail($id);
+        abort_unless(
+            $formula->is_customer_request_price
+                ? Auth::user()->can('view customer request price formulas')
+                : Auth::user()->can('view formulas'),
+            403
+        );
 
         return response()->json([
             'id' => $formula->id,

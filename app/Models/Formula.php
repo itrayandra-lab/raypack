@@ -16,6 +16,7 @@ class Formula extends Model
 
     protected $fillable = [
         'formula_no',
+        'source_formula_id',
         'trial_no',
         'sequence_no',
         'trial_date',
@@ -49,6 +50,11 @@ class Formula extends Model
     public function sampleRequest()
     {
         return $this->belongsTo(SampleRequest::class);
+    }
+
+    public function sourceFormula()
+    {
+        return $this->belongsTo(self::class, 'source_formula_id');
     }
 
     public function customer()
@@ -126,14 +132,26 @@ class Formula extends Model
         return $this->hasMany(PurchaseOrderItem::class, 'formula_id');
     }
 
-    public static function nextMonthlySequence()
+    public static function nextMonthlySequence(?string $companyCode = null)
     {
         $currentDate = now();
 
-        return (int) self::whereYear('created_at', $currentDate->year)
-            ->whereMonth('created_at', $currentDate->month)
-            ->whereRaw("SUBSTRING(formula_no, -6) = DATE_FORMAT(created_at, '%d%m%y')")
-            ->selectRaw('COALESCE(MAX(CAST(sequence_no AS UNSIGNED)), 0) as max_seq')
+        $query = self::whereYear('created_at', $currentDate->year)
+            ->whereMonth('created_at', $currentDate->month);
+
+        if ((new self())->getConnection()->getDriverName() === 'sqlite') {
+            $query->whereRaw("substr(formula_no, -6) = strftime('%d%m', created_at) || substr(strftime('%Y', created_at), 3, 2)");
+        } else {
+            $query->whereRaw("SUBSTRING(formula_no, -6) = DATE_FORMAT(created_at, '%d%m%y')");
+        }
+
+        if ($companyCode !== null) {
+            $query->where('formula_no', 'like', $companyCode . '/%');
+        } else {
+            $query->where('formula_no', 'not like', 'CRP/%');
+        }
+
+        return (int) $query->selectRaw('COALESCE(MAX(CAST(sequence_no AS UNSIGNED)), 0) as max_seq')
             ->value('max_seq') + 1;
     }
 
@@ -150,7 +168,7 @@ class Formula extends Model
         $month = $currentDate->format('m');
         $day = $currentDate->format('d');
 
-        $monthlyCount = self::nextMonthlySequence();
+        $monthlyCount = self::nextMonthlySequence($companyCode === 'CRP' ? 'CRP' : null);
 
         $sequenceNo = str_pad($monthlyCount, 4, '0', STR_PAD_LEFT);
         $trialRaw = ($trialNo === null || trim((string)$trialNo) === '') ? '1' : trim((string)$trialNo);
@@ -160,7 +178,13 @@ class Formula extends Model
         $formulaNo = "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}";
 
         if (self::where('formula_no', $formulaNo)->exists()) {
-            if ($isNumericTrial) {
+            if ($companyCode === 'CRP') {
+                do {
+                    $monthlyCount++;
+                    $sequenceNo = str_pad($monthlyCount, 4, '0', STR_PAD_LEFT);
+                    $formulaNo = "{$companyCode}/{$sequenceNo}/{$trialFormatted}/{$day}{$month}{$year}";
+                } while (self::where('formula_no', $formulaNo)->exists());
+            } elseif ($isNumericTrial) {
                 $trialCounter = (int)$trialRaw;
                 do {
                     $trialCounter++;
@@ -186,10 +210,17 @@ class Formula extends Model
 
     public function generateNextTrial()
     {
-        $lastTrial = self::where('sample_request_id', $this->sample_request_id)
+        $query = self::where('sample_request_id', $this->sample_request_id)
             ->where('sequence_no', $this->sequence_no)
-            ->whereRaw('trial_no REGEXP "^[0-9]+$"')
-            ->selectRaw('COALESCE(MAX(CAST(trial_no AS UNSIGNED)), 0) as max_trial')
+            ->where('formula_no', 'like', explode('/', $this->formula_no)[0] . '/%');
+
+        if ((new self())->getConnection()->getDriverName() === 'sqlite') {
+            $query->whereRaw("trial_no <> '' AND trial_no NOT GLOB '*[^0-9]*'");
+        } else {
+            $query->whereRaw('trial_no REGEXP "^[0-9]+$"');
+        }
+
+        $lastTrial = $query->selectRaw('COALESCE(MAX(CAST(trial_no AS UNSIGNED)), 0) as max_trial')
             ->value('max_trial');
 
         $nextTrialNo = (int)$lastTrial + 1;

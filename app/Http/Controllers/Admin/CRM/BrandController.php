@@ -7,7 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Customer;
 use App\Services\BrandImportService;
+use App\Support\BrandCodeGenerator;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class BrandController extends Controller
@@ -164,28 +167,63 @@ class BrandController extends Controller
         return response()->json(['message' => 'Customer berhasil diperbarui.']);
     }
 
+    /** Pilih kandidat kode pertama yang belum dipakai; satu query untuk semua kandidat. */
+    private function generateBrandCode(string $name): string
+    {
+        $candidates = BrandCodeGenerator::candidates($name);
+        if ($candidates === []) {
+            throw ValidationException::withMessages(['brand_name' => 'Nama brand tidak valid']);
+        }
+
+        $taken = Brand::whereIn('brand_code', $candidates)->pluck('brand_code')->all();
+        foreach ($candidates as $code) {
+            if (! in_array($code, $taken, true)) {
+                return $code;
+            }
+        }
+
+        throw ValidationException::withMessages(['brand_code' => 'Semua kemungkinan kode untuk nama brand ini sudah dipakai.']);
+    }
+
+    /** Nama brand tidak boleh sama (tanpa membedakan huruf besar/kecil dan spasi di ujung). */
+    private function ensureNameIsUnique(string $name, ?int $ignoreId = null): void
+    {
+        $exists = Brand::query()
+            ->whereRaw('UPPER(TRIM(brand_name)) = ?', [mb_strtoupper(trim($name), 'UTF-8')])
+            ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->exists();
+
+        if ($exists) {
+            throw ValidationException::withMessages(['brand_name' => 'Nama brand sudah digunakan.']);
+        }
+    }
+
     public function store(Request $request)
     {
         $request->validate([
             'customer_id' => 'required|exists:m_customer,id',
             'brand_name' => 'required|string|max:255',
-            'brand_code' => 'required|string|max:255|unique:m_brand,brand_code',
+            'brand_code' => 'nullable|string|max:255|unique:m_brand,brand_code',
             'haki_number' => 'nullable|string|max:255',
             'hki_start_date' => 'nullable|date',
             'hki_expired_date' => 'nullable|date|after_or_equal:hki_start_date',
             'hki_attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
         ]);
+        $this->ensureNameIsUnique($request->brand_name);
 
         $data = $request->only([
             'customer_id',
             'brand_name',
-            'brand_code',
             'haki_number',
             'hki_start_date',
             'hki_expired_date',
         ]);
         $data['brand_name'] = mb_strtoupper(trim($request->brand_name), 'UTF-8');
-        $data['brand_code'] = mb_strtoupper(trim($request->brand_code), 'UTF-8');
+        // Kode brand dibuat otomatis dari nama; isian manual hanya dipakai bila diisi.
+        $manualCode = trim((string) $request->input('brand_code', ''));
+        $data['brand_code'] = $manualCode !== ''
+            ? mb_strtoupper($manualCode, 'UTF-8')
+            : $this->generateBrandCode($request->brand_name);
         $data['hki_start_date'] = $request->input('hki_start_date') ?: null;
         $data['hki_expired_date'] = $request->input('hki_expired_date') ?: null;
 
@@ -200,7 +238,17 @@ class BrandController extends Controller
         }
 
         try {
-            $brand = Brand::create($data);
+            try {
+                $brand = Brand::create($data);
+            } catch (QueryException $e) {
+                // Dua user menyimpan bersamaan dan mendapat kode yang sama: buat kode ulang sekali.
+                if ($manualCode !== '' || (int) ($e->errorInfo[1] ?? 0) !== 1062) {
+                    throw $e;
+                }
+
+                $data['brand_code'] = $this->generateBrandCode($request->brand_name);
+                $brand = Brand::create($data);
+            }
         } catch (\Throwable $e) {
             if ($attachmentPath) {
                 FileHelper::deleteFile($attachmentPath);
@@ -225,12 +273,14 @@ class BrandController extends Controller
             'hki_start_date' => 'nullable|date',
             'hki_expired_date' => 'nullable|date|after_or_equal:hki_start_date',
             'hki_attachment' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
+        ], [
+            'brand_code.unique' => 'Kode brand sudah dipakai brand lain. Silakan ubah kode.',
         ]);
+        $this->ensureNameIsUnique($request->brand_name, $brand->id);
 
         $data = $request->only([
             'customer_id',
             'brand_name',
-            'brand_code',
             'haki_number',
             'hki_start_date',
             'hki_expired_date',

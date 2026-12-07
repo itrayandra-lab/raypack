@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Models\Customer;
 use App\Models\User;
+use App\Support\CustomerCodeRules;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\UploadedFile;
@@ -34,6 +35,8 @@ class CustomerImport
 
             $users = User::whereHas('employee')->with('employee')->get();
             $usersByNik = $users->pluck('id', 'employee.employee_id')->toArray();
+            // Kode dibuat dari nama, bukan dari kolom Kode Customer. Set ini dicek sebelum tiap insert.
+            $takenCodes = array_fill_keys(Customer::pluck('code_cust')->all(), true);
 
             foreach ($rows as $index => $row) {
                 if (empty(array_filter($row))) {
@@ -47,13 +50,11 @@ class CustomerImport
 
                 $validator = Validator::make([
                     'nama_customer' => $data['Nama Customer'] ?? '',
-                    'code_cust' => $data['Kode Customer'] ?? '',
                     'address' => $data['Alamat'] ?? '',
                     'phone' => $data['No. Telepon'] ?? '',
                     'sales_nik' => $salesNik
                 ], [
                     'nama_customer' => 'required|string|max:255',
-                    'code_cust' => 'required|string|max:255|unique:m_customer,code_cust',
                     'address' => 'required|string',
                     'phone' => 'nullable|string|max:20',
                     'sales_nik' => 'required|string'
@@ -77,14 +78,25 @@ class CustomerImport
                     continue;
                 }
 
+                $code = $this->nextCode($data['Nama Customer'], $takenCodes);
+                if ($code === null) {
+                    $this->errors[] = [
+                        'row' => $rowNumber,
+                        'errors' => ['Kode customer tidak bisa dibuat: semua kemungkinan kode dari nama ini sudah dipakai.']
+                    ];
+                    $this->errorCount++;
+                    continue;
+                }
+
                 try {
                     Customer::create([
                         'nama_customer' => $data['Nama Customer'],
-                        'code_cust' => strtoupper($data['Kode Customer']),
+                        'code_cust' => $code,
                         'address' => $data['Alamat'],
                         'phone' => $data['No. Telepon'] ?? null,
                         'sales_pic_id' => $usersByNik[$salesNik]
                     ]);
+                    $takenCodes[$code] = true;
                     $this->successCount++;
                 } catch (\Exception $e) {
                     $this->errors[] = [
@@ -99,6 +111,18 @@ class CustomerImport
         } catch (\Exception $e) {
             throw new \Exception('Gagal memproses file: ' . $e->getMessage());
         }
+    }
+
+    /** @param  array<string, bool>  $taken  kode yang sudah dipakai (kunci = kode) */
+    private function nextCode(string $name, array $taken): ?string
+    {
+        foreach (CustomerCodeRules::candidates($name) as $code) {
+            if (! isset($taken[$code])) {
+                return $code;
+            }
+        }
+
+        return null;
     }
 
     public function getErrors()
