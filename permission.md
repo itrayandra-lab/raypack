@@ -287,3 +287,7 @@ Catatan: tiga menu Pengecekan di atas memakai permission sendiri dan tidak lagi 
 
 ## CABUT KONEKSI MCP (new 28 nov 2026)
 180. `revoke mcp access` - Mencabut koneksi/token akses MCP dari halaman MCP Akses: menandai token OAuth beserta refresh token-nya sebagai dicabut sehingga koneksi tidak bisa dipakai atau diperpanjang kembali
+
+## REPORT STABILITY TEST (new 07 dec 2026)
+181. `view report stabtest` - Akses menu Report > Stability Test: lihat daftar & grafik stabtest per bulan, status per tahun, dan formulasi sudah/belum registrasi per tahun
+182. `export report stabtest` - Export/download data Report Stability Test ke Excel (`/portal/report/stabtest/export-excel`)

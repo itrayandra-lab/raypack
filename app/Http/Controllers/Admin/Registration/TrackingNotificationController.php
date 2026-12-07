@@ -15,7 +15,6 @@ use App\Models\PurchaseOrderItem;
 use App\Services\RegistrationCompletenessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class TrackingNotificationController extends Controller
@@ -50,7 +49,8 @@ class TrackingNotificationController extends Controller
                     $q->select('id', 'brand_name');
                 },
                 'formula' => function($q) {
-                    $q->select('id', 'formula_no', 'product_name');
+                    $q->select('id', 'formula_no', 'product_name')
+                      ->with(['bpomProducts.bpom.brand']);
                 },
                 'product' => function($q) {
                     $q->select('id', 'brand_id', 'name', 'status', 'no_bpom');
@@ -60,6 +60,9 @@ class TrackingNotificationController extends Controller
                 },
                 'statusNotifAttribute' => function($q) {
                     $q->select('id', 'code', 'name');
+                },
+                'manufacture' => function($q) {
+                    $q->select('id', 'code', 'nama');
                 }
             ])
             ->whereHas('purchaseOrder', function($q) {
@@ -175,17 +178,12 @@ class TrackingNotificationController extends Controller
                         $isApproved = true;
                     }
 
-                    // Penamaan pengajuan BPOM dari t_bpom_product + brand
+                    // Penamaan pengajuan BPOM dari t_bpom_product + brand (eager loaded)
                     $bpomSubmittedName = '';
                     if ($row->formula_id && $row->formula) {
-                        $bpomProduct = DB::table('t_bpom_product')
-                            ->join('t_bpom', 't_bpom_product.bpom_id', '=', 't_bpom.id')
-                            ->join('m_brand', 't_bpom.brand_id', '=', 'm_brand.id')
-                            ->where('t_bpom_product.formula_id', $row->formula_id)
-                            ->select('t_bpom_product.product_name', 'm_brand.brand_name')
-                            ->first();
-                        if ($bpomProduct) {
-                            $bpomSubmittedName = trim(strtoupper($bpomProduct->brand_name ?? '') . ' ' . ($bpomProduct->product_name ?? ''));
+                        $bpomProduct = $row->formula->bpomProducts->first();
+                        if ($bpomProduct && $bpomProduct->bpom && $bpomProduct->bpom->brand) {
+                            $bpomSubmittedName = trim(strtoupper($bpomProduct->bpom->brand->brand_name ?? '') . ' ' . ($bpomProduct->product_name ?? ''));
                         }
                     }
 
@@ -222,9 +220,8 @@ class TrackingNotificationController extends Controller
                     }
 
                     $manufacture = '-';
-                    if ($row->manufacture_id) {
-                        $m = \App\Models\Company::find($row->manufacture_id);
-                        $manufacture = $m ? $m->code . ' - ' . $m->nama : '-';
+                    if ($row->manufacture) {
+                        $manufacture = $row->manufacture->code . ' - ' . $row->manufacture->nama;
                     }
                     $applicant = $row->notification_applicant_company ?: '-';
                     $html = '<div class="stack-cell">';

@@ -480,7 +480,7 @@ $(document).ready(function() {
     }
 
     function filterParams() {
-        return {
+        const params = {
             item_id:       $('#filter-item').val() || '',
             supplier_id:   $('#filter-supplier').val() || '',
             movement_type: $('#filter-movement').val(),
@@ -489,6 +489,8 @@ $(document).ready(function() {
             filter_sort:   $('#filter-sort').val() || 'date_desc',
             show_empty:    $('#filter-show-empty').is(':checked') ? 1 : 0
         };
+        console.log('[filterParams] Sending:', params);
+        return params;
     }
 
     function updateTabCounts(counts) {
@@ -776,6 +778,7 @@ $(document).ready(function() {
     let chartMasuk = null, chartKeluar = null;
     let chartMasukKg = null, chartKeluarKg = null;
     let chartFastMoving = null;
+    let currentChartYear = new Date().getFullYear();
 
     function formatDateId(dateStr) {
         if (!dateStr) return '';
@@ -791,6 +794,114 @@ $(document).ready(function() {
         const n = parseFloat(v);
         if (isNaN(n)) return v;
         return n.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+    }
+
+    /**
+     * Handler klik batang chart: filter data berdasarkan bulan yang diklik
+     * @param {string} type 'masuk' | 'keluar' | 'masuk-kg' | 'keluar-kg'
+     */
+    function showChartDetail(type) {
+        return function (event, elements, chart) {
+            if (!elements || !elements.length) return;
+
+            const index = elements[0].index;
+            const year = currentChartYear;
+            const movement = (type === 'masuk' || type === 'masuk-kg') ? 'Masuk' : 'Keluar';
+
+            // Chart masuk/keluar per bulan: filter berdasarkan rentang tanggal bulan
+            const month = index + 1;
+
+            // Rentang tanggal bulan yang diklik
+            let start = year + '-' + String(month).padStart(2, '0') + '-01';
+            const lastDay = new Date(year, month, 0).getDate();
+            let end = year + '-' + String(month).padStart(2, '0') + '-' + String(lastDay).padStart(2, '0');
+
+            // Batasi tanggal: jika bulan/tahun chart melebihi hari ini, gunakan batas maksimal
+            const currentDate = new Date();
+            const currentYear = currentDate.getFullYear();
+            const currentMonth = currentDate.getMonth() + 1;
+            const todayStr = currentYear + '-' + 
+                           String(currentMonth).padStart(2, '0') + '-' + 
+                           String(currentDate.getDate()).padStart(2, '0');
+            
+            // Jika tahun chart > tahun sekarang, set ke bulan sekarang di tahun sekarang
+            if (year > currentYear || (year === currentYear && month > currentMonth)) {
+                start = currentYear + '-' + String(currentMonth).padStart(2, '0') + '-01';
+                end = todayStr;
+            } 
+            // Jika tahun dan bulan sama dengan sekarang, batasi tanggal akhir ke hari ini
+            else if (year === currentYear && month === currentMonth) {
+                end = todayStr;
+            }
+
+            const monthName = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][month - 1] || '';
+
+            // Loading saat memproses pindah ke list
+            Swal.fire({
+                title: 'Memproses...',
+                html: 'Memfilter data <b>' + movement + '</b> bulan <b>' + monthName + ' ' + year + '</b>.<br><br>Mohon tunggu.',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                allowEnterKey: false,
+                showConfirmButton: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            setTimeout(function () {
+                // ─── PENTING: Lepas event listener change dulu supaya tidak trigger reload berulang ───
+                const $filters = $('#filter-item, #filter-supplier, #filter-movement, #filter-show-empty, #filter-sort, #filter-start, #filter-end');
+                $filters.off('change', applyFilter);
+
+                // Set semua filter tanpa trigger event
+                $('#filter-start').val(start);
+                $('#filter-end').val(end);
+                $('#filter-movement').val(movement);
+
+                console.log('[Chart Monthly] Filter set:', {
+                    date_from: start,
+                    date_to: end,
+                    movement: movement,
+                    month: monthName,
+                    chart_year: year,
+                    chart_month: month,
+                    current_year: currentYear,
+                    current_month: currentMonth
+                });
+
+                // Pasang kembali event listener
+                $filters.on('change', applyFilter);
+
+                // Pindah ke tampilan List (bukan Grafik)
+                if ($('#view-chart').is(':visible')) {
+                    $('#btn-view-list').addClass('btn-primary active').removeClass('btn-default');
+                    $('#btn-view-chart').addClass('btn-default').removeClass('btn-primary active');
+                    $('#view-list').show();
+                    $('#view-chart').hide();
+                }
+
+                // Update UI tab (tanpa reload otomatis)
+                syncFilterFields('pergerakan');
+                $('.tab-status-filter').removeClass('active');
+                $('.tab-status-filter[data-tab="pergerakan"]').addClass('active');
+                $('.tab-panel').hide();
+                $('.tab-panel[data-tabpanel="pergerakan"]').show();
+
+                // Delay untuk memastikan DOM ter-update, baru reload tabel dengan filter baru
+                setTimeout(function() {
+                    tablePergerakan.ajax.reload(function() {
+                        Swal.close();
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Terfilter!',
+                            html: 'Data ditampilkan untuk:<br><b>' + movement + '</b> - ' + start + ' s/d ' + end,
+                            showConfirmButton: true,
+                            confirmButtonText: 'OK'
+                        });
+                    });
+                }, 100);
+            }, 600);
+        };
     }
 
     function loadCharts() {
@@ -816,6 +927,7 @@ $(document).ready(function() {
                 if (res.selected_year) {
                     $yearSel.val(res.selected_year);
                 }
+                currentChartYear = res.selected_year || new Date().getFullYear();
 
                 const periodText = ' — Tahun ' + (res.selected_year || new Date().getFullYear());
                 $('#chart-masuk-period-label').text(periodText);
@@ -916,7 +1028,8 @@ $(document).ready(function() {
                     datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
                         color: '#27ae60'
                     })
-                })
+                }),
+                onClick: showChartDetail('masuk')
             })
         });
 
@@ -940,11 +1053,12 @@ $(document).ready(function() {
                     datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
                         color: '#c0392b'
                     })
-                })
+                }),
+                onClick: showChartDetail('keluar')
             })
         });
 
-        function buildKgChartOptions(datalabelColor) {
+        function buildKgChartOptions(datalabelColor, detailType) {
             return Object.assign(JSON.parse(JSON.stringify(chartCommonOptions)), {
                 plugins: Object.assign({}, chartCommonOptions.plugins, {
                     datalabels: Object.assign({}, chartCommonOptions.plugins.datalabels, {
@@ -971,7 +1085,8 @@ $(document).ready(function() {
                             callback: function (value) { return formatQty(value); }
                         })
                     })
-                })
+                }),
+                onClick: showChartDetail(detailType)
             });
         }
 
@@ -990,7 +1105,7 @@ $(document).ready(function() {
                     borderWidth: 1
                 }]
             },
-            options: buildKgChartOptions('#27ae60')
+            options: buildKgChartOptions('#27ae60', 'masuk-kg')
         });
 
         // Chart: Keluar (kg) per bulan
@@ -1008,7 +1123,7 @@ $(document).ready(function() {
                     borderWidth: 1
                 }]
             },
-            options: buildKgChartOptions('#c0392b')
+            options: buildKgChartOptions('#c0392b', 'keluar-kg')
         });
     }
 

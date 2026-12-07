@@ -1142,6 +1142,10 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('produksi/print-pdf', [\App\Http\Controllers\Admin\Report\ProductionReportController::class, 'printPdf'])->name('produksi.print-pdf')->middleware('permission:view report produksi');
         Route::get('produksi/charts', [\App\Http\Controllers\Admin\Report\ProductionReportController::class, 'charts'])->name('produksi.charts')->middleware('permission:view report produksi');
         Route::get('produksi/search-products', [\App\Http\Controllers\Admin\Report\ProductionReportController::class, 'searchProducts'])->name('produksi.search-products')->middleware('permission:view report produksi');
+
+        # Report Stability Test
+        Route::get('stabtest', [\App\Http\Controllers\Admin\Report\StabTestReportController::class, 'index'])->name('stabtest.index')->middleware('permission:view report stabtest');
+        Route::get('stabtest/export-excel', [\App\Http\Controllers\Admin\Report\StabTestReportController::class, 'exportExcel'])->name('stabtest.export-excel')->middleware('permission:export report stabtest');
     });
 
     # Warehouse Management — Gudang Bahan Baku

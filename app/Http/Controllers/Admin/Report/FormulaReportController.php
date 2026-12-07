@@ -33,7 +33,7 @@ class FormulaReportController extends Controller
 
         // DataTable response
         if ($request->ajax() && !$request->has('chart') && !$request->has('monthly') && !$request->has('formulator_monthly') && !$request->has('operator_monthly') && !$request->has('createdby_monthly') && !$request->has('approved_monthly') && !$request->has('pending_reg_monthly')) {
-            $query = Formula::with(['customer', 'creator'])
+            $query = Formula::with(['customer'])
                 ->select('t_formula.*')
                 ->orderBy('created_at', 'desc');
 

@@ -656,6 +656,7 @@ class BahanBakuReportController extends Controller
             'item_summary' => $this->itemSummary($request),
             'movement_summary' => $this->movementSummary($request),
             'years'         => range(now()->year - 3, now()->year + 1),
+            'selected_year' => now()->year,
         ]);
     }
 
