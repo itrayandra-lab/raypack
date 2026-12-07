@@ -163,8 +163,13 @@ class GuidanceController extends Controller
             'brand_id' => 'required|exists:m_brand,id',
             'product_id' => 'required|exists:m_products,id',
             'customer_id' => 'nullable|exists:m_customer,id',
+            'product_variants' => 'required|array|min:1',
+            'product_variants.*' => 'required|string',
             'guidance_file' => 'required|file|max:204800',
         ], [
+            'product_variants.required' => 'Varian produk wajib dipilih.',
+            'product_variants.array' => 'Varian produk harus berupa array.',
+            'product_variants.min' => 'Pilih minimal 1 varian produk.',
             'guidance_file.required' => 'File wajib diupload.',
             'guidance_file.file' => 'File harus berupa file yang valid.',
             'guidance_file.max' => 'File terlalu besar (maksimal 200 MB).',
@@ -331,8 +336,13 @@ class GuidanceController extends Controller
             'brand_id' => 'required|exists:m_brand,id',
             'product_id' => 'required|exists:m_products,id',
             'customer_id' => 'nullable|exists:m_customer,id',
+            'product_variants' => 'required|array|min:1',
+            'product_variants.*' => 'required|string',
             'guidance_file' => 'nullable|file|max:204800',
         ], [
+            'product_variants.required' => 'Varian produk wajib dipilih.',
+            'product_variants.array' => 'Varian produk harus berupa array.',
+            'product_variants.min' => 'Pilih minimal 1 varian produk.',
             'guidance_file.file' => 'File harus berupa file yang valid.',
             'guidance_file.max' => 'File terlalu besar (maksimal 200 MB).',
         ]);

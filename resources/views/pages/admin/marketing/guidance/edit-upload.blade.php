@@ -77,10 +77,10 @@
                         </div>
 
                         <div class="row" style="margin-top: 10px;">
-                            <div class="col-md-2" style="padding-top: 7px;"><strong>Varian Produk</strong></div>
+                            <div class="col-md-2" style="padding-top: 7px;"><strong>Varian Produk <span class="text-danger">*</span></strong></div>
                             <div class="col-md-1" style="padding-top: 7px; text-align: center;"><strong>:</strong></div>
                             <div class="col-md-9">
-                                <select id="product_variant_select" name="product_variants[]" class="form-control" multiple>
+                                <select id="product_variant_select" name="product_variants[]" class="form-control" multiple required>
                                     <option value="">-- Pilih Varian --</option>
                                 </select>
                             </div>
