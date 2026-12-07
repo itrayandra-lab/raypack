@@ -856,6 +856,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     # Marketing Routes
     Route::prefix('marketing')->name('marketing.')->group(function () {
         Route::get('bpom/create',                       [BpomController::class , 'create'])->name('bpom.create');
+        Route::get('bpom-po-prefill',                   [BpomController::class , 'poPrefill'])->name('bpom.po-prefill');
         Route::group(['middleware' => 'permission:view bpom'], function () {
             Route::get('bpom',                      [BpomController::class , 'index'])->name('bpom.index');
             Route::get('bpom/{bpom}',               [BpomController::class , 'show'])->name('bpom.show');

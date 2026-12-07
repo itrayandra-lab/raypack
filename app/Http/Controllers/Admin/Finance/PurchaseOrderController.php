@@ -710,12 +710,31 @@ class PurchaseOrderController extends Controller
             DB::commit();
 
             $msg = ($request->type === 'out') ? 'Sales Order' : 'Purchase Order Internal';
-            
+
+            // Prompt pengajuan BPOM hanya untuk PO IN kategori LEGAL/REG,
+            // jika user punya izin dan ada item yang sudah memiliki formulasi.
+            $bpomPrompt = false;
+            $bpomUrl = null;
+
+            if (
+                $request->type === 'in'
+                && in_array($request->po_category, ['LEGAL', 'REG'], true)
+                && $request->filled('brand_id')
+                && collect($request->items)->contains(fn ($item) => !empty($item['formula_id']))
+                && Auth::user()->can('create bpom')
+            ) {
+                $bpomPrompt = true;
+                $bpomUrl = route('marketing.bpom.create', ['po' => $po->id]);
+            }
+
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'message' => "$msg berhasil disimpan dengan nomor: " . $request->po_number,
-                    'redirect' => route('purchase-orders-in.index')
+                    'redirect' => route('purchase-orders-in.index'),
+                    'purchase_order_id' => $po->id,
+                    'bpom_prompt' => $bpomPrompt,
+                    'bpom_url' => $bpomUrl,
                 ]);
             }
 

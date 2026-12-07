@@ -60,7 +60,7 @@
                     <div class="row">
                         <div class="col-md-4">
                             <div class="form-group">
-                                <label>Brand</label>
+                                <label>Brand <span class="brand-required text-danger" style="display:none">*</span></label>
                                 <select name="brand_id" class="form-control select2">
                                     <option value="">Select Brand</option>
                                     @foreach($brands as $brand)
@@ -113,11 +113,11 @@
                         <thead>
                             <tr>
                                 <th width="12%" class="col-deskripsi">Deskripsi</th>
-                                <th width="12%" class="col-brand">Brand</th>
+                                <th width="12%" class="col-brand">Brand <span class="brand-required text-danger" style="display:none">*</span></th>
                                 <th width="18%" class="col-product"><span class="product-header-label">Product</span> <span class="text-danger product-required">*</span></th>
                                 <th width="7%" class="col-netto">Netto</th>
                                 <th width="7%" class="col-satuan">Satuan</th>
-                                <th width="14%" class="col-formulasi">Formulasi</th>
+                                <th width="14%" class="col-formulasi">Formulasi <span class="formula-required text-danger" style="display:none">*</span></th>
                                 <th width="6%" class="col-qty"><span class="qty-header-label">Qty</span></th>
                                 <th width="8%">Price</th>
                                 <th width="9%">Total</th>
@@ -855,6 +855,97 @@ $(document).ready(function() {
         ONG:   { brand: false, product: false, netto: false, satuan: false, formulasi: false, qtyLabel: 'Qty' }
     };
 
+    // Kategori PO yang mewajibkan Brand (header + item) dan Formulasi item.
+    // Validasi hanya di front-end (JavaScript); validasi backend tidak diubah.
+    var requiredFieldCategories = ['LEGAL', 'REG'];
+
+    function isRequiredFieldCategory() {
+        return requiredFieldCategories.includes($('select[name="po_category"]').val());
+    }
+
+    function toggleRequiredFields() {
+        $('.brand-required, .formula-required').toggle(isRequiredFieldCategory());
+        clearFieldErrors();
+    }
+
+    function clearFieldErrors() {
+        $('#po-form select[name="brand_id"], #items-table .brand-select, #items-table .formulasi-select').each(function() {
+            $(this).next('.select2-container').find('.select2-selection').css('border-color', '');
+        });
+    }
+
+    function markFieldError($select) {
+        $select.next('.select2-container').find('.select2-selection').css('border-color', '#dd4b39');
+    }
+
+    function validateRequiredFields() {
+        if (!isRequiredFieldCategory()) {
+            return true;
+        }
+
+        clearFieldErrors();
+
+        let category = $('select[name="po_category"]').val();
+        let $headerBrand = $('#po-form select[name="brand_id"]');
+
+        if (!$headerBrand.val()) {
+            markFieldError($headerBrand);
+            $headerBrand.select2('open');
+            Swal.fire({
+                icon: 'warning',
+                title: 'Brand Wajib Diisi',
+                text: 'Kategori PO ' + category + ' mewajibkan Brand pada header.'
+            });
+            return false;
+        }
+
+        let $invalidItemBrand = null;
+        $('#items-table .brand-select').each(function() {
+            if (!$(this).val()) {
+                $invalidItemBrand = $(this);
+                return false; // Hentikan loop pada item pertama yang kosong.
+            }
+        });
+
+        if ($invalidItemBrand) {
+            markFieldError($invalidItemBrand);
+            $invalidItemBrand.select2('open');
+            $('html, body').animate({
+                scrollTop: Math.max(0, $invalidItemBrand.closest('tr').offset().top - 150)
+            }, 200);
+            Swal.fire({
+                icon: 'warning',
+                title: 'Brand Item Wajib Diisi',
+                text: 'Kategori PO ' + category + ' mewajibkan Brand pada setiap item.'
+            });
+            return false;
+        }
+
+        let $invalidFormula = null;
+        $('#items-table .formulasi-select').each(function() {
+            if (!$(this).val()) {
+                $invalidFormula = $(this);
+                return false; // Hentikan loop pada item pertama yang kosong.
+            }
+        });
+
+        if ($invalidFormula) {
+            markFieldError($invalidFormula);
+            $invalidFormula.select2('open');
+            $('html, body').animate({
+                scrollTop: Math.max(0, $invalidFormula.closest('tr').offset().top - 150)
+            }, 200);
+            Swal.fire({
+                icon: 'warning',
+                title: 'Formulasi Item Wajib Diisi',
+                text: 'Kategori PO ' + category + ' mewajibkan Formulasi pada setiap item.'
+            });
+            return false;
+        }
+
+        return true;
+    }
+
     var descriptionDefaults = {
         UJI: 'Uji',
         HALAL: 'Registrasi Halal',
@@ -1160,6 +1251,7 @@ $(document).ready(function() {
         composePoNumber();
         filterSuppliers();
         toggleExtraColumns();
+        toggleRequiredFields();
         toggleItemFields();
         // Update placeholder di semua product select
         var cat = $(this).val();
@@ -1280,12 +1372,22 @@ $(document).ready(function() {
     composePoNumber();
     filterSuppliers();
     toggleExtraColumns();
+    toggleRequiredFields();
     filterProducts();
     filterBrands();
+
+    // Hapus penanda error begitu user memilih Brand/Formulasi.
+    $(document).on('change', '#po-form select[name="brand_id"], #items-table .brand-select, #items-table .formulasi-select', function() {
+        $(this).next('.select2-container').find('.select2-selection').css('border-color', '');
+    });
 
     // AJAX Form Submit
     $('#po-form').on('submit', function(e) {
         e.preventDefault();
+
+        if (!validateRequiredFields()) {
+            return;
+        }
         
         let formData = $(this).serialize();
         let submitBtn = $(this).find('button[type="submit"]');
@@ -1300,17 +1402,40 @@ $(document).ready(function() {
             dataType: 'json',
             success: function(response) {
                 if (response.success) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil!',
-                        text: response.message,
-                        showConfirmButton: false,
-                        timer: 1500
-                    }).then(function() {
-                        if (response.redirect) {
-                            window.location.href = response.redirect;
-                        }
-                    });
+                    if (response.bpom_prompt && response.bpom_url) {
+                        // Kategori LEGAL/REG: tawarkan pengajuan penamaan BPOM.
+                        // Modal ini tidak bisa ditutup selain lewat dua tombol di bawah.
+                        Swal.fire({
+                            icon: 'question',
+                            title: 'Ajukan Penamaan Registrasi BPOM?',
+                            html: '<strong>' + (response.message || 'PO berhasil disimpan.') + '</strong><br><br>' +
+                                  'Apakah Anda ingin langsung mengajukan penamaan registrasi BPOM untuk produk pada PO ini?',
+                            showCancelButton: true,
+                            confirmButtonText: 'Ya, Ajukan',
+                            cancelButtonText: 'Nanti Saja',
+                            confirmButtonColor: '#28a745',
+                            cancelButtonColor: '#6c757d',
+                            allowOutsideClick: false,
+                            allowEscapeKey: false,
+                            showCloseButton: false
+                        }).then(function(result) {
+                            window.location.href = result.isConfirmed
+                                ? response.bpom_url
+                                : response.redirect;
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil!',
+                            text: response.message,
+                            showConfirmButton: false,
+                            timer: 1500
+                        }).then(function() {
+                            if (response.redirect) {
+                                window.location.href = response.redirect;
+                            }
+                        });
+                    }
                 } else {
                     Swal.fire({
                         icon: 'error',

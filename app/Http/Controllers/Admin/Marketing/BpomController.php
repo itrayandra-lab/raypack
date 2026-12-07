@@ -10,6 +10,7 @@ use App\Models\Bpom;
 use App\Models\BpomProduct;
 use App\Models\Customer;
 use App\Models\PackagingType;
+use App\Models\PurchaseOrder;
 use App\Models\Uom;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -131,6 +132,110 @@ class BpomController extends Controller
         $uoms = Uom::orderBy('name')->get();
         
         return view('pages.admin.marketing.bpom.create', compact('page', 'customers', 'brands', 'packagingTypes', 'uoms'));
+    }
+
+    /**
+     * Data PO untuk prefilling pengajuan BPOM.
+     */
+    public function poPrefill(Request $request)
+    {
+        if (!auth()->user()->can('create bpom')) {
+            abort(403);
+        }
+
+        $request->validate([
+            'po' => 'required|integer|exists:t_purchase_orders,id',
+        ]);
+
+        $po = PurchaseOrder::with([
+            'customer',
+            'brand',
+            'category',
+            'items.formula',
+            'items.uom',
+            'items.product',
+        ])->findOrFail($request->po);
+
+        if ($po->type !== 'in' || !in_array($po->category->code ?? null, ['LEGAL', 'REG'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'PO ini bukan PO Internal kategori LEGAL/REG.',
+            ], 422);
+        }
+
+        // Batasi akses sesuai company aktif, sama seperti daftar PO.
+        $user = Auth::user();
+        $activeCompanyId = session('active_company_id') ?: $user->getActiveCompanyId();
+        $isExcludedRole = $user->hasRole(['Super Admin', 'IT Raycorp']);
+
+        if (!$isExcludedRole) {
+            if ($activeCompanyId === 'all') {
+                $userCompanies = $user->companies()
+                    ->pluck('m_company.id')
+                    ->map(fn ($id) => (int) $id)
+                    ->toArray();
+
+                if (!empty($userCompanies) && !in_array((int) $po->po_source, $userCompanies, true)) {
+                    abort(403);
+                }
+            } elseif ($activeCompanyId && (int) $po->po_source !== (int) $activeCompanyId) {
+                abort(403);
+            }
+        }
+
+        $grouped = [];
+
+        foreach ($po->items as $item) {
+            if (!$item->formula_id || !$item->formula) {
+                continue;
+            }
+
+            $formulaId = (int) $item->formula_id;
+
+            if (!isset($grouped[$formulaId])) {
+                $formulaNo = trim((string) ($item->formula->formula_no ?? ''));
+                $productName = $item->formula->product_name ?: ($item->product->name ?? '');
+                $formulaText = $formulaNo;
+
+                if ($productName) {
+                    $formulaText = $formulaText !== '' ? $formulaText . ' - ' . $productName : $productName;
+                }
+
+                $grouped[$formulaId] = [
+                    'formula_id' => $formulaId,
+                    'formula_no' => $formulaNo,
+                    'formula_text' => $formulaText,
+                    'product_name' => $productName,
+                    'nettos' => [],
+                ];
+            }
+
+            if ((float) $item->netto > 0 && $item->uom_id) {
+                $nettoKey = $item->netto . '|' . $item->uom_id;
+                $grouped[$formulaId]['nettos'][$nettoKey] = [
+                    'value' => (float) $item->netto,
+                    'uom_id' => (int) $item->uom_id,
+                    'uom_symbol' => $item->uom->symbol ?? '',
+                ];
+            }
+        }
+
+        $products = array_values(array_map(function ($product) {
+            $product['nettos'] = array_values($product['nettos']);
+            return $product;
+        }, $grouped));
+
+        return response()->json([
+            'success' => true,
+            'po_id' => $po->id,
+            'po_number' => $po->po_number,
+            'customer_id' => $po->customer_id,
+            'customer_name' => $po->customer->nama_customer ?? '',
+            'brand_id' => $po->brand_id,
+            'brand_name' => $po->brand->brand_name ?? '',
+            'request_date' => now()->toDateString(),
+            'products' => $products,
+        ]);
     }
 
     public function store(Request $request)
