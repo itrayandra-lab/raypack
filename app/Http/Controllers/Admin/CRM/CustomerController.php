@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\User;
 use App\Services\CustomerImportService;
+use App\Support\CustomerCodeRules;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class CustomerController extends Controller
@@ -181,42 +184,123 @@ class CustomerController extends Controller
 
     public function store(Request $request)
     {
+        $this->normalizeCode($request);
+
         $request->validate([
             'nama_customer' => 'required|string|max:255',
             'greeting' => 'nullable|string|max:20',
-            'code_cust' => 'required|string|max:255|unique:m_customer,code_cust',
+            'code_cust' => ['required', 'regex:' . CustomerCodeRules::FORMAT_PATTERN, 'unique:m_customer,code_cust'],
             'address' => 'required|string',
             'phone' => 'nullable|string|max:20',
             'sales_pic_id' => 'required|exists:users,id'
-        ]);
+        ], $this->codeMessages());
+        $this->ensureNameIsUnique($request->nama_customer);
 
         $data = $request->all();
         $data['nama_customer'] = ucwords(strtolower($data['nama_customer']));
-        $data['code_cust'] = strtoupper($data['code_cust']);
 
-        Customer::create($data);
+        try {
+            Customer::create($data);
+        } catch (QueryException $e) {
+            // Kode yang sama baru saja disimpan user lain: unique index menolak, jangan ganti kode diam-diam.
+            if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+                throw ValidationException::withMessages(['code_cust' => self::CODE_TAKEN_MESSAGE]);
+            }
+
+            throw $e;
+        }
 
         return response()->json(['message' => 'Customer berhasil ditambahkan']);
     }
 
     public function update(Request $request, Customer $customer)
     {
+        $this->normalizeCode($request);
+
+        // Data lama boleh tetap dengan kode lama; aturan format dan unik hanya untuk kode yang diubah.
+        $codeChanged = $request->input('code_cust') !== $customer->code_cust;
+
         $request->validate([
             'nama_customer' => 'required|string|max:255',
             'greeting' => 'nullable|string|max:20',
-            'code_cust' => 'required|string|max:255|unique:m_customer,code_cust,' . $customer->id,
+            'code_cust' => $codeChanged
+                ? ['required', 'regex:' . CustomerCodeRules::FORMAT_PATTERN, 'unique:m_customer,code_cust,' . $customer->id]
+                : ['required', 'string', 'max:255'],
             'address' => 'required|string',
             'phone' => 'nullable|string|max:20',
             'sales_pic_id' => 'required|exists:users,id'
-        ]);
+        ], $this->codeMessages());
+        $this->ensureNameIsUnique($request->nama_customer, $customer->id);
 
         $data = $request->all();
         $data['nama_customer'] = ucwords(strtolower($data['nama_customer']));
-        $data['code_cust'] = strtoupper($data['code_cust']);
 
-        $customer->update($data);
+        try {
+            $customer->update($data);
+        } catch (QueryException $e) {
+            if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+                throw ValidationException::withMessages(['code_cust' => self::CODE_TAKEN_MESSAGE]);
+            }
+
+            throw $e;
+        }
 
         return response()->json(['message' => 'Customer berhasil diperbarui']);
+    }
+
+    /** Kode berikutnya dari nama (preview saat tambah dan tombol generate ulang saat edit). Tidak menyimpan apa pun. */
+    public function codePreview(Request $request)
+    {
+        $candidates = CustomerCodeRules::candidates((string) $request->query('name', ''));
+        if ($candidates === []) {
+            return response()->json(['code' => null, 'message' => 'Isi nama customer terlebih dahulu.']);
+        }
+
+        $taken = Customer::query()
+            ->whereIn('code_cust', $candidates)
+            ->when($request->filled('customer_id'), fn ($query) => $query->where('id', '!=', (int) $request->query('customer_id')))
+            ->pluck('code_cust')
+            ->all();
+
+        foreach ($candidates as $code) {
+            if (! in_array($code, $taken, true)) {
+                return response()->json(['code' => $code]);
+            }
+        }
+
+        return response()->json([
+            'code' => null,
+            'message' => 'Semua kemungkinan kode untuk nama ini sudah dipakai. Isi kode secara manual.',
+        ]);
+    }
+
+    private const CODE_TAKEN_MESSAGE = 'Kode customer sudah dipakai. Silakan generate ulang atau ubah kode.';
+
+    private function normalizeCode(Request $request): void
+    {
+        $request->merge(['code_cust' => strtoupper(trim((string) $request->input('code_cust')))]);
+    }
+
+    /** @return array<string, string> */
+    private function codeMessages(): array
+    {
+        return [
+            'code_cust.regex' => 'Kode customer harus tepat 3 karakter huruf kapital atau angka.',
+            'code_cust.unique' => self::CODE_TAKEN_MESSAGE,
+        ];
+    }
+
+    /** Nama customer tidak boleh sama (tanpa membedakan huruf besar/kecil dan spasi di ujung). */
+    private function ensureNameIsUnique(string $name, ?int $ignoreId = null): void
+    {
+        $exists = Customer::query()
+            ->whereRaw('LOWER(TRIM(nama_customer)) = ?', [mb_strtolower(trim($name))])
+            ->when($ignoreId, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->exists();
+
+        if ($exists) {
+            throw ValidationException::withMessages(['nama_customer' => 'Nama customer sudah digunakan.']);
+        }
     }
 
     public function destroy(Customer $customer)

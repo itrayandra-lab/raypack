@@ -71,6 +71,7 @@ use App\Http\Controllers\Admin\Registration\TrackingNotificationController;
 use App\Http\Controllers\Admin\Report\SampleRequestReportController;
 use App\Http\Controllers\Admin\RnD\FormulaController;
 use App\Http\Controllers\Admin\RnD\FormulaDetailController;
+use App\Http\Controllers\Admin\RnD\CustomerRequestPriceFormulaController;
 use App\Http\Controllers\Admin\RnD\FormulaProcedureController;
 use App\Http\Controllers\Admin\RnD\FormulaSpecificationController;
 use App\Http\Controllers\Admin\RnD\FormulationVerificationController;
@@ -338,6 +339,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::resource('attributes', AttributeController::class)->middleware('permission:view attributes');
 
     # CRM management
+    // Harus sebelum resource agar tidak tertangkap route customers/{customer}.
+    Route::get('customers/code-preview', [CustomerController::class, 'codePreview'])->name('customers.code-preview')->middleware('permission:view customers');
     Route::resource('customers', CustomerController::class)->middleware('permission:view customers');
     Route::get('customers/template/download', [CustomerController::class , 'downloadTemplate'])->name('customers.template.download');
     Route::post('customers/import', [CustomerController::class , 'import'])->name('customers.import');
@@ -486,6 +489,21 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::post('chat-actions/t_purchase_request/{action}/execute', [\App\Http\Controllers\Api\ChatActionPurchaseRequestController::class, 'execute'])->name('chat-actions.t-purchase-request.execute');
 
     # Formulation management (RnD)
+    Route::get('formulas-crp', [CustomerRequestPriceFormulaController::class, 'index'])
+        ->name('formulas-crp.index')->middleware('permission:view customer request price formulas');
+    Route::get('formulas-crp/import', [CustomerRequestPriceFormulaController::class, 'importIndex'])
+        ->name('formulas-crp.import-index')->middleware('permission:view customer request price formulas|import customer request price formulas');
+    Route::get('formulas-crp/import/data', [CustomerRequestPriceFormulaController::class, 'importData'])
+        ->name('formulas-crp.import-data')->middleware('permission:view customer request price formulas|import customer request price formulas');
+    Route::post('formulas-crp/{formula}/import', [CustomerRequestPriceFormulaController::class, 'import'])
+        ->name('formulas-crp.import')->middleware('permission:import customer request price formulas');
+    Route::get('formulas-crp/create', [FormulaController::class, 'createCustomerRequestPrice'])
+        ->name('formulas-crp.create')->middleware('permission:create customer request price formulas');
+    Route::post('formulas-crp', [FormulaController::class, 'storeCustomerRequestPrice'])
+        ->name('formulas-crp.store')->middleware('permission:create customer request price formulas');
+    Route::delete('formulas-crp/{formula}', [CustomerRequestPriceFormulaController::class, 'destroy'])
+        ->name('formulas-crp.destroy')->middleware('permission:delete customer request price formulas');
+
     Route::group(['middleware' => 'permission:view formulas'], function () {
         Route::get('formulas', [FormulaController::class , 'index'])->name('formulas.index');
         Route::get('formulas/status-counts', [FormulaController::class , 'getStatusCounts'])->name('formulas.status-counts');
@@ -493,12 +511,12 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     });
     Route::get('formulas/search-ingredients', [FormulaController::class , 'searchIngredients'])->name('formulas.search-ingredients');
     Route::get('formulas-pending-requests', [FormulaController::class , 'pendingSampleRequests'])->name('formulas.pending-requests')->middleware('permission:view pending requests');
-    Route::get('formulas/{id}/print', [FormulaController::class , 'print'])->name('formulas.print')->middleware('permission:view formulas');
+    Route::get('formulas/{id}/print', [FormulaController::class , 'print'])->name('formulas.print')->middleware('permission:view formulas|view customer request price formulas');
     Route::get('formulas/create', [FormulaController::class , 'create'])->name('formulas.create');
     Route::get('formulas/request-number-preview', [FormulaController::class , 'requestNumberPreview'])->name('formulas.request-number-preview');
     Route::post('formulas', [FormulaController::class , 'store'])->name('formulas.store');
     Route::get('formulas/{formula}/edit', [FormulaController::class , 'edit'])->name('formulas.edit');
-    Route::group(['middleware' => 'permission:view formulas'], function () {
+    Route::group(['middleware' => 'permission:view formulas|view customer request price formulas'], function () {
         Route::get('formulas/{formula}', [FormulaController::class , 'show'])->name('formulas.show');
     });
     Route::get('formulas/{formula}/ingredient-history', [FormulaController::class , 'ingredientHistory'])->name('formulas.ingredient-history')->middleware('permission:view formula ingredient history');
@@ -506,9 +524,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::put('formulas/{formula}', [FormulaController::class , 'update'])->name('formulas.update');
     Route::delete('formulas/{formula}', [FormulaController::class , 'destroy'])->name('formulas.destroy');
     Route::get('formulas-from-request/{id}', [FormulaController::class , 'createFromRequest'])->name('formulas.create-from-request')->middleware('permission:create formulasi request');
-    Route::get('formulas/{id}/create-trial', [FormulaController::class , 'createTrial'])->name('formulas.create-trial')->middleware('permission:create trial');
+    Route::post('formulas/{id}/create-trial', [FormulaController::class , 'createTrial'])->name('formulas.create-trial')->middleware('permission:create trial');
     Route::get('formulas/sample-request/{id}/detail', [FormulaController::class , 'getSampleRequestDetail'])->name('formulas.sample-request.detail');
-    Route::get('formulas/{id}/details', [FormulaController::class , 'getFormulaDetails'])->name('formulas.details')->middleware('permission:view formulas');
+    Route::get('formulas/{id}/details', [FormulaController::class , 'getFormulaDetails'])->name('formulas.details')->middleware('permission:view formulas|view customer request price formulas');
     Route::post('formulas/{id}/import-composition', [FormulaController::class , 'importComposition'])->name('formulas.import-composition')->middleware('permission:edit formulas');
 
     # Formula Details management

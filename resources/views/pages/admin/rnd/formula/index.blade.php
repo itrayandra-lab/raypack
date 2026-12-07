@@ -321,4 +321,5 @@ $(document).ready(function() {
     @endif
 });
 </script>
+@include('pages.admin.rnd.formula.partials.trial-action-script')
 @endpush

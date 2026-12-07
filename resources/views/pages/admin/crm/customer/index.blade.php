@@ -124,7 +124,8 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label>{{ __('page.code') }} <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="code_cust" name="code_cust" placeholder="{{ __('page.placeholder_code') }}" required>
+                                <input type="text" class="form-control" id="code_cust" name="code_cust" placeholder="{{ __('page.placeholder_code') }}" required readonly>
+                                <small id="code_cust_hint" class="text-muted">Ketik nama customer untuk membuat kode otomatis.</small>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -216,7 +217,12 @@
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>{{ __('page.code') }} <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" id="edit_code_cust" name="code_cust" required>
+                                        <div class="input-group">
+                                            <input type="text" class="form-control" id="edit_code_cust" name="code_cust" required>
+                                            <span class="input-group-btn">
+                                                <button type="button" class="btn btn-default" id="btn-regen-code">Generate ulang</button>
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="col-md-6">
@@ -588,7 +594,7 @@ $(document).ready(function() {
         const d = $(this).data();
         $('#edit_greeting').val(d.greeting);
         $('#edit_nama_customer').val(d.nama_customer);
-        $('#edit_code_cust').val(d.code_cust);
+        $('#edit_code_cust').val(d.code_cust).data('original', d.code_cust);
         $('#edit_address').val(d.address);
         $('#edit_phone').val(d.phone);
         $('#edit_sales_pic_id').val(d.sales_pic_id);
@@ -602,13 +608,80 @@ $(document).ready(function() {
         $('#editCustomerModal').modal('show');
     });
 
+    // Kode customer: preview saat tambah (readonly, terisi otomatis) dan tombol generate ulang saat edit.
+    function fetchCustomerCode(name, customerId, done) {
+        $.get("{{ route('customers.code-preview') }}", { name: name, customer_id: customerId || '' })
+            .done(function (res) { done(res); })
+            .fail(function () { done({ code: null, message: 'Gagal memuat kode. Coba lagi.' }); });
+    }
+
+    let codePreviewTimer = null;
+    $(document).on('input', '#nama_customer', function() {
+        clearTimeout(codePreviewTimer);
+        const name = $(this).val().trim();
+        if (name.length < 2) {
+            $('#code_cust').val('').prop('readonly', true);
+            $('#code_cust_hint').text('Ketik nama customer minimal 2 karakter.');
+            return;
+        }
+        codePreviewTimer = setTimeout(function() {
+            fetchCustomerCode(name, null, function(res) {
+                if ($('#nama_customer').val().trim() !== name) return; // nama sudah berubah, abaikan hasil lama
+                if (res.code) {
+                    $('#code_cust').val(res.code).prop('readonly', true);
+                    $('#code_cust_hint').text('Kode otomatis. Belum dicadangkan sampai data disimpan.');
+                } else {
+                    $('#code_cust').val('').prop('readonly', false).focus();
+                    $('#code_cust_hint').text(res.message);
+                }
+            });
+        }, 300);
+    });
+
+    $('#edit_code_cust').on('input', function() {
+        this.value = this.value.toUpperCase();
+    });
+
+    $(document).on('click', '#btn-regen-code', function() {
+        const btn = $(this);
+        const original = btn.html();
+        btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Memproses...');
+        fetchCustomerCode($('#edit_nama_customer').val().trim(), currentCustId, function(res) {
+            btn.prop('disabled', false).html(original);
+            if (res.code) {
+                $('#edit_code_cust').val(res.code);
+            } else {
+                Swal.fire('Gagal!', res.message, 'error');
+            }
+        });
+    });
+
     $('#editCustomerForm').on('submit', function(e) {
         e.preventDefault();
+        const form = this;
+        const codeChanged = $('#edit_code_cust').val().trim() !== String($('#edit_code_cust').data('original') ?? '');
+        if (codeChanged) {
+            Swal.fire({
+                title: 'Ubah kode customer?',
+                text: 'Kode ini bisa dipakai di dokumen atau data lain. Lanjutkan perubahan kode?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, ubah',
+                cancelButtonText: 'Batal'
+            }).then(function(result) {
+                if (result.isConfirmed) submitEditCustomer(form);
+            });
+            return;
+        }
+        submitEditCustomer(form);
+    });
+
+    function submitEditCustomer(form) {
         const btn = $('#edit-cust-submit-btn').prop('disabled', true);
         $.ajax({
-            url: this.action,
+            url: form.action,
             method: 'POST',
-            data: $(this).serialize(),
+            data: $(form).serialize(),
             success: function(response) {
                 $('#editCustomerModal').modal('hide');
                 table.ajax.reload();
@@ -621,7 +694,7 @@ $(document).ready(function() {
             },
             complete: function() { btn.prop('disabled', false); }
         });
-    });
+    }
 
     // ===================== CUSTOMER BANK ACCOUNT LOGIC =====================
     let currentCustId = null;

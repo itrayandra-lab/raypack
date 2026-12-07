@@ -115,8 +115,8 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label>{{ __('page.brand_label_brand_code') }} <span class="text-danger">*</span></label>
-                                <input type="text" name="brand_code" class="form-control" placeholder="{{ __('page.brand_placeholder_brand_code') }}" required>
+                                <label>{{ __('page.brand_label_brand_code') }}</label>
+                                <input type="text" name="brand_code" class="form-control" placeholder="Kosong = dibuat otomatis dari nama brand">
                             </div>
                         </div>
                     </div>

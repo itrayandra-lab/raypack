@@ -10,16 +10,16 @@
         <div class="panel panel-warning">
             <div class="panel-heading">
                 <h3 class="panel-title">{{ $page }} - {{ $formula->formula_no }}</h3>
-                <div class="panel-actions">
+            </div>
+            <div class="panel-body">
+                <div style="display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-bottom:15px;">
                     <a href="{{ route('formulas.show', $formula->id) }}" class="btn btn-info btn-sm">
                         <i class="fa fa-eye"></i> Detail
                     </a>
-                    <a href="{{ route('formulas.index') }}" class="btn btn-default btn-sm">
+                    <a href="{{ $formula->is_customer_request_price ? route('formulas-crp.index') : route('formulas.index') }}" class="btn btn-default btn-sm">
                         <i class="fa fa-arrow-left"></i> Kembali
                     </a>
                 </div>
-            </div>
-            <div class="panel-body">
                 <form id="formula-form">
                     @csrf
                     @method('PUT')
@@ -151,19 +151,16 @@
                     <div class="form-group" style="margin-top: 5px;">
                         <label style="font-weight: 600; display: block;">Customer Request Price ?</label>
                         <div class="innovation-switch-wrap">
-                            <span class="innovation-side {{ !$formula->is_customer_request_price ? 'active' : '' }}" id="crp-label-no">Tidak</span>
-                            <label class="innovation-switch">
-                                <input type="checkbox" id="crp-toggle" {{ $formula->is_customer_request_price ? 'checked' : '' }}>
-                                <span class="innovation-slider"></span>
-                            </label>
-                            <span class="innovation-side {{ $formula->is_customer_request_price ? 'active' : '' }}" id="crp-label-yes">Ya</span>
-                            <span id="for-marketing-wrap" style="margin-left:18px; {{ $formula->is_customer_request_price ? '' : 'display:none;' }}">
+                            <span class="innovation-side active">{{ $formula->is_customer_request_price ? 'Ya' : 'Tidak' }}</span>
+                            @if($formula->is_customer_request_price && ! $formula->source_formula_id)
+                            <span id="for-marketing-wrap" style="margin-left:18px;">
                                 <label style="font-weight: 600; margin:0; cursor:pointer;">
                                     <input type="checkbox" id="for-marketing-check" style="margin-right:6px;" {{ $formula->for_marketing ? 'checked' : '' }}>Untuk Marketing
                                 </label>
                             </span>
+                            @endif
                         </div>
-                        <small class="text-muted" style="display:block; margin-top:6px;">Ya: nomor request memakai kode CRP</small>
+                        <small class="text-muted" style="display:block; margin-top:6px;">Jenis formulasi tidak dapat diubah setelah dibuat.</small>
                     </div>
                 </div>
                 <div class="col-md-3">
@@ -179,6 +176,11 @@
                     <div class="col-md-12 text-center">
                         <div class="formula-info-header">
                             <h4 id="formula-no-header"><strong>{{ $formula->formula_no }}</strong></h4>
+                            @if($formula->is_customer_request_price)
+                            <div class="status-container-center">
+                                <span class="badge badge-secondary" style="font-size:13px; padding:6px 12px;">Status: Draft</span>
+                            </div>
+                            @else
                             <div class="status-container-center">
                                 <div class="status-progress">
                                     <div class="status-step {{ $formula->status == 'draft' ? 'active' : ($formula->status == 'checking' || $formula->status == 'release' ? 'completed' : '') }}">
@@ -246,6 +248,7 @@
                                     </div>
                                 </div>
                             </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -1012,15 +1015,7 @@ $(document).ready(function() {
         }
     });
 
-    // Customer Request Price / Untuk Marketing: disimpan otomatis, nomor request mengikuti aturan penomoran.
-    $('#crp-toggle').on('change', function() {
-        const checked = this.checked;
-        $('#crp-label-yes').toggleClass('active', checked);
-        $('#crp-label-no').toggleClass('active', !checked);
-        $('#for-marketing-wrap').toggle(checked);
-        if (!checked) { $('#for-marketing-check').prop('checked', false); }
-        autoSave('is_customer_request_price', checked ? 1 : 0);
-    });
+    // Perubahan opsi Untuk Marketing memperbarui nomor request CRP secara otomatis.
     $('#for-marketing-check').on('change', function() {
         autoSave('for_marketing', this.checked ? 1 : 0);
     });

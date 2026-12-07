@@ -291,3 +291,10 @@ Catatan: tiga menu Pengecekan di atas memakai permission sendiri dan tidak lagi 
 ## REPORT STABILITY TEST (new 07 dec 2026)
 181. `view report stabtest` - Akses menu Report > Stability Test: lihat daftar & grafik stabtest per bulan, status per tahun, dan formulasi sudah/belum registrasi per tahun
 182. `export report stabtest` - Export/download data Report Stability Test ke Excel (`/portal/report/stabtest/export-excel`)
+
+## FORMULASI CUSTOMER REQUEST PRICE (new 5 des 2026)
+183. `view customer request price formulas` — akses menu Formulasi CRP dan melihat daftar CRP, termasuk daftar sumber pada halaman import R&D
+184. `create customer request price formulas` — membuat formulasi CRP baru dari menu khusus CRP
+185. `edit customer request price formulas` — mengubah data dan komposisi formulasi CRP yang masih Draft
+186. `import customer request price formulas` — akses daftar sumber CRP dan menyalin formulasi terpilih menjadi formulasi LCA baru tanpa mengubah sumber
+187. `delete customer request price formulas` — hapus formulasi CRP yang masih Draft dan belum dipakai di produk, permintaan BPOM, surat jalan sample, atau HPP (tombol Hapus di daftar Formulasi CRP, `DELETE /portal/formulas-crp/{formula}`)

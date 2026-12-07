@@ -83,7 +83,7 @@ class CustomerImportService
             'Ukuran file maksimal 5MB',
             'Baris pertama adalah header (jangan diubah)',
             'Kolom wajib: Nama Customer, Kode Customer, Alamat, NIK Sales PIC',
-            'Kode customer harus unik dan belum terdaftar',
+            'Kode Customer di file tidak dipakai: kode dibuat otomatis dari Nama Customer (3 karakter, unik)',
             'NIK Sales PIC harus sudah terdaftar sebagai karyawan',
             'Gunakan dropdown untuk memastikan data valid',
             'Hapus data contoh sebelum mengisi data sebenarnya'
