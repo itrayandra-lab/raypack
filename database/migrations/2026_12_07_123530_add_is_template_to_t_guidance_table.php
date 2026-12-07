@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasColumn('t_guidance', 'is_template')) {
+            return;
+        }
+
         Schema::table('t_guidance', function (Blueprint $table) {
             $table->boolean('is_template')->default(false)->after('token');
         });
@@ -15,6 +19,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! Schema::hasColumn('t_guidance', 'is_template')) {
+            return;
+        }
+
         Schema::table('t_guidance', function (Blueprint $table) {
             $table->dropColumn('is_template');
         });
