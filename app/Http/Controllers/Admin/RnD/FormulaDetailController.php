@@ -37,9 +37,9 @@ class FormulaDetailController extends Controller
             return true;
         }
 
-        if (! $user->employee || ! $user->employee->division || $user->employee->division->code_div !== 'RND') {
-            abort(403, 'Akses ditolak: Halaman ini khusus untuk divisi Research & Development.');
-        }
+        // if (! $user->employee || ! $user->employee->division || $user->employee->division->code_div !== 'RND') {
+        //     abort(403, 'Akses ditolak: Halaman ini khusus untuk divisi Research & Development.');
+        // }
 
         return true;
     }
