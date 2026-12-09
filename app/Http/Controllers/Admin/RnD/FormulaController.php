@@ -93,6 +93,9 @@ class FormulaController extends Controller
                         $query->where(function($q) use ($searchValue) {
                             $q->where('formula_no', 'like', "%{$searchValue}%")
                               ->orWhere('product_name', 'like', "%{$searchValue}%")
+                              ->orWhereHas('sampleRequest', function($sampleRequestQuery) use ($searchValue) {
+                                  $sampleRequestQuery->where('no_request', 'like', "%{$searchValue}%");
+                              })
                               ->orWhereHas('customer', function($customerQuery) use ($searchValue) {
                                   $customerQuery->where('nama_customer', 'like', "%{$searchValue}%");
                               });
