@@ -119,12 +119,9 @@
                     @endcan
                 </div>
 
-                <form id="sj-filter-form" class="form-inline" style="margin-bottom:15px;">
+                <form id="sj-filter-form">
                     <div class="form-group">
-                        <input type="text" id="filter-search" class="form-control" placeholder="Cari No. SJ / Customer / Penerima...">
-                    </div>
-                    <div class="form-group">
-                        <select id="filter-company" class="form-control" style="min-width:190px;">
+                        <select id="filter-company" class="form-control">
                             <option value="">-- Semua Company --</option>
                             @foreach($companies as $company)
                             <option value="{{ $company->id }}"{{ request('company_id') == $company->id ? ' selected' : '' }}>{{ $company->nama }}{{ $company->code ? ' (' . $company->code . ')' : '' }}</option>
@@ -148,7 +145,7 @@
                     <button type="button" id="filter-reset" class="btn btn-default">Reset</button>
                 </form>
 
-                <table id="sj-table" class="table table-striped table-bordered dt-responsive nowrap" style="width:100%">
+                <table id="sj-table" class="table table-striped table-bordered table-hover" style="width:100%">
                     <thead>
                         <tr>
                             <th style="width:3%;">No</th>
@@ -248,6 +245,24 @@
 .status-link.active .status-label {
     color: #337ab7;
 }
+#sj-table td { vertical-align: top; }
+.dataTables_filter input { width: 300px; }
+
+/* Form filter: satu baris, tinggi dan lebar seragam */
+#sj-filter-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 15px; }
+#sj-filter-form .form-group { margin: 0; }
+#sj-filter-form .form-control,
+#sj-filter-form .btn { height: 34px; }
+#filter-category { width: 200px; }
+#filter-date-from, #filter-date-to { width: 160px; }
+#sj-filter-form .select2-container { width: 240px !important; }
+#sj-filter-form .select2-container--default .select2-selection--single { height: 34px; border-radius: 4px; border-color: #ccc; }
+#sj-filter-form .select2-container--default .select2-selection__rendered { line-height: 32px; }
+#sj-filter-form .select2-container--default .select2-selection__arrow { height: 32px; }
+@media (max-width: 768px) {
+    #sj-filter-form .form-group, #sj-filter-form .select2-container, #sj-filter-form .btn,
+    #filter-search, #filter-category, #filter-date-from, #filter-date-to { width: 100% !important; }
+}
 </style>
 @endpush
 
@@ -303,6 +318,7 @@ $(function () {
         language: {
             processing: '<i class="fa fa-spinner fa-spin fa-2x fa-fw"></i>',
             search: 'Cari:',
+            searchPlaceholder: 'Cari No. SJ / Customer / Penerima',
             lengthMenu: 'Tampilkan _MENU_ data',
             info: 'Menampilkan _START_ sampai _END_ dari _TOTAL_ data',
             infoEmpty: 'Tidak ada data',
@@ -324,21 +340,11 @@ $(function () {
         e.preventDefault();
     });
 
-    var searchTimer = null;
-    $('#filter-search').on('input', function () {
-        var value = $(this).val();
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(function () {
-            table.search(value).draw();
-        }, 400);
-    });
-
     $('#filter-category, #filter-company, #filter-date-from, #filter-date-to').on('change', function () {
         table.ajax.reload();
     });
 
     $('#filter-reset').on('click', function () {
-        $('#filter-search').val('');
         $('#filter-category').val('');
         $('#filter-company').val('').trigger('change.select2');
         $('#filter-date-from').val('');

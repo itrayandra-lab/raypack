@@ -66,9 +66,13 @@
 
     function syncFgColumn() {
         SJ.isFg = currentCategoryCode() === 'FG';
+        // Registrasi: item hanya No, Nama Produk, Qty, Keterangan (tanpa picker produk, satuan & batch)
+        SJ.isReg = currentCategoryCode() === 'REG';
         var hasPo = !!$('#po_id').val();
         $('.na-th, .na-col').toggle(SJ.isFg);
-        $('.qtypo-th, .qtypo-col').toggle(hasPo);
+        $('.qtypo-th, .qtypo-col').toggle(hasPo && !SJ.isReg);
+        $('.uom-th, .uom-col, .batch-th, .batch-col').toggle(!SJ.isReg);
+        $('.sj-picker-col').toggle(!SJ.isReg);
         $('.btn-batch-row').toggle(SJ.isFg);
         // Tambah stok hanya berlaku untuk kategori Finish Good
         $('#link-add-stock').toggle(SJ.isFg);
@@ -304,8 +308,8 @@
         tr.append($('<td>').append(
             $('<input>').addClass('form-control input-sm item-qty text-right').attr({ type: 'text', inputmode: 'decimal' }).val(fmtNum(extra.qty))
         ));
-        tr.append($('<td>').append(buildUomSelect(extra.uom_id)));
-        tr.append($('<td>').append(
+        tr.append($('<td>').addClass('uom-col').append(buildUomSelect(extra.uom_id)));
+        tr.append($('<td>').addClass('batch-col').append(
             $('<input>').addClass('form-control input-sm item-batch').val(extra.batch)
         ));
         tr.append($('<td>').append(
@@ -455,6 +459,9 @@
                 .addClass('select2-container--disabled')
                 .attr('title', 'Fitur Tambah Produk belum release');
         }
+
+        // Terapkan kolom sesuai kategori saat halaman dibuka (mode edit / REG)
+        syncFgColumn();
 
         $('#delivery_date, #category_id, #customer_id, #company_id').on('change', function () {
             refreshNumber();

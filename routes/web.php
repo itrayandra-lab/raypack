@@ -727,6 +727,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::put('/{delivery}', [SuratJalanController::class, 'update'])->name('update')->middleware('permission:edit surat jalan');
         Route::delete('/{delivery}', [SuratJalanController::class, 'destroy'])->name('destroy')->middleware('permission:delete surat jalan');
         Route::post('/{delivery}/sign/{role}', [SuratJalanController::class, 'sign'])->name('sign')->middleware('permission:edit surat jalan');
+        Route::post('/{delivery}/resi', [SuratJalanController::class, 'uploadResi'])->name('upload-resi')->middleware('permission:upload resi surat jalan');
         Route::post('/{delivery}/set-status', [SuratJalanController::class, 'setStatus'])->name('set-status')->middleware('permission:edit surat jalan');
     });
 

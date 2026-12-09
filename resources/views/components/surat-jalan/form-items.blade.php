@@ -40,12 +40,12 @@
     </div>
     <div class="panel-body">
         <div class="row" style="margin-bottom:15px;">
-            <div class="col-md-6">
+            <div class="col-md-6 sj-picker-col">
                 <select id="product_select" class="form-control">
                     <option value="">-- Cari / Pilih Produk --</option>
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3 sj-picker-col">
                 <button type="button" id="btn-add-product" class="btn btn-success btn-block">
                     <i class="fa fa-plus"></i> Tambah Produk
                 </button>
@@ -67,8 +67,8 @@
                         <th class="na-th">No. NA</th>
                         <th class="qtypo-th">Qty PO</th>
                         <th>Qty</th>
-                        <th>Satuan</th>
-                        <th>No Batch</th>
+                        <th class="uom-th">Satuan</th>
+                        <th class="batch-th">No Batch</th>
                         <th>Keterangan</th>
                         <th>Aksi</th>
                     </tr>
@@ -83,7 +83,7 @@
                             <td class="na-col"><input type="text" class="form-control input-sm item-na" value="{{ $item->na_number }}"></td>
                             <td class="qtypo-col"><input type="text" class="form-control input-sm item-qtypo text-right" value="{{ $fmtQty($item->qty_po) }}" readonly></td>
                             <td><input type="text" class="form-control input-sm item-qty text-right" value="{{ $fmtQty($item->qty) }}" inputmode="decimal"></td>
-                            <td>
+                            <td class="uom-col">
                                 <select class="form-control input-sm item-uom">
                                     <option value="">--</option>
                                     @foreach($uoms ?? [] as $uom)
@@ -93,7 +93,7 @@
                                     @endforeach
                                 </select>
                             </td>
-                            <td><input type="text" class="form-control input-sm item-batch" value="{{ $item->batch_no }}"></td>
+                            <td class="batch-col"><input type="text" class="form-control input-sm item-batch" value="{{ $item->batch_no }}"></td>
                             <td><input type="text" class="form-control input-sm item-ket" value="{{ $item->keterangan }}"></td>
                             <td>
                                 <button type="button" class="btn btn-info btn-xs btn-pilih-batch btn-batch-row" title="Fitur Batch belum release" disabled>

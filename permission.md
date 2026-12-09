@@ -298,3 +298,6 @@ Catatan: tiga menu Pengecekan di atas memakai permission sendiri dan tidak lagi 
 185. `edit customer request price formulas` — mengubah data dan komposisi formulasi CRP yang masih Draft
 186. `import customer request price formulas` — akses daftar sumber CRP dan menyalin formulasi terpilih menjadi formulasi LCA baru tanpa mengubah sumber
 187. `delete customer request price formulas` — hapus formulasi CRP yang masih Draft dan belum dipakai di produk, permintaan BPOM, surat jalan sample, atau HPP (tombol Hapus di daftar Formulasi CRP, `DELETE /portal/formulas-crp/{formula}`)
+
+## RESI SURAT JALAN (new 08 des 2026)
+190. `upload resi surat jalan` — mengisi no resi dan mengunggah/mengganti file resi pengiriman di halaman detail Surat Jalan (`POST /portal/delivery-note/{delivery}/resi`)

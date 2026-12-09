@@ -249,7 +249,7 @@ class SuratJalanPrintFpdf extends Fpdf
         $this->Cell(18, 5, 'Telepon', 0, 0, 'L');
         $this->Cell(3, 5, ':', 0, 0, 'C');
         $this->SetFont('Arial', '', 7);
-        $this->Cell(60, 5, $company?->phone ?? '0822-8959-4567 / (022) 8669199', 0, 1, 'L');
+        $this->Cell(60, 5, $this->delivery->sender_phone_number ?: '-', 0, 1, 'L');
 
         // Alamat (wrapping)
         $alamat = $company?->address ?? 'Nanjung Industrial Park, Jl. Terusan Nanjung Sukabirus, Nanjung, Kec. Margaasih, Kab. Bandung - Jawa Barat, 40217';
@@ -304,12 +304,15 @@ class SuratJalanPrintFpdf extends Fpdf
     {
         $delivery = $this->delivery;
 
+        // Registrasi (REG): kolom NA & Batch dihilangkan, lebarnya dialihkan ke Nama Barang & Keterangan
+        $isReg = ($delivery->category_code->value ?? $delivery->category_code) === 'REG';
+
         $wNo = 10;
-        $wProduk = 75;
-        $wNa = 27;
+        $wProduk = $isReg ? 102 : 75;
+        $wNa = $isReg ? 0 : 27;
         $wQty = 18;
-        $wBatch = 20;
-        $wKet = 40;
+        $wBatch = $isReg ? 0 : 20;
+        $wKet = $isReg ? 60 : 40;
 
         $this->SetLineWidth(0.2);
         $this->SetDrawColor(200, 200, 200);
@@ -319,9 +322,9 @@ class SuratJalanPrintFpdf extends Fpdf
 
         $this->Cell($wNo, 7, 'No', 1, 0, 'C', true);
         $this->Cell($wProduk, 7, 'Nama Barang', 1, 0, 'L', true);
-        $this->Cell($wNa, 7, 'No. NA', 1, 0, 'L', true);
-        $this->Cell($wQty, 7, 'Qty / Satuan', 1, 0, 'C', true);
-        $this->Cell($wBatch, 7, 'No. Batch', 1, 0, 'L', true);
+        if (!$isReg) $this->Cell($wNa, 7, 'No. NA', 1, 0, 'L', true);
+        $this->Cell($wQty, 7, $isReg ? 'Qty' : 'Qty / Satuan', 1, 0, 'C', true);
+        if (!$isReg) $this->Cell($wBatch, 7, 'No. Batch', 1, 0, 'L', true);
         $this->Cell($wKet, 7, 'Keterangan', 1, 1, 'L', true);
 
         $this->SetFont('Arial', '', 8);
@@ -366,9 +369,9 @@ class SuratJalanPrintFpdf extends Fpdf
             // Gambar border untuk SEMUA kolom (inkl. No) dengan tinggi yg sama
             $this->Rect($startX, $startY, $wNo, $actualHeight);
             $this->Rect($xProduk, $startY, $wProduk, $actualHeight);
-            $this->Rect($xNa, $startY, $wNa, $actualHeight);
+            if (!$isReg) $this->Rect($xNa, $startY, $wNa, $actualHeight);
             $this->Rect($xQty, $startY, $wQty, $actualHeight);
-            $this->Rect($xBatch, $startY, $wBatch, $actualHeight);
+            if (!$isReg) $this->Rect($xBatch, $startY, $wBatch, $actualHeight);
             $this->Rect($xKet, $startY, $wKet, $actualHeight);
 
             // Tulis ulang isi kolom dengan vertikal center
@@ -379,16 +382,20 @@ class SuratJalanPrintFpdf extends Fpdf
             // Nama Barang - sudah tertulis via MultiCell, skip
 
             // No. NA - vertikal center
-            $this->SetXY($xNa, $startY + ($actualHeight - $lineH) / 2);
-            $this->Cell($wNa, $lineH, $na, 0, 0, 'L');
+            if (!$isReg) {
+                $this->SetXY($xNa, $startY + ($actualHeight - $lineH) / 2);
+                $this->Cell($wNa, $lineH, $na, 0, 0, 'L');
+            }
 
             // Qty - vertikal center (dengan satuan)
             $this->SetXY($xQty, $startY + ($actualHeight - $lineH) / 2);
             $this->Cell($wQty, $lineH, $qtyWithSatuan, 0, 0, 'C');
 
             // No. Batch - vertikal center
-            $this->SetXY($xBatch, $startY + ($actualHeight - $lineH) / 2);
-            $this->Cell($wBatch, $lineH, $batch, 0, 0, 'L');
+            if (!$isReg) {
+                $this->SetXY($xBatch, $startY + ($actualHeight - $lineH) / 2);
+                $this->Cell($wBatch, $lineH, $batch, 0, 0, 'L');
+            }
 
             // Keterangan - sudah tertulis via MultiCell, skip
 
