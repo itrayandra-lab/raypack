@@ -1625,9 +1625,7 @@ class FormulaController extends Controller
             'sampleRequest'
         ])->findOrFail($id);
         abort_unless(
-            $formula->is_customer_request_price
-                ? Auth::user()->can('view customer request price formulas')
-                : Auth::user()->can('view formulas'),
+            Auth::user()->can('view formulas') || Auth::user()->can('view customer request price formulas'),
             403
         );
 
