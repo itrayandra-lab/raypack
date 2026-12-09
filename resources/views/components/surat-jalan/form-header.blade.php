@@ -6,6 +6,7 @@
     $categoryCodeVal = $d && $d->category_code ? ($d->category_code instanceof \App\Enums\SuratJalanCategory ? $d->category_code->value : $d->category_code) : '';
     $customerIdVal = $d ? $d->customer_id : '';
     $phoneVal      = $d ? $d->phone_number : '';
+    $senderPhoneVal = $d ? $d->sender_phone_number : '';
     $receiverVal   = $d ? $d->receiver_name : '';
     $addressVal    = $d ? $d->delivery_address : '';
     $noteVal       = $d ? $d->note : '';
@@ -153,7 +154,13 @@
                     <input type="text" id="receiver_name" name="receiver_name" class="form-control" required value="{{ $receiverVal }}" placeholder="Nama penerima di lokasi">
                 </div>
             </div>
-            <div class="col-md-8">
+            <div class="col-md-4">
+                <div class="form-group">
+                    <label>No. Telepon Pengirim</label>
+                    <input type="text" id="sender_phone_number" name="sender_phone_number" class="form-control" value="{{ $senderPhoneVal }}" placeholder="Ketik no. telepon pengirim">
+                </div>
+            </div>
+            <div class="col-md-4">
                 <div class="form-group">
                     <label>Catatan</label>
                     <textarea id="note" name="note" class="form-control" rows="2">{{ $noteVal }}</textarea>

@@ -90,6 +90,20 @@
                                 <td>{{ $delivery->phone_number ?: '-' }}</td>
                             </tr>
                             <tr>
+                                <th>No. Resi</th>
+                                <td>
+                                    <span id="resi-no-text">{{ $delivery->resi_no ?: '-' }}</span>
+                                    @can('upload resi surat jalan')
+                                    <button type="button" id="btn-open-resi" class="btn btn-warning btn-xs" data-toggle="modal" data-target="#modalResi">
+                                        <i class="fa fa-upload"></i> <span id="btn-open-resi-text">{{ $delivery->resi_no ? 'Ubah Resi' : 'Upload Resi' }}</span>
+                                    </button>
+                                    @endcan
+                                    <a id="resi-file-link" href="{{ $delivery->resi_file ? \Illuminate\Support\Facades\Storage::disk('public')->url($delivery->resi_file) : '#' }}" target="_blank" class="btn btn-info btn-xs" style="{{ $delivery->resi_file ? '' : 'display:none;' }}">
+                                        <i class="fa fa-eye"></i> Lihat File
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr>
                                 <th>Alamat Pengiriman</th>
                                 <td>
                                     @if($delivery->address_name)
@@ -447,6 +461,35 @@
         </div>
     </div>
 </div>
+@can('upload resi surat jalan')
+<div class="modal fade" id="modalResi" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">Upload Resi Pengiriman</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="resi_no">No. Resi</label>
+                    <input type="text" id="resi_no" class="form-control" maxlength="100" value="{{ $delivery->resi_no }}" placeholder="Ketik no. resi pengiriman">
+                </div>
+                <div class="form-group">
+                    <label for="resi_file">File Resi (PDF/JPG/PNG, maks 5 MB)</label>
+                    <input type="file" id="resi_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+                    <small class="text-muted">Mengunggah file baru akan mengganti file resi sebelumnya.</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Batal</button>
+                <button type="button" id="btn-save-resi" class="btn btn-success" data-url="{{ route('surat-jalan.upload-resi', $delivery->id) }}">
+                    <i class="fa fa-save"></i> Simpan
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+@endcan
 @endcannot
 @endsection
 
@@ -539,5 +582,66 @@ $(function () {
         });
     });
 });
+</script>
+<script>
+(function () {
+    var btn = document.getElementById('btn-save-resi');
+    if (!btn) return;
+
+    var original = btn.innerHTML;
+
+    function errorText(data, status) {
+        if (data && data.errors) return Object.values(data.errors).flat().join('\n');
+        return (data && data.message) || ('Terjadi kesalahan (HTTP ' + status + ').');
+    }
+
+    btn.addEventListener('click', function () {
+        var fd = new FormData();
+        fd.append('resi_no', document.getElementById('resi_no').value);
+        var file = document.getElementById('resi_file').files[0];
+        if (file) fd.append('resi_file', file);
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Memproses...';
+
+        fetch(btn.dataset.url, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            body: fd
+        })
+        .then(function (response) {
+            return response.json().then(function (data) {
+                if (!response.ok) throw new Error(errorText(data, response.status));
+                return data;
+            });
+        })
+        .then(function (data) {
+            document.getElementById('resi-no-text').textContent = data.resi_no || '-';
+            document.getElementById('resi_no').value = data.resi_no || '';
+            document.getElementById('btn-open-resi-text').textContent = data.resi_no ? 'Ubah Resi' : 'Upload Resi';
+
+            var link = document.getElementById('resi-file-link');
+            if (data.resi_url) {
+                link.href = data.resi_url;
+                link.style.display = '';
+            }
+            document.getElementById('resi_file').value = '';
+            $('#modalResi').modal('hide');
+
+            Swal.fire({ icon: 'success', title: 'Berhasil!', text: data.message, showConfirmButton: false, timer: 1500 });
+        })
+        .catch(function (e) {
+            Swal.fire('Gagal!', e.message || 'Terjadi kesalahan. Coba lagi.', 'error');
+        })
+        .finally(function () {
+            btn.disabled = false;
+            btn.innerHTML = original;
+        });
+    });
+})();
 </script>
 @endpush

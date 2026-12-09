@@ -8,6 +8,7 @@ enum SuratJalanCategory: string
     case FG = 'FG';
     case KMS = 'KMS';
     case BRG = 'BRG';
+    case REG = 'REG';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum SuratJalanCategory: string
             self::FG => 'Finish Good',
             self::KMS => 'Kemasan',
             self::BRG => 'Barang',
+            self::REG => 'Registrasi',
         };
     }
 

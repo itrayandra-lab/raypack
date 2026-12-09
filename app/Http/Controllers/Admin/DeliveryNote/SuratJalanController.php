@@ -354,12 +354,13 @@ class SuratJalanController extends Controller
 
         $rules = [
             'delivery_date'       => 'required|date',
-            'category_code'       => 'required|in:BB,FG,KMS,BRG',
+            'category_code'       => 'required|in:BB,FG,KMS,BRG,REG',
             'company_id'          => 'nullable|exists:m_company,id',
             'customer_id'         => 'nullable|exists:m_customer,id',
             'customer_address_id' => 'nullable|exists:m_address,id',
             'delivery_address'    => 'nullable|string',
             'phone_number'        => 'nullable|string|max:30',
+            'sender_phone_number' => 'nullable|string|max:30',
             'receiver_name'       => 'required|string|max:255',
             'po_id'               => 'nullable|exists:t_purchase_orders,id',
             'note'                => 'nullable|string',
@@ -421,6 +422,7 @@ class SuratJalanController extends Controller
                     'address_name'        => $request->address_name,
                     'delivery_address'    => $request->delivery_address,
                     'phone_number'        => $request->phone_number,
+                    'sender_phone_number' => $request->sender_phone_number,
                     'receiver_name'       => $request->receiver_name,
                     'sender_id'           => $user->id,
                     'status'              => 'draft',
@@ -514,12 +516,13 @@ class SuratJalanController extends Controller
         $request->validate([
             'sj_no'               => ['nullable', 'string', 'max:100', Rule::unique('t_delivery_note', 'sj_no')->ignore($delivery->id)],
             'delivery_date'       => 'required|date',
-            'category_code'       => 'required|in:BB,FG,KMS,BRG',
+            'category_code'       => 'required|in:BB,FG,KMS,BRG,REG',
             'company_id'          => 'nullable|exists:m_company,id',
             'customer_id'         => 'nullable|exists:m_customer,id',
             'customer_address_id' => 'nullable|exists:m_address,id',
             'delivery_address'    => 'nullable|string',
             'phone_number'        => 'nullable|string|max:30',
+            'sender_phone_number' => 'nullable|string|max:30',
             'receiver_name'       => 'required|string|max:255',
             'po_id'               => 'nullable|exists:t_purchase_orders,id',
             'note'                => 'nullable|string',
@@ -557,6 +560,7 @@ class SuratJalanController extends Controller
                     'address_name'        => $request->address_name,
                     'delivery_address'    => $request->delivery_address,
                     'phone_number'        => $request->phone_number,
+                    'sender_phone_number' => $request->sender_phone_number,
                     'receiver_name'       => $request->receiver_name,
                     'note'                => $request->note,
                     'updated_by'          => $user->id,
@@ -1360,6 +1364,49 @@ class SuratJalanController extends Controller
      * Penandatangan boleh siapa saja yang ditunjuk (tidak harus ber-jabatan
      * gudang/QC, mis. untuk pengiriman urgent) — dipilih via user_id.
      */
+    /**
+     * Upload / ganti no resi dan file resi pengiriman (AJAX, fallback redirect).
+     */
+    public function uploadResi(Request $request, DeliveryNote $delivery)
+    {
+        abort_unless(Auth::user()->can('upload resi surat jalan'), 403);
+
+        $request->validate([
+            'resi_no'   => 'nullable|string|max:100',
+            'resi_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+        ]);
+
+        if (!$request->filled('resi_no') && !$request->hasFile('resi_file') && !$delivery->resi_file) {
+            $message = 'Isi no resi atau pilih file resi.';
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $message], 422);
+            }
+            return back()->with('error', $message);
+        }
+
+        $data = ['resi_no' => $request->filled('resi_no') ? trim($request->resi_no) : null];
+
+        if ($request->hasFile('resi_file')) {
+            if ($delivery->resi_file) {
+                Storage::disk('public')->delete($delivery->resi_file);
+            }
+            $data['resi_file'] = $request->file('resi_file')->store('delivery-note/resi', 'public');
+        }
+
+        $delivery->update($data + ['updated_by' => Auth::id()]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success'   => true,
+                'message'   => 'Resi pengiriman berhasil disimpan.',
+                'resi_no'   => $delivery->resi_no,
+                'resi_url'  => $delivery->resi_file ? Storage::disk('public')->url($delivery->resi_file) : null,
+            ]);
+        }
+
+        return back()->with('success', 'Resi pengiriman berhasil disimpan.');
+    }
+
     public function sign(Request $request, DeliveryNote $delivery, string $role)
     {
         if (!in_array($role, ['gudang', 'qc'], true)) {
