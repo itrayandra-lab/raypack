@@ -141,7 +141,23 @@ class FormulaController extends Controller
                 return '<span class="badge ' . $row->status_color . '">' . $row->status_label . '</span>';
             })
                 ->addColumn('created_date', function ($row) {
-                return $row->created_at ? $row->created_at->format('d/m/Y H:i') : '-';
+                $date = $row->created_at ? $row->created_at->format('d/m/Y H:i') : '-';
+                if (!$row->creator) {
+                    return $date . '<br><small class="text-muted">-</small>';
+                }
+                // Singkatkan nama panjang: 2 kata pertama + inisial kata berikutnya.
+                $words = preg_split('/\s+/u', trim($row->creator->name));
+                if (count($words) > 2) {
+                    $initials = '';
+                    foreach (array_slice($words, 2) as $word) {
+                        $initials .= mb_substr($word, 0, 1);
+                    }
+                    $shortName = trim(implode(' ', array_slice($words, 0, 2)) . ' ' . $initials);
+                } else {
+                    $shortName = $row->creator->name;
+                }
+                $shortName = mb_substr($shortName, 0, 22);
+                return $date . '<br><small class="text-muted" title="' . e($row->creator->name) . '">' . e($shortName) . '</small>';
             })
                 ->addColumn('action', function ($row) {
                 $actions = '<div class="btn-group">
@@ -180,7 +196,7 @@ class FormulaController extends Controller
 
                 return $actions;
             })
-                ->rawColumns(['formula_no_link', 'sample_request_no', 'product_info', 'team_specs_info', 'trial_sequence_info', 'status_badge', 'action'])
+                ->rawColumns(['formula_no_link', 'sample_request_no', 'product_info', 'team_specs_info', 'trial_sequence_info', 'status_badge', 'created_date', 'action'])
                 ->make(true);
         }
 
