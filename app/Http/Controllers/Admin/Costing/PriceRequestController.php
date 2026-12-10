@@ -22,7 +22,7 @@ class PriceRequestController extends Controller
                 ->latest('id');
 
             $canDelete = auth()->user()->can('delete price requests');
-            $canAttach = auth()->user()->can('attach quotation price requests');
+            $canAttach = $this->canAttachQuotation();
 
             return DataTables::eloquent($query)
                 ->addIndexColumn()
@@ -115,7 +115,7 @@ class PriceRequestController extends Controller
     /** Pencarian quotation untuk dropdown modal Penawaran Harga (select2). */
     public function searchQuotations(Request $request)
     {
-        abort_unless(auth()->user()->can('attach quotation price requests'), 403);
+        abort_unless($this->canAttachQuotation(), 403);
 
         $term = trim((string) $request->query('q', ''));
         $page = max(1, (int) $request->query('page', 1));
@@ -143,7 +143,7 @@ class PriceRequestController extends Controller
     /** Hubungkan request harga ke quotation. */
     public function attachQuotation(Request $request, PriceRequest $priceRequest)
     {
-        abort_unless(auth()->user()->can('attach quotation price requests'), 403);
+        abort_unless($this->canAttachQuotation(), 403);
 
         $validated = $request->validate([
             'quotation_id' => ['required', 'integer', 'exists:t_quotations,id'],
@@ -168,5 +168,11 @@ class PriceRequestController extends Controller
         return response()->json([
             'message' => 'Request harga ' . $requestNo . ' berhasil dihapus.',
         ]);
+    }
+
+    /** Penawaran harga dihubungkan oleh user yang punya akses menu Quotation. */
+    private function canAttachQuotation(): bool
+    {
+        return auth()->user()->canAny(['view quotations', 'create quotations', 'edit quotations', 'approve quotations']);
     }
 }

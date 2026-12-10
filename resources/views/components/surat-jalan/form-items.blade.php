@@ -63,7 +63,7 @@
                 <thead>
                     <tr>
                         <th class="text-center">No</th>
-                        <th>Nama Produk</th>
+                        <th class="nama-produk-th">Nama Produk</th>
                         <th class="na-th">No. NA</th>
                         <th class="qtypo-th">Qty PO</th>
                         <th>Qty</th>

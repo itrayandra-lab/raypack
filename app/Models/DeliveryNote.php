@@ -67,6 +67,14 @@ class DeliveryNote extends Model
         return '-';
     }
 
+    public function isRegistrasi(): bool
+    {
+        $code = $this->category_code instanceof \App\Enums\SuratJalanCategory
+            ? $this->category_code->value
+            : $this->category_code;
+        return $code === \App\Enums\SuratJalanCategory::REG->value;
+    }
+
     public function isFinishGood(): bool
     {
         $code = $this->category_code instanceof \App\Enums\SuratJalanCategory
