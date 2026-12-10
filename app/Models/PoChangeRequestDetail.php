@@ -9,7 +9,7 @@ class PoChangeRequestDetail extends Model
     protected $table = 't_po_change_request_details';
 
     protected $fillable = [
-        'change_request_id', 'scope', 'item_id',
+        'change_request_id', 'scope', 'item_id', 'group_key',
         'field_name', 'model_class', 'old_value', 'new_value',
     ];
 

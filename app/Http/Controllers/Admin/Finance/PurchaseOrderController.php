@@ -1074,11 +1074,14 @@ class PurchaseOrderController extends Controller
             // Simpan detail item
             foreach ($itemDiffs as $itemId => $fields) {
                 $realItemId = is_numeric($itemId) ? $itemId : null;
+                // Item baru memakai kunci grup (new_*) agar tidak tercampur saat apply.
+                $groupKey = is_numeric($itemId) ? null : (string) $itemId;
                 foreach ($fields as $field => $vals) {
                     PoChangeRequestDetail::create([
                         'change_request_id' => $cr->id,
                         'scope'             => 'item',
                         'item_id'           => $realItemId,
+                        'group_key'         => $groupKey,
                         'field_name'        => $field,
                         'model_class'       => PurchaseOrderItem::class,
                         'old_value'         => $vals['old'],

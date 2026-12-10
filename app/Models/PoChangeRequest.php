@@ -43,6 +43,46 @@ class PoChangeRequest extends Model
         return $this->status === 'pending';
     }
 
+    /**
+     * Kelompokkan detail item baru (item_id null) menjadi daftar item.
+     *
+     * Data baru memakai group_key. Data lama (sebelum ada group_key) tidak
+     * punya penanda grup dan semua field satu item disimpan berurutan per id,
+     * jadi grup baru dimulai setiap kali sebuah field muncul lagi.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function groupedNewItems(): array
+    {
+        $groups = [];
+        $legacyGroups = [];
+        $currentLegacyGroup = [];
+
+        foreach ($this->details->sortBy('id')->values() as $detail) {
+            if ($detail->scope !== 'item' || !is_null($detail->item_id)) {
+                continue;
+            }
+
+            $groupKey = $detail->group_key ?? null;
+            if ($groupKey) {
+                $groups[$groupKey][$detail->field_name] = $detail->new_value;
+                continue;
+            }
+
+            if (array_key_exists($detail->field_name, $currentLegacyGroup)) {
+                $legacyGroups[] = $currentLegacyGroup;
+                $currentLegacyGroup = [];
+            }
+            $currentLegacyGroup[$detail->field_name] = $detail->new_value;
+        }
+
+        if (!empty($currentLegacyGroup)) {
+            $legacyGroups[] = $currentLegacyGroup;
+        }
+
+        return array_merge(array_values($groups), $legacyGroups);
+    }
+
     /** Terapkan semua perubahan ke PO & items */
     public function apply(): void
     {
@@ -50,7 +90,6 @@ class PoChangeRequest extends Model
 
         $headerChanges = [];
         $itemChanges   = [];
-        $newItemGroups = []; // [ 'group_key' => [ field => value ] ]
         $deletedItemIds = []; // Item IDs yang harus dihapus
 
         // Fields yang boleh di-update di header PO
@@ -72,11 +111,8 @@ class PoChangeRequest extends Model
                 } else {
                     $itemChanges[$detail->item_id][$detail->field_name] = $detail->new_value;
                 }
-            } elseif ($detail->scope === 'item' && is_null($detail->item_id)) {
-                // Item baru — group by created_at timestamp (semua field 1 item baru punya timestamp sama)
-                $key = $detail->created_at->format('Y-m-d H:i:s');
-                $newItemGroups[$key][$detail->field_name] = $detail->new_value;
             }
+            // Item baru ditangani lewat groupedNewItems() di bawah.
         }
 
         // Apply header changes
@@ -99,7 +135,7 @@ class PoChangeRequest extends Model
         }
 
         // Create new items
-        foreach ($newItemGroups as $fields) {
+        foreach ($this->groupedNewItems() as $fields) {
             PurchaseOrderItem::create(array_merge([
                 'purchase_orders_id' => $po->id,
                 'currency_rate'      => 1,

@@ -402,6 +402,7 @@ class PoChangeRequestController extends Controller
                 return [
                     'scope'       => $d->scope,
                     'item_id'     => $d->item_id,
+                    'group_key'   => $d->group_key,
                     'field_name'  => $d->field_name,
                     'field_label' => $fieldLabels[$d->field_name] ?? $d->field_name,
                     'old_value'   => $oldVal,
