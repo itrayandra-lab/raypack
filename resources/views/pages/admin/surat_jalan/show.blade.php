@@ -130,7 +130,7 @@
                         <thead>
                             <tr>
                                 <th style="width:40px;">No</th>
-                                <th>Nama Barang</th>
+                                <th>{{ $delivery->isRegistrasi() ? 'No. SPK / No. Addendum' : 'Nama Barang' }}</th>
                                 <th>No. NA</th>
                                 @if($delivery->isFinishGood())
                                 <th class="text-right">Qty PO</th>

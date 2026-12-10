@@ -321,7 +321,7 @@ class SuratJalanPrintFpdf extends Fpdf
         $this->SetFillColor(230, 230, 230);
 
         $this->Cell($wNo, 7, 'No', 1, 0, 'C', true);
-        $this->Cell($wProduk, 7, 'Nama Barang', 1, 0, 'L', true);
+        $this->Cell($wProduk, 7, $isReg ? 'No. SPK / No. Addendum' : 'Nama Barang', 1, 0, 'L', true);
         if (!$isReg) $this->Cell($wNa, 7, 'No. NA', 1, 0, 'L', true);
         $this->Cell($wQty, 7, $isReg ? 'Qty' : 'Qty / Satuan', 1, 0, 'C', true);
         if (!$isReg) $this->Cell($wBatch, 7, 'No. Batch', 1, 0, 'L', true);

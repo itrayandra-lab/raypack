@@ -68,6 +68,8 @@
         SJ.isFg = currentCategoryCode() === 'FG';
         // Registrasi: item hanya No, Nama Produk, Qty, Keterangan (tanpa picker produk, satuan & batch)
         SJ.isReg = currentCategoryCode() === 'REG';
+        // Registrasi: judul kolom jadi No. SPK / No. Addendum (data tetap di nama_produk)
+        $('.nama-produk-th').text(SJ.isReg ? 'No. SPK / No. Addendum' : 'Nama Produk');
         var hasPo = !!$('#po_id').val();
         $('.na-th, .na-col').toggle(SJ.isFg);
         $('.qtypo-th, .qtypo-col').toggle(hasPo && !SJ.isReg);
