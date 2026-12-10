@@ -489,20 +489,22 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
     Route::post('chat-actions/t_purchase_request/{action}/execute', [\App\Http\Controllers\Api\ChatActionPurchaseRequestController::class, 'execute'])->name('chat-actions.t-purchase-request.execute');
 
     # Formulation management (RnD)
-    Route::get('formulas-crp', [CustomerRequestPriceFormulaController::class, 'index'])
-        ->name('formulas-crp.index')->middleware('permission:view customer request price formulas');
-    Route::get('formulas-crp/import', [CustomerRequestPriceFormulaController::class, 'importIndex'])
-        ->name('formulas-crp.import-index')->middleware('permission:view customer request price formulas|import customer request price formulas');
-    Route::get('formulas-crp/import/data', [CustomerRequestPriceFormulaController::class, 'importData'])
-        ->name('formulas-crp.import-data')->middleware('permission:view customer request price formulas|import customer request price formulas');
-    Route::post('formulas-crp/{formula}/import', [CustomerRequestPriceFormulaController::class, 'import'])
-        ->name('formulas-crp.import')->middleware('permission:import customer request price formulas');
-    Route::get('formulas-crp/create', [FormulaController::class, 'createCustomerRequestPrice'])
-        ->name('formulas-crp.create')->middleware('permission:create customer request price formulas');
-    Route::post('formulas-crp', [FormulaController::class, 'storeCustomerRequestPrice'])
-        ->name('formulas-crp.store')->middleware('permission:create customer request price formulas');
-    Route::delete('formulas-crp/{formula}', [CustomerRequestPriceFormulaController::class, 'destroy'])
-        ->name('formulas-crp.destroy')->middleware('permission:delete customer request price formulas');
+    Route::prefix('formulas/crp')->name('formulas-crp.')->group(function () {
+        Route::get('/', [CustomerRequestPriceFormulaController::class, 'index'])
+            ->name('index')->middleware('permission:view customer request price formulas');
+        Route::get('/reviews', [CustomerRequestPriceFormulaController::class, 'reviewIndex'])
+            ->name('reviews.index')->middleware('permission:view review customer request price formulas');
+        Route::post('/reviews/{feedback}', [CustomerRequestPriceFormulaController::class, 'reviewFormula'])
+            ->name('review')->middleware('permission:review customer request price formulas');
+        Route::get('/create', [FormulaController::class, 'createCustomerRequestPrice'])
+            ->name('create')->middleware('permission:create customer request price formulas');
+        Route::post('/', [FormulaController::class, 'storeCustomerRequestPrice'])
+            ->name('store')->middleware('permission:create customer request price formulas');
+        Route::post('/{formula}/review-request', [CustomerRequestPriceFormulaController::class, 'requestReview'])
+            ->name('review-request')->middleware('permission:request review customer request price formulas');
+        Route::delete('/{formula}', [CustomerRequestPriceFormulaController::class, 'destroy'])
+            ->name('destroy')->middleware('permission:delete customer request price formulas');
+    });
 
     Route::group(['middleware' => 'permission:view formulas'], function () {
         Route::get('formulas', [FormulaController::class , 'index'])->name('formulas.index');
@@ -1703,6 +1705,15 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
 
     # Product Costing
     Route::prefix('costing')->name('costing.')->group(function () {
+        Route::prefix('price-requests')->name('price-requests.')->controller(\App\Http\Controllers\Admin\Costing\PriceRequestController::class)->group(function () {
+            Route::get('/', 'index')->name('index')->middleware('permission:view price requests|create price requests');
+            Route::post('/', 'store')->name('store')->middleware('permission:create price requests');
+            // Harus sebelum /{priceRequest} agar tidak tertangkap sebagai model binding.
+            Route::get('/quotation-search', 'searchQuotations')->name('quotation-search')->middleware('permission:attach quotation price requests');
+            Route::post('/{priceRequest}/quotation', 'attachQuotation')->name('attach-quotation')->middleware('permission:attach quotation price requests');
+            Route::get('/{priceRequest}', 'show')->name('show')->middleware('permission:view price requests');
+            Route::delete('/{priceRequest}', 'destroy')->name('destroy')->middleware('permission:delete price requests');
+        });
         Route::prefix('quotations')->name('quotations.')->controller(\App\Http\Controllers\Admin\Costing\QuotationController::class)->group(function () {
             Route::get('/', 'index')->name('index')->middleware('permission:view quotations|create quotations|edit quotations|approve quotations');
             Route::get('/create', 'create')->name('create')->middleware('permission:create quotations');

@@ -445,10 +445,10 @@
                 @endif
 
                 <!-- Product Costing -->
-                @if(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations') || auth()->user()->can('view quotations') || auth()->user()->can('create quotations') || auth()->user()->can('edit quotations') || auth()->user()->can('approve quotations') || auth()->user()->can('manage costing parameters') || auth()->user()->can('view raw prices') || auth()->user()->can('view customer request price formulas'))
+                @if(auth()->user()->can('view hpp calculations') || auth()->user()->can('create hpp calculations') || auth()->user()->can('view quotations') || auth()->user()->can('create quotations') || auth()->user()->can('edit quotations') || auth()->user()->can('approve quotations') || auth()->user()->can('manage costing parameters') || auth()->user()->can('view raw prices') || auth()->user()->can('view customer request price formulas') || auth()->user()->can('view price requests'))
                 <li class="has_sub">
                     <a href="javascript:void(0);"
-                        class="waves-effect {{ isActive($page, ['Perhitungan HPP', 'Hitung HPP', 'Detail HPP', 'Quotation', 'Buat Quotation', 'Parameter Biaya', 'Harga Produk', 'Formulasi CRP']) }}">
+                        class="waves-effect {{ isActive($page, ['Perhitungan HPP', 'Hitung HPP', 'Detail HPP', 'Quotation', 'Buat Quotation', 'Parameter Biaya', 'Harga Produk', 'Formulasi CRP', 'Permintaan Harga']) }}">
                         <i class="fa fa-calculator"></i> <span>Manajemen Biaya</span>
                         <span class="pull-right"><i class="mdi mdi-plus"></i></span>
                     </a>
@@ -474,6 +474,13 @@
                             </a>
                         </li>
                         @endif
+                        @can('view price requests')
+                        <li>
+                            <a class="{{ isActive($page, 'Permintaan Harga') }}" href="{{ route('costing.price-requests.index') }}">
+                                <i class="mdi mdi-circle-small"></i> Permintaan Harga
+                            </a>
+                        </li>
+                        @endcan
                         @can('manage costing parameters')
                         <li>
                             <a class="{{ isActive($page, 'Parameter Biaya') }}" href="{{ route('costing.parameters.index') }}">

@@ -24,3 +24,7 @@ Broadcast::channel('conversation.{id}', function ($user, $id) {
         ->where('participant_id', $user->id)
         ->exists();
 });
+
+Broadcast::channel('crp-reviews', function ($user) {
+    return $user->can('view review customer request price formulas');
+});

@@ -208,11 +208,14 @@ class Formula extends Model
         ];
     }
 
-    public function generateNextTrial()
+    /** $prefix: awalan nomor formula untuk trial (null = ikut awalan formula ini, mis. LCA). */
+    public function generateNextTrial(?string $prefix = null)
     {
+        $prefix ??= explode('/', $this->formula_no)[0];
+
         $query = self::where('sample_request_id', $this->sample_request_id)
             ->where('sequence_no', $this->sequence_no)
-            ->where('formula_no', 'like', explode('/', $this->formula_no)[0] . '/%');
+            ->where('formula_no', 'like', $prefix . '/%');
 
         if ((new self())->getConnection()->getDriverName() === 'sqlite') {
             $query->whereRaw("trial_no <> '' AND trial_no NOT GLOB '*[^0-9]*'");
@@ -226,6 +229,7 @@ class Formula extends Model
         $nextTrialNo = (int)$lastTrial + 1;
 
         $formulaNoBase = explode('/', $this->formula_no);
+        $formulaNoBase[0] = $prefix;
 
         do {
             $trialSegment = self::formatTrialSegment($nextTrialNo);
@@ -269,5 +273,15 @@ class Formula extends Model
         ];
 
         return $colors[$this->status] ?? 'badge-secondary';
+    }
+
+    /** Formulasi CRP yang review-nya sudah diterima RnD tidak bisa diedit lagi. */
+    public function isLockedByReview(): bool
+    {
+        return $this->is_customer_request_price
+            && Feedback::where('type', Feedback::TYPE_FORMULA_REVIEW)
+                ->where('formula_id', $this->id)
+                ->where('decision', Feedback::DECISION_ACCEPTED)
+                ->exists();
     }
 }

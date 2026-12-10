@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin\RnD;
 
+use App\Events\FormulaReviewUpdated;
 use App\Http\Controllers\Controller;
+use App\Models\Feedback;
 use App\Models\Formula;
-use App\Models\FormulaDetail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 
 class CustomerRequestPriceFormulaController extends Controller
@@ -20,129 +22,226 @@ class CustomerRequestPriceFormulaController extends Controller
             $formulas = Formula::with(['sampleRequest', 'customer'])
                 ->where('is_customer_request_price', true)
                 ->latest();
+            $state = $this->reviewState();
 
             return DataTables::of($formulas)
                 ->addIndexColumn()
                 ->addColumn('formula_no_link', function (Formula $formula) {
-                    return '<a href="' . route('formulas.show', $formula->id) . '"><strong>' . e($formula->formula_no) . '</strong></a>';
+                    return '<a href="' . route('formulas.show', $formula->id) . '"><strong>' . e($formula->formula_no) . '</strong></a>'
+                        . '<br><small class="text-muted">Request: ' . e($formula->sampleRequest?->no_request ?? '-') . '</small>';
                 })
-                ->addColumn('request_no', fn (Formula $formula) => e($formula->sampleRequest?->no_request ?? '-'))
                 ->addColumn('product_info', fn (Formula $formula) => '<strong>' . e($formula->product_name) . '</strong><br><small>' . e($formula->customer?->full_name ?? '-') . '</small>')
+                ->addColumn('review', fn (Formula $formula) => $this->reviewCell($formula, $state))
                 ->addColumn('status_badge', fn (Formula $formula) => '<span class="badge ' . e($formula->status_color) . '">' . e($formula->status_label) . '</span>')
                 ->addColumn('created_date', fn (Formula $formula) => $formula->created_at?->format('d/m/Y H:i') ?? '-')
-                ->addColumn('action', function (Formula $formula) {
-                    $actions = [];
-                    if (Auth::user()->can('edit customer request price formulas') && $formula->status === 'draft') {
-                        $actions[] = '<a class="btn btn-warning btn-xs" href="' . route('formulas.edit', $formula->id) . '"><i class="fa fa-edit"></i> Edit</a>';
+                ->addColumn('action', function (Formula $formula) use ($state) {
+                    $items = [];
+                    if (Auth::user()->can('edit customer request price formulas') && $formula->status === 'draft' && ! $formula->isLockedByReview()) {
+                        $items[] = '<li><a href="' . route('formulas.edit', $formula->id) . '"><i class="fa fa-edit"></i> Edit</a></li>';
                     }
-                    if (Auth::user()->can('delete customer request price formulas') && $formula->status === 'draft') {
-                        $actions[] = '<button type="button" class="btn btn-danger btn-xs btn-delete-crp" data-url="' . route('formulas-crp.destroy', $formula->id) . '"><i class="fa fa-trash"></i> Hapus</button>';
+                    if ($this->canRequestReview($formula, $state)) {
+                        $items[] = '<li><a href="javascript:void(0);" class="btn-request-review" data-url="' . route('formulas-crp.review-request', $formula->id) . '"><i class="fa fa-paper-plane"></i> Ajukan Review RnD</a></li>';
                     }
                     if (Auth::user()->can('create trial')) {
-                        $actions[] = '<button type="button" class="btn btn-primary btn-xs btn-create-trial" data-url="' . route('formulas.create-trial', $formula->id) . '" data-is-crp="1"><i class="fa fa-plus"></i> Trial Baru</button>';
+                        $items[] = '<li><a href="javascript:void(0);" class="btn-create-trial" data-url="' . route('formulas.create-trial', $formula->id) . '" data-is-crp="1"><i class="fa fa-plus"></i> Trial Baru</a></li>';
+                    }
+                    if (Auth::user()->can('delete customer request price formulas') && $formula->status === 'draft') {
+                        $items[] = '<li role="separator" class="divider"></li>'
+                            . '<li><a href="javascript:void(0);" class="text-danger btn-delete-crp" data-url="' . route('formulas-crp.destroy', $formula->id) . '"><i class="fa fa-trash"></i> Hapus</a></li>';
                     }
 
-                    return implode(' ', $actions);
+                    if ($items === []) {
+                        return '-';
+                    }
+
+                    return '<div class="btn-group">'
+                        . '<button type="button" class="btn btn-default btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Aksi <span class="caret"></span></button>'
+                        . '<ul class="dropdown-menu dropdown-menu-right">' . implode('', $items) . '</ul></div>';
                 })
-                ->rawColumns(['formula_no_link', 'request_no', 'product_info', 'status_badge', 'action'])
+                ->rawColumns(['formula_no_link', 'product_info', 'review', 'status_badge', 'action'])
                 ->make(true);
         }
 
+        $pendingReviewCount = Auth::user()->can('view review customer request price formulas')
+            ? $this->pendingReviewCount()
+            : 0;
+
         return view('pages.admin.rnd.formula.crp.index', [
             'page' => 'Formulasi CRP',
+            'pendingReviewCount' => $pendingReviewCount,
         ]);
     }
 
-    public function importIndex()
+    /** Halaman review: formulasi CRP yang diajukan review oleh tim HPP, lengkap dengan aksi ACC / Revisi RnD. */
+    public function reviewIndex(Request $request)
     {
-        abort_unless(
-            Auth::user()->can('view customer request price formulas')
-                || Auth::user()->can('import customer request price formulas'),
-            403
-        );
+        abort_unless(Auth::user()->can('view review customer request price formulas'), 403);
 
-        return view('pages.admin.rnd.formula.crp.import', [
-            'page' => 'Import Formulasi CRP',
+        if ($request->ajax()) {
+            $status = $request->query('status');
+            $reviews = Feedback::with(['formula.customer', 'requester:id,name'])
+                ->where('type', Feedback::TYPE_FORMULA_REVIEW)
+                ->when(in_array($status, [Feedback::DECISION_PENDING, Feedback::DECISION_ACCEPTED, Feedback::DECISION_REVISION], true),
+                    fn ($q) => $q->where('decision', $status))
+                ->latest('id');
+
+            // Jumlah per status untuk card filter; ikut dikirim di setiap respons tabel supaya selalu terbaru.
+            $perDecision = Feedback::where('type', Feedback::TYPE_FORMULA_REVIEW)
+                ->selectRaw('decision, COUNT(*) as total')
+                ->groupBy('decision')
+                ->pluck('total', 'decision');
+            $counts = [
+                'all' => $perDecision->sum(),
+                Feedback::DECISION_PENDING => (int) ($perDecision[Feedback::DECISION_PENDING] ?? 0),
+                Feedback::DECISION_ACCEPTED => (int) ($perDecision[Feedback::DECISION_ACCEPTED] ?? 0),
+                Feedback::DECISION_REVISION => (int) ($perDecision[Feedback::DECISION_REVISION] ?? 0),
+            ];
+
+            return DataTables::of($reviews)->with(['counts' => $counts])
+                ->addIndexColumn()
+                ->addColumn('formula_no_link', function (Feedback $review) {
+                    if (! $review->formula) {
+                        return '-';
+                    }
+
+                    return '<a href="' . route('formulas.show', $review->formula_id) . '"><strong>' . e($review->formula->formula_no) . '</strong></a>';
+                })
+                ->addColumn('product_info', fn (Feedback $review) => '<strong>' . e($review->formula?->product_name ?? '-') . '</strong><br><small>' . e($review->formula?->customer?->full_name ?? '-') . '</small>')
+                ->addColumn('requester', fn (Feedback $review) => e($review->requester?->name ?? '-'))
+                ->addColumn('requested_date', fn (Feedback $review) => $review->created_at?->format('d/m/Y H:i') ?? '-')
+                ->addColumn('status_badge', fn (Feedback $review) => $this->decisionBadge($review))
+                ->addColumn('note_text', fn (Feedback $review) => $review->note ? e($review->note) : '-')
+                ->addColumn('action', function (Feedback $review) {
+                    if ($review->decision !== Feedback::DECISION_PENDING || ! Auth::user()->can('review customer request price formulas')) {
+                        return '-';
+                    }
+
+                    $url = route('formulas-crp.review', $review->id);
+
+                    return '<button type="button" class="btn btn-success btn-xs btn-review-crp" data-url="' . $url . '" data-decision="accepted"><i class="fa fa-check"></i> Terima</button> '
+                        . '<button type="button" class="btn btn-warning btn-xs btn-review-crp" data-url="' . $url . '" data-decision="revision"><i class="fa fa-undo"></i> Revisi</button>';
+                })
+                ->rawColumns(['formula_no_link', 'product_info', 'status_badge', 'note_text', 'action'])
+                ->make(true);
+        }
+
+        return view('pages.admin.rnd.formula.crp.review', [
+            'page' => 'Review Formulasi CRP',
+            // Kembali ke halaman asal: dari Formulasi Lab atau dari Formulasi CRP.
+            'backUrl' => $request->query('from') === 'lab' ? route('formulas.index') : route('formulas-crp.index'),
         ]);
     }
 
-    public function importData(Request $request)
+    /** HPP mengajukan review formulasi CRP ke RnD. Review baru hanya bisa diajukan kalau belum ada yang menunggu. */
+    public function requestReview(Formula $formula)
     {
-        abort_unless(
-            Auth::user()->can('view customer request price formulas')
-                || Auth::user()->can('import customer request price formulas'),
-            403
-        );
-
-        $formulas = Formula::with(['sampleRequest', 'customer'])
-            ->where('is_customer_request_price', true)
-            ->latest();
-
-        return DataTables::of($formulas)
-            ->addIndexColumn()
-            ->addColumn('formula_no', fn (Formula $formula) => '<strong>' . e($formula->formula_no) . '</strong>')
-            ->addColumn('product_info', fn (Formula $formula) => '<strong>' . e($formula->product_name) . '</strong><br><small>' . e($formula->customer?->full_name ?? '-') . '</small>')
-            ->addColumn('request_no', fn (Formula $formula) => e($formula->sampleRequest?->no_request ?? '-'))
-            ->addColumn('action', function (Formula $formula) {
-                $actions = [];
-                if (Auth::user()->can('import customer request price formulas')) {
-                    $actions[] = '<button type="button" class="btn btn-primary btn-xs btn-import-crp" data-url="' . route('formulas-crp.import', $formula->id) . '"><i class="fa fa-download"></i> Import ke R&amp;D</button>';
-                }
-                if (Auth::user()->can('create trial')) {
-                    $actions[] = '<button type="button" class="btn btn-default btn-xs btn-create-trial" data-url="' . route('formulas.create-trial', $formula->id) . '" data-is-crp="1"><i class="fa fa-plus"></i> Trial Baru</button>';
-                }
-
-                return implode(' ', $actions);
-            })
-            ->rawColumns(['formula_no', 'product_info', 'request_no', 'action'])
-            ->make(true);
-    }
-
-    public function import(Request $request, Formula $formula)
-    {
-        abort_unless(Auth::user()->can('import customer request price formulas'), 403);
+        abort_unless(Auth::user()->can('request review customer request price formulas'), 403);
         abort_unless($formula->is_customer_request_price, 404);
 
-        $newFormula = DB::transaction(function () use ($formula) {
-            $formula->load('details');
-            $numbers = Formula::generateFormulaNumber('LCA', '001');
-            $now = now();
+        $waiting = Feedback::where('type', Feedback::TYPE_FORMULA_REVIEW)
+            ->where('formula_id', $formula->id)
+            ->where('decision', Feedback::DECISION_PENDING)
+            ->exists();
+        if ($waiting) {
+            return response()->json(['message' => 'Review formulasi ini masih menunggu RnD.'], 422);
+        }
 
-            $importedFormula = $formula->replicate();
-            $importedFormula->formula_no = $numbers['formula_no'];
-            $importedFormula->source_formula_id = $formula->id;
-            $importedFormula->trial_no = $numbers['trial_no'];
-            $importedFormula->sequence_no = $numbers['sequence_no'];
-            $importedFormula->trial_date = $now->toDateString();
-            $importedFormula->status = 'draft';
-            $importedFormula->total_percentage = 0;
-            $importedFormula->is_customer_request_price = false;
-            $importedFormula->for_marketing = false;
-            $importedFormula->created_by = Auth::id();
-            $importedFormula->updated_by = null;
-            $importedFormula->created_at = $now;
-            $importedFormula->updated_at = $now;
-            $importedFormula->save();
-
-            foreach ($formula->details as $detail) {
-                $importedDetail = $detail->replicate();
-                $importedDetail->formula_id = $importedFormula->id;
-                $importedDetail->logged_at = $now;
-                $importedDetail->created_at = $now;
-                $importedDetail->updated_at = $now;
-                $importedDetail->save();
-            }
-
-            $importedFormula->updateTotalPercentage();
-
-            return $importedFormula;
-        });
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Formulasi CRP berhasil disalin menjadi formulasi LCA.',
-            'redirect_url' => route('formulas.edit', $newFormula->id),
+        Feedback::create([
+            'type' => Feedback::TYPE_FORMULA_REVIEW,
+            'formula_id' => $formula->id,
+            'decision' => Feedback::DECISION_PENDING,
+            'requested_by' => Auth::id(),
         ]);
+        $this->notifyReviewChanged();
+
+        return response()->json(['message' => 'Review formulasi CRP diajukan ke RnD.']);
+    }
+
+    /** RnD menerima (accepted) atau meminta revisi (revision) dengan catatan. */
+    public function reviewFormula(Request $request, Feedback $feedback)
+    {
+        abort_unless(Auth::user()->can('review customer request price formulas'), 403);
+        abort_unless($feedback->type === Feedback::TYPE_FORMULA_REVIEW, 404);
+
+        if ($feedback->decision !== Feedback::DECISION_PENDING) {
+            return response()->json(['message' => 'Review ini sudah diproses.'], 422);
+        }
+
+        $validated = $request->validate([
+            'decision' => ['required', Rule::in([Feedback::DECISION_ACCEPTED, Feedback::DECISION_REVISION])],
+            'note' => ['required_if:decision,' . Feedback::DECISION_REVISION, 'nullable', 'string', 'max:1000'],
+        ], [
+            'note.required_if' => 'Catatan revisi wajib diisi.',
+        ]);
+
+        $feedback->update([
+            'decision' => $validated['decision'],
+            'note' => $validated['decision'] === Feedback::DECISION_REVISION ? $validated['note'] : null,
+            'reviewed_by' => Auth::id(),
+            'reviewed_at' => now(),
+        ]);
+        $this->notifyReviewChanged();
+
+        return response()->json(['message' => $validated['decision'] === Feedback::DECISION_ACCEPTED
+            ? 'Formulasi CRP diterima RnD.'
+            : 'Formulasi CRP dikembalikan untuk revisi.']);
+    }
+
+    /** Review terakhir per formulasi (satu baris per formulasi). */
+    private function reviewState(): array
+    {
+        return Feedback::where('type', Feedback::TYPE_FORMULA_REVIEW)
+            ->orderBy('id')
+            ->get()
+            ->keyBy('formula_id')
+            ->all();
+    }
+
+    /** Kolom Review RnD: tombol ajukan, hasil review, dan catatan revisi. */
+    private function reviewCell(Formula $formula, array $state): string
+    {
+        $review = $state[$formula->id] ?? null;
+        $badge = $review
+            ? $this->decisionBadge($review)
+            : '<span class="label label-default">Belum diajukan</span>';
+        $note = $review?->decision === Feedback::DECISION_REVISION && $review->note
+            ? '<br><small class="text-danger">' . e($review->note) . '</small>'
+            : '';
+
+        return $badge . $note;
+    }
+
+    private function canRequestReview(Formula $formula, array $state): bool
+    {
+        $review = $state[$formula->id] ?? null;
+
+        return Auth::user()->can('request review customer request price formulas')
+            && (! $review || $review->decision === Feedback::DECISION_REVISION);
+    }
+
+    private function pendingReviewCount(): int
+    {
+        return Feedback::where('type', Feedback::TYPE_FORMULA_REVIEW)->where('decision', Feedback::DECISION_PENDING)->count();
+    }
+
+    /** Kabari layar RnD secara realtime. Gagal kirim (Reverb mati) tidak boleh menggagalkan aksi yang sudah tersimpan. */
+    private function notifyReviewChanged(): void
+    {
+        try {
+            event(new FormulaReviewUpdated($this->pendingReviewCount()));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function decisionBadge(Feedback $review): string
+    {
+        return match ($review->decision) {
+            Feedback::DECISION_PENDING => '<span class="label label-warning">Menunggu RnD</span>',
+            Feedback::DECISION_ACCEPTED => '<span class="label label-success">Diterima</span>',
+            Feedback::DECISION_REVISION => '<span class="label label-danger">Revisi</span>',
+            default => '-',
+        };
     }
 
     public function destroy(Formula $formula)

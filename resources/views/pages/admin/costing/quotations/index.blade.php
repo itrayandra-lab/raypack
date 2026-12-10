@@ -12,11 +12,17 @@
                 <h3 class="panel-title">Quotation</h3>
             </div>
             <div class="panel-body">
-                @can('create quotations')
-                    <div style="margin-bottom:12px;">
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                    @can('create quotations')
                         <a class="btn btn-success" href="{{ route('costing.quotations.create') }}"><i class="fa fa-plus"></i> Buat Quotation</a>
-                    </div>
-                @endcan
+                    @endcan
+                    @can('view price requests')
+                        <a class="btn btn-default" href="{{ route('costing.price-requests.index') }}" title="Permintaan harga yang belum punya penawaran harga">
+                            <i class="fa fa-list"></i> Permintaan Harga
+                            <span class="badge">{{ $pendingPriceRequestCount }}</span>
+                        </a>
+                    @endcan
+                </div>
                 <table id="quotations-table" class="table table-bordered table-striped" style="width:100%;">
                     <thead><tr><th>No</th><th>No Quotation</th><th>Customer</th><th>Jumlah Produk</th><th>Status</th><th>Tanggal</th><th></th></tr></thead>
                 </table>

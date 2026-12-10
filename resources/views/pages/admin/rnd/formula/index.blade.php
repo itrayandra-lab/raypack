@@ -52,6 +52,18 @@
                         @endif
                     </a>
                     @endcan
+                    @can('view review customer request price formulas')
+                    @php
+                        $pendingHppReviews = \App\Models\Feedback::where('type', \App\Models\Feedback::TYPE_FORMULA_REVIEW)
+                            ->where('decision', \App\Models\Feedback::DECISION_PENDING)->count();
+                    @endphp
+                    <a href="{{ route('formulas-crp.reviews.index', ['status' => 'pending', 'from' => 'lab']) }}" class="btn btn-info btn-sm">
+                        <i class="fa fa-check-square-o"></i> <span>Review Formulasi CRP</span>
+                        @if($pendingHppReviews > 0)
+                            <span class="badge badge-danger">{{ $pendingHppReviews }}</span>
+                        @endif
+                    </a>
+                    @endcan
                 </div>
 
                 <!-- Status Filter -->
@@ -135,6 +147,12 @@
 
 @push('scripts')
 <style>
+.panel-action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+}
 .status-nav-wrapper {
     overflow-x: auto;
     padding-bottom: 10px;

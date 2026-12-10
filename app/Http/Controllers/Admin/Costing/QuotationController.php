@@ -7,6 +7,8 @@ use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\HppCalculation;
+use App\Models\Feedback;
+use App\Models\PriceRequest;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
 use Illuminate\Http\Request;
@@ -52,23 +54,34 @@ class QuotationController extends Controller
                     . ($q->status === 'approved' ? 'Disetujui' : 'Draft') . '</span>')
                 ->addColumn('tanggal', fn ($q) => $q->created_at->format('d/m/Y H:i'))
                 ->addColumn('action', function ($q) {
-                    $html = '<a class="btn btn-info btn-xs" href="' . route('costing.quotations.show', $q) . '">Detail</a>';
+                    $html = '<div class="btn-group">'
+                        . '<button type="button" class="btn btn-default btn-xs dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Aksi <span class="caret"></span></button>'
+                        . '<ul class="dropdown-menu dropdown-menu-right">'
+                        . '<li><a href="' . route('costing.quotations.show', $q) . '"><i class="fa fa-eye"></i> Detail</a></li>';
+
                     if ($q->status !== 'approved' && auth()->user()->can('edit quotations')) {
-                        $html .= ' <a class="btn btn-warning btn-xs" href="' . route('costing.quotations.edit', $q) . '"><i class="fa fa-edit"></i> Edit</a>';
+                        $html .= '<li><a href="' . route('costing.quotations.edit', $q) . '"><i class="fa fa-edit"></i> Edit</a></li>';
                     }
 
                     if ($q->status !== 'approved' && auth()->user()->can('delete quotations')) {
-                        $html .= ' <button type="button" class="btn btn-danger btn-xs btn-delete-quotation" data-url="' . route('costing.quotations.destroy', $q) . '"><i class="fa fa-trash"></i> Hapus</button>';
+                        $html .= '<li role="separator" class="divider"></li>'
+                            . '<li><a href="javascript:void(0);" class="text-danger btn-delete-quotation" data-url="' . route('costing.quotations.destroy', $q) . '"><i class="fa fa-trash"></i> Hapus</a></li>';
                     }
 
-                    return $html;
+                    return $html . '</ul></div>';
                 })
                 ->rawColumns(['label', 'status_label', 'action'])
                 ->make(true);
         }
 
+        // Jumlah permintaan harga yang belum punya penawaran harga (tampil sebagai badge di tombol Permintaan Harga).
+        $pendingPriceRequestCount = auth()->user()->can('view price requests')
+            ? PriceRequest::whereNull('quotation_id')->count()
+            : 0;
+
         return view('pages.admin.costing.quotations.index', [
             'page' => 'Quotation',
+            'pendingPriceRequestCount' => $pendingPriceRequestCount,
         ]);
     }
 
@@ -601,11 +614,22 @@ class QuotationController extends Controller
             'feedback_note.required_if' => 'Keterangan revisi wajib diisi.',
         ]);
 
+        $note = $validated['decision'] === 'revisi' ? $validated['feedback_note'] : null;
         $item->update([
             'status' => $validated['decision'] === 'setuju' ? QuotationItem::STATUS_DISETUJUI : QuotationItem::STATUS_REVISI,
             'feedback_name' => $validated['feedback_name'],
-            'feedback_note' => $validated['decision'] === 'revisi' ? $validated['feedback_note'] : null,
+            'feedback_note' => $note,
             'feedback_at' => now(),
+        ]);
+
+        // Salinan feedback juga disimpan di t_feedback agar bisa dipakai review HPP → marketing.
+        Feedback::create([
+            'type' => Feedback::TYPE_QUOTATION_ITEM,
+            'quotation_id' => $quotation->id,
+            'quotation_item_id' => $item->id,
+            'decision' => $validated['decision'] === 'setuju' ? Feedback::DECISION_ACCEPTED : Feedback::DECISION_REVISION,
+            'note' => $note,
+            'reviewer_name' => $validated['feedback_name'],
         ]);
 
         return back()->with('success', $validated['decision'] === 'setuju'

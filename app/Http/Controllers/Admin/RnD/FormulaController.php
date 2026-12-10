@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Employee;
+use App\Models\Feedback;
 use App\Models\FeedbackRevision;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
@@ -552,7 +553,8 @@ class FormulaController extends Controller
 
         DB::beginTransaction();
         try {
-            if ($request->has('create_manual_request') && $request->create_manual_request == 1) {
+            // Formulasi CRP tidak membuat No Request (sample request).
+            if (! $isCrp && $request->has('create_manual_request') && $request->create_manual_request == 1) {
                 $newRequestNo = $this->resolveRequestNumber($isCrp, $forMarketing, $request->sales_id ? (int) $request->sales_id : null);
 
                 $manualRequest = SampleRequest::create([
@@ -584,7 +586,7 @@ class FormulaController extends Controller
                 'trial_no' => $isCrp ? Formula::formatTrialSegment($formulaNumbers['trial_no']) : $formulaNumbers['trial_no'],
                 'sequence_no' => $formulaNumbers['sequence_no'],
                 'trial_date' => $request->trial_date,
-                'sample_request_id' => $request->sample_request_id,
+                'sample_request_id' => $isCrp ? null : $request->sample_request_id,
                 'customer_id' => $request->customer_id,
                 'product_name' => $request->product_name,
                 'sales_id' => $request->sales_id,
@@ -872,7 +874,7 @@ class FormulaController extends Controller
         $formula = Formula::with(['details.ingredientMaster.technicalIngredients', 'details.function', 'sales', 'sampleRequest.nettoUom'])->findOrFail($id);
         if ($formula->is_customer_request_price) {
             abort_unless(
-                Auth::user()->can('edit customer request price formulas') && $formula->status === 'draft',
+                Auth::user()->can('edit customer request price formulas') && $formula->status === 'draft' && ! $formula->isLockedByReview(),
                 403
             );
         } else {
@@ -1038,7 +1040,7 @@ class FormulaController extends Controller
         $formula = Formula::findOrFail($id);
         if ($formula->is_customer_request_price) {
             abort_unless(
-                Auth::user()->can('edit customer request price formulas') && $formula->status === 'draft',
+                Auth::user()->can('edit customer request price formulas') && $formula->status === 'draft' && ! $formula->isLockedByReview(),
                 403
             );
         } else {
@@ -1356,25 +1358,31 @@ class FormulaController extends Controller
         DB::beginTransaction();
         try {
             $createAsCrp = $originalFormula->is_customer_request_price || $request->boolean('is_customer_request_price');
-            $sampleRequestId = $originalFormula->sample_request_id;
+            // Trial CRP tidak membawa No Request dari formula asal.
+            $sampleRequestId = $createAsCrp ? null : $originalFormula->sample_request_id;
 
             if ($createAsCrp && ! $originalFormula->is_customer_request_price) {
-                $crpRequest = $originalFormula->sampleRequest->replicate();
-                $crpRequest->no_request = SampleRequest::generateCustomerRequestPriceNumber();
-                $crpRequest->status = 'new';
-                $crpRequest->created_by = $user->id;
-                $crpRequest->updated_by = $user->id;
-                $crpRequest->created_at = now();
-                $crpRequest->updated_at = now();
-                $crpRequest->save();
-                $sampleRequestId = $crpRequest->id;
-
-                $trialNumbers = Formula::generateFormulaNumber('CRP', '001');
+                // Trial CRP dari formula Lab: urutan = urutan CRP terakhir, trial = trial formula Lab asal (LCA/0024/003 -> CRP/0004/003).
+                $lastCrpSequence = Formula::where('is_customer_request_price', true)->orderByDesc('id')->value('sequence_no');
+                $sequenceNo = str_pad((string) ((int) ($lastCrpSequence ?: Formula::generateFormulaNumber('CRP', '001')['sequence_no'])), 4, '0', STR_PAD_LEFT);
+                $trialNo = (string) $originalFormula->trial_no;
+                $trialNumbers = [
+                    'formula_no' => 'CRP/' . $sequenceNo . '/' . Formula::formatTrialSegment($trialNo) . '/' . now()->format('dmy'),
+                    'trial_no' => $trialNo,
+                    'sequence_no' => $sequenceNo,
+                ];
+                if (Formula::where('formula_no', $trialNumbers['formula_no'])->exists()) {
+                    throw new \RuntimeException('Nomor formulasi CRP ' . $trialNumbers['formula_no'] . ' sudah ada.');
+                }
             } else {
                 $trialNumbers = $originalFormula->generateNextTrial();
             }
 
             $newFormula = $originalFormula->replicate();
+            if ($createAsCrp && ! $originalFormula->is_customer_request_price) {
+                // Import nanti melanjutkan trial dari formula LCA asal ini.
+                $newFormula->source_formula_id = $originalFormula->id;
+            }
             $newFormula->formula_no = $trialNumbers['formula_no'];
             $newFormula->trial_no = $createAsCrp
                 ? Formula::formatTrialSegment($trialNumbers['trial_no'])
@@ -1686,6 +1694,21 @@ class FormulaController extends Controller
     /**
      * Import composition from another formula
      */
+    /** Formulasi CRP boleh diimport jika RnD sudah ACC dan quotation-nya sudah di-ACC marketing. */
+    private function crpImportable(int $formulaId): bool
+    {
+        return Feedback::where('type', Feedback::TYPE_FORMULA_REVIEW)
+            ->where('formula_id', $formulaId)
+            ->where('decision', Feedback::DECISION_ACCEPTED)
+            ->exists()
+            && DB::table('t_quotations as q')
+                ->join('t_quotation_items as qi', 'qi.quotation_id', '=', 'q.id')
+                ->join('t_hpp_calculations as h', 'h.id', '=', 'qi.hpp_calculation_id')
+                ->where('q.status', 'approved')
+                ->where('h.formula_id', $formulaId)
+                ->exists();
+    }
+
     public function importComposition(Request $request, $id)
     {
         abort_unless(Auth::user()->can('edit formulas'), 403);
@@ -1696,6 +1719,14 @@ class FormulaController extends Controller
 
         $targetFormula = Formula::findOrFail($id);
         $sourceFormula = Formula::with('details')->findOrFail($request->source_formula_id);
+
+        // Formulasi CRP hanya bisa diimport setelah RnD ACC dan quotation-nya di-ACC marketing.
+        if ($sourceFormula->is_customer_request_price && ! $this->crpImportable($sourceFormula->id)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Formulasi CRP ini belum bisa diimport (review RnD atau ACC marketing belum lengkap).'
+            ], 422);
+        }
 
         // Check if target formula can be edited
         if ($targetFormula->status === 'draft') {

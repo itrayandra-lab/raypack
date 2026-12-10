@@ -132,12 +132,6 @@
                                 </label>
                             </div>
                         </div>
-                        <div class="col-md-3">
-                            <div class="form-group">
-                                <label>No Request</label>
-                                <input type="text" id="request-no-preview" class="form-control" value="" readonly style="background-color:#f5f5f5; font-weight:700;">
-                            </div>
-                        </div>
                         @else
                         <div class="col-md-6">
                             <div class="form-group">
@@ -315,25 +309,6 @@ $(document).ready(function() {
         $('#innovation-label-yes').toggleClass('active', this.checked);
         $('#innovation-label-no').toggleClass('active', !this.checked);
     });
-
-    // No Request: pratinjau nomor sesuai Customer Request Price / Untuk Marketing / Sales (Marketing).
-    // Hanya di halaman Formulasi CRP; halaman formulasi biasa tidak punya pratinjau ini.
-    function refreshRequestNo() {
-        $.get(@json(route('formulas.request-number-preview')), {
-            is_customer_request_price: $('#crp-toggle').length
-                ? ($('#crp-toggle').is(':checked') ? 1 : 0)
-                : ($('input[name="is_customer_request_price"]').val() || 0),
-            for_marketing: $('#for-marketing-check').is(':checked') ? 1 : 0,
-            sales_id: $('select[name="sales_id"]').val() || ''
-        }).done(function (res) {
-            $('#request-no-preview').val(res.no_request || '').attr('placeholder', res.message || '');
-        });
-    }
-    if ($('#request-no-preview').length) {
-        $('#for-marketing-check').on('change', refreshRequestNo);
-        $('select[name="sales_id"]').on('change', refreshRequestNo);
-        refreshRequestNo();
-    }
 
     $('#create-formula-form').on('submit', function(e) {
         e.preventDefault();

@@ -299,5 +299,18 @@ Catatan: tiga menu Pengecekan di atas memakai permission sendiri dan tidak lagi 
 186. `import customer request price formulas` — akses daftar sumber CRP dan menyalin formulasi terpilih menjadi formulasi LCA baru tanpa mengubah sumber
 187. `delete customer request price formulas` — hapus formulasi CRP yang masih Draft dan belum dipakai di produk, permintaan BPOM, surat jalan sample, atau HPP (tombol Hapus di daftar Formulasi CRP, `DELETE /portal/formulas-crp/{formula}`)
 
+## REVIEW FORMULASI CRP (new 08 des 2026)
+188. `request review customer request price formulas` — HPP mengajukan review formulasi CRP ke RnD (tombol Ajukan Review RnD di daftar Formulasi CRP)
+189. `review customer request price formulas` — RnD menerima atau meminta revisi formulasi CRP beserta catatan (tombol ACC Review / Revisi)
+
 ## RESI SURAT JALAN (new 08 des 2026)
 190. `upload resi surat jalan` — mengisi no resi dan mengunggah/mengganti file resi pengiriman di halaman detail Surat Jalan (`POST /portal/delivery-note/{delivery}/resi`)
+
+## REQUEST HARGA (new 09 des 2026)
+191. `view price requests` — melihat daftar request harga (menu Manajemen Biaya > Permintaan Harga)
+192. `create price requests` — membuat request harga baru beserta brief dan formulasi opsional
+193. `delete price requests` — menghapus request harga beserta itemnya (tombol Hapus di daftar Permintaan Harga)
+194. `attach quotation price requests` — mencari dan menghubungkan penawaran harga (quotation) ke request harga lewat menu Aksi > Penawaran Harga
+
+## REVIEW FORMULASI CRP HALAMAN (new 09 des 2026)
+195. `view review customer request price formulas` — melihat halaman Review Formulasi CRP (daftar formulasi yang diajukan review oleh tim HPP)
