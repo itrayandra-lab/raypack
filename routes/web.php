@@ -1709,8 +1709,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             Route::get('/', 'index')->name('index')->middleware('permission:view price requests|create price requests');
             Route::post('/', 'store')->name('store')->middleware('permission:create price requests');
             // Harus sebelum /{priceRequest} agar tidak tertangkap sebagai model binding.
-            Route::get('/quotation-search', 'searchQuotations')->name('quotation-search')->middleware('permission:attach quotation price requests');
-            Route::post('/{priceRequest}/quotation', 'attachQuotation')->name('attach-quotation')->middleware('permission:attach quotation price requests');
+            Route::get('/quotation-search', 'searchQuotations')->name('quotation-search')->middleware('permission:view quotations|create quotations|edit quotations|approve quotations');
+            Route::post('/{priceRequest}/quotation', 'attachQuotation')->name('attach-quotation')->middleware('permission:view quotations|create quotations|edit quotations|approve quotations');
             Route::get('/{priceRequest}', 'show')->name('show')->middleware('permission:view price requests');
             Route::delete('/{priceRequest}', 'destroy')->name('destroy')->middleware('permission:delete price requests');
         });

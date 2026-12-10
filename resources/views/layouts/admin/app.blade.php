@@ -482,5 +482,35 @@
     </script>
     @endif
 
+    <!-- Fitur Baru: Permintaan Harga (role Marketing & RnD, Product Development, Marketing) -->
+    @php
+        $showPriceRequestBanner = auth()->user()->can('view price requests')
+            && auth()->user()->hasAnyRole(['Marketing & RnD', 'Product Development', 'Marketing']);
+        $priceRequestUrl = route('costing.price-requests.index');
+    @endphp
+    @if($showPriceRequestBanner)
+    <script>
+    $(function() {
+        var key = 'erp_feature_banner_price_request_v1_{{ auth()->id() }}';
+        if (localStorage.getItem(key)) return;
+        localStorage.setItem(key, '1');
+        Swal.fire({
+            icon: 'info',
+            title: 'Fitur Baru: Permintaan Harga',
+            html: 'Sekarang Anda bisa mengajukan permintaan harga langsung dari menu <b>Manajemen Biaya → Permintaan Harga</b>.<br><br>' +
+                'Pilih customer, tambahkan item dengan deskripsi brief dan nomor formulasi (opsional), lalu klik <b>Ajukan</b>. ' +
+                'Tim HPP akan menindaklanjuti dan menghubungkannya dengan penawaran harga.',
+            showCancelButton: true,
+            confirmButtonText: 'Mulai',
+            cancelButtonText: 'Nanti saja'
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                window.location.href = @json($priceRequestUrl);
+            }
+        });
+    });
+    </script>
+    @endif
+
 </body>
 </html>

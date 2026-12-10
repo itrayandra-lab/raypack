@@ -81,7 +81,7 @@
 </template>
 @endcan
 
-@can('attach quotation price requests')
+@canany(['view quotations', 'create quotations', 'edit quotations', 'approve quotations'])
 <div class="modal fade" id="modal-price-request-quotation" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -126,7 +126,7 @@
         ]
     });
 
-    @can('attach quotation price requests')
+    @canany(['view quotations', 'create quotations', 'edit quotations', 'approve quotations'])
     // Penawaran Harga: pilih quotation di modal, simpan, lalu tabel di-reload di halaman ini.
     var quotationAction = { url: '' };
 
