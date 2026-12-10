@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Feedback;
 use App\Models\FeedbackRevision;
+use App\Models\HppCalculation;
 use App\Models\Formula;
 use App\Models\FormulaDetail;
 use App\Models\FormulaDetailHistory;
@@ -642,21 +643,53 @@ class FormulaController extends Controller
         }
     }
 
+    /** Detail formulasi Lab. Formulasi CRP diarahkan ke halaman detail CRP sendiri. */
     public function show($id)
     {
+        $formula = Formula::select('id', 'is_customer_request_price')->findOrFail($id);
+        if ($formula->is_customer_request_price) {
+            return redirect()->route('formulas-crp.show', $formula->id);
+        }
+
         $formula = Formula::with([
             'sampleRequest', 'customer', 'sales', 'formulator', 'operator',
             'creator', 'updater', 'details.ingredientMaster', 'details.function', 'procedures'
         ])->findOrFail($id);
-        abort_unless(
-            $formula->is_customer_request_price
-                ? Auth::user()->can('view customer request price formulas')
-                : Auth::user()->can('view formulas'),
-            403
-        );
+        abort_unless(Auth::user()->can('view formulas'), 403);
 
         $page = 'Detail Formulasi';
         return view('pages.admin.rnd.formula.show', compact('page', 'formula'));
+    }
+
+    /** Detail formulasi CRP: data khusus CRP (formulasi asal, riwayat review RnD, HPP terkait). */
+    public function showCustomerRequestPrice($id)
+    {
+        $formula = Formula::select('id', 'is_customer_request_price')->findOrFail($id);
+        if (! $formula->is_customer_request_price) {
+            return redirect()->route('formulas.show', $formula->id);
+        }
+        abort_unless(Auth::user()->can('view customer request price formulas'), 403);
+
+        $formula = Formula::with([
+            'sourceFormula:id,formula_no,unit,total_percentage', 'sourceFormula.details.ingredientMaster', 'sourceFormula.details.function', 'sourceFormula.details.supplier',
+            'sampleRequest', 'customer.salesPic', 'creator', 'updater',
+            'details.ingredientMaster', 'details.function', 'details.supplier',
+        ])->findOrFail($id);
+
+        // Semua pengajuan review formulasi ini, terbaru dulu. Yang pertama menentukan tombol Terima/Revisi.
+        $reviews = Feedback::with(['requester:id,name', 'reviewer:id,name'])
+            ->where('type', Feedback::TYPE_FORMULA_REVIEW)
+            ->where('formula_id', $formula->id)
+            ->latest('id')
+            ->get();
+
+        $hppCalculations = HppCalculation::with('customer:id,full_name')
+            ->where('formula_id', $formula->id)
+            ->latest('id')
+            ->get();
+
+        $page = 'Detail Formulasi CRP';
+        return view('pages.admin.rnd.formula.crp.show', compact('page', 'formula', 'reviews', 'hppCalculations'));
     }
 
     public function ingredientHistory(Request $request, $id)
@@ -1352,6 +1385,15 @@ class FormulaController extends Controller
         abort_unless(Auth::user()->can('create trial'), 403);
 
         $originalFormula = Formula::with('sampleRequest')->findOrFail($id);
+
+        // Trial RnD dari formulasi CRP: patokannya formulasi sebelumnya (LCA), jadi nomor trial lanjut dari LCA dan nomor urut mengikuti LCA.
+        if ($originalFormula->is_customer_request_price && ! $request->boolean('is_customer_request_price')) {
+            if (! $originalFormula->source_formula_id) {
+                return response()->json(['message' => 'Formulasi CRP ini tidak punya formulasi sebelumnya, jadi trial RnD tidak bisa dibuat.'], 422);
+            }
+            $originalFormula = Formula::with('sampleRequest')->findOrFail($originalFormula->source_formula_id);
+        }
+
         $user = Auth::user();
         $feedbackItemId = $request->get('feedback_item_id'); 
 

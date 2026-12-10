@@ -314,3 +314,6 @@ Catatan: tiga menu Pengecekan di atas memakai permission sendiri dan tidak lagi 
 
 ## REVIEW FORMULASI CRP HALAMAN (new 09 des 2026)
 195. `view review customer request price formulas` — melihat halaman Review Formulasi CRP (daftar formulasi yang diajukan review oleh tim HPP)
+
+## BATAL AJUKAN REVIEW FORMULASI CRP (new 10 des 2026)
+196. `cancel review customer request price formulas` - HPP membatalkan pengajuan review yang masih Menunggu RnD (tombol Batal Ajukan di halaman Review Formulasi CRP), supaya bisa diperbaiki lalu diajukan ulang

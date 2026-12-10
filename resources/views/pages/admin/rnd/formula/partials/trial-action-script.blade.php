@@ -3,7 +3,10 @@ $(document).on('click', '.btn-create-trial', function () {
     var btn = this;
     var originalHtml = btn.innerHTML;
     var fromCrp = btn.dataset.isCrp === '1';
-    var options = fromCrp
+    // Halaman detail CRP (data-allow-rnd="1") boleh memilih RnD, yang memakai formulasi sebelumnya sebagai patokan.
+    var allowRnd = btn.dataset.allowRnd === '1';
+    var onlyCrp = fromCrp && ! allowRnd;
+    var options = onlyCrp
         ? { CRP: 'Customer Request Price' }
         : { LCA: 'Formulasi R&D (LCA)', CRP: 'Customer Request Price (CRP)' };
 
@@ -11,7 +14,7 @@ $(document).on('click', '.btn-create-trial', function () {
         title: 'Buat Trial Baru',
         input: 'select',
         inputOptions: options,
-        inputValue: fromCrp ? 'CRP' : 'LCA',
+        inputValue: onlyCrp ? 'CRP' : 'LCA',
         inputPlaceholder: 'Pilih jenis formulasi',
         showCancelButton: true,
         confirmButtonText: 'Buat Trial',

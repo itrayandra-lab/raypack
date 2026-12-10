@@ -61,6 +61,7 @@
                             <tr>
                                 <th>No</th>
                                 <th>No. Formulasi CRP</th>
+                                <th>Formulasi Asal</th>
                                 <th>Produk &amp; Customer</th>
                                 <th>Diajukan Oleh</th>
                                 <th>Tanggal Diajukan</th>
@@ -178,6 +179,7 @@ $(function () {
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'formula_no_link', name: 'formula_id', orderable: false },
+            { data: 'source_formula_link', orderable: false, searchable: false },
             { data: 'product_info', name: 'formula_id', orderable: false },
             { data: 'requester', orderable: false },
             { data: 'requested_date', name: 'created_at' },
@@ -246,42 +248,22 @@ $(function () {
         });
     }
 
-    $(document).on('click', '.btn-review-crp', function () {
+    // Batal Ajukan: pengajuan yang belum diproses RnD dihapus, HPP bisa mengajukan ulang setelah memperbaiki.
+    $(document).on('click', '.btn-cancel-crp', function () {
         var btn = this;
         var url = btn.dataset.url;
 
-        if (btn.dataset.decision === 'accepted') {
-            Swal.fire({
-                title: 'Terima formulasi CRP ini?',
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonText: 'Ya, terima',
-                cancelButtonText: 'Batal'
-            }).then(function (result) {
-                if (!result.isConfirmed) return;
-                var body = new FormData();
-                body.append('decision', 'accepted');
-                postReviewAction(btn, url, body);
-            });
-            return;
-        }
-
         Swal.fire({
-            title: 'Catatan revisi',
-            input: 'textarea',
-            inputPlaceholder: 'Tulis revisi yang diminta',
+            title: 'Batalkan pengajuan review?',
+            text: 'Pengajuan akan dihapus dari daftar RnD. Formulasi bisa diajukan ulang setelah diperbaiki.',
+            icon: 'warning',
             showCancelButton: true,
-            confirmButtonText: 'Kirim revisi',
-            cancelButtonText: 'Batal',
-            inputValidator: function (value) {
-                if (!value || !value.trim()) return 'Catatan revisi wajib diisi.';
-            }
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Ya, batalkan',
+            cancelButtonText: 'Tidak'
         }).then(function (result) {
-            if (!result.isConfirmed) return;
-            var body = new FormData();
-            body.append('decision', 'revision');
-            body.append('note', result.value);
-            postReviewAction(btn, url, body);
+            if (result.isConfirmed) postReviewAction(btn, url, new FormData());
         });
     });
 });

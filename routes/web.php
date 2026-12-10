@@ -496,6 +496,8 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             ->name('reviews.index')->middleware('permission:view review customer request price formulas');
         Route::post('/reviews/{feedback}', [CustomerRequestPriceFormulaController::class, 'reviewFormula'])
             ->name('review')->middleware('permission:review customer request price formulas');
+        Route::post('/reviews/{feedback}/cancel', [CustomerRequestPriceFormulaController::class, 'cancelReview'])
+            ->name('review-cancel')->middleware('permission:cancel review customer request price formulas');
         Route::get('/create', [FormulaController::class, 'createCustomerRequestPrice'])
             ->name('create')->middleware('permission:create customer request price formulas');
         Route::post('/', [FormulaController::class, 'storeCustomerRequestPrice'])
@@ -504,6 +506,9 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
             ->name('review-request')->middleware('permission:request review customer request price formulas');
         Route::delete('/{formula}', [CustomerRequestPriceFormulaController::class, 'destroy'])
             ->name('destroy')->middleware('permission:delete customer request price formulas');
+        // Harus setelah /create dan /reviews supaya tidak tertangkap parameter {formula}.
+        Route::get('/{formula}', [FormulaController::class, 'showCustomerRequestPrice'])
+            ->name('show')->middleware('permission:view customer request price formulas');
     });
 
     Route::group(['middleware' => 'permission:view formulas'], function () {
