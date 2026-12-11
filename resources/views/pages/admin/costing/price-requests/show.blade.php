@@ -30,8 +30,10 @@
                         </p>
                     </div>
                     <div class="col-sm-6">
-                        <p style="margin-bottom:4px;"><strong>Diajukan Oleh:</strong> {{ $priceRequest->requester?->name ?? '-' }}</p>
-                        <p style="margin-bottom:4px;"><strong>Tanggal:</strong> {{ $priceRequest->created_at?->format('d/m/Y H:i') ?? '-' }}</p>
+                        @can('view all column price requests')
+                            <p style="margin-bottom:4px;"><strong>Diajukan Oleh:</strong> {{ $priceRequest->requester?->name ?? '-' }}</p>
+                            <p style="margin-bottom:4px;"><strong>Tanggal:</strong> {{ $priceRequest->created_at?->format('d/m/Y H:i') ?? '-' }}</p>
+                        @endcan
                     </div>
                 </div>
 

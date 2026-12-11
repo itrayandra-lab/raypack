@@ -238,7 +238,7 @@ class HppCalculationController extends Controller
 
     public function searchCustomers(Request $request)
     {
-        abort_unless(auth()->user()->canAny(['create hpp calculations', 'edit hpp calculations']), 403);
+        abort_unless(auth()->user()->canAny(['create hpp calculations', 'edit hpp calculations', 'create price requests']), 403);
 
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],

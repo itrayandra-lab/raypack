@@ -16,7 +16,7 @@
                     </div>
                 @endcan
                 <table id="price-requests-table" class="table table-bordered table-striped" style="width:100%;">
-                    <thead><tr><th>No</th><th>No Request</th><th>Customer</th><th>Jumlah Item</th><th>Penawaran Harga</th><th>Diajukan Oleh</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+                    <thead><tr><th>No</th><th>No Request</th><th>Customer</th><th>Jumlah Item</th><th>Penawaran Harga</th>@can('view all column price requests')<th>Diajukan Oleh</th><th>Tanggal</th>@endcan<th>Aksi</th></tr></thead>
                 </table>
             </div>
         </div>
@@ -109,19 +109,22 @@
 
 @push('scripts')
 <script>
+    var canViewAllColumns = @json(auth()->user()->can('view all column price requests'));
     var priceRequestTable = $('#price-requests-table').DataTable({
         processing: true,
         serverSide: true,
         ajax: '{{ route('costing.price-requests.index') }}',
-        order: [[7, 'desc']],
+        order: [[1, 'desc']],
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'request_no', name: 'request_no' },
             { data: 'customer_name', name: 'customer_id', orderable: false },
             { data: 'items_count', name: 'items_count', orderable: false, searchable: false },
             { data: 'quotation_no', name: 'quotation_id', orderable: false },
-            { data: 'requester', name: 'requested_by', orderable: false },
-            { data: 'created_at', name: 'created_at' },
+            ...(canViewAllColumns ? [
+                { data: 'requester', name: 'requested_by', orderable: false },
+                { data: 'created_at', name: 'created_at' }
+            ] : []),
             { data: 'action', name: 'action', orderable: false, searchable: false, className: 'text-center' }
         ]
     });

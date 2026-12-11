@@ -317,3 +317,7 @@ Catatan: tiga menu Pengecekan di atas memakai permission sendiri dan tidak lagi 
 
 ## BATAL AJUKAN REVIEW FORMULASI CRP (new 10 des 2026)
 196. `cancel review customer request price formulas` - HPP membatalkan pengajuan review yang masih Menunggu RnD (tombol Batal Ajukan di halaman Review Formulasi CRP), supaya bisa diperbaiki lalu diajukan ulang
+
+## PERMISSION DATA PERMINTAAN HARGA (new 11 des 2026)
+197. `view all price requests` - melihat semua permintaan harga dari semua perusahaan, tanpa batasan filter perusahaan
+198. `view all column price requests` - melihat semua kolom permintaan harga (Diajukan Oleh, Tanggal). Tanpa permission ini hanya kolom No, No Request, Customer, Jumlah Item, dan Penawaran Harga yang terlihat

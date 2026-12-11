@@ -16,15 +16,16 @@ class PriceRequestController extends Controller
         abort_unless(auth()->user()->can('view price requests'), 403);
 
         if ($request->ajax()) {
-            $query = PriceRequest::query()
+            $query = $this->scopeToCompany(PriceRequest::query())
                 ->with(['customer:id,nama_customer', 'requester:id,name', 'quotation:id,quotation_no'])
                 ->withCount('items')
                 ->latest('id');
 
             $canDelete = auth()->user()->can('delete price requests');
             $canAttach = $this->canAttachQuotation();
+            $canViewAllColumns = auth()->user()->can('view all column price requests');
 
-            return DataTables::eloquent($query)
+            $table = DataTables::eloquent($query)
                 ->addIndexColumn()
                 ->addColumn('customer_name', fn (PriceRequest $row) => e($row->customer?->nama_customer ?? '-'))
                 ->addColumn('quotation_no', function (PriceRequest $row) {
@@ -59,8 +60,14 @@ class PriceRequestController extends Controller
                     return $html . '</ul></div>';
                 })
                 ->editColumn('created_at', fn (PriceRequest $row) => $row->created_at?->format('d/m/Y H:i'))
-                ->rawColumns(['customer_name', 'quotation_no', 'requester', 'action'])
-                ->make(true);
+                ->rawColumns(['customer_name', 'quotation_no', 'requester', 'action']);
+
+            // Tanpa izin view all column, kolom pengaju & tanggal tidak dikirim sama sekali (tidak cukup disembunyikan di tampilan).
+            if (! $canViewAllColumns) {
+                $table->removeColumn('requested_by', 'created_at', 'requester');
+            }
+
+            return $table->make(true);
         }
 
         return view('pages.admin.costing.price-requests.index', ['page' => 'Permintaan Harga']);
@@ -87,6 +94,7 @@ class PriceRequestController extends Controller
                 'customer_id' => $validated['customer_id'],
                 'status' => 'new',
                 'requested_by' => auth()->id(),
+                'company_id' => $this->companyIdForCreate(),
             ]);
 
             $priceRequest->items()->createMany(array_map(fn (array $item) => [
@@ -106,6 +114,7 @@ class PriceRequestController extends Controller
     public function show(PriceRequest $priceRequest)
     {
         abort_unless(auth()->user()->can('view price requests'), 403);
+        $this->abortIfOutsideCompany($priceRequest);
 
         $priceRequest->load(['customer:id,nama_customer', 'requester:id,name', 'quotation:id,quotation_no', 'items.formula:id,formula_no,product_name']);
 
@@ -144,6 +153,7 @@ class PriceRequestController extends Controller
     public function attachQuotation(Request $request, PriceRequest $priceRequest)
     {
         abort_unless($this->canAttachQuotation(), 403);
+        $this->abortIfOutsideCompany($priceRequest);
 
         $validated = $request->validate([
             'quotation_id' => ['required', 'integer', 'exists:t_quotations,id'],
@@ -161,6 +171,7 @@ class PriceRequestController extends Controller
     public function destroy(PriceRequest $priceRequest)
     {
         abort_unless(auth()->user()->can('delete price requests'), 403);
+        $this->abortIfOutsideCompany($priceRequest);
 
         $requestNo = $priceRequest->request_no;
         $priceRequest->delete(); // item ikut terhapus lewat cascadeOnDelete
@@ -174,5 +185,47 @@ class PriceRequestController extends Controller
     private function canAttachQuotation(): bool
     {
         return auth()->user()->canAny(['view quotations', 'create quotations', 'edit quotations', 'approve quotations']);
+    }
+
+    /**
+     * Batasi permintaan harga ke perusahaan aktif user. Permintaan milik sendiri selalu terlihat.
+     * Permintaan dianggap milik perusahaan requester (t_access_company). Super Admin & IT Raycorp tidak dibatasi.
+     */
+    private function scopeToCompany($query)
+    {
+        $user = auth()->user();
+        if ($user->can('view all price requests') || $user->hasRole(['Super Admin', 'IT Raycorp'])) {
+            return $query;
+        }
+
+        $allowedIds = $user->companies()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $active = session('active_company_id') ?? $user->getActiveCompanyId();
+        $companyIds = $active === 'all'
+            ? $allowedIds
+            : array_values(array_intersect($allowedIds, [(int) $active]));
+
+        return $query->where(function ($q) use ($user, $companyIds) {
+            $q->where('requested_by', $user->id);
+            if ($companyIds) {
+                $q->orWhereIn('company_id', $companyIds);
+            }
+        });
+    }
+
+    /** Perusahaan untuk request baru: perusahaan aktif, atau perusahaan utama user bila sedang "semua". */
+    private function companyIdForCreate(): ?int
+    {
+        $user = auth()->user();
+        $active = session('active_company_id') ?? $user->getActiveCompanyId();
+        if (is_numeric($active)) {
+            return (int) $active;
+        }
+
+        return $user->companies()->orderByDesc('t_access_company.is_primary')->first()?->id;
+    }
+
+    private function abortIfOutsideCompany(PriceRequest $priceRequest): void
+    {
+        abort_unless($this->scopeToCompany(PriceRequest::query())->whereKey($priceRequest->id)->exists(), 403);
     }
 }

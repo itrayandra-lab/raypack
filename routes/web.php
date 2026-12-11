@@ -1744,7 +1744,7 @@ Route::group(['prefix' => 'portal', 'middleware' => ['auth']], function () {
         Route::get('formulas/search', [HppCalculationController::class, 'searchFormulas'])
             ->name('formula-search')->middleware('permission:create hpp calculations');
         Route::get('customers/search', [HppCalculationController::class, 'searchCustomers'])
-            ->name('customer-search')->middleware('permission:create hpp calculations|edit hpp calculations');
+            ->name('customer-search')->middleware('permission:create hpp calculations|edit hpp calculations|create price requests');
         Route::get('formulas/{formula}/items', [HppCalculationController::class, 'formulaItems'])
             ->name('formula-items')->middleware('permission:create hpp calculations');
         Route::post('hpp-calculations', [HppCalculationController::class, 'store'])
