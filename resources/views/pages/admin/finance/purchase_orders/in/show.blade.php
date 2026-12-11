@@ -1084,8 +1084,28 @@
             var newItemDetails = cr.details.filter(function(d) { return d.scope === 'item' && d.item_id === null; });
             $('tr.cr-new-item-row').remove();
             if (newItemDetails.length) {
-                var newItemFields = {};
-                newItemDetails.forEach(function(d) { newItemFields[d.field_name] = d.new_value; });
+                // Kelompokkan detail per item baru: pakai group_key bila ada, jika tidak
+                // (data lama) mulai item baru setiap kali field yang sama muncul lagi.
+                var newItemGroups = [];
+                var newItemByKey = {};
+                var currentNewItem = null;
+                newItemDetails.forEach(function(d) {
+                    if (d.group_key) {
+                        if (!newItemByKey[d.group_key]) {
+                            newItemByKey[d.group_key] = {};
+                            newItemGroups.push(newItemByKey[d.group_key]);
+                        }
+                        newItemByKey[d.group_key][d.field_name] = d.new_value;
+                    } else {
+                        if (!currentNewItem || Object.prototype.hasOwnProperty.call(currentNewItem, d.field_name)) {
+                            currentNewItem = {};
+                            newItemGroups.push(currentNewItem);
+                        }
+                        currentNewItem[d.field_name] = d.new_value;
+                    }
+                });
+
+                newItemGroups.forEach(function(newItemFields, newItemIndex) {
 
                 var qty       = newItemFields['qty'] || '-';
                 var price     = newItemFields['price_per_qty'] ? 'IDR ' + parseInt(newItemFields['price_per_qty']).toLocaleString('id-ID') : '-';
@@ -1098,9 +1118,13 @@
                     ? 'IDR ' + (parseInt(newItemFields['qty']) * parseFloat(newItemFields['price_per_qty'])).toLocaleString('id-ID')
                     : '—';
 
+                var formulaParts = String(formulaId).split(' — ');
+                var formulaNo = formulaParts[0] || '';
+                var formulaProduct = formulaParts[1] || '';
                 var productCell = formulaId
-                    ? '<small class="text-info"><i class="fa fa-flask"></i> Formula #' + formulaId + '</small>'
-                    : (productId ? 'Produk #' + productId : '-');
+                    ? (formulaProduct ? '<strong>' + escHtml(formulaProduct) + '</strong><br>' : '')
+                      + '<small class="text-info"><i class="fa fa-flask"></i> ' + escHtml(formulaNo) + '</small>'
+                    : (productId ? 'Produk #' + escHtml(productId) : '-');
 
                 var newCells = '';
                 PO_ITEM_COLUMNS.forEach(function(col) {
@@ -1118,7 +1142,7 @@
                             newCells += '<td>UOM #' + uomId + '</td>';
                             break;
                         case 'formulasi':
-                            newCells += '<td>' + (formulaId ? 'Formula #' + formulaId : '-') + '</td>';
+                            newCells += '<td>' + (formulaId ? '<small class="text-info"><i class="fa fa-flask"></i> ' + escHtml(formulaNo) + '</small>' : '-') + '</td>';
                             break;
                         case 'qty':
                             newCells += '<td>' + qty + '</td>';
@@ -1140,10 +1164,11 @@
                 var $tbody = $('#items-table tbody');
                 $tbody.append(
                     '<tr class="cr-new-item-row" style="background:#eafaf1;border:2px dashed #27ae60;">'
-                    + '<td class="text-center"><span class="label label-success"><i class="fa fa-plus"></i></span></td>'
+                    + '<td class="text-center"><span class="label label-success"><i class="fa fa-plus"></i> ' + (newItemIndex + 1) + '</span></td>'
                     + newCells
                     + '</tr>'
                 );
+                });
             }
         });
 
@@ -1165,7 +1190,26 @@
                     if (!cr.details || !cr.details.length) {
                         html += '<tr><td colspan="3" class="text-center text-muted">Tidak ada detail perubahan</td></tr>';
                     } else {
+                        var newItemNo = 0;
+                        var seenNewKeys = {};
+                        var currentNewFields = {};
                         cr.details.forEach(function(d) {
+                            // Beri judul grup untuk item baru agar tidak tercampur antar item.
+                            if (d.scope === 'item' && d.item_id === null) {
+                                var startNewItem = false;
+                                if (d.group_key) {
+                                    if (!seenNewKeys[d.group_key]) { seenNewKeys[d.group_key] = true; startNewItem = true; }
+                                } else if (Object.prototype.hasOwnProperty.call(currentNewFields, d.field_name)) {
+                                    startNewItem = true;
+                                }
+                                if (startNewItem) {
+                                    newItemNo++;
+                                    currentNewFields = {};
+                                    html += '<tr><td colspan="3" style="background:#eafaf1;"><strong><i class="fa fa-plus-circle text-success"></i> Item Baru #' + newItemNo + '</strong></td></tr>';
+                                }
+                                currentNewFields[d.field_name] = d.new_value;
+                            }
+
                             var oldVal = (d.old_value !== null && d.old_value !== '') ? escHtml(d.old_value) : '<em class="text-muted">(kosong)</em>';
                             var newVal = (d.new_value !== null && d.new_value !== '') ? escHtml(d.new_value) : '<em class="text-muted">(kosong)</em>';
                             html += '<tr>'
