@@ -7,55 +7,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class QuotationItem extends Model
 {
-    public const STATUS_DRAFT = 'draft';
-    public const STATUS_DISETUJUI = 'disetujui';
-    public const STATUS_REVISI = 'revisi';
-
-    public const STATUS_LABELS = [
-        self::STATUS_DRAFT => 'Draft',
-        self::STATUS_DISETUJUI => 'Disetujui',
-        self::STATUS_REVISI => 'Revisi',
-    ];
-
-    protected $table = 't_quotation_items';
-
     protected $fillable = [
-        'quotation_id',
-        'item_name',
-        'price',
-        'hpp_calculation_id',
-        'item_code',
-        'keterangan',
-        'sort_order',
-        'status',
-        'feedback_name',
-        'feedback_note',
-        'feedback_at',
+        'quotation_id', 'product_id', 'qty', 'hpp', 'jis_amount', 'margin',
+        'selling_price', 'previous_price', 'previous_quote_date',
     ];
 
-    protected $casts = [
-        'feedback_at' => 'datetime',
-        'price' => 'decimal:2',
-    ];
+    protected $casts = ['previous_quote_date' => 'date'];
 
     public function quotation(): BelongsTo
     {
-        return $this->belongsTo(Quotation::class, 'quotation_id');
+        return $this->belongsTo(Quotation::class);
     }
 
-    public function hpp(): BelongsTo
+    public function product(): BelongsTo
     {
-        return $this->belongsTo(HppCalculation::class, 'hpp_calculation_id');
-    }
-
-    /** Item quotation jasa: nama, harga, dan keterangan disimpan langsung di item (tanpa HPP). */
-    public function isManual(): bool
-    {
-        return $this->hpp_calculation_id === null;
-    }
-
-    public function statusLabel(): string
-    {
-        return self::STATUS_LABELS[$this->status] ?? 'Draft';
+        return $this->belongsTo(Product::class);
     }
 }

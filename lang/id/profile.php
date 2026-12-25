@@ -7,7 +7,7 @@ return [
     'update_info' => 'Perbarui Informasi Akun',
     'change_photo' => 'Ubah Foto Profil',
     'upload_photo' => 'Upload Foto',
-    
+
     // Fields
     'employee_id' => 'ID Karyawan',
     'salutation' => 'Gelar',
@@ -24,16 +24,16 @@ return [
     'new_password' => 'Password Baru',
     'confirm_password' => 'Konfirmasi Password',
     'change_password' => 'Ubah Password',
-    
+
     // Status
     'active' => 'Aktif',
     'inactive' => 'Tidak Aktif',
-    
+
     // Buttons
     'save_changes' => 'Simpan Perubahan',
     'cancel' => 'Batal',
     'upload' => 'Upload',
-    
+
     // Messages
     'joined_as' => 'Bergabung sebagai bagian dari divisi :division di :company sejak :date.',
     'system_user' => 'Pengguna sistem ERP dengan akses sesuai role yang diberikan.',
@@ -45,7 +45,7 @@ return [
     'change_signature' => 'Ubah Tanda Tangan',
     'no_signature' => 'Belum ada tanda tangan',
     'preview' => 'Preview',
-    
+
     // Success/Error
     'profile_updated' => 'Profil berhasil diperbarui',
     'photo_updated' => 'Foto profil berhasil diperbarui',

@@ -16,7 +16,7 @@ return [
     'placeholder_address' => 'Lokasi kirim barang & surat menyurat',
     'btn_cancel' => 'Batal',
     'btn_save' => 'Simpan',
-    
+
     // Page Header & Description
     'page_header' => 'Informasi Customer',
     'page_description' => 'Customer adalah klien atau perusahaan yang bekerja sama dengan kita. Data customer mencakup informasi penting untuk proses bisnis:',
@@ -24,13 +24,13 @@ return [
     'info_code' => 'Kode unik untuk identitas di sistem',
     'info_address' => 'Lokasi kirim barang & surat menyurat',
     'info_sales_pic' => 'Orang yang bertanggung jawab melayani customer',
-    
+
     // Buttons
     'btn_add' => 'Tambah Data',
     'btn_import' => 'Impor Data',
     'btn_download_template' => 'Download Template',
     'btn_import_excel' => 'Import Excel',
-    
+
     // Table Headers
     'th_no' => 'No.',
     'th_customer_name' => 'Nama Customer',
@@ -40,11 +40,11 @@ return [
     'th_company' => 'Perusahaan',
     'th_division' => 'Divisi',
     'th_action' => 'Aksi',
-    
+
     // Filters
     'filter_company' => 'Filter Perusahaan:',
     'filter_all_companies' => 'Semua Perusahaan',
-    
+
     // DataTables Localization
     'dt_search' => 'Cari...',
     'dt_show' => 'Tampilkan',
@@ -58,7 +58,7 @@ return [
     'dt_next' => 'Selanjutnya',
     'dt_processing' => 'Memproses...',
     'dt_loading' => 'Memuat...',
-    
+
     // Customer Contact Page
     'contact_page_header' => 'Informasi Narahubung (PIC)',
     'contact_page_description' => 'Kelola data kontak person dari setiap klien untuk mempermudah koordinasi tim. Anda bisa menambah beberapa PIC untuk satu klien sesuai kebutuhan operasional:',
@@ -66,14 +66,14 @@ return [
     'contact_info_marketing' => 'Untuk koordinasi promosi, branding, dan desain',
     'contact_info_purchasing' => 'Untuk urusan stok, pesanan, dan negosiasi harga',
     'contact_info_finance' => 'Untuk urusan invoice, penagihan, dan pembayaran',
-    
+
     // Contact Table Headers
     'contact_th_customer' => 'Nama Klien atau Customer',
     'contact_th_salutation' => 'Sapaan',
     'contact_th_pic_name' => 'Nama Lengkap',
     'contact_th_position' => 'Jabatan / Posisi',
     'contact_th_phone' => 'No. Telepon / WA',
-    
+
     // Contact Form
     'contact_title_add' => 'Tambah Narahubung Baru',
     'contact_title_edit' => 'Edit Narahubung',
@@ -87,20 +87,20 @@ return [
     'contact_placeholder_pic_name' => 'Nama lengkap narahubung',
     'contact_placeholder_position' => 'Contoh: Manager Purchasing',
     'contact_placeholder_phone' => 'Contoh: 081234xxxxxx',
-    
+
     // Brand Page
     'brand_page_header' => 'Informasi Brand',
     'brand_page_description' => 'Halaman ini digunakan untuk mengelola daftar merek (brand) milik setiap klien. Data ini menjadi acuan utama dalam proses produksi dan legalitas produk:',
     'brand_info_name' => 'Identitas merek yang akan tertera pada produk',
     'brand_info_code' => 'Kode internal untuk identifikasi merek di sistem',
     'brand_info_haki' => 'Bukti legalitas pendaftaran merek (Hak Kekayaan Intelektual)',
-    
+
     // Brand Table Headers
     'brand_th_customer' => 'Nama Klien',
     'brand_th_brand_name' => 'Nama Brand',
     'brand_th_brand_code' => 'Kode Brand',
     'brand_th_haki' => 'No HKI',
-    
+
     // Brand Form
     'brand_title_add' => 'Tambah Brand Baru',
     'brand_title_edit' => 'Edit Brand',
@@ -134,21 +134,21 @@ return [
     'sample_title_create' => 'Buat Sample Request',
     'sample_title_edit' => 'Edit Sample Request',
     'sample_title_show' => 'Detail Sample Request',
-    
+
     // Tips
     'sample_tips_title' => 'Tips Membuat Sample Request',
     'sample_tip_1' => 'Isi semua informasi produk dengan lengkap dan detail.',
     'sample_tip_2' => 'Pastikan target harga dan jadwal peluncuran realistis.',
     'sample_tip_3' => 'Berikan catatan jelas untuk membantu tim R&D memahami kebutuhan Anda.',
     'sample_tip_4' => 'Setelah disimpan, Anda dapat mengedit data sebelum diajukan untuk ditinjau.',
-    
+
     // Section Headers
     'sample_section_basic' => 'Informasi Dasar',
     'sample_section_details' => 'Detail Produk',
     'sample_section_specs' => 'Spesifikasi Produk',
     'sample_section_packaging' => 'Kemasan & Aplikasi',
     'sample_section_additional' => 'Informasi Tambahan',
-    
+
     // Fields - Basic & Details
     'sample_label_customer' => 'Nama Customer',
     'sample_label_brand' => 'Nama Brand',
@@ -162,7 +162,7 @@ return [
     'sample_label_skin_type' => 'Jenis Kulit',
     'sample_label_app_area' => 'Area Aplikasi',
     'sample_label_benchmark' => 'Benchmark Produk',
-    
+
     // Fields - Specs
     'sample_label_color' => 'Warna Sediaan',
     'sample_label_scent' => 'Deskripsi Aroma',
@@ -171,17 +171,17 @@ return [
     'sample_label_unit' => 'Satuan',
     'sample_label_active_ingredients' => 'Kandungan Bahan Aktif',
     'sample_note_ingredients' => 'Pisahkan dengan koma (,) jika lebih dari satu',
-    
+
     // Fields - Packaging
     'sample_label_packaging' => 'Jenis Kemasan Primer',
     'sample_label_mechanism' => 'Metode Penggunaan',
     'sample_label_finishing' => 'Finishing & Aksesori',
-    
+
     // Fields - Additional
     'sample_label_claims' => 'Klaim Manfaat Produk',
     'sample_label_usage' => 'Petunjuk Penggunaan',
     'sample_label_rd_note' => 'Instruksi Khusus untuk Tim R&D',
-    
+
     // Placeholders
     'sample_placeholder_customer' => 'Pilih Customer',
     'sample_placeholder_brand' => 'Pilih Brand',
@@ -200,14 +200,14 @@ return [
     'sample_note_packaging_select' => 'Pilih kemasan primer.',
     'sample_note_finishing_select' => 'Pilih satu atau lebih finishing & aksesori.',
     'sample_placeholder_rd_note' => 'Berikan informasi tambahan atau instruksi khusus untuk tim R&D',
-    
+
     // Actions & Status
     'sample_btn_back' => 'Kembali',
     'sample_btn_submit' => 'Simpan Sample Request',
     'sample_btn_update' => 'Update Sample Request',
     'sample_btn_cancel' => 'Batal',
     'sample_status_active' => 'Aktif',
-    
+
     // Edit Page Specific
     'sample_alert_title' => 'Perhatian!',
     'sample_alert_msg_1' => 'Anda hanya bisa edit request dengan status "Baru" atau "Ditolak".',
@@ -215,7 +215,7 @@ return [
     'sample_alert_msg_3' => 'Pastikan semua informasi sudah benar sebelum submit.',
     'sample_msg_update_success' => 'Sample Request berhasil diperbarui.',
     'sample_msg_submit_success' => 'Sample Request berhasil disubmit untuk review R&D.',
-    
+
     'sample_label_request_no' => 'Nomor Permintaan',
     'sample_label_current_status' => 'Status Saat Ini',
     'sample_status_note' => 'Status tidak bisa diubah di halaman edit',
@@ -226,7 +226,7 @@ return [
     'sample_label_updated_at' => 'Tanggal Update',
     'sample_section_notes' => 'Catatan',
     'sample_btn_edit' => 'Edit Request',
-    
+
     // Review Panel
     'review_title' => 'Review & Keputusan',
     'review_info_title' => 'Silakan berikan keputusan',
@@ -256,16 +256,16 @@ return [
     'sample_status_reject_alt' => 'Ditolak',
     'sample_status_cancel_alt' => 'Dibatalkan',
     'sample_alert_rnd_new' => 'Sample Request masih dalam status baru. Anda dapat mulai melakukan formulasi atau memberikan keputusan melalui panel review.',
-    
+
     // Marketing Alerts
     'sample_alert_marketing_new' => 'Sample Request masih dalam status baru. Anda masih bisa mengedit atau submit untuk review ke R&D.',
     'sample_alert_marketing_pending' => 'Sample Request sedang direview oleh tim R&D. Mohon tunggu hasil review.',
     'sample_alert_marketing_release' => 'Selamat! Sample Request Anda telah disetujui oleh tim R&D dan akan dilanjutkan ke tahap produksi.',
     'sample_alert_marketing_reject' => 'Sample Request ditolak oleh tim R&D. Silakan lihat catatan R&D di bawah untuk feedback dan saran perbaikan.',
-    
+
     // Marketing Buttons
     'sample_btn_submit_review' => 'Submit untuk Review',
-    
+
     // SweetAlerts
     'swal_submit_title' => 'Submit untuk Review?',
     'swal_submit_text' => 'Request akan dikirim ke R&D untuk direview. Anda tidak bisa edit lagi setelah disubmit.',

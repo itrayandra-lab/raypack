@@ -3,36 +3,21 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Supplier extends Model
 {
-    use \App\Traits\HasBankAccounts;
-    protected $table = 'm_supplier';
+    protected $fillable = ['code', 'name', 'origin_type', 'currency', 'exchange_rate', 'country', 'address', 'pic_name', 'phone'];
 
-    protected $fillable = [
-        'prefix',
-        'supplier_name',
-        'supplier_code',
-        'supplier_type_id',
-        'address',
-        'phone',
-        'email',
-        'contact_person',
-        'status'
-    ];
+    protected $casts = ['exchange_rate' => 'decimal:4'];
 
-    public function type()
+    public function poSuppliers(): HasMany
     {
-        return $this->belongsTo(MasterData\Attribute::class , 'supplier_type_id');
+        return $this->hasMany(PoSupplier::class);
     }
 
-    public function rawMaterials()
+    public function isImport(): bool
     {
-        return $this->hasMany(IngredientsTechnical::class, 'supplier_id');
-    }
-
-    public function getFullNameAttribute()
-    {
-        return $this->prefix ? $this->prefix . ' ' . $this->supplier_name : $this->supplier_name;
+        return $this->origin_type === 'IMPORT';
     }
 }

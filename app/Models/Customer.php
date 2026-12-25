@@ -2,60 +2,27 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Customer extends Model
 {
-    use HasFactory;
-    use \App\Traits\HasBankAccounts;
-    protected $table = 'm_customer';
-    
-    protected $fillable = [
-        'nama_customer',
-        'greeting',
-        'code_cust',
-        'address',
-        'phone',
-        'sales_pic_id'
-    ];
+    protected $fillable = ['code', 'name', 'address', 'pic_name', 'phone', 'npwp', 'top_days', 'is_pkp'];
 
-    public function salesPic()
-    {
-        return $this->belongsTo(User::class, 'sales_pic_id');
-    }
+    protected $casts = ['is_pkp' => 'boolean', 'top_days' => 'integer'];
 
-    public function contacts()
-    {
-        return $this->hasMany(CustomerContact::class);
-    }
-
-    public function addresses()
+    public function addresses(): HasMany
     {
         return $this->hasMany(CustomerAddress::class);
     }
 
-    public function brands()
+    public function quotations(): HasMany
     {
-        return $this->hasMany(Brand::class);
+        return $this->hasMany(Quotation::class);
     }
 
-    // Brand yang dipegang customer ini via pivot (many-to-many)
-    public function brandAccess()
+    public function poCustomers(): HasMany
     {
-        return $this->belongsToMany(Brand::class, 'm_brand_customer')->withTimestamps();
-    }
-
-    public function sampleRequests()
-    {
-        return $this->hasMany(SampleRequest::class);
-    }
-
-    public function getFullNameAttribute()
-    {
-        if ($this->greeting) {
-            return $this->greeting . ' ' . $this->nama_customer;
-        }
-        return $this->nama_customer;
+        return $this->hasMany(PoCustomer::class);
     }
 }

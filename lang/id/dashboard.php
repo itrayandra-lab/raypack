@@ -9,7 +9,7 @@ return [
     'load_more' => 'Load More Activities',
     'no_more' => 'Tidak ada notifikasi lagi',
     'loading' => 'Loading...',
-    
+
     // Quick Actions
     'new_sample_request' => 'New Sample Request',
     'pending_formulas' => 'Formulasi Pending',
@@ -17,11 +17,11 @@ return [
     'sample_feedback' => 'Feedback Sample',
     'po_in_list' => 'List PO In',
     'po_out_list' => 'Purchasing',
-    
+
     // Buttons
     'clear_all' => 'Clear All',
     'delete_all' => 'Delete All',
-    
+
     // Messages
     'clear_all_confirm' => 'Clear All Notifications?',
     'clear_all_text' => 'Semua notifikasi akan ditandai sebagai sudah dibaca',

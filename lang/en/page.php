@@ -16,7 +16,7 @@ return [
     'placeholder_address' => 'Shipping & correspondence address',
     'btn_cancel' => 'Cancel',
     'btn_save' => 'Save',
-    
+
     // Page Header & Description
     'page_header' => 'Customer Information',
     'page_description' => 'Customers are clients or companies collaborating with us. Customer data includes important information for business processes:',
@@ -24,13 +24,13 @@ return [
     'info_code' => 'Unique customer ID in the system',
     'info_address' => 'Shipping & correspondence address',
     'info_sales_pic' => 'Sales person in charge',
-    
+
     // Buttons
     'btn_add' => 'Add New',
     'btn_import' => 'Import Data',
     'btn_download_template' => 'Download Template',
     'btn_import_excel' => 'Import Excel',
-    
+
     // Table Headers
     'th_no' => 'No.',
     'th_customer_name' => 'Customer Name',
@@ -40,11 +40,11 @@ return [
     'th_company' => 'Company',
     'th_division' => 'Division',
     'th_action' => 'Action',
-    
+
     // Filters
     'filter_company' => 'Filter Company:',
     'filter_all_companies' => 'All Companies',
-    
+
     // DataTables Localization
     'dt_search' => 'Search...',
     'dt_show' => 'Show',
@@ -58,7 +58,7 @@ return [
     'dt_next' => 'Next',
     'dt_processing' => 'Processing...',
     'dt_loading' => 'Loading...',
-    
+
     // Customer Contact Page
     'contact_page_header' => 'Contact Person Information (PIC)',
     'contact_page_description' => 'Manage contact person details for each client to streamline team coordination. You can assign multiple contacts for a single client based on operational needs:',
@@ -66,14 +66,14 @@ return [
     'contact_info_marketing' => 'For promotion, branding, and design coordination',
     'contact_info_purchasing' => 'For stock availability, orders, and price negotiations',
     'contact_info_finance' => 'For invoicing, billing, and payment processing',
-    
+
     // Contact Table Headers
     'contact_th_customer' => 'Customer Name',
     'contact_th_salutation' => 'Salutation',
     'contact_th_pic_name' => 'PIC Name',
     'contact_th_position' => 'Role / Position',
     'contact_th_phone' => 'Phone Number',
-    
+
     // Contact Form
     'contact_title_add' => 'Add New Contact',
     'contact_title_edit' => 'Edit Contact',
@@ -87,20 +87,20 @@ return [
     'contact_placeholder_pic_name' => 'Full contact person name',
     'contact_placeholder_position' => 'Example: Purchasing Manager',
     'contact_placeholder_phone' => 'Example: 081234xxxxxx',
-    
+
     // Brand Page
     'brand_page_header' => 'Brand Information',
     'brand_page_description' => 'This page is used to manage the list of brands owned by each client. This data serves as a primary reference for production and product legality:',
     'brand_info_name' => 'The brand identity that will appear on the products',
     'brand_info_code' => 'Internal code for brand identification in the system',
     'brand_info_haki' => 'Legal proof of trademark registration (Intellectual Property)',
-    
+
     // Brand Table Headers
     'brand_th_customer' => 'Client Name',
     'brand_th_brand_name' => 'Brand Name',
     'brand_th_brand_code' => 'Brand Code',
     'brand_th_haki' => 'HKI Number',
-    
+
     // Brand Form
     'brand_title_add' => 'Add New Brand',
     'brand_title_edit' => 'Edit Brand',
@@ -134,21 +134,21 @@ return [
     'sample_title_create' => 'Create Sample Request',
     'sample_title_edit' => 'Edit Sample Request',
     'sample_title_show' => 'Sample Request Details',
-    
+
     // Tips
     'sample_tips_title' => 'Sample Request Guidelines',
     'sample_tip_1' => 'Provide comprehensive and detailed product information.',
     'sample_tip_2' => 'Ensure target price and launch schedules are realistic.',
     'sample_tip_3' => 'Give clear instructions to help the R&D team understand your needs.',
     'sample_tip_4' => 'Once saved, you can edit the data before final submission for review.',
-    
+
     // Section Headers
     'sample_section_basic' => 'Basic Information',
     'sample_section_details' => 'Product Details',
     'sample_section_specs' => 'Product Specifications',
     'sample_section_packaging' => 'Packaging & Application',
     'sample_section_additional' => 'Additional Information',
-    
+
     // Fields - Basic & Details
     'sample_label_customer' => 'Customer Name',
     'sample_label_brand' => 'Brand Name',
@@ -162,7 +162,7 @@ return [
     'sample_label_skin_type' => 'Skin Type',
     'sample_label_app_area' => 'Application Area',
     'sample_label_benchmark' => 'Benchmark Product',
-    
+
     // Fields - Specs
     'sample_label_color' => 'Formulation Color',
     'sample_label_scent' => 'Fragrance Description',
@@ -171,17 +171,17 @@ return [
     'sample_label_unit' => 'Net Weight & Unit (UOM)',
     'sample_label_active_ingredients' => 'Active Ingredients',
     'sample_note_ingredients' => 'Separate with commas (,) for multiple ingredients',
-    
+
     // Fields - Packaging
     'sample_label_packaging' => 'Primary Packaging Type',
     'sample_label_mechanism' => 'Application Method',
     'sample_label_finishing' => 'Finishing & Accessories',
-    
+
     // Fields - Additional
     'sample_label_claims' => 'Product Claims / Benefits',
     'sample_label_usage' => 'Directions for Use',
     'sample_label_rd_note' => 'Special Instructions for R&D Team',
-    
+
     // Placeholders
     'sample_placeholder_customer' => 'Select Customer',
     'sample_placeholder_brand' => 'Select Brand',
@@ -200,14 +200,14 @@ return [
     'sample_note_packaging_select' => 'Select primary packaging.',
     'sample_note_finishing_select' => 'Select one or more finishing & accessories.',
     'sample_placeholder_rd_note' => 'Provide additional information or special instructions for the R&D team',
-    
+
     // Actions & Status
     'sample_btn_back' => 'Back',
     'sample_btn_submit' => 'Submit Request',
     'sample_btn_update' => 'Update Sample Request',
     'sample_btn_cancel' => 'Cancel',
     'sample_status_active' => 'Active',
-    
+
     // Edit Page Specific
     'sample_alert_title' => 'Attention!',
     'sample_alert_msg_1' => 'You can only edit requests with "New" or "Rejected" status.',
@@ -215,7 +215,7 @@ return [
     'sample_alert_msg_3' => 'Make sure all information is correct before submitting.',
     'sample_msg_update_success' => 'Sample Request updated successfully.',
     'sample_msg_submit_success' => 'Sample Request submitted for R&D review successfully.',
-    
+
     'sample_label_request_no' => 'Request Number',
     'sample_label_current_status' => 'Current Status',
     'sample_status_note' => 'Status cannot be changed on the edit page',
@@ -226,7 +226,7 @@ return [
     'sample_label_updated_at' => 'Last Updated',
     'sample_section_notes' => 'Notes',
     'sample_btn_edit' => 'Edit Request',
-    
+
     // Review Panel
     'review_title' => 'Review & Decision',
     'review_info_title' => 'Please provide a decision',
@@ -262,10 +262,10 @@ return [
     'sample_alert_marketing_pending' => 'Sample Request is being reviewed by the R&D team. Please wait for the review results.',
     'sample_alert_marketing_release' => 'Congratulations! Your Sample Request has been approved by the R&D team and will proceed to production.',
     'sample_alert_marketing_reject' => 'Sample Request was rejected by the R&D team. Please see the R&D notes below for feedback and suggestions.',
-    
+
     // Marketing Buttons
     'sample_btn_submit_review' => 'Submit for Review',
-    
+
     // SweetAlerts
     'swal_submit_title' => 'Submit for Review?',
     'swal_submit_text' => 'The request will be sent to R&D for review. You cannot edit it anymore after submission.',

@@ -7,7 +7,7 @@ return [
     'update_info' => 'Update Account Information',
     'change_photo' => 'Change Profile Photo',
     'upload_photo' => 'Upload Photo',
-    
+
     // Fields
     'employee_id' => 'Employee ID',
     'salutation' => 'Salutation',
@@ -24,16 +24,16 @@ return [
     'new_password' => 'New Password',
     'confirm_password' => 'Confirm Password',
     'change_password' => 'Change Password',
-    
+
     // Status
     'active' => 'Active',
     'inactive' => 'Inactive',
-    
+
     // Buttons
     'save_changes' => 'Save Changes',
     'cancel' => 'Cancel',
     'upload' => 'Upload',
-    
+
     // Messages
     'joined_as' => 'Joined as part of :division division at :company since :date.',
     'system_user' => 'ERP system user with access according to assigned role.',
@@ -45,7 +45,7 @@ return [
     'change_signature' => 'Change Signature',
     'no_signature' => 'No signature uploaded',
     'preview' => 'Preview',
-    
+
     // Success/Error
     'profile_updated' => 'Profile successfully updated',
     'photo_updated' => 'Profile photo successfully updated',

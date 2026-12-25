@@ -3,25 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CustomerAddress extends Model
 {
-    protected $table = 'm_address';
+    protected $fillable = ['customer_id', 'label', 'address'];
 
-    protected $fillable = [
-        'customer_id',
-        'name',
-        'phone_number',
-        'receiver_name',
-        'address',
-        'is_primary'
-    ];
-
-    protected $casts = [
-        'is_primary' => 'boolean',
-    ];
-
-    public function customer()
+    public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }

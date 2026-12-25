@@ -9,7 +9,7 @@ return [
     'load_more' => 'Load More Activities',
     'no_more' => 'No more notifications',
     'loading' => 'Loading...',
-    
+
     // Quick Actions
     'new_sample_request' => 'New Sample Request',
     'pending_formulas' => 'Pending Formulas',
@@ -17,11 +17,11 @@ return [
     'sample_feedback' => 'Sample Feedback',
     'po_in_list' => 'PO In List',
     'po_out_list' => 'Purchasing',
-    
+
     // Buttons
     'clear_all' => 'Clear All',
     'delete_all' => 'Delete All',
-    
+
     // Messages
     'clear_all_confirm' => 'Clear All Notifications?',
     'clear_all_text' => 'All notifications will be marked as read',

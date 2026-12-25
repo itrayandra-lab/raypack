@@ -2,41 +2,34 @@
 
 namespace Database\Seeders;
 
+use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
 
 class DatabaseSeeder extends Seeder
 {
+    // Role sesuai PRD bagian 3: owner, sales, purchasing, finance.
     public function run(): void
     {
-        $this->call([
-            UserSeeder::class,
-            AdminAccessSeeder::class,
-            HppCostingPermissionSeeder::class,
-            FormulaStatusPermissionsSeeder::class,
-            FormulaSpecificationPermissionsSeeder::class,
-            CompanySeeder::class,
-            DivisionSeeder::class,
-            EmployeeSeeder::class,
-            CustomerSeeder::class,
-            CustomerContactSeeder::class,
-            BrandSeeder::class,
-            ProductCategorySeeder::class,
-            IngredientFunctionSeeder::class,
-            SupplierTypeAttributeSeeder::class,
-            SupplierSeeder::class,
-            WarehouseSeeder::class,
-            ResourceMachineSeeder::class,
-            IngredientMasterSeeder::class,
-            IngredientInciMapSeeder::class,
-            IngredientsTechnicalSeeder::class,
-            MaterialSeeder::class,
-            UomSeeder::class,
-            PackagingTypeSeeder::class,
-            SampleRequestSeeder::class,
-            SuperAdminSeeder::class,
-            ProductApprovalSignoffPermissionsSeeder::class,
-            SuratJalanSeeder::class,
-            KopBatchRecordSeeder::class,
-        ]);
+        foreach (['owner', 'sales', 'purchasing', 'finance'] as $role) {
+            Role::findOrCreate($role, 'web');
+        }
+
+        $password = env('SEED_PASSWORD', 'password');
+        $accounts = [
+            ['Owner', 'owner@raypack.local', 'owner'],
+            ['Admin Sales', 'sales@raypack.local', 'sales'],
+            ['Purchasing', 'purchasing@raypack.local', 'purchasing'],
+            ['Finance', 'finance@raypack.local', 'finance'],
+        ];
+
+        foreach ($accounts as [$name, $email, $role]) {
+            $user = User::updateOrCreate(['email' => $email], [
+                'name' => $name,
+                'password' => Hash::make($password),
+            ]);
+            $user->syncRoles([$role]);
+        }
     }
 }

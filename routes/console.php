@@ -12,26 +12,31 @@ Artisan::command('inspire', function () {
 
 Artisan::command('migrate:fresh', function () {
     $this->error('Perintah migrate:fresh dilarang. Perintah ini berbahaya dan dapat menyebabkan kehilangan data.');
+
     return 1;
 })->purpose('Disabled globally');
 
 Artisan::command('migrate:reset', function () {
     $this->error('Perintah migrate:reset dilarang. Perintah ini berbahaya dan dapat menyebabkan kehilangan data.');
+
     return 1;
 })->purpose('Disabled globally');
 
 Artisan::command('migrate:rollback', function () {
     $this->error('Perintah migrate:rollback dilarang. Perintah ini berbahaya dan dapat menyebabkan kehilangan data.');
+
     return 1;
 })->purpose('Disabled globally');
 
 Artisan::command('db:wipe', function () {
     $this->error('Perintah db:wipe dilarang. Perintah ini berbahaya dan dapat menyebabkan kehilangan data.');
+
     return 1;
 })->purpose('Disabled globally');
 
 Artisan::command('db:seed', function () {
     $this->error('Perintah db:seed dilarang. Perintah ini berbahaya dan dapat menyebabkan kehilangan data.');
+
     return 1;
 })->purpose('Disabled globally');
 
