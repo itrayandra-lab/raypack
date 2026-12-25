@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\Invoice;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CustomerController extends Controller
 {
@@ -20,15 +22,24 @@ class CustomerController extends Controller
 
     public function create()
     {
-        return view('customers.form', ['customer' => new Customer]);
+        return view('customers.form', ['customer' => new Customer(['code' => $this->nextCode()])]);
     }
 
     public function store(Request $request)
     {
-        $customer = Customer::create($this->validated($request));
-        $this->syncAddresses($customer, $request);
+        $data = $this->validated($request);
+        DB::transaction(fn () => $this->syncAddresses(Customer::create($data), $request));
 
         return redirect()->route('customers.index')->with('ok', 'Customer ditambahkan.');
+    }
+
+    // Ringkasan satu customer: penawaran, pesanan, dan tagihannya.
+    public function show(Customer $customer)
+    {
+        $customer->load(['addresses', 'quotations' => fn ($q) => $q->latest('id'), 'poCustomers' => fn ($q) => $q->latest('id')]);
+        $invoices = Invoice::whereIn('po_customer_id', $customer->poCustomers->pluck('id'))->latest('id')->get();
+
+        return view('customers.show', compact('customer', 'invoices'));
     }
 
     public function edit(Customer $customer)
@@ -40,8 +51,11 @@ class CustomerController extends Controller
 
     public function update(Request $request, Customer $customer)
     {
-        $customer->update($this->validated($request, $customer->id));
-        $this->syncAddresses($customer, $request);
+        $data = $this->validated($request, $customer->id);
+        DB::transaction(function () use ($customer, $data, $request) {
+            $customer->update($data);
+            $this->syncAddresses($customer, $request);
+        });
 
         return redirect()->route('customers.index')->with('ok', 'Customer diperbarui.');
     }
@@ -54,6 +68,15 @@ class CustomerController extends Controller
         $customer->delete();
 
         return redirect()->route('customers.index')->with('ok', 'Customer dihapus.');
+    }
+
+    // Kode mengikuti format Raypack: A00101, A00102, dan seterusnya.
+    private function nextCode(): string
+    {
+        $last = Customer::where('code', 'like', 'A%')->pluck('code')
+            ->filter(fn ($c) => preg_match('/^A\d+$/', $c))->map(fn ($c) => (int) substr($c, 1))->max();
+
+        return sprintf('A%05d', max(100, (int) $last) + 1);
     }
 
     private function validated(Request $request, ?int $ignoreId = null): array

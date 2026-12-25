@@ -1,26 +1,30 @@
 @extends('layouts.app')
 @section('title', 'PO Customer')
 @section('header', 'PO Customer (Sales Order)')
+@section('actions')
+    @can('quotations.manage')
+        <a href="{{ route('po-customers.pick') }}" class="btn btn-primary">+ PO Customer</a>
+    @endcan
+@endsection
 @section('content')
-<form class="mb-4 flex gap-2">
-    <select name="status" class="border rounded px-3 py-2"><option value="">Semua status</option>
-        @foreach (['OPEN', 'PARTIAL_DELIVERED', 'COMPLETED', 'CANCELLED'] as $s)<option value="{{ $s }}" @selected(request('status') === $s)>{{ $s }}</option>@endforeach
-    </select>
-    <button class="px-3 py-2 rounded border">Filter</button>
-</form>
-<table class="w-full text-sm">
-    <thead class="bg-slate-50 text-left"><tr><th class="p-2">No PO Raypack</th><th class="p-2">Ref PO Customer</th><th class="p-2">Customer</th><th class="p-2">Tanggal</th><th class="p-2">Status</th><th class="p-2"></th></tr></thead>
+<x-search placeholder="Cari nomor PO, ref, atau customer" :statuses="['OPEN', 'PARTIAL_DELIVERED', 'COMPLETED', 'CANCELLED']" />
+<div class="table-wrap">
+<table class="table">
+    <thead><tr><th>No PO Raypack</th><th>Ref PO Customer</th><th>Customer</th><th>Tanggal</th><th>ETD</th><th>Status</th><th><span class="sr-only">Aksi</span></th></tr></thead>
     <tbody>
     @forelse ($pos as $po)
-        <tr class="border-t">
-            <td class="p-2">{{ $po->po_number }}</td><td class="p-2">{{ $po->customer_po_ref }}</td><td class="p-2">{{ $po->customer->name }}</td>
-            <td class="p-2">{{ $po->po_date->format('d/m/Y') }}</td><td class="p-2">{{ $po->status }}</td>
-            <td class="p-2 text-right"><a href="{{ route('po-customers.show', $po) }}" class="text-sky-700">Detail</a></td>
+        <tr>
+            <td class="whitespace-nowrap"><a href="{{ route('po-customers.show', $po) }}" class="link">{{ $po->po_number }}</a></td>
+            <td>{{ $po->customer_po_ref }}</td><td>{{ $po->customer->name }}</td>
+            <td class="whitespace-nowrap">{{ $po->po_date->format('d/m/Y') }}</td><td class="whitespace-nowrap">{{ $po->expected_delivery_date?->format('d/m/Y') ?? '—' }}</td>
+            <td><x-status :value="$po->status" /></td>
+            <td class="text-right"><a href="{{ route('po-customers.show', $po) }}" class="link">Detail</a></td>
         </tr>
     @empty
-        <tr><td colspan="6" class="p-4 text-center text-slate-500">Belum ada PO. Buat dari quotation yang sudah APPROVED.</td></tr>
+        <tr><td colspan="7" class="empty">{{ request()->hasAny(['q', 'status']) ? 'Tidak ada PO yang cocok.' : 'Belum ada PO. Buat dari quotation yang sudah disetujui.' }}</td></tr>
     @endforelse
     </tbody>
 </table>
+</div>
 <div class="mt-4">{{ $pos->links() }}</div>
 @endsection

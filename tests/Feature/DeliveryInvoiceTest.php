@@ -24,6 +24,7 @@ class DeliveryInvoiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo('2026-12-10 09:00:00'); // status jatuh tempo bergantung tanggal hari ini
         Role::findOrCreate('sales', 'web');
         $this->sales = User::create(['name' => 'Sales', 'email' => 's@t.test', 'password' => 'x']);
         $this->sales->assignRole('sales');

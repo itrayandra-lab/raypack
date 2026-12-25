@@ -3,76 +3,71 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <meta name="theme-color" content="#0a1426">
     <title>@yield('title', 'Raypack ERP') · Raypack ERP</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script defer src="https://unpkg.com/alpinejs@3/dist/cdn.min.js"></script>
-    <style>
-        [x-cloak] { display: none !important; }
-        table thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; background: #f8fafc; font-weight: 600; }
-        tbody tr:hover { background: #f8fafc; }
-        input, select, textarea { border-color: #cbd5e1; }
-        input:focus, select:focus, textarea:focus { outline: none; border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, .25); }
-        .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .9rem; border-radius: .5rem; font-size: .875rem; font-weight: 500; transition: background .15s; }
-        .btn-primary { background: #0f172a; color: #fff; } .btn-primary:hover { background: #1e293b; }
-        .btn-amber { background: #f59e0b; color: #0f172a; } .btn-amber:hover { background: #d97706; color: #fff; }
-        .btn-success { background: #059669; color: #fff; } .btn-success:hover { background: #047857; }
-        .btn-info { background: #0284c7; color: #fff; } .btn-info:hover { background: #0369a1; }
-        .btn-danger { background: #e11d48; color: #fff; } .btn-danger:hover { background: #be123c; }
-        .btn-ghost { border: 1px solid #cbd5e1; color: #334155; background: #fff; } .btn-ghost:hover { background: #f1f5f9; }
-        .badge { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: 11px; font-weight: 600; }
-    </style>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 @php
     $menu = [
         ['title' => 'Utama', 'items' => [
-            ['label' => 'Dashboard', 'route' => 'dashboard', 'match' => 'dashboard', 'roles' => null],
+            ['label' => 'Dashboard', 'icon' => 'home', 'route' => 'dashboard', 'match' => 'dashboard', 'can' => null],
         ]],
         ['title' => 'Master Data', 'items' => [
-            ['label' => 'Customer', 'route' => 'customers.index', 'match' => 'customers.*', 'roles' => ['owner', 'sales']],
-            ['label' => 'Supplier', 'route' => 'suppliers.index', 'match' => 'suppliers.*', 'roles' => ['owner', 'purchasing']],
-            ['label' => 'Produk', 'route' => 'products.index', 'match' => 'products.*', 'roles' => null],
+            ['label' => 'Customer', 'icon' => 'users', 'route' => 'customers.index', 'match' => 'customers.*', 'can' => 'customers.manage'],
+            ['label' => 'Supplier', 'icon' => 'truck', 'route' => 'suppliers.index', 'match' => 'suppliers.*', 'can' => 'suppliers.manage'],
+            ['label' => 'Produk', 'icon' => 'box', 'route' => 'products.index', 'match' => 'products.*', 'can' => null],
+            ['label' => 'Stok', 'icon' => 'stack', 'route' => 'stock.index', 'match' => 'stock.*', 'can' => null],
         ]],
         ['title' => 'Penjualan', 'items' => [
-            ['label' => 'Quotation', 'route' => 'quotations.index', 'match' => 'quotations.*', 'roles' => ['owner', 'sales']],
-            ['label' => 'PO Customer', 'route' => 'po-customers.index', 'match' => 'po-customers.*', 'roles' => null],
-            ['label' => 'Surat Jalan', 'route' => 'delivery-orders.index', 'match' => 'delivery-orders.*', 'roles' => ['owner', 'sales', 'finance']],
-            ['label' => 'Invoice', 'route' => 'invoices.index', 'match' => 'invoices.*', 'roles' => ['owner', 'sales', 'finance']],
+            ['label' => 'Quotation', 'icon' => 'quote', 'route' => 'quotations.index', 'match' => 'quotations.*', 'can' => 'quotations.manage'],
+            ['label' => 'PO Customer', 'icon' => 'clipboard', 'route' => 'po-customers.index', 'match' => 'po-customers.*', 'can' => null],
+            ['label' => 'Surat Jalan', 'icon' => 'send', 'route' => 'delivery-orders.index', 'match' => 'delivery-orders.*', 'can' => 'delivery.view'],
+            ['label' => 'Invoice', 'icon' => 'receipt', 'route' => 'invoices.index', 'match' => 'invoices.*', 'can' => 'invoices.view'],
         ]],
         ['title' => 'Pembelian', 'items' => [
-            ['label' => 'PO Supplier', 'route' => 'po-suppliers.index', 'match' => 'po-suppliers.*', 'roles' => ['owner', 'purchasing', 'finance']],
+            ['label' => 'PO Supplier', 'icon' => 'cart', 'route' => 'po-suppliers.index', 'match' => 'po-suppliers.*', 'can' => 'po-suppliers.view'],
         ]],
         ['title' => 'Keuangan', 'items' => [
-            ['label' => 'Laporan', 'route' => 'reports.profit', 'match' => 'reports.*', 'roles' => ['owner', 'finance']],
-            ['label' => 'Pengaturan', 'route' => 'settings.edit', 'match' => 'settings.*', 'roles' => ['owner']],
+            ['label' => 'Laporan', 'icon' => 'chart', 'route' => 'reports.profit', 'match' => 'reports.*', 'can' => 'reports.view'],
+            ['label' => 'Pengguna', 'icon' => 'badge', 'route' => 'users.index', 'match' => 'users.*', 'can' => 'admin'],
+            ['label' => 'Hak Akses', 'icon' => 'key', 'route' => 'access.edit', 'match' => 'access.*', 'can' => 'admin'],
+            ['label' => 'Aktivitas', 'icon' => 'history', 'route' => 'activity.index', 'match' => 'activity.*', 'can' => 'admin'],
+            ['label' => 'Pengaturan', 'icon' => 'sliders', 'route' => 'settings.edit', 'match' => 'settings.*', 'can' => 'admin'],
         ]],
     ];
     $user = auth()->user();
+    $section = collect($menu)->first(fn ($g) => collect($g['items'])->contains(fn ($i) => request()->routeIs($i['match'])))['title'] ?? 'Raypack';
+    $chrome = \App\Support\PageChrome::for(request()->route()?->getName(), $user);
+    $wide = 'relative mx-auto w-full max-w-[92rem]';
 @endphp
-<body class="bg-slate-100 text-slate-800 antialiased" x-data="{ navOpen: false }">
-<div class="flex min-h-screen">
-    {{-- Overlay untuk sidebar di layar kecil --}}
-    <div x-show="navOpen" x-cloak x-transition.opacity @click="navOpen = false" class="fixed inset-0 bg-slate-900/50 z-30 md:hidden"></div>
+<body class="canvas min-h-dvh text-slate-800 antialiased" x-data="{ navOpen: false }" @keydown.escape.window="navOpen = false">
+<a href="#page" class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 btn btn-primary">Lewati ke konten</a>
+<div class="flex min-h-dvh">
+    <div x-show="navOpen" x-cloak x-transition.opacity @click="navOpen = false" class="fixed inset-0 z-30 bg-midnight/60 backdrop-blur-sm md:hidden"></div>
 
-    <aside :class="navOpen ? 'translate-x-0' : '-translate-x-full'"
-           class="fixed md:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-slate-900 text-slate-300 flex flex-col transition-transform duration-200 md:translate-x-0">
-        <div class="px-5 py-5 border-b border-slate-800">
+    <aside :class="navOpen && '!visible !translate-x-0'"
+           class="night aside fixed left-0 top-0 z-40 flex h-dvh w-64 shrink-0 flex-col transition-all duration-200 md:sticky max-md:-translate-x-full max-md:invisible">
+        <div class="border-b border-white/10 px-5 py-3">
             <a href="{{ route('dashboard') }}" class="block">
-                <span class="text-lg font-bold text-white">Raypack <span class="text-amber-400">ERP</span></span>
-                <span class="block text-xs text-slate-500">Packaging · Penjualan & Keuangan</span>
+                <img src="/images/raypack-logo-white.png" alt="Raypack" class="h-7 w-auto">
+                <span class="mt-1.5 block text-[10px] tracking-[0.18em] text-white/55 uppercase">Packaging Intelligence</span>
             </a>
         </div>
 
-        <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5 text-sm">
+        <form action="{{ route('search') }}" method="GET" role="search" class="px-3 pt-3">
+            <input type="search" name="q" minlength="2" required value="{{ request()->routeIs('search') ? request('q') : '' }}" placeholder="Cari dokumen atau nama…" aria-label="Cari dokumen atau nama" class="aside-search">
+        </form>
+
+        <nav id="nav" class="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2.5 [scrollbar-width:none]">
             @foreach ($menu as $group)
-                @php $visible = collect($group['items'])->filter(fn ($i) => $i['roles'] === null || $user->hasAnyRole($i['roles'])); @endphp
+                @php $visible = collect($group['items'])->filter(fn ($i) => $i['can'] === null || $user->can($i['can'])); @endphp
                 @if ($visible->isNotEmpty())
                     <div>
-                        <p class="px-3 mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{{ $group['title'] }}</p>
+                        <p class="kicker px-3 !text-[9px] !leading-4">{{ $group['title'] }}</p>
                         @foreach ($visible as $item)
-                            @php $active = request()->routeIs($item['match']); @endphp
-                            <a href="{{ route($item['route']) }}" @click="navOpen = false"
-                               class="flex items-center px-3 py-2 rounded-lg mb-0.5 transition {{ $active ? 'bg-slate-800 text-white font-medium border-l-4 border-amber-400' : 'hover:bg-slate-800 hover:text-white border-l-4 border-transparent' }}">
-                                {{ $item['label'] }}
+                            <a href="{{ route($item['route']) }}" @if (request()->routeIs($item['match'])) aria-current="page" @endif class="nav-link">
+                                <x-icon :name="$item['icon']" />{{ $item['label'] }}
                             </a>
                         @endforeach
                     </div>
@@ -80,48 +75,107 @@
             @endforeach
         </nav>
 
-        <div class="border-t border-slate-800 p-4">
-            <p class="text-sm font-medium text-white truncate">{{ $user->name }}</p>
-            <p class="text-xs text-slate-500 truncate">{{ $user->getRoleNames()->implode(', ') }}</p>
-            <form method="POST" action="{{ route('logout') }}" class="mt-3">
-                @csrf
-                <button class="w-full btn btn-ghost !bg-transparent !text-slate-300 !border-slate-700 hover:!bg-slate-800 justify-center">Keluar</button>
-            </form>
+        <div class="p-2.5">
+            <div class="glass-dark p-2.5">
+                <div class="flex items-center gap-3">
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-full border border-amber-400/50 bg-terracotta/25 font-serif text-base text-white">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-medium text-white">{{ $user->name }}</p>
+                        <p class="truncate text-xs text-white/55">{{ $user->getRoleNames()->map(fn ($r) => ucfirst($r))->implode(', ') }}</p>
+                    </div>
+                </div>
+                <div class="mt-2 flex gap-2">
+                    <a href="{{ route('password.edit') }}" class="btn btn-ghost flex-1 !px-2 !py-1.5 !text-xs"><x-icon name="key" class="!size-3.5" />Password</a>
+                    <form method="POST" action="{{ route('logout') }}" class="flex-1" data-native>
+                        @csrf
+                        <button class="btn btn-ghost w-full !px-2 !py-1.5 !text-xs"><x-icon name="logout" class="!size-3.5" />Keluar</button>
+                    </form>
+                </div>
+            </div>
         </div>
     </aside>
 
-    <div class="flex-1 min-w-0 flex flex-col">
-        {{-- Hanya tombol menu untuk layar kecil; tidak ada top bar navigasi --}}
-        <div class="md:hidden flex items-center gap-3 bg-white border-b px-4 py-3">
-            <button @click="navOpen = true" class="btn btn-ghost">☰ Menu</button>
-            <span class="font-semibold">Raypack ERP</span>
+    <div class="flex min-w-0 flex-1 flex-col">
+        <div class="sticky top-0 z-20 flex items-center gap-3 border-b border-white/10 bg-midnight/90 px-4 py-2.5 text-white backdrop-blur-xl md:hidden">
+            <button type="button" @click="navOpen = true" :aria-expanded="navOpen" aria-label="Buka menu" class="rounded-[10px] border border-white/20 bg-white/5 p-2"><x-icon name="menu" /></button>
+            <img src="/images/raypack-logo-white.png" alt="Raypack" class="h-5 w-auto">
         </div>
 
-        <main class="w-full max-w-7xl mx-auto p-4 md:p-8">
-            <div class="flex flex-wrap items-end justify-between gap-3 mb-6">
-                <div>
-                    @hasSection('breadcrumb')<p class="text-xs uppercase tracking-wider text-slate-500 mb-1">@yield('breadcrumb')</p>@endif
-                    <h1 class="text-2xl font-bold text-slate-900">@yield('header', 'Raypack ERP')</h1>
+        <main id="page" tabindex="-1" class="flex flex-1 flex-col outline-none">
+            <header class="hero">
+                @if ($chrome['art'])
+                    <img src="/images/photo/{{ $chrome['art'] }}.webp" alt="" aria-hidden="true" class="hero-photo">
+                    <span class="hero-veil" aria-hidden="true"></span>
+                @endif
+                <div class="{{ $wide }} flex items-center {{ $chrome['art'] ? 'lg:min-h-48' : '' }}">
+                    <div class="min-w-0 {{ $chrome['art'] ? 'lg:max-w-[60%]' : '' }}">
+                        <p class="kicker mb-2">@hasSection('breadcrumb') @yield('breadcrumb') @else {{ $section }} @endif</p>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <h1 class="break-words text-white">@yield('header', 'Raypack ERP')</h1>
+                            @yield('badge')
+                        </div>
+                        @hasSection('lead')
+                            @yield('lead')
+                        @elseif ($chrome['lead'])
+                            <p class="mt-2 max-w-2xl text-sm leading-6 text-white/65">{{ $chrome['lead'] }}</p>
+                        @endif
+                        @hasSection('actions')<div class="mt-5 flex flex-wrap items-center gap-2">@yield('actions')</div>@endif
+                    </div>
                 </div>
-                <div class="flex flex-wrap gap-2">@yield('actions')</div>
+                @if ($chrome['stats'])
+                    <div class="{{ $wide }} mt-5 grid grid-cols-2 gap-3 {{ count($chrome['stats']) === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4' }}">
+                        @foreach ($chrome['stats'] as [$label, $value, $href, $alert])
+                            <{{ $href ? 'a' : 'div' }} @if ($href) href="{{ $href }}" @endif class="glass-dark stat {{ $href ? 'transition hover:-translate-y-0.5 hover:border-amber-400/60' : '' }}">
+                                <span class="text-xs text-white/60">{{ $label }}</span>
+                                <span class="mt-1 block truncate font-serif text-xl tabular-nums md:text-3xl {{ $alert ? 'text-rose-300' : 'text-white' }}">{{ $value }}</span>
+                            </{{ $href ? 'a' : 'div' }}>
+                        @endforeach
+                    </div>
+                @endif
+                @yield('hero')
+            </header>
+
+            <div class="relative -mt-10 w-full px-3 pb-10 md:-mt-12 md:px-10">
+                <div class="{{ $wide }}">
+                    @if ($errors->any())
+                        <div role="alert" class="mb-4 rounded-2xl border border-rose-200 bg-rose-50/95 px-4 py-3 text-rose-800 shadow-lg backdrop-blur">
+                            <p class="mb-1 font-medium">Periksa kembali isian Anda:</p>
+                            <ul class="ml-5 list-disc text-sm">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+                        </div>
+                    @endif
+
+                    @hasSection('bare')
+                        @yield('content')
+                    @elseif ($chrome['tips'])
+                        <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_21rem]">
+                            <div class="card min-w-0">@yield('content')</div>
+                            <aside class="night overflow-hidden rounded-2xl p-5 xl:sticky xl:top-5">
+                                <p class="kicker">Panduan singkat</p>
+                                <h2 class="mt-1 text-white">Sebelum menyimpan</h2>
+                                <ol class="mt-4 space-y-2.5">
+                                    @foreach ($chrome['tips'] as $i => $tip)
+                                        <li class="glass-dark flex gap-3 p-3 text-[13px] leading-5 text-white/80">
+                                            <span class="flex size-6 shrink-0 items-center justify-center rounded-full border border-amber-400/50 bg-terracotta/20 font-serif text-xs text-white">{{ $i + 1 }}</span>{{ $tip }}
+                                        </li>
+                                    @endforeach
+                                </ol>
+                                @if ($chrome['art'])<img src="/images/photo/{{ $chrome['art'] }}.webp" alt="" aria-hidden="true" class="mt-4 h-36 w-full rounded-xl object-cover object-right max-xl:hidden">@endif
+                            </aside>
+                        </div>
+                    @else
+                        <div class="card">@yield('content')</div>
+                    @endif
+                </div>
             </div>
 
-            @if (session('ok'))
-                <div class="mb-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 px-4 py-3">✓ <span>{{ session('ok') }}</span></div>
-            @endif
-            @if (session('error'))
-                <div class="mb-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 px-4 py-3">⚠ <span>{{ session('error') }}</span></div>
-            @endif
-            @if ($errors->any())
-                <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 px-4 py-3">
-                    <p class="font-medium mb-1">Periksa kembali isian Anda:</p>
-                    <ul class="list-disc ml-5 text-sm">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
+            <footer class="paper-foot mt-auto px-4 pb-24 pt-6 md:px-10 md:pb-40">
+                <div class="{{ $wide }} flex flex-wrap items-center justify-between gap-2 border-t border-slate-300/70 pt-4 text-xs text-slate-500">
+                    <p><span class="font-serif text-sm text-ink">Raypack ERP</span> · Sistem penjualan, pembelian, stok, dan keuangan kemasan.</p>
+                    <p>{{ now()->translatedFormat('d F Y') }}</p>
                 </div>
-            @endif
+            </footer>
 
-            <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 md:p-6 overflow-x-auto">
-                @yield('content')
-            </div>
+            <script type="application/json" id="flash">{!! json_encode(['ok' => session('ok'), 'error' => session('error'), 'invalid' => $errors->any() ? 'Ada isian yang perlu diperbaiki.' : null], JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
         </main>
     </div>
 </div>

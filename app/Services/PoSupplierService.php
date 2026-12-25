@@ -21,7 +21,8 @@ class PoSupplierService
     // HPP aktual per unit (IDR) = harga beli x kurs + (ongkir + bea) dibagi total qty.
     public function landedUnitCost(PoSupplier $po, PoSupplierItem $item): float
     {
-        $totalQty = max(1, (int) $po->items()->sum('qty'));
+        $po->loadMissing('items');
+        $totalQty = max(1, (int) $po->items->sum('qty'));
         $extra = ((float) $po->freight_cost + (float) $po->import_duty) / $totalQty;
 
         return round((float) $item->unit_cost * (float) $po->exchange_rate + $extra, 2);
@@ -32,13 +33,15 @@ class PoSupplierService
     {
         DB::transaction(function () use ($po) {
             // Status harus RECEIVED dulu, karena refreshCustomerItemHpp hanya menghitung PO yang sudah diterima.
-            $po->update(['status' => 'RECEIVED']);
+            $po->update(['status' => 'RECEIVED', 'received_at' => now()->toDateString()]);
             $po->loadMissing('items');
 
-            foreach ($po->items as $item) {
-                $landed = $this->landedUnitCost($po, $item);
-                Product::whereKey($item->product_id)->update(['last_hpp' => $landed]);
+            foreach ($po->items->groupBy('product_id') as $productId => $rows) {
+                $cost = $rows->sum(fn ($i) => $this->landedUnitCost($po, $i) * $i->qty) / $rows->sum('qty');
+                Product::whereKey($productId)->update(['last_hpp' => round($cost, 2)]);
+            }
 
+            foreach ($po->items as $item) {
                 if ($item->po_customer_item_id) {
                     $this->refreshCustomerItemHpp($item->po_customer_item_id);
                 }
@@ -51,7 +54,7 @@ class PoSupplierService
         $lines = PoSupplierItem::query()
             ->where('po_customer_item_id', $poCustomerItemId)
             ->whereHas('poSupplier', fn ($q) => $q->where('status', 'RECEIVED'))
-            ->with('poSupplier')
+            ->with('poSupplier.items')
             ->get();
 
         $qty = $lines->sum('qty');

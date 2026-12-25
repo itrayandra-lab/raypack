@@ -1,5 +1,5 @@
 <!DOCTYPE html><html><head><meta charset="utf-8">@include('pdf._head')</head><body>
-<h1>LAPORAN ZIZAH — {{ config('app.name') }}</h1>
+<h2>LAPORAN ZIZAH — {{ \App\Models\Setting::get('company_name') }}</h2>
 <p class="muted">Periode {{ $from }} s/d {{ $to }}</p>
 <table>
 <thead><tr><th>PO Customer</th><th>Ref Customer</th><th>Customer</th><th>PO Supplier</th><th>Surat Jalan</th><th>Invoice</th><th class="r">Omzet</th><th class="r">HPP</th><th class="r">JIS</th><th class="r">Margin</th></tr></thead>

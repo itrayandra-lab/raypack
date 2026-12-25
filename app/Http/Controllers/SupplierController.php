@@ -7,9 +7,12 @@ use Illuminate\Http\Request;
 
 class SupplierController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $suppliers = Supplier::orderBy('name')->paginate(20);
+        $suppliers = Supplier::query()
+            ->when($request->q, fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%$s%")->orWhere('code', 'like', "%$s%")))
+            ->orderBy('name')
+            ->paginate(20)->withQueryString();
 
         return view('suppliers.index', compact('suppliers'));
     }
@@ -50,7 +53,7 @@ class SupplierController extends Controller
 
     private function validated(Request $request, ?int $ignoreId = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'code' => 'required|string|max:20|unique:suppliers,code,'.$ignoreId,
             'name' => 'required|string|max:150',
             'origin_type' => 'required|in:LOKAL,IMPORT',
@@ -61,5 +64,11 @@ class SupplierController extends Controller
             'pic_name' => 'nullable|string|max:100',
             'phone' => 'nullable|string|max:30',
         ]);
+        // Rupiah tidak punya kurs konversi.
+        if ($data['currency'] === 'IDR') {
+            $data['exchange_rate'] = 1;
+        }
+
+        return $data;
     }
 }

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class PoCustomerItem extends Model
 {
     protected $fillable = [
-        'po_customer_id', 'product_id', 'qty', 'delivered_qty', 'hpp', 'jis_amount', 'margin', 'selling_price',
+        'po_customer_id', 'product_id', 'qty', 'delivered_qty', 'hpp', 'jis_amount', 'margin', 'selling_price', 'specification',
     ];
 
     public function poCustomer(): BelongsTo

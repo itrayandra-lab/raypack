@@ -1,0 +1,1 @@
+@include('errors._page', ['code' => 403, 'title' => 'Akses ditolak', 'message' => ($exception->getMessage() && ! str_contains($exception->getMessage(), 'right roles')) ? $exception->getMessage() : 'Akun Anda tidak punya akses ke halaman ini.'])

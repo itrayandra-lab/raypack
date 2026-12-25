@@ -3,19 +3,23 @@
 @section('header', 'Laporan Keuntungan Raypack')
 @section('content')
 @include('reports._filter')
-<table class="w-full text-sm">
-    <thead class="bg-slate-50 text-left"><tr><th class="p-2">No Invoice</th><th class="p-2">Customer</th><th class="p-2">Produk</th><th class="p-2 text-right">Qty</th><th class="p-2 text-right">Omzet</th><th class="p-2 text-right">HPP</th><th class="p-2 text-right">JIS</th><th class="p-2 text-right">Laba Bersih</th></tr></thead>
+<dl class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+    @foreach (['Omzet' => $totals['omzet'], 'HPP' => $totals['hpp'], 'JIS' => $totals['jis'], 'Laba Bersih' => $totals['laba']] as $label => $value)
+        <div class="rounded-lg border border-slate-200 p-3"><dt class="text-sm text-slate-500">{{ $label }}</dt><dd class="font-serif text-xl whitespace-nowrap tabular-nums md:text-2xl {{ $value < 0 ? 'text-rose-700' : '' }}">{{ rp($value) }}</dd></div>
+    @endforeach
+</dl>
+<div class="table-wrap">
+<table class="table">
+    <thead><tr><th>No Invoice</th><th>Customer</th><th>Produk</th><th class="!text-right">Qty</th><th class="!text-right">Omzet</th><th class="!text-right">HPP</th><th class="!text-right">JIS</th><th class="!text-right">Laba Bersih</th></tr></thead>
     <tbody>
     @forelse ($rows as $r)
-        <tr class="border-t"><td class="p-2">{{ $r['invoice'] }}</td><td class="p-2">{{ $r['customer'] }}</td><td class="p-2">{{ $r['product'] }}</td>
-            <td class="p-2 text-right">{{ $r['qty'] }}</td><td class="p-2 text-right">{{ rp($r['omzet']) }}</td><td class="p-2 text-right">{{ rp($r['hpp']) }}</td>
-            <td class="p-2 text-right">{{ rp($r['jis']) }}</td><td class="p-2 text-right font-medium">{{ rp($r['laba']) }}</td></tr>
+        <tr><td class="whitespace-nowrap">{{ $r['invoice'] }}</td><td>{{ $r['customer'] }}</td><td>{{ $r['product'] }}</td>
+            <td class="num">{{ number_format($r['qty'], 0, ',', '.') }}</td><td class="num">{{ rp($r['omzet']) }}</td><td class="num">{{ rp($r['hpp']) }}</td>
+            <td class="num">{{ rp($r['jis']) }}</td><td class="num font-medium {{ $r['laba'] < 0 ? 'text-rose-700' : '' }}">{{ rp($r['laba']) }}</td></tr>
     @empty
-        <tr><td colspan="8" class="p-4 text-center text-slate-500">Tidak ada data pada periode ini.</td></tr>
+        <tr><td colspan="8" class="empty">Tidak ada data pada periode ini.</td></tr>
     @endforelse
     </tbody>
-    <tfoot><tr class="border-t font-semibold"><td colspan="4" class="p-2 text-right">Total</td>
-        <td class="p-2 text-right">{{ rp($totals['omzet']) }}</td><td class="p-2 text-right">{{ rp($totals['hpp']) }}</td>
-        <td class="p-2 text-right">{{ rp($totals['jis']) }}</td><td class="p-2 text-right">{{ rp($totals['laba']) }}</td></tr></tfoot>
 </table>
+</div>
 @endsection

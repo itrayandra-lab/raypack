@@ -2,27 +2,29 @@
 @section('title', 'Customer')
 @section('header', 'Master Customer')
 @section('actions')
-    <a href="{{ route('customers.create') }}" class="bg-slate-900 text-white px-3 py-2 rounded text-sm">+ Customer</a>
+    <a href="{{ route('customers.create') }}" class="btn btn-primary">+ Customer</a>
 @endsection
 @section('content')
-<form class="mb-4"><input name="q" value="{{ request('q') }}" placeholder="Cari nama / kode" class="border rounded px-3 py-2 w-72"></form>
-<table class="w-full text-sm">
-    <thead class="bg-slate-50 text-left"><tr><th class="p-2">Kode</th><th class="p-2">Nama</th><th class="p-2">PIC</th><th class="p-2">TOP</th><th class="p-2">PKP</th><th class="p-2"></th></tr></thead>
+<x-search placeholder="Cari nama atau kode" />
+<div class="table-wrap">
+<table class="table">
+    <thead><tr><th>Kode</th><th>Nama</th><th>PIC</th><th>Telepon</th><th>TOP</th><th>PKP</th><th><span class="sr-only">Aksi</span></th></tr></thead>
     <tbody>
     @forelse ($customers as $c)
-        <tr class="border-t">
-            <td class="p-2">{{ $c->code }}</td><td class="p-2">{{ $c->name }}</td><td class="p-2">{{ $c->pic_name }}</td>
-            <td class="p-2">{{ $c->top_days }} hari</td><td class="p-2">{{ $c->is_pkp ? 'Ya' : 'Tidak' }}</td>
-            <td class="p-2 text-right whitespace-nowrap">
-                <a href="{{ route('customers.edit', $c) }}" class="text-sky-700">Ubah</a>
-                <form method="POST" action="{{ route('customers.destroy', $c) }}" class="inline" onsubmit="return confirm('Hapus customer?')">@csrf @method('DELETE')
-                    <button class="text-rose-700 ml-2">Hapus</button></form>
+        <tr>
+            <td>{{ $c->code }}</td><td class="font-medium"><a href="{{ route('customers.show', $c) }}" class="link">{{ $c->name }}</a></td><td>{{ $c->pic_name ?: '—' }}</td><td>{{ $c->phone ?: '—' }}</td>
+            <td class="whitespace-nowrap">{{ $c->top_days }} hari</td><td>{{ $c->is_pkp ? 'Ya' : 'Tidak' }}</td>
+            <td class="whitespace-nowrap text-right">
+                <a href="{{ route('customers.edit', $c) }}" class="link">Ubah</a>
+                <form method="POST" action="{{ route('customers.destroy', $c) }}" class="inline" data-delete>@csrf @method('DELETE')
+                    <button class="ml-3 font-medium text-rose-700 hover:underline">Hapus</button></form>
             </td>
         </tr>
     @empty
-        <tr><td colspan="6" class="p-4 text-center text-slate-500">Belum ada data.</td></tr>
+        <tr><td colspan="7" class="empty">{{ request('q') ? 'Tidak ada customer yang cocok.' : 'Belum ada customer.' }}</td></tr>
     @endforelse
     </tbody>
 </table>
+</div>
 <div class="mt-4">{{ $customers->links() }}</div>
 @endsection

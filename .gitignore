@@ -28,3 +28,7 @@ server.example.config
 
 # Data olah / generated output
 /olahdata/output/
+/public/build
+
+# File upload PO customer (privat)
+/storage/app/po_customers/

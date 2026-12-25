@@ -1,3 +1,211 @@
 @import "tailwindcss";
-@import './styles.css';
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/newsreader";
+@import "@fontsource-variable/newsreader/wght-italic.css";
 @source "../views";
+@source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Visual system "Midnight Intelligence × Warm Editorial". */
+@theme {
+    --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-serif: "Newsreader Variable", ui-serif, Georgia, serif;
+
+    --color-midnight: #0a1426;
+    --color-ink: #0f2747;
+    --color-slateblue: #1a3a5a;
+    --color-silver: #7fb3ff;
+    --color-ivory: #f7f2ea;
+    --color-stone-warm: #e6ded3;
+    --color-charcoal: #2b2f38;
+    --color-terracotta: #d47c5a;
+    --color-gold: #d4a768;
+    --color-rose-bronze: #c89aa7;
+
+    /* Skala netral dan aksen bawaan dipetakan ke palet hangat, supaya seluruh halaman seragam. */
+    --color-slate-50: #fbf8f3;
+    --color-slate-100: #f7f2ea;
+    --color-slate-200: #e6ded3;
+    --color-slate-300: #d5cabb;
+    --color-slate-400: #9d9589;
+    --color-slate-500: #6b665f;
+    --color-slate-600: #525159;
+    --color-slate-700: #3b404b;
+    --color-slate-800: #2b2f38;
+    --color-slate-900: #0f2747;
+    --color-slate-950: #0a1426;
+    --color-gray-50: #fbf8f3;
+    --color-gray-100: #f7f2ea;
+    --color-gray-200: #e6ded3;
+    --color-gray-300: #d5cabb;
+    --color-gray-400: #9d9589;
+    --color-gray-500: #6b665f;
+    --color-gray-600: #525159;
+    --color-gray-700: #3b404b;
+    --color-gray-800: #2b2f38;
+    --color-gray-900: #0f2747;
+
+    --color-amber-50: #fbf3e8;
+    --color-amber-100: #f6e6cd;
+    --color-amber-200: #e8cfa0;
+    --color-amber-300: #e3bd84;
+    --color-amber-400: #e0a47f;
+    --color-amber-500: #d47c5a;
+    --color-amber-600: #b8654a;
+    --color-amber-700: #96513a;
+    --color-amber-800: #7d4330;
+    --color-amber-900: #5f3424;
+
+    --color-sky-100: #e0ecff;
+    --color-sky-200: #c4daff;
+    --color-sky-500: #5b93e6;
+    --color-sky-700: #2b5d9e;
+    --color-sky-800: #214a80;
+}
+
+@layer base {
+    [x-cloak] { display: none !important; }
+    button:not(:disabled), [role="button"]:not(:disabled), summary, select { cursor: pointer; }
+    h1, h2, h3 { font-family: var(--font-serif); letter-spacing: -0.005em; }
+    h2 { font-size: 1.25rem; line-height: 1.6rem; }
+    h3 { font-size: 1.1rem; }
+    body { font-feature-settings: "cv11", "ss01"; }
+    input[type="checkbox"], input[type="radio"] { accent-color: #b8654a; }
+    ::selection { background: rgb(212 124 90 / 0.3); }
+}
+
+@layer components {
+    /* ── Permukaan ─────────────────────────────────────────────── */
+    .canvas { background-color: var(--color-ivory); }
+    /* Permukaan gelap "Midnight Intelligence": navy berlapis, cahaya tembaga, dan jaringan konstelasi. */
+    .night, .hero {
+        background:
+            radial-gradient(40rem 22rem at 100% 100%, rgb(212 124 90 / 0.3), transparent 62%),
+            radial-gradient(38rem 20rem at 42% -10%, rgb(74 128 214 / 0.26), transparent 65%),
+            url("/images/net-wide.svg") center top / cover no-repeat,
+            linear-gradient(118deg, #030a18 0%, #081730 52%, #12294a 100%);
+        color: #eef2f8;
+    }
+    .night.aside {
+        isolation: isolate;
+        background:
+            radial-gradient(18rem 18rem at -12% 92%, rgb(212 124 90 / 0.42), transparent 68%),
+            radial-gradient(16rem 16rem at 110% 4%, rgb(91 147 230 / 0.3), transparent 68%),
+            url("/images/net-side.svg") center / cover no-repeat,
+            linear-gradient(172deg, #040b1a 0%, #0a1a35 46%, #102647 100%);
+        box-shadow: inset -1px 0 0 rgb(224 164 127 / 0.22), 14px 0 40px -28px rgb(10 20 38 / 0.9);
+    }
+    /* Foto kemasan di dasar sidebar, menyatu ke atas. */
+    .aside::after { content: ""; position: absolute; inset: auto 0 0 0; height: 17rem; z-index: -1; pointer-events: none; opacity: 0.34; background: url("/images/photo/produk.webp") 88% bottom / cover no-repeat; -webkit-mask-image: linear-gradient(180deg, transparent, #000 70%); mask-image: linear-gradient(180deg, transparent, #000 70%); }
+
+    /* Hero: foto penuh di belakang, ditutup lapisan gradasi supaya teks tetap terbaca. */
+    .hero { isolation: isolate; border-bottom: 1px solid rgb(224 164 127 / 0.28); }
+    .hero-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: right 42%; pointer-events: none; }
+    .hero-veil {
+        position: absolute; inset: 0; z-index: -1; pointer-events: none;
+        background:
+            linear-gradient(0deg, rgb(4 11 26 / 0.86) 0%, rgb(4 11 26 / 0.34) 42%, transparent 70%),
+            linear-gradient(94deg, rgb(3 9 22 / 0.97) 0%, rgb(5 15 34 / 0.9) 32%, rgb(8 22 46 / 0.52) 58%, rgb(10 24 48 / 0.08) 80%, rgb(10 20 38 / 0.3) 100%),
+            radial-gradient(34rem 18rem at 100% 100%, rgb(212 124 90 / 0.34), transparent 65%);
+    }
+    .hero-veil::after { content: ""; position: absolute; inset: 0; background: url("/images/net-wide.svg") center top / cover no-repeat; opacity: 0.75; -webkit-mask-image: linear-gradient(90deg, #000 45%, transparent 85%); mask-image: linear-gradient(90deg, #000 45%, transparent 85%); }
+    .hero .stat { background: linear-gradient(160deg, rgb(32 55 92 / 0.55), rgb(6 14 32 / 0.62)); border-color: rgb(255 255 255 / 0.16); border-top-color: rgb(240 190 155 / 0.5); }
+    .hero .stat:is(a):hover { border-color: rgb(224 164 127 / 0.75); }
+    @media (max-width: 1023px) { .hero-photo { opacity: 0.55; } }
+    .photo { background-size: cover; background-position: right center; }
+    /* Kaki halaman: foto kemasan di latar ivory, memudar ke atas. */
+    .paper-foot { position: relative; isolation: isolate; }
+    .paper-foot::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("/images/photo/ivory.webp") center bottom / cover no-repeat; -webkit-mask-image: linear-gradient(180deg, transparent, #000 75%); mask-image: linear-gradient(180deg, transparent, #000 75%); }
+    .stat { display: block; padding: 0.85rem 1rem; }
+    .glass-dark { background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.12); border-radius: 16px; backdrop-filter: blur(20px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 18px 40px -20px rgb(0 0 0 / 0.55); }
+    .glass-light, .card { background: rgb(255 255 255 / 0.6); border: 1px solid rgb(0 0 0 / 0.06); border-radius: 16px; backdrop-filter: blur(20px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 18px 40px -26px rgb(43 47 56 / 0.35); }
+    .glass-accent, .note { background: rgb(212 167 104 / 0.14); border: 1px solid rgb(212 167 104 / 0.34); border-radius: 16px; backdrop-filter: blur(20px); }
+
+    .card { @apply p-4 md:p-7; min-height: 14rem; background: linear-gradient(180deg, rgb(255 253 250 / 0.96), rgb(255 253 250 / 0.86)); border-color: rgb(255 255 255 / 0.85); }
+    /* Panel di dalam kartu ikut bergaya kaca. */
+    .card :where(.rounded-lg.border) { background-color: rgb(255 255 255 / 0.5); border-radius: 14px; }
+    .card :where(.rounded-lg.border.bg-emerald-50) { background-color: rgb(224 244 235 / 0.75); }
+
+    .kicker { @apply text-[11px] font-semibold uppercase tracking-[0.22em]; color: var(--color-terracotta); }
+    .hero { @apply relative overflow-hidden px-4 pt-6 pb-16 md:px-10 md:pt-9 md:pb-20; }
+    .hero h1 { @apply text-[1.75rem] leading-tight md:text-[2.5rem]; font-weight: 500; }
+    .hero h1 em { font-style: italic; color: var(--color-terracotta); }
+
+    /* ── Tombol ───────────────────────────────────────────────── */
+    .btn { @apply inline-flex items-center justify-center gap-2 rounded-[10px] border border-transparent px-4 py-2.5 text-sm font-medium whitespace-nowrap transition select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:opacity-55 disabled:cursor-not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, #b86a4c, #8c4a35); color: #fff; border-color: rgb(255 255 255 / 0.22); box-shadow: 0 10px 22px -12px rgb(160 85 60 / 0.9); }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-info { background: linear-gradient(135deg, #1a3a5a, #0f2747); color: #fff; border-color: rgb(127 179 255 / 0.4); box-shadow: 0 10px 22px -14px rgb(15 39 71 / 0.9); }
+    .btn-info:hover:not(:disabled) { filter: brightness(1.2); }
+    .btn-success { background: linear-gradient(135deg, #2e7a62, #1f5a48); color: #fff; border-color: rgb(255 255 255 / 0.22); }
+    .btn-success:hover:not(:disabled) { filter: brightness(1.12); }
+    .btn-danger { border-color: rgb(178 58 72 / 0.35); background: rgb(255 255 255 / 0.65); color: #9f2f3f; }
+    .btn-danger:hover:not(:disabled) { background: #fdecee; }
+    .btn-ghost { border-color: rgb(43 47 56 / 0.18); background: rgb(255 255 255 / 0.55); color: #2b2f38; backdrop-filter: blur(12px); }
+    .btn-ghost:hover:not(:disabled) { background: #fff; border-color: rgb(212 124 90 / 0.55); }
+    .hero .btn-ghost, .night .btn-ghost { background: rgb(255 255 255 / 0.07); border-color: rgb(255 255 255 / 0.2); color: #fff; }
+    .hero .btn-ghost:hover:not(:disabled), .night .btn-ghost:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); border-color: rgb(224 164 127 / 0.7); }
+    .hero .btn-danger { background: rgb(200 80 100 / 0.14); border-color: rgb(240 150 165 / 0.45); color: #ffc9d1; }
+    .hero .btn-danger:hover:not(:disabled) { background: rgb(200 80 100 / 0.28); }
+    .link { color: #2b5d9e; @apply font-medium underline-offset-2 hover:underline; }
+
+    /* ── Formulir ─────────────────────────────────────────────── */
+    .field { @apply block text-[13px] font-medium text-slate-700; }
+    .input { @apply mt-1.5 block w-full rounded-[10px] border border-slate-300 px-3 py-2.5 text-sm font-normal text-slate-900 transition placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-3 focus:ring-amber-500/20; background-color: rgb(255 255 255 / 0.8); }
+    .input:focus { background-color: #fff; }
+    .input[type="file"]::file-selector-button { margin-right: 0.75rem; border: 0; border-radius: 8px; background: #0f2747; color: #fff; padding: 0.3rem 0.75rem; cursor: pointer; }
+    .hint { @apply mt-1 block text-xs font-normal text-slate-500; }
+    fieldset > legend { font-family: var(--font-serif); font-size: 1.1rem; }
+
+    /* Formulir mengisi lebar kartunya; kartu sudah dibatasi oleh panel panduan. */
+    .card > form:where(.max-w-md, .max-w-2xl, .max-w-3xl, .max-w-4xl) { max-width: none !important; }
+
+    /* ── Tabel ────────────────────────────────────────────────── */
+    .table-wrap { @apply relative overflow-x-auto border border-slate-200; border-radius: 14px; background: rgb(255 255 255 / 0.62); }
+    .table { @apply w-full text-sm; }
+    .table thead th { @apply px-3.5 py-3 text-left text-[10.5px] font-semibold uppercase tracking-[0.07em] whitespace-nowrap; background: linear-gradient(180deg, #f4ede2, #efe6d9); color: #6d5a49; }
+    .table tbody td, .table tfoot td { @apply px-3.5 py-3 align-top; }
+    .table tbody tr { @apply border-t border-slate-200/70 transition-colors; }
+    .table tbody tr:hover { background: rgb(212 167 104 / 0.09); }
+    .table tfoot tr { @apply border-t border-slate-300 font-semibold; background: rgb(244 237 226 / 0.75); }
+    .table thead th, .table tbody td { padding-inline: 0.6rem; }
+    .table .num { @apply text-right tabular-nums whitespace-nowrap; }
+    .empty { @apply px-4 py-10 text-center text-slate-500; font-family: var(--font-serif); font-size: 1rem; font-style: italic; }
+
+    .badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] leading-none font-semibold whitespace-nowrap; border: 1px solid rgb(0 0 0 / 0.07); }
+    .badge::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; opacity: 0.7; }
+    .note { @apply px-4 py-3 text-sm; color: #5f3f1c; }
+    .meta dt { @apply mb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em]; color: #96513a; }
+    .meta dd { @apply font-medium text-slate-900; }
+
+    /* ── Navigasi ─────────────────────────────────────────────── */
+    .nav-link { @apply relative flex items-center gap-3 rounded-[10px] border border-transparent px-3 py-[5px] text-[13px] leading-5 transition; color: #c3d0e4; }
+    .nav-link:hover { background: rgb(255 255 255 / 0.06); color: #fff; }
+    .nav-link[aria-current="page"] { background: linear-gradient(90deg, rgb(212 124 90 / 0.4), rgb(255 255 255 / 0.07)); border-color: rgb(240 190 155 / 0.45); color: #fff; font-weight: 500; box-shadow: 0 10px 24px -16px rgb(212 124 90 / 0.9); }
+    .nav-link[aria-current="page"] svg { color: #f3b48c; }
+    .nav-link[aria-current="page"]::before { content: ""; position: absolute; left: -0.75rem; top: 20%; bottom: 20%; width: 3px; border-radius: 0 3px 3px 0; background: #e0a47f; box-shadow: 0 0 12px #e0a47f; }
+
+    .aside-search { @apply block w-full rounded-[10px] border px-3 py-2 text-[13px] text-white focus:outline-none focus:ring-2 focus:ring-amber-500/40; background: rgb(255 255 255 / 0.07); border-color: rgb(255 255 255 / 0.16); }
+    .aside-search::placeholder { color: rgb(255 255 255 / 0.5); }
+
+    /* Saringan dan alur dokumen. */
+    .chip { @apply rounded-full border border-slate-300 bg-white/70 px-3 py-1 text-xs text-slate-600 transition; }
+    .chip:hover { border-color: rgb(212 124 90 / 0.6); }
+    .chip[aria-pressed="true"] { background: #0f2747; border-color: #0f2747; color: #fff; }
+    .flow-step { @apply flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white/60 px-3 py-2; }
+    .flow-step[aria-current="step"] { border-color: #d47c5a; box-shadow: 0 0 0 2px rgb(212 124 90 / 0.18); }
+    .flow-dot { @apply flex size-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-[11px] font-semibold text-slate-500; }
+    .flow-done .flow-dot { background: #1f5a48; border-color: #1f5a48; color: #fff; }
+    .flow-now .flow-dot { background: #d47c5a; border-color: #d47c5a; color: #fff; }
+
+    /* ── SweetAlert ───────────────────────────────────────────── */
+    div:where(.swal2-container) div:where(.swal2-popup) { border-radius: 18px; font-family: var(--font-sans); background: #fbf8f3; border: 1px solid rgb(255 255 255 / 0.7); }
+    div:where(.swal2-container) h2:where(.swal2-title) { font-family: var(--font-serif); font-weight: 500; color: #0f2747; }
+    div:where(.swal2-container) button:where(.swal2-styled) { border-radius: 10px; }
+    div:where(.swal2-container).swal2-backdrop-show { background: rgb(10 20 38 / 0.55); backdrop-filter: blur(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation-duration: 0.01ms !important; }
+}

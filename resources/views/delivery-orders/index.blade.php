@@ -1,20 +1,28 @@
 @extends('layouts.app')
 @section('title', 'Surat Jalan')
 @section('header', 'Surat Jalan (Delivery Order)')
+@section('actions')
+    @can('delivery.manage')
+        <a href="{{ route('delivery-orders.pick') }}" class="btn btn-primary">+ Surat Jalan</a>
+    @endcan
+@endsection
 @section('content')
-<table class="w-full text-sm">
-    <thead class="bg-slate-50 text-left"><tr><th class="p-2">No SJ</th><th class="p-2">Tanggal</th><th class="p-2">PO Customer</th><th class="p-2">Customer</th><th class="p-2">Status</th><th class="p-2"></th></tr></thead>
+<x-search placeholder="Cari nomor SJ, PO, atau customer" :statuses="['DRAFT', 'SHIPPED', 'DELIVERED']" />
+<div class="table-wrap">
+<table class="table">
+    <thead><tr><th>No SJ</th><th>Tanggal</th><th>PO Customer</th><th>Customer</th><th>Status</th><th><span class="sr-only">Aksi</span></th></tr></thead>
     <tbody>
     @forelse ($dos as $d)
-        <tr class="border-t">
-            <td class="p-2">{{ $d->do_number }}</td><td class="p-2">{{ $d->delivery_date->format('d/m/Y') }}</td>
-            <td class="p-2">{{ $d->poCustomer->po_number }}</td><td class="p-2">{{ $d->poCustomer->customer->name }}</td><td class="p-2">{{ $d->status }}</td>
-            <td class="p-2 text-right"><a href="{{ route('delivery-orders.show', $d) }}" class="text-sky-700">Detail</a></td>
+        <tr>
+            <td class="whitespace-nowrap"><a href="{{ route('delivery-orders.show', $d) }}" class="link">{{ $d->do_number }}</a></td><td class="whitespace-nowrap">{{ $d->delivery_date->format('d/m/Y') }}</td>
+            <td class="whitespace-nowrap">{{ $d->poCustomer->po_number }}</td><td>{{ $d->poCustomer->customer->name }}</td><td><x-status :value="$d->status" /></td>
+            <td class="text-right"><a href="{{ route('delivery-orders.show', $d) }}" class="link">Detail</a></td>
         </tr>
     @empty
-        <tr><td colspan="6" class="p-4 text-center text-slate-500">Belum ada surat jalan.</td></tr>
+        <tr><td colspan="6" class="empty">{{ request()->hasAny(['q', 'status']) ? 'Tidak ada surat jalan yang cocok.' : 'Belum ada surat jalan. Buat dari halaman PO Customer.' }}</td></tr>
     @endforelse
     </tbody>
 </table>
+</div>
 <div class="mt-4">{{ $dos->links() }}</div>
 @endsection

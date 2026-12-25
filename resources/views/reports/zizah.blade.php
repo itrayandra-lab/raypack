@@ -2,21 +2,21 @@
 @section('title', 'Laporan Zizah')
 @section('header', 'Laporan Zizah (Rekap Kontrol & Keuangan Internal)')
 @section('content')
-@include('reports._filter', ['extra' => true])
-<p class="mb-3 text-sm"><a href="?{{ http_build_query(request()->except('export') + ['export' => 'pdf']) }}" class="text-sky-700">Cetak PDF</a></p>
-<div class="overflow-x-auto">
-<table class="w-full text-sm">
-    <thead class="bg-slate-50 text-left"><tr><th class="p-2">PO Customer</th><th class="p-2">Ref Customer</th><th class="p-2">Customer</th><th class="p-2">PO Supplier</th><th class="p-2">Surat Jalan</th><th class="p-2">Invoice</th><th class="p-2 text-right">Omzet</th><th class="p-2 text-right">HPP</th><th class="p-2 text-right">JIS</th><th class="p-2 text-right">Margin</th></tr></thead>
+@include('reports._filter', ['pdf' => true])
+<div class="table-wrap">
+<table class="table">
+    <thead><tr><th>PO Customer</th><th>Ref Customer</th><th>Customer</th><th>PO Supplier</th><th>Surat Jalan</th><th>Invoice</th><th class="!text-right">Omzet</th><th class="!text-right">HPP</th><th class="!text-right">JIS</th><th class="!text-right">Margin</th></tr></thead>
     <tbody>
     @forelse ($rows as $r)
-        <tr class="border-t align-top"><td class="p-2">{{ $r['po_number'] }}</td><td class="p-2">{{ $r['customer_po_ref'] }}</td><td class="p-2">{{ $r['customer'] }}</td>
-            <td class="p-2">{{ $r['po_supplier'] ?: '—' }}</td><td class="p-2">{{ $r['delivery_order'] ?: '—' }}</td><td class="p-2">{{ $r['invoice'] ?: '—' }}</td>
-            <td class="p-2 text-right">{{ rp($r['omzet']) }}</td><td class="p-2 text-right">{{ rp($r['hpp']) }}</td>
-            <td class="p-2 text-right">{{ rp($r['jis']) }}</td><td class="p-2 text-right font-medium">{{ rp($r['margin']) }}</td></tr>
+        <tr><td class="whitespace-nowrap">{{ $r['po_number'] }}</td><td>{{ $r['customer_po_ref'] }}</td><td class="min-w-40">{{ $r['customer'] }}</td>
+            <td class="min-w-44">{{ $r['po_supplier'] ?: '—' }}</td><td class="min-w-44">{{ $r['delivery_order'] ?: '—' }}</td><td class="min-w-44">{{ $r['invoice'] ?: '—' }}</td>
+            <td class="num">{{ rp($r['omzet']) }}</td><td class="num">{{ rp($r['hpp']) }}</td>
+            <td class="num">{{ rp($r['jis']) }}</td><td class="num font-medium">{{ rp($r['margin']) }}</td></tr>
     @empty
-        <tr><td colspan="10" class="p-4 text-center text-slate-500">Tidak ada data pada periode ini.</td></tr>
+        <tr><td colspan="10" class="empty">Tidak ada data pada periode ini.</td></tr>
     @endforelse
     </tbody>
+    <tfoot><tr><td colspan="6" class="text-right">Total</td><td class="num">{{ rp($rows->sum('omzet')) }}</td><td class="num">{{ rp($rows->sum('hpp')) }}</td><td class="num">{{ rp($rows->sum('jis')) }}</td><td class="num">{{ rp($rows->sum('margin')) }}</td></tr></tfoot>
 </table>
 </div>
 @endsection

@@ -16,6 +16,10 @@ class ArrayExport implements FromArray, WithHeadings
 
     public function array(): array
     {
-        return $this->rows;
+        // Teks dari data master tidak boleh dibaca Excel sebagai rumus.
+        return array_map(fn (array $row) => array_map(
+            fn ($cell) => is_string($cell) && preg_match('/^[=+\-@\t\r]/', $cell) ? "'".$cell : $cell,
+            $row,
+        ), $this->rows);
     }
 }
